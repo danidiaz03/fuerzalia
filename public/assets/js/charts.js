@@ -1,0 +1,325 @@
+/* =====================================================================
+   Fuerzalia - Gráficas con Chart.js (cargado por CDN).
+
+   Los datos NUNCA se incrustan en el HTML: se piden a los endpoints
+   JSON de /api/gym/stats/..., que solo devuelven datos del usuario
+   con la sesión iniciada.
+   ===================================================================== */
+
+(function () {
+    'use strict';
+
+    /**
+     * Colores leídos de las variables CSS del tema en el momento de dibujar,
+     * así las gráficas siguen la paleta clara u oscura que esté activa.
+     */
+    function cssVar(name, fallback) {
+        const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return value || fallback;
+    }
+
+    const COLORS = {
+        primary: cssVar('--color-primary', '#e8590c'),
+        blue: cssVar('--color-protein', '#1c7ed6'),
+        amber: cssVar('--color-carbs', '#f59f00'),
+        purple: cssVar('--color-fat', '#ae3ec9'),
+        green: cssVar('--color-success', '#0b8457'),
+        grid: cssVar('--color-border', 'rgba(31, 41, 51, .08)'),
+        text: cssVar('--color-text-muted', '#52606d')
+    };
+
+    /** Versión translúcida del color principal para los rellenos. */
+    const PRIMARY_FILL = 'color-mix(in srgb, ' + COLORS.primary + ' 15%, transparent)';
+    const PRIMARY_BAR = 'color-mix(in srgb, ' + COLORS.primary + ' 80%, transparent)';
+
+    /** Instancias activas, para poder destruirlas al recargar datos. */
+    const charts = {};
+
+    function hasApi() {
+        return !!(window.Fuerzalia && window.Fuerzalia.apiFetch);
+    }
+
+    /** Opciones comunes a todas las gráficas. */
+    function baseOptions(yLabel) {
+        return {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { labels: { color: COLORS.text, boxWidth: 12, usePointStyle: true } },
+                tooltip: {
+                    callbacks: {
+                        label: function (context) {
+                            const value = context.parsed.y;
+                            if (value === null) {
+                                return context.dataset.label + ': sin datos';
+                            }
+                            return context.dataset.label + ': ' +
+                                Number(value).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { color: COLORS.text, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+                    grid: { display: false }
+                },
+                y: {
+                    title: { display: !!yLabel, text: yLabel || '', color: COLORS.text },
+                    ticks: { color: COLORS.text },
+                    grid: { color: COLORS.grid }
+                }
+            }
+        };
+    }
+
+    /** Convierte '2026-09-09' en '09/09'. */
+    function shortDate(iso) {
+        const parts = String(iso).split('-');
+        return parts.length === 3 ? parts[2] + '/' + parts[1] : iso;
+    }
+
+    /** Crea o reemplaza una gráfica en un canvas. */
+    function draw(key, canvasId, config) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || typeof window.Chart === 'undefined') {
+            return;
+        }
+
+        if (charts[key]) {
+            charts[key].destroy();
+        }
+
+        charts[key] = new window.Chart(canvas, config);
+    }
+
+    /**
+     * Mensaje cuando una gráfica no tiene datos.
+     * El texto puede venir del servidor, así que se escapa siempre.
+     */
+    function showEmpty(canvasId, message) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || !canvas.parentElement) {
+            return;
+        }
+
+        const paragraph = document.createElement('p');
+        paragraph.className = 'empty-state';
+        paragraph.textContent = message == null ? '' : String(message);
+
+        canvas.parentElement.replaceChildren(paragraph);
+    }
+
+    // -----------------------------------------------------------------
+    // Progreso por ejercicio
+    // -----------------------------------------------------------------
+    function loadExerciseProgress() {
+        const select = document.getElementById('chart-exercise');
+        const range = document.getElementById('chart-range');
+
+        if (!select || !document.getElementById('chart-progress')) {
+            return;
+        }
+
+        const url = '/api/gym/stats/ejercicio?id=' + encodeURIComponent(select.value) +
+            '&dias=' + encodeURIComponent(range ? range.value : 365);
+
+        window.Fuerzalia.apiFetch(url).then(function (data) {
+            if (!data.labels.length) {
+                showEmpty('chart-progress', 'Sin datos para este ejercicio en el periodo elegido.');
+                return;
+            }
+
+            draw('progress', 'chart-progress', {
+                type: 'line',
+                data: {
+                    labels: data.labels.map(shortDate),
+                    datasets: [
+                        {
+                            label: '1RM estimado (kg)',
+                            data: data.series.best_1rm,
+                            borderColor: COLORS.primary,
+                            backgroundColor: PRIMARY_FILL,
+                            tension: .25,
+                            spanGaps: true,
+                            fill: true,
+                            pointRadius: 3
+                        },
+                        {
+                            label: 'Peso máximo (kg)',
+                            data: data.series.top_weight,
+                            borderColor: COLORS.blue,
+                            backgroundColor: 'transparent',
+                            borderDash: [5, 4],
+                            tension: .25,
+                            pointRadius: 2
+                        }
+                    ]
+                },
+                options: baseOptions('kg')
+            });
+        }).catch(function (error) {
+            showEmpty('chart-progress', error.message);
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Volumen semanal
+    // -----------------------------------------------------------------
+    function loadWeeklyVolume() {
+        if (!document.getElementById('chart-volume')) {
+            return;
+        }
+
+        window.Fuerzalia.apiFetch('/api/gym/stats/volumen?semanas=12').then(function (data) {
+            if (!data.labels.length) {
+                showEmpty('chart-volume', 'Sin entrenos en las últimas semanas.');
+                return;
+            }
+
+            draw('volume', 'chart-volume', {
+                type: 'bar',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        label: 'Volumen (kg)',
+                        data: data.series.volume,
+                        backgroundColor: PRIMARY_BAR,
+                        borderRadius: 4
+                    }]
+                },
+                options: baseOptions('kg levantados')
+            });
+        }).catch(function (error) {
+            showEmpty('chart-volume', error.message);
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Reparto por grupo muscular
+    // -----------------------------------------------------------------
+    function loadMuscleVolume() {
+        if (!document.getElementById('chart-muscle')) {
+            return;
+        }
+
+        window.Fuerzalia.apiFetch('/api/gym/stats/grupos?dias=28').then(function (data) {
+            if (!data.labels.length) {
+                showEmpty('chart-muscle', 'Sin datos en los últimos 28 días.');
+                return;
+            }
+
+            draw('muscle', 'chart-muscle', {
+                type: 'doughnut',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        data: data.series.volume,
+                        backgroundColor: [
+                            COLORS.primary, COLORS.blue, COLORS.amber, COLORS.purple,
+                            COLORS.green, '#7048e8', '#0ca678', '#d6336c',
+                            '#5c7cfa', '#f76707', '#37b24d', '#845ef7', '#868e96'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: COLORS.text, boxWidth: 12, usePointStyle: true } }
+                    }
+                }
+            });
+        }).catch(function (error) {
+            showEmpty('chart-muscle', error.message);
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Peso corporal
+    // -----------------------------------------------------------------
+    function loadBodyWeight() {
+        if (!document.getElementById('chart-bodyweight')) {
+            return;
+        }
+
+        window.Fuerzalia.apiFetch('/api/gym/stats/peso?dias=365').then(function (data) {
+            if (!data.labels.length) {
+                showEmpty('chart-bodyweight', 'Aún no hay suficientes registros.');
+                return;
+            }
+
+            const datasets = [{
+                label: 'Peso (kg)',
+                data: data.series.weight,
+                borderColor: COLORS.primary,
+                backgroundColor: PRIMARY_FILL,
+                tension: .25,
+                fill: true,
+                pointRadius: 2
+            }];
+
+            // La línea de grasa corporal solo se pinta si hay algún dato.
+            if (data.series.fat.some(function (v) { return v !== null; })) {
+                datasets.push({
+                    label: 'Grasa (%)',
+                    data: data.series.fat,
+                    borderColor: COLORS.purple,
+                    backgroundColor: 'transparent',
+                    tension: .25,
+                    spanGaps: true,
+                    pointRadius: 2,
+                    yAxisID: 'y1'
+                });
+            }
+
+            const options = baseOptions('kg');
+            if (datasets.length > 1) {
+                options.scales.y1 = {
+                    position: 'right',
+                    title: { display: true, text: '%', color: COLORS.text },
+                    ticks: { color: COLORS.text },
+                    grid: { drawOnChartArea: false }
+                };
+            }
+
+            draw('bodyweight', 'chart-bodyweight', {
+                type: 'line',
+                data: { labels: data.labels.map(shortDate), datasets: datasets },
+                options: options
+            });
+        }).catch(function (error) {
+            showEmpty('chart-bodyweight', error.message);
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Arranque
+    // -----------------------------------------------------------------
+    function init() {
+        if (!hasApi() || typeof window.Chart === 'undefined') {
+            // Chart.js viene de un CDN: si no carga, la página sigue siendo usable.
+            return;
+        }
+
+        loadExerciseProgress();
+        loadWeeklyVolume();
+        loadMuscleVolume();
+        loadBodyWeight();
+
+        ['chart-exercise', 'chart-range'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('change', loadExerciseProgress);
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();

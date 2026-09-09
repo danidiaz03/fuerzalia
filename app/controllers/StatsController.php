@@ -1,0 +1,128 @@
+<?php
+/**
+ * Fuerzalia - Progreso y estadísticas del gimnasio.
+ *
+ * La página pinta la estructura y las gráficas se rellenan por fetch
+ * contra los endpoints JSON de este mismo controlador.
+ */
+
+declare(strict_types=1);
+
+final class StatsController extends Controller
+{
+    protected string $activeNav = 'gym';
+
+    /** GET /gym/progreso */
+    public function index(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $trained = WorkoutSet::trainedExercises($userId);
+
+        // Ejercicio seleccionado: el del parámetro si es válido, si no el primero.
+        $selectedId = (int) input('ejercicio', 0);
+        $validIds   = array_map(static fn (array $e): int => (int) $e['id'], $trained);
+
+        if (!in_array($selectedId, $validIds, true)) {
+            $selectedId = $validIds[0] ?? 0;
+        }
+
+        $this->pageTitle = 'Progreso';
+        $this->render('gym/stats', [
+            'trained'         => $trained,
+            'selectedId'      => $selectedId,
+            'records'         => WorkoutSet::personalRecords($userId, 15),
+            'muscleVolume'    => WorkoutSet::volumeByMuscleGroup($userId, 28),
+            'sessionsWeek'    => WorkoutSession::countLastDays($userId, 7),
+            'sessionsMonth'   => WorkoutSession::countLastDays($userId, 30),
+            'totalSessions'   => WorkoutSession::totalFor($userId),
+        ]);
+    }
+
+    // =================================================================
+    // Endpoints JSON para Chart.js
+    // =================================================================
+
+    /** GET /api/gym/stats/ejercicio?id=&dias= */
+    public function exerciseProgress(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $exerciseId = (int) input('id', 0);
+        $days       = (int) input('dias', 365);
+
+        if ($exerciseId <= 0 || Exercise::findAvailable($exerciseId, $userId) === null) {
+            $this->jsonError('Ejercicio no válido.', 404);
+        }
+
+        $rows = WorkoutSet::exerciseProgress($userId, $exerciseId, $days);
+
+        $this->jsonOk([
+            'labels' => array_map(static fn (array $r): string => (string) $r['session_date'], $rows),
+            'series' => [
+                'best_1rm'   => array_map(static fn (array $r): ?float => $r['best_1rm'] === null ? null : (float) $r['best_1rm'], $rows),
+                'top_weight' => array_map(static fn (array $r): float => (float) $r['top_weight'], $rows),
+                'volume'     => array_map(static fn (array $r): float => (float) $r['volume'], $rows),
+            ],
+        ]);
+    }
+
+    /** GET /api/gym/stats/volumen?semanas= */
+    public function weeklyVolume(): void
+    {
+        $user = $this->requireAuth();
+
+        $rows = WorkoutSet::weeklyVolume((int) $user['id'], (int) input('semanas', 12));
+
+        $this->jsonOk([
+            'labels' => array_map(
+                static fn (array $r): string => format_date((string) $r['week_start'], 'd/m'),
+                $rows
+            ),
+            'series' => [
+                'volume'   => array_map(static fn (array $r): float => (float) $r['volume'], $rows),
+                'sessions' => array_map(static fn (array $r): int => (int) $r['sessions'], $rows),
+            ],
+        ]);
+    }
+
+    /** GET /api/gym/stats/grupos?dias= */
+    public function muscleVolume(): void
+    {
+        $user = $this->requireAuth();
+
+        $rows = WorkoutSet::volumeByMuscleGroup((int) $user['id'], (int) input('dias', 28));
+
+        $this->jsonOk([
+            'labels' => array_map(
+                static fn (array $r): string => Exercise::groupLabel((string) $r['muscle_group']),
+                $rows
+            ),
+            'series' => [
+                'volume' => array_map(static fn (array $r): float => (float) $r['volume'], $rows),
+                'sets'   => array_map(static fn (array $r): int => (int) $r['total_sets'], $rows),
+            ],
+        ]);
+    }
+
+    /** GET /api/gym/stats/peso?dias= */
+    public function bodyWeight(): void
+    {
+        $user = $this->requireAuth();
+
+        $rows = BodyWeight::history((int) $user['id'], (int) input('dias', 180));
+
+        $this->jsonOk([
+            'labels' => array_map(static fn (array $r): string => (string) $r['measured_on'], $rows),
+            'series' => [
+                'weight' => array_map(static fn (array $r): float => (float) $r['weight_kg'], $rows),
+                'fat'    => array_map(
+                    static fn (array $r): ?float => $r['body_fat_pct'] === null ? null : (float) $r['body_fat_pct'],
+                    $rows
+                ),
+            ],
+        ]);
+    }
+}

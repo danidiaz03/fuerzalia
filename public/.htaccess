@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------
+# Fuerzalia - Configuración de Apache para la carpeta pública.
+# Esta carpeta debe ser la raíz del dominio (hPanel > Dominios > Raíz).
+# ---------------------------------------------------------------------
+
+# No listar el contenido de las carpetas.
+Options -Indexes
+
+# UTF-8 por defecto.
+AddDefaultCharset UTF-8
+
+# ---------------------------------------------------------------------
+# Rutas amigables: todo lo que no sea un archivo o carpeta real
+# se envía a index.php, que actúa como front controller.
+# Si mod_rewrite no estuviera disponible, la aplicación sigue funcionando
+# con el formato ?r=ruta (ver Router::currentPath()).
+# ---------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Forzar HTTPS (comenta estas dos líneas si aún no tienes certificado SSL).
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+
+    # Quitar la barra final salvo en la raíz (evita URLs duplicadas).
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.+)/$ /$1 [R=301,L]
+
+    # Front controller.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# ---------------------------------------------------------------------
+# Cabeceras de seguridad.
+# ---------------------------------------------------------------------
+<IfModule mod_headers.c>
+    # HSTS: tras la primera visita el navegador ya no acepta HTTP.
+    # Coméntalo si todavía no tienes certificado SSL.
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    # Chart.js se carga desde cdn.jsdelivr.net; el resto solo desde el propio dominio.
+    # blob: en img-src es para la vista previa de la foto de comida antes de subirla.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.openfoodfacts.org; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+</IfModule>
+
+# ---------------------------------------------------------------------
+# Caché de estáticos.
+# ---------------------------------------------------------------------
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css            "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    ExpiresByType image/png           "access plus 30 days"
+    ExpiresByType image/jpeg          "access plus 30 days"
+    ExpiresByType image/svg+xml       "access plus 30 days"
+    ExpiresByType image/webp          "access plus 30 days"
+</IfModule>
+
+# Bloquear el acceso a archivos ocultos y de respaldo.
+<FilesMatch "^\.|\.(bak|config|dist|fla|inc|ini|log|psd|sh|sql|swp)$">
+    Require all denied
+</FilesMatch>

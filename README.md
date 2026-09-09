@@ -1,0 +1,551 @@
+# Fuerzalia
+
+Aplicación web de seguimiento de entrenamiento y nutrición, con un asistente de IA que propone planes de dieta ajustados a tu perfil.
+
+PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin herramientas de compilación**. Se instala subiendo una carpeta por FTP.
+
+---
+
+## Índice
+
+- [Qué hace](#qué-hace)
+- [Requisitos](#requisitos)
+- [Instalación en Hostinger](#instalación-en-hostinger)
+- [Configuración del correo](#configuración-del-correo)
+- [El agente de nutrición](#el-agente-de-nutrición)
+- [Foto de una comida](#foto-de-una-comida)
+- [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Mapa de rutas](#mapa-de-rutas)
+- [Decisiones de diseño](#decisiones-de-diseño)
+- [Seguridad](#seguridad)
+- [Mantenimiento](#mantenimiento)
+- [Resolución de problemas](#resolución-de-problemas)
+- [Desarrollo en local](#desarrollo-en-local)
+
+---
+
+## Qué hace
+
+**Perfil y objetivos.** Calcula tu metabolismo basal y tus calorías objetivo con la ecuación de Mifflin-St Jeor y reparte los macronutrientes según tu objetivo. Puedes ajustarlos a mano.
+
+**Gimnasio.** Catálogo de 87 ejercicios más los tuyos propios. Rutinas organizadas por días. Al registrar un entreno ves lo que hiciste la última vez en cada ejercicio, y anotas peso, repeticiones y RPE por serie. Historial, gráficas de 1RM estimado y volumen semanal, récords personales y seguimiento del peso corporal.
+
+**Nutrición.** Diario por comidas con barras de progreso frente a tu objetivo. Buscador que mira primero en la base local y solo consulta Open Food Facts si hace falta, guardando lo que encuentra. Alimentos y recetas propias. Entrada rápida para apuntar calorías a mano. Resumen semanal.
+
+**Foto de una comida.** Le haces una foto al plato y la IA estima qué hay, cuánto pesa cada cosa y sus calorías y macros. Revisas la tabla, descartas lo que no comiste, corriges gramos y lo vuelcas al diario. Ver [Foto de una comida](#foto-de-una-comida).
+
+**Asistente de IA.** Chat que conoce tu perfil y lo que has comido, planes de dieta semanales que puedes volcar al diario día a día, y alternativas a una comida concreta. Cada usuario pone su propia clave de API en su perfil y elige proveedor (Anthropic u OpenAI) y modelo: el gasto va a su cuenta.
+
+**Interfaz.** Pensada para el móvil: barra de navegación inferior, tema claro y oscuro (sigue al sistema o se fuerza con un botón), y se puede instalar en la pantalla de inicio como una app.
+
+---
+
+## Requisitos
+
+| | |
+|---|---|
+| PHP | 8.0 o superior |
+| Extensiones | `pdo_mysql`, `mbstring`, `json`, `openssl` (obligatorias) y `curl` (para Open Food Facts y la IA) |
+| Base de datos | MySQL 8 o MariaDB 10.4+ |
+| Servidor web | Apache con `mod_rewrite` (opcional: sin él funciona igual, ver [el router](#cómo-funciona-el-router)) |
+
+Todo esto viene de serie en cualquier plan de Hostinger.
+
+---
+
+## Instalación en Hostinger
+
+### 1. Crear la base de datos
+
+En **hPanel → Bases de datos → Bases de datos MySQL**:
+
+1. Crea una base de datos (por ejemplo `fuerzalia`).
+2. Crea un usuario y asígnalo a esa base.
+3. Apunta el nombre completo, el usuario y la contraseña. Hostinger les añade un prefijo del tipo `u123456789_`.
+
+### 2. Importar las tablas
+
+En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa la pestaña **Importar**:
+
+1. Primero `database/schema.sql` — crea las 20 tablas.
+2. Después `database/seeds.sql` — 87 ejercicios y 43 alimentos básicos.
+
+Ninguno de los dos crea la base de datos: impórtalos **dentro** de la que ya has creado. `seeds.sql` es idempotente, puedes reimportarlo sin duplicar nada.
+
+> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema.
+
+### 3. Subir los archivos por FTP
+
+Sube la carpeta completa. La estructura recomendada es:
+
+```
+/home/uXXXXXXXX/domains/tudominio.com/fuerzalia/
+```
+
+Es decir, **fuera** de `public_html`, para que `/config`, `/app`, `/database` y `/logs` no sean accesibles desde internet.
+
+### 4. Rellenar la configuración
+
+Copia `config/config.example.php` como `config/config.php` y rellena al menos:
+
+```php
+'app' => [
+    'url' => 'https://tudominio.com',   // sin barra final
+    'env' => 'production',
+],
+'db' => [
+    'name' => 'u123456789_fuerzalia',
+    'user' => 'u123456789_fuerzalia',
+    'pass' => 'tu-contraseña',
+],
+'security' => [
+    // Con ella se cifran las claves de API que cada usuario guarda en su perfil.
+    // Genera una y no la cambies después:  php -r "echo bin2hex(random_bytes(32));"
+    'encryption_key' => 'pega-aquí-64-caracteres-hexadecimales',
+],
+```
+
+`config.php` está en `.gitignore`: nunca se sube a un repositorio.
+
+### 5. Apuntar el dominio a /public
+
+En **hPanel → Dominios → tu dominio → Carpeta raíz**, apunta el dominio a:
+
+```
+/domains/tudominio.com/fuerzalia/public
+```
+
+Esta es la parte importante para la seguridad: solo `/public` debe ser visible desde internet.
+
+> **Si no puedes cambiar la carpeta raíz**, sube el proyecto dentro de `public_html`. El `.htaccess` de la raíz redirige todo el tráfico a `/public` y bloquea el acceso directo a las carpetas privadas.
+
+### 6. Permisos de la carpeta de logs
+
+`/logs` debe tener permiso de escritura (`755` basta en Hostinger). Tiene su propio `.htaccess` que impide servirla por HTTP.
+
+### 7. Comprobar que todo está bien
+
+```bash
+php database/diagnostico.php
+```
+
+Verifica extensiones, conexión, todas las tablas, los seeds, el índice FULLTEXT, permisos, correo y la conexión real a Open Food Facts.
+
+Sin acceso SSH: añade a `config.php` una clave secreta en `'security' => ['diagnostic_token' => '...']`, copia `diagnostico.php` a `/public`, ábrelo como `/diagnostico.php?token=esa-clave` y **bórralo después**. Sin token la versión web devuelve un 404: aunque no muestra contraseñas, sí revela versiones y rutas.
+
+### 8. Crear tu cuenta
+
+Abre `https://tudominio.com`, pulsa **Crear una cuenta** y completa el perfil para que se calculen tus calorías objetivo.
+
+---
+
+## Configuración del correo
+
+La recuperación de contraseña necesita enviar correo. Hay tres modos en `config/config.php`:
+
+| `mail.driver` | Cuándo usarlo |
+|---|---|
+| `mail` | Por defecto. Usa `mail()` de PHP. No requiere configuración, pero en hosting compartido acaba en spam con frecuencia. |
+| `smtp` | **Recomendado.** SMTP autenticado con un buzón de tu dominio. Mucha mejor entregabilidad. |
+| `log` | No envía nada: escribe el correo en `/logs/mail-AAAA-MM-DD.log`. Para probar en local. |
+
+Para SMTP, crea un buzón en **hPanel → Correos → Cuentas de correo** y rellena:
+
+```php
+'mail' => [
+    'driver'     => 'smtp',
+    'from_email' => 'no-reply@tudominio.com',
+    'smtp' => [
+        'host'       => 'smtp.hostinger.com',
+        'port'       => 465,
+        'encryption' => 'ssl',       // 'tls' si usas el puerto 587
+        'username'   => 'no-reply@tudominio.com',
+        'password'   => 'la-contraseña-del-buzón',
+    ],
+],
+```
+
+El envío SMTP está implementado a mano sobre sockets: no hace falta PHPMailer ni Composer.
+
+---
+
+## El agente de nutrición
+
+### Configuración: cada usuario, su clave
+
+No hace falta configurar nada en el servidor. Cada persona entra en **Perfil → Asistente de IA** y:
+
+1. Elige el **proveedor**: Anthropic (Claude) u OpenAI (GPT).
+2. Elige el **modelo** de una lista orientativa, o escribe cualquier identificador con «Otro modelo».
+3. Pega su **clave de API**, que consigue en [console.anthropic.com](https://console.anthropic.com/settings/keys) o en [platform.openai.com](https://platform.openai.com/api-keys). La cuenta del proveedor necesita saldo o un método de pago.
+4. Pulsa **Probar la conexión**: una petición mínima que comprueba clave y modelo sin gastar cuota.
+
+El gasto va a la cuenta de cada cual. La clave se guarda **cifrada** (AES-256-GCM, `app/core/Crypto.php`) con `security.encryption_key` de `config.php`; en pantalla solo se muestran sus últimos cuatro caracteres, y nunca llega al navegador: el frontend habla con endpoints PHP propios y es el servidor quien llama a la API.
+
+> **Genera `security.encryption_key` antes de que nadie guarde su clave** y no la cambies después: si cambia, las claves guardadas dejan de poder descifrarse y cada usuario tendrá que pegar la suya otra vez. Si la dejas vacía, se deriva de las credenciales de la base de datos; funciona, pero cambiar la contraseña de la BD tendría el mismo efecto. `diagnostico.php` avisa de ello.
+
+**Clave compartida del servidor (opcional).** Si prefieres que la IA funcione para todo el mundo con una única cuenta, rellena en `config.php`:
+
+```php
+'ai' => [
+    'api_key'  => 'sk-ant-...',       // o 'sk-...' de OpenAI
+    'provider' => 'anthropic',        // 'anthropic' u 'openai'
+    'model'    => 'claude-sonnet-5',
+],
+```
+
+Se usa solo para quien no tenga clave propia; en cuanto alguien guarda la suya, se usa la suya. Los límites diarios (`daily_chat_limit`, `daily_plan_limit`, `daily_alt_limit`, `daily_photo_limit`) se aplican por usuario en ambos casos.
+
+**Dos proveedores, una misma lógica.** `AIService` construye los mensajes en un formato neutro y `requestAnthropic()` / `requestOpenAI()` los traducen: la API de mensajes de Anthropic con `output_config` para exigir JSON con esquema, y *chat completions* de OpenAI con `response_format` de tipo `json_schema` (`strict: true`) y las imágenes como `image_url` en base64. La respuesta vuelve normalizada (texto, modelo, tokens), así que el resto de la aplicación no sabe con quién ha hablado. Si un modelo rechaza el esquema JSON, se reintenta pidiéndolo por instrucciones y se valida igual.
+
+### Qué sabe la IA de ti
+
+En cada llamada se envía un prompt de sistema con tu perfil: sexo, edad, altura, peso, objetivo, nivel de actividad, calorías y macros objetivo, lo que te gusta, lo que no, tus alergias e intolerancias, y el resumen de lo que has comido los últimos 7 días. Las alergias se marcan como la restricción que nunca puede saltarse.
+
+También se le indica que no haga diagnósticos, que no recomiende suplementos ni dietas por debajo de tu metabolismo basal, y que derive a un profesional sanitario si le preguntas por síntomas o por un trastorno de la conducta alimentaria.
+
+### Los planes de dieta vienen en JSON
+
+Para el plan semanal se le exige responder solo con un objeto JSON con una estructura concreta. **Esa respuesta no se cree tal cual**: `AIService::parseDietPlanJson()` la valida entera antes de que toque la base de datos. Quita las vallas de markdown si las trae, rescata el JSON aunque venga con texto alrededor, convierte a número los valores que llegan como texto, fuerza `meal_type` a uno de los cuatro válidos, acota `day_number` a 1-7, descarta las comidas sin título y limita las calorías a rangos razonables. Si nada de eso da un plan usable, se rechaza y se pide reintentar en lugar de guardar basura.
+
+Cada día del plan tiene un botón para volcarlo al diario. Las comidas se registran con `source = 'diet_plan'` para distinguirlas de lo que has pesado de verdad, y sus macros son los que estimó la IA: si luego cocinas y pesas, ajusta las cantidades.
+
+### Aviso
+
+Todas las pantallas del agente muestran el mismo aviso: las respuestas las genera un modelo de lenguaje, pueden contener errores en cantidades y valores nutricionales, y no sustituyen a un dietista-nutricionista colegiado ni a tu médico.
+
+---
+
+## Foto de una comida
+
+En **Nutrición → botón «Foto»** de cada comida (o en `/nutricion/foto`) puedes hacer una foto al plato y pedirle a la IA que estime qué contiene.
+
+### Qué pasa con la foto
+
+1. **Se reduce en el navegador** antes de subirla: el lado mayor a 1280 px y JPEG al 82 %. Una foto de móvil de 4 MB viaja en unos 300 KB, así que cabe en cualquier límite de subida del hosting y la API la analiza igual de bien. Sin JavaScript el formulario envía el archivo tal cual (hasta 3 MB).
+2. **El servidor la comprueba de verdad**: el tipo se deduce del contenido con `getimagesizefromstring()`, no del nombre ni de lo que diga el navegador; solo se admiten JPG, PNG, WebP y GIF, y nunca más de 3 MB.
+3. **Va a la API y se descarta.** La imagen no se guarda en el servidor ni en la base de datos. En `ai_conversations` solo quedan tus pistas y la respuesta del modelo.
+4. **La respuesta llega en JSON con esquema.** Se pide con `output_config.format` (salida estructurada), así que la API garantiza la forma. Aun así, `AIService::parsePhotoAnalysis()` acota cada número, limita a 15 alimentos y **recalcula los totales** a partir de las filas: no se confía en la suma que haga el modelo. Si el modelo configurado no admitiera salida estructurada, se reintenta pidiendo el JSON por instrucciones y se valida igual.
+5. **Tú revisas.** La tabla es editable: desmarcas lo que no comiste, corriges gramos o calorías, eliges la comida y decides si guardarlo como varias líneas o como un solo plato. Las entradas se registran con `source = 'ai_photo'` y la etiqueta «foto», para distinguirlas de lo que has pesado.
+
+La IA también devuelve un nivel de confianza (fiable / aproximada / poco fiable) y una nota con lo que asume o no ha podido ver (aceite, salsas, tamaño del plato). Merece la pena leerla.
+
+### Cuota y coste
+
+Cada foto cuenta contra `ai.daily_photo_limit` (10 al día por defecto), independiente del chat. Una imagen ocupa bastantes más tokens de entrada que un mensaje de texto, así que si te preocupa el gasto, baja el límite.
+
+### Para que salga mejor
+
+Foto desde arriba, con luz, y que se vea el plato entero y algo de referencia (los cubiertos, la mesa). Si algo no se ve —salsa, aceite, azúcar—, díselo en el campo de pistas. Y si has pesado algo, corrige los gramos antes de guardar: el resto se reescala solo si luego ajustas la cantidad desde el diario.
+
+### Entrada rápida
+
+En el mismo desplegable de «Añadir» de cada comida hay una **entrada rápida** para apuntar algo con sus calorías y macros a mano, sin buscar ni fotografiar (el menú del día, un trozo de tarta). Se guarda con `source = 'quick'`.
+
+---
+
+## Cómo funciona el buscador de alimentos
+
+1. **Base local primero.** Se busca en `foods` con un índice `FULLTEXT` sobre nombre y marca. Si las palabras son demasiado cortas para el motor de texto completo, cae automáticamente en una búsqueda `LIKE`.
+2. **Open Food Facts solo si hace falta.** Si no hay ningún resultado local, se consulta la API. Cada producto que llega se guarda en `foods` como alimento global (`user_id = NULL`, `source = 'off'`), así que la siguiente vez no se sale a internet.
+3. **Códigos de barras.** Si escribes de 8 a 14 dígitos, se consulta el producto por código en lugar de buscar por texto.
+4. **Refresco.** Un producto cacheado se vuelve a pedir a la API pasados `food_api.cache_days` días (90 por defecto).
+
+Si el hosting bloquea las conexiones salientes o falta cURL, el servicio devuelve una lista vacía, lo registra en `/logs` y la aplicación sigue funcionando con la base local y tus alimentos propios.
+
+---
+
+## Estructura del proyecto
+
+```
+fuerzalia/
+├── public/              Única carpeta pública (raíz del dominio)
+│   ├── index.php        Front controller: todas las peticiones pasan por aquí
+│   ├── .htaccess        Rutas amigables + cabeceras de seguridad
+│   ├── manifest.webmanifest  Para instalarla en el móvil como app
+│   └── assets/
+│       ├── css/main.css     Estilos, mobile-first, tema claro y oscuro
+│       ├── img/             Icono de la app (SVG y PNG)
+│       └── js/              app.js, theme.js, workout.js, exercises.js,
+│                            nutrition.js, photo.js, charts.js, ai-chat.js
+├── app/
+│   ├── core/            Router, Database, Auth, Session, Csrf, Validator, Logger, helpers
+│   ├── controllers/     Un controlador por módulo
+│   ├── models/          Acceso a datos, un modelo por tabla principal
+│   ├── services/        MailService, NutritionCalculator, StrengthCalculator,
+│   │                    FoodApiService, AIService
+│   └── views/           Plantillas PHP con layout común
+├── config/
+│   ├── config.example.php   Plantilla de configuración
+│   ├── config.php           Tu configuración real (no versionada)
+│   └── bootstrap.php        Autoloader, errores y arranque de sesión
+├── database/
+│   ├── schema.sql       20 tablas con claves foráneas e índices
+│   ├── seeds.sql        Ejercicios y alimentos iniciales
+│   ├── migrations/      Cambios de esquema para instalaciones ya existentes
+│   └── diagnostico.php  Comprueba que el servidor tiene todo lo necesario
+└── logs/                Registro de errores (no accesible por HTTP)
+```
+
+### Cómo funciona el router
+
+`public/index.php` registra las rutas y `Router` las resuelve. Soporta dos formatos, para no depender del hosting:
+
+- **Rutas amigables:** `https://tudominio.com/perfil` (necesita `mod_rewrite`)
+- **Parámetro `r`:** `https://tudominio.com/index.php?r=perfil` (funciona siempre)
+
+Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no hay que tocar el código.
+
+---
+
+## Mapa de rutas
+
+### Cuenta
+
+| Ruta | Qué hace |
+|---|---|
+| `/login`, `/registro` | Acceso y alta |
+| `/recuperar`, `/restablecer` | Recuperación de contraseña |
+| `/perfil` | Datos, objetivo, macros, clave y modelo de IA, y cambio de contraseña |
+| `/` | Inicio: entreno de hoy, calorías restantes, peso y récords |
+
+### Gimnasio
+
+| Ruta | Qué hace |
+|---|---|
+| `/gym` | Portada del módulo |
+| `/gym/ejercicios` | Catálogo global + tus ejercicios propios |
+| `/gym/rutinas` | Listado y creación de rutinas |
+| `/gym/rutinas/{id}` | Editor: días, ejercicios y objetivos |
+| `/gym/entrenar` | Elegir día de rutina o entreno libre |
+| `/gym/entrenos/{id}` | Registrar series con peso, reps y RPE |
+| `/gym/historial` | Todas las sesiones, paginadas |
+| `/gym/progreso` | Gráficas de 1RM, volumen semanal y PRs |
+| `/gym/peso` | Registro y evolución del peso corporal |
+
+### Nutrición
+
+| Ruta | Qué hace |
+|---|---|
+| `/nutricion` | Diario del día, con barras de progreso |
+| `/nutricion?fecha=AAAA-MM-DD` | Diario de otro día (hasta 7 días vista) |
+| `/nutricion/semana` | Media diaria y gráfica de 14 días |
+| `/nutricion/foto` | Foto de una comida: la IA estima alimentos y macros, tú revisas |
+| `/nutricion/comidas/estimada` | (POST) Vuelca al diario las filas de la foto o una entrada rápida |
+| `/nutricion/alimentos` | Buscador y creación de alimentos propios |
+| `/nutricion/recetas` | Listado de recetas |
+| `/nutricion/recetas/{id}` | Editor: ingredientes y macros por ración |
+
+### Asistente de IA
+
+| Ruta | Qué hace |
+|---|---|
+| `/ia` | Portada: qué puede hacer, cuota restante, planes y conversaciones |
+| `/ia/chat` | Chat de nutrición, con hilos guardados |
+| `/ia/alternativas` | Tres alternativas a una comida concreta |
+| `/ia/dietas` | Generar un plan y listado de los guardados |
+| `/ia/dietas/{id}` | Plan día a día, con botón de volcarlo al diario |
+
+### Endpoints JSON
+
+`/api/gym/...` y `/api/nutricion/...` devuelven solo datos del usuario con sesión iniciada. Se consumen con `fetch` desde el JavaScript propio. Todos exigen sesión; los POST, además, token CSRF por cabecera.
+
+---
+
+## Decisiones de diseño
+
+**Los macros de cada comida se guardan congelados.** Cuando registras una comida, `meal_entries` almacena las calorías y macros calculados en ese momento. Si más adelante corriges los datos del alimento, tu historial no cambia retroactivamente, y los resúmenes se calculan con un simple `SUM()`.
+
+**El peso corporal tiene una única fuente de verdad.** No hay campo "peso" en el perfil: el peso actual es siempre la última fila de `body_weights`.
+
+**El 1RM estimado se calcula al guardar la serie.** `workout_sets.estimated_1rm` se rellena con la fórmula de Epley al insertar, y solo para series de hasta 15 repeticiones, porque por encima la fórmula sobreestima. Las gráficas y los récords no tienen que recalcular nada.
+
+**La proteína tiene un tope del 40 % de las calorías.** Sin él, una persona con mucho peso en déficit se quedaba con casi todas sus calorías en proteína y apenas hidratos.
+
+**La caché de alimentos es compartida.** Los productos de Open Food Facts se guardan con `user_id = NULL`, así que benefician a todos los usuarios y solo se consulta la API una vez por producto.
+
+**Casi todo funciona sin JavaScript.** El editor de rutinas, el diario y el chat usan formularios POST normales. Donde el JS aporta (añadir series, buscar alimentos, enviar mensajes) intercepta el envío y llama por `fetch` a la misma ruta: el controlador detecta cómo llega la petición y responde con JSON o con una redirección.
+
+**El acceso a datos ajenos se corta en el modelo, no en el controlador.** Las tablas sin `user_id` propio (`routine_days`, `routine_exercises`, `recipe_items`, `diet_plan_meals`) comprueban la propiedad subiendo por la jerarquía con un `JOIN`. Un `id` manipulado en la URL devuelve «no existe», no los datos de otro.
+
+**Las entradas estimadas son entradas normales.** Lo que viene de una foto o de una entrada rápida se guarda en `meal_entries` con `food_id` y `recipe_id` a NULL y un `source` que lo identifica (`ai_photo`, `quick`), igual que ya hacían las comidas de un plan (`diet_plan`). Los resúmenes no distinguen y el diario las etiqueta. Si ajustas los gramos de una de ellas, los macros congelados se reescalan proporcionalmente.
+
+**Los ejercicios se crean donde se necesitan.** El selector de ejercicios del editor de rutinas y del registro de entreno lleva debajo un mini formulario para crear uno nuevo sin salir de la página. Con JavaScript, el ejercicio aparece en el desplegable ya elegido; sin él, se crea y se vuelve a la misma página. Es el mismo `POST /gym/ejercicios` del catálogo, que responde JSON cuando la petición llega por `fetch`.
+
+**El tema oscuro son solo variables.** Toda la paleta vive en variables CSS en `:root`; el bloque oscuro las redefine y nada más. Se activa por la preferencia del sistema o con el botón de la barra superior, que guarda la elección en `localStorage`. `theme.js` la aplica antes del primer pintado para que no haya destello, y por eso es el único script que se carga sin `defer`.
+
+**Iconos SVG en línea, no emoji.** Los emoji se dibujan distintos en cada sistema y desentonan en una interfaz. El helper `icon()` devuelve un SVG de trazo que hereda el color del texto y no necesita ninguna petición ni permiso en la CSP.
+
+**El entreno de hoy se deduce, no se programa.** No hay calendario: el dashboard mira cuál fue tu último día de rutina y propone el siguiente, volviendo al principio al terminar la vuelta.
+
+---
+
+## Seguridad
+
+- Contraseñas con `password_hash()` / `password_verify()` (bcrypt) y rehash automático si cambia el coste.
+- **Todas** las consultas usan PDO con sentencias preparadas reales (`ATTR_EMULATE_PREPARES = false`). Lo único que se interpola en SQL son enteros acotados con `max()`/`min()` y literales `ASC`/`DESC` elegidos por un ternario.
+- Token CSRF obligatorio en todo POST, tanto en formularios como en las llamadas `fetch`. Lo valida el constructor de `Controller`, así que no hay forma de olvidarlo en un controlador nuevo.
+- Toda salida se escapa con `htmlspecialchars()` a través del helper `e()`.
+- Sesiones con cookies `HttpOnly`, `SameSite=Lax` y `Secure` bajo HTTPS. El identificador se regenera al iniciar sesión y cada 30 minutos.
+- Bloqueo temporal tras 5 intentos fallidos por cuenta y 30 por IP en 15 minutos: lo primero frena la fuerza bruta contra alguien concreto, lo segundo el probar una contraseña común contra miles de cuentas.
+- Cuando el email no existe se calcula igualmente un hash bcrypt real y se descarta, para que el tiempo de respuesta no delate qué correos están registrados. (Un hash inventado no sirve: `password_verify()` lo rechaza al instante.)
+- Cambiar la contraseña cierra las sesiones abiertas en otros dispositivos: cada sesión guarda con qué contraseña se abrió y deja de valer si esa marca cambia.
+- El límite diario de la IA vive en su propia tabla `ai_usage_daily`, no se deduce del historial. Si se contara el historial, bastaría con borrar una conversación para reiniciar la cuota y seguir gastando la clave de la API.
+- Los tokens de recuperación se guardan hasheados con HMAC-SHA256; el enlace caduca en 60 minutos, solo se puede usar una vez y hay un límite de 3 peticiones por cuenta y hora.
+- El formulario de recuperación responde siempre lo mismo, exista o no la cuenta.
+- Las redirecciones internas validan la ruta con `is_safe_internal_path()`, que rechaza `//otro-dominio.com`, las URLs con esquema y los saltos de línea. El «volver atrás» compara el host exacto del referer.
+- Los mensajes que van al log se pasan a una sola línea y se recortan, para que nadie pueda falsificar entradas.
+- Cabeceras `Content-Security-Policy` (sin `unsafe-inline` en scripts), `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` y `Permissions-Policy`.
+- El JavaScript escapa a mano los cinco caracteres peligrosos antes de construir HTML. El truco de `textContent` + `innerHTML` **no** vale: no escapa las comillas, y un nombre de producto de Open Food Facts con `"` podría salirse de un atributo.
+- Las claves de API (Anthropic, Open Food Facts) viven solo en `config/config.php`. El navegador nunca las ve: siempre llama a endpoints PHP propios.
+- El enlace de recuperación se construye con `app.url` de la configuración, no con la cabecera `Host`, así que no se puede envenenar.
+- Las claves de API de los usuarios se guardan cifradas con AES-256-GCM; en la interfaz solo se ven sus últimos cuatro caracteres, y no se envían nunca al navegador.
+- Las fotos de comida se validan por contenido (`getimagesizefromstring()`), se limitan a 3 MB y no se guardan en ningún sitio: viajan a la API dentro de la petición y se descartan.
+- El `return_to` del formulario de crear ejercicio pasa por `is_safe_internal_path()`: un valor como `//otro-dominio.com` acaba en el catálogo, no fuera de la aplicación.
+
+**Limitación conocida:** el formulario de registro sí dice si un email ya está en uso. Es un compromiso deliberado — la alternativa (registrar en silencio y avisar por correo) complica bastante el alta para lo que aporta en una aplicación personal. Si vas a abrirla a mucha gente, conviene reconsiderarlo.
+
+---
+
+## Mantenimiento
+
+**Copias de seguridad.** Exporta la base de datos desde phpMyAdmin cada cierto tiempo (**Exportar → Rápido → SQL**). Los archivos del proyecto no cambian; lo único irreemplazable son tus datos.
+
+**Logs.** `/logs` acumula un archivo por día. Bórralos de vez en cuando o añade una tarea programada. No crecen mucho: solo se registran avisos y errores.
+
+**Limpieza automática.** Los intentos de acceso de más de 7 días se borran solos (una de cada 50 peticiones dispara la limpieza).
+
+**Actualizar el catálogo de alimentos.** Los productos de Open Food Facts se refrescan solos a los 90 días. Si quieres forzarlo:
+
+```sql
+UPDATE foods SET last_synced_at = NULL WHERE source = 'off';
+```
+
+**Actualizar a una versión nueva.** Sube los archivos por FTP encima de los anteriores (`config/config.php` no se toca) e importa desde phpMyAdmin los archivos de `database/migrations/` que sean posteriores a tu última actualización. Si añadiste claves nuevas a `config.example.php`, cópialas a tu `config.php` (por ejemplo `ai.daily_photo_limit`; sin ella se usa el valor por defecto).
+
+**Cambiar de modelo de IA.** Cada usuario lo cambia en **Perfil → Asistente de IA** sin tocar nada del servidor. Para el chat, un modelo pequeño (Claude Haiku 4.5, GPT-5 mini) suele bastar y es bastante más barato; para las fotos y los planes compensa uno intermedio.
+
+---
+
+## Resolución de problemas
+
+**«Falta la configuración»**
+No has copiado `config.example.php` como `config.php`, o está en la carpeta equivocada. Debe estar en `/config/config.php`.
+
+**«No se pudo conectar a la base de datos»**
+Revisa nombre, usuario y contraseña en `config.php`. En Hostinger llevan prefijo (`u123456789_`). El `host` casi siempre es `localhost`.
+
+**Error 500 sin más información**
+Pon `'env' => 'development'` temporalmente en `config.php` para ver la traza en pantalla, o mira `/logs/app-AAAA-MM-DD.log`. **Vuelve a `production` en cuanto lo arregles.**
+
+**Las rutas dan 404**
+Falta `mod_rewrite` o el `.htaccess` no se está leyendo. Usa el formato `index.php?r=perfil` para comprobarlo. Si así funciona, es cosa del rewrite.
+
+**Se ven las carpetas /app o /config desde el navegador**
+El dominio no apunta a `/public`. Corrígelo en hPanel o asegúrate de que el `.htaccess` de la raíz está subido.
+
+**El buscador de alimentos no encuentra nada de Open Food Facts**
+Ejecuta `database/diagnostico.php`. Suele ser falta de cURL o conexiones salientes bloqueadas. La aplicación sigue funcionando con la base local.
+
+**El correo de recuperación no llega**
+Con el driver `mail` es lo normal: mira la carpeta de spam y, mejor, cambia a `smtp` con un buzón de tu dominio.
+
+**La IA responde «La clave de API no es válida o no tiene permisos»**
+Entra en **Perfil → Asistente de IA**, vuelve a pegar la clave entera y pulsa **Probar la conexión**. Si el proveedor la ha revocado o la cuenta no tiene saldo, genera una nueva en su consola.
+
+**«El modelo elegido no existe o no está disponible para esta clave»**
+El identificador está mal escrito o esa cuenta no tiene acceso a ese modelo. Elige uno de la lista o corrige el identificador en el perfil.
+
+**Nadie puede usar la IA tras cambiar `encryption_key` o la contraseña de la base de datos**
+Es lo esperado: las claves guardadas se cifraron con la clave anterior. Cada usuario tiene que pegar la suya de nuevo en su perfil.
+
+**La foto no se sube o da error de tamaño**
+Con JavaScript la foto se reduce en el navegador y pesa unos cientos de KB, así que esto casi siempre significa que el navegador tiene JavaScript desactivado o que el archivo no es una imagen. Sin JavaScript el límite es de 3 MB y además manda `upload_max_filesize` de PHP (en hPanel → Avanzado → Configuración PHP).
+
+**«La IA no devolvió un análisis con el formato esperado»**
+Igual que con los planes: el modelo se salió del JSON. Vuelve a intentarlo o prueba con otra foto. Si pasa siempre, mira `/logs`: si aparece `output_config` en el error, el modelo configurado no admite salida estructurada y la aplicación ya reintenta sin ella.
+
+**«La IA no devolvió un plan con el formato esperado»**
+Ocasionalmente el modelo se sale del JSON pedido. Vuelve a intentarlo; si pasa siempre, prueba con menos días o con otro modelo.
+
+---
+
+## Vista previa sin instalar nada
+
+La carpeta `preview/` tiene diez pantallas. Abre `preview/index.html` en el navegador y las ves todas.
+
+Son **el HTML que devolvió la aplicación funcionando de verdad**: se registró un usuario, se completó el perfil, se creó una rutina, se apuntó un entreno, se registraron comidas (una de ellas estimada por foto), se guardó un plan de dieta y se configuró la clave de IA. Los números que se ven (TMB, objetivo de calorías, 1RM estimado, volumen) los calculó el código. Siguen el tema claro u oscuro del sistema.
+
+Se les ha quitado el JavaScript, así que los formularios, el buscador de alimentos y las gráficas no responden en la captura.
+
+---
+
+## Desarrollo en local
+
+### Lo más rápido: `./arrancar.sh`
+
+Necesitas PHP 8 y MySQL. En macOS, con [Homebrew](https://brew.sh):
+
+```bash
+brew install php mysql
+brew services start mysql
+```
+
+Y ya:
+
+```bash
+./arrancar.sh
+```
+
+El script comprueba las extensiones de PHP, crea la base de datos, importa el esquema
+y los datos iniciales, genera un `config/config.php` de desarrollo, pasa el diagnóstico
+y levanta el servidor en **http://localhost:8000**. Se puede ejecutar las veces que
+haga falta: si algo ya existe, no lo toca.
+
+Puedes cambiar los valores por defecto sin editar nada:
+
+```bash
+DB_USER=miusuario DB_PASS=micontraseña PUERTO=8080 ./arrancar.sh
+```
+
+Para empezar de cero con la base de datos vacía:
+
+```bash
+mysql -u root -e 'DROP DATABASE fuerzalia' && ./arrancar.sh
+```
+
+### Sin instalar PHP ni MySQL: Docker
+
+```bash
+docker compose up
+```
+
+Levanta PHP y MySQL en contenedores e importa el esquema en el primer arranque.
+Después, **http://localhost:8080**. Para reiniciar la base de datos:
+`docker compose down -v && docker compose up`.
+
+### A mano
+
+```bash
+mysql -u root -e "CREATE DATABASE fuerzalia CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root fuerzalia < database/schema.sql
+mysql -u root fuerzalia < database/seeds.sql
+
+# Configuración: copia la plantilla y pon user 'root', pass '' y name 'fuerzalia'
+cp config/config.example.php config/config.php
+
+php -S localhost:8000 -t public
+```
+
+Después, `php database/diagnostico.php` confirma que todo está en su sitio.
+
+Con `'env' => 'development'` se muestran los errores con su traza. Con `'driver' => 'log'` en el correo, los emails se escriben en `/logs` en vez de enviarse.
+
+**Antes de subir a Hostinger**, vuelve a `'env' => 'production'` y pon la `app.url` de tu dominio.
+
+---
+
+## Aviso
+
+Fuerzalia es una herramienta de seguimiento personal. Los cálculos de calorías y macronutrientes son estimaciones orientativas, y las propuestas del asistente las genera un modelo de lenguaje que puede equivocarse. **Nada de esto sustituye el consejo de un profesional sanitario o de un dietista-nutricionista colegiado.**

@@ -1,0 +1,397 @@
+<?php
+/**
+ * Perfil: datos personales, objetivos, macros y contraseña.
+ *
+ * @var array<string, mixed>      $profile
+ * @var array<string, mixed>|null $latestWeight
+ * @var int|null                  $age
+ * @var float|null                $bmi
+ * @var string                    $bmiLabel
+ * @var array<string, mixed>      $user
+ */
+
+$weightValue = $latestWeight === null ? '' : rtrim(rtrim((string) $latestWeight['weight_kg'], '0'), '.');
+$manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
+?>
+<h1 class="page-title">Mi perfil</h1>
+
+<?php if (!UserProfile::isComplete($profile)) : ?>
+    <div class="alert alert--info">
+        <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
+        <span>Completa tu fecha de nacimiento, altura y peso para calcular tus calorías objetivo.</span>
+    </div>
+<?php endif; ?>
+
+<!-- ============================================================ -->
+<!-- Resumen calculado                                            -->
+<!-- ============================================================ -->
+<section class="card">
+    <h2 class="card__title">Tus números</h2>
+
+    <div class="stats">
+        <div class="stat">
+            <span class="stat__label">Metabolismo basal</span>
+            <span class="stat__value"><?= $profile['tmb_kcal'] ? e(format_number((float) $profile['tmb_kcal'], 0)) : '—' ?></span>
+            <span class="stat__unit">kcal/día</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Gasto total (TDEE)</span>
+            <span class="stat__value"><?= $profile['tdee_kcal'] ? e(format_number((float) $profile['tdee_kcal'], 0)) : '—' ?></span>
+            <span class="stat__unit">kcal/día</span>
+        </div>
+        <div class="stat stat--highlight">
+            <span class="stat__label">Objetivo</span>
+            <span class="stat__value"><?= $profile['target_kcal'] ? e(format_number((float) $profile['target_kcal'], 0)) : '—' ?></span>
+            <span class="stat__unit">kcal/día</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">IMC</span>
+            <span class="stat__value"><?= $bmi === null ? '—' : e(format_number($bmi, 1)) ?></span>
+            <span class="stat__unit"><?= e($bmiLabel) ?></span>
+        </div>
+    </div>
+
+    <p class="card__note">
+        Cálculo por la ecuación de Mifflin-St Jeor. Son estimaciones: ajusta según cómo
+        evolucione tu peso en 2-3 semanas.
+    </p>
+</section>
+
+<!-- ============================================================ -->
+<!-- Datos personales y objetivo                                  -->
+<!-- ============================================================ -->
+<section class="card">
+    <h2 class="card__title">Datos y objetivo</h2>
+
+    <form method="post" action="<?= e(url('/perfil')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <div class="field">
+            <label for="name">Nombre</label>
+            <input type="text" id="name" name="name" maxlength="100" required
+                   value="<?= e(old('name', $user['name'])) ?>"
+                   class="<?= has_error('name') ? 'has-error' : '' ?>">
+            <?php if (has_error('name')) : ?><p class="field__error"><?= e(error_for('name')) ?></p><?php endif; ?>
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="sex">Sexo</label>
+                <select id="sex" name="sex">
+                    <option value="m" <?= ($profile['sex'] ?? 'm') === 'm' ? 'selected' : '' ?>>Hombre</option>
+                    <option value="f" <?= ($profile['sex'] ?? 'm') === 'f' ? 'selected' : '' ?>>Mujer</option>
+                </select>
+                <p class="field__hint">Se usa solo en la fórmula del metabolismo basal.</p>
+            </div>
+
+            <div class="field">
+                <label for="birth_date">Fecha de nacimiento</label>
+                <input type="date" id="birth_date" name="birth_date" required
+                       max="<?= e(date('Y-m-d', strtotime('-14 years'))) ?>"
+                       value="<?= e(old('birth_date', $profile['birth_date'] ?? '')) ?>"
+                       class="<?= has_error('birth_date') ? 'has-error' : '' ?>">
+                <?php if ($age !== null) : ?>
+                    <p class="field__hint"><?= e((string) $age) ?> años</p>
+                <?php endif; ?>
+                <?php if (has_error('birth_date')) : ?><p class="field__error"><?= e(error_for('birth_date')) ?></p><?php endif; ?>
+            </div>
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="height_cm">Altura (cm)</label>
+                <input type="number" id="height_cm" name="height_cm" min="100" max="250" step="1" required
+                       value="<?= e(old('height_cm', $profile['height_cm'] ?? '')) ?>"
+                       class="<?= has_error('height_cm') ? 'has-error' : '' ?>">
+                <?php if (has_error('height_cm')) : ?><p class="field__error"><?= e(error_for('height_cm')) ?></p><?php endif; ?>
+            </div>
+
+            <div class="field">
+                <label for="weight_kg">Peso actual (kg)</label>
+                <input type="number" id="weight_kg" name="weight_kg" min="25" max="400" step="0.1" required
+                       value="<?= e(old('weight_kg', $weightValue)) ?>"
+                       class="<?= has_error('weight_kg') ? 'has-error' : '' ?>">
+                <p class="field__hint">
+                    <?php if ($latestWeight !== null) : ?>
+                        Último registro: <?= e(format_date($latestWeight['measured_on'])) ?>
+                    <?php else : ?>
+                        Se guardará también en tu histórico de peso.
+                    <?php endif; ?>
+                </p>
+                <?php if (has_error('weight_kg')) : ?><p class="field__error"><?= e(error_for('weight_kg')) ?></p><?php endif; ?>
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="activity_level">Nivel de actividad</label>
+            <select id="activity_level" name="activity_level">
+                <?php foreach (NutritionCalculator::ACTIVITY_LABELS as $value => $label) : ?>
+                    <option value="<?= e($value) ?>" <?= ($profile['activity_level'] ?? 'moderate') === $value ? 'selected' : '' ?>>
+                        <?= e($label) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <fieldset class="field">
+            <legend>Objetivo</legend>
+            <div class="radio-group">
+                <?php foreach (NutritionCalculator::GOAL_LABELS as $value => $label) : ?>
+                    <label class="radio-card">
+                        <input type="radio" name="goal" value="<?= e($value) ?>"
+                            <?= ($profile['goal'] ?? 'maintain') === $value ? 'checked' : '' ?>>
+                        <span><?= e($label) ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <h3 class="card__subtitle">Preferencias alimentarias</h3>
+        <p class="field__hint">
+            El asistente de IA las tiene en cuenta para proponerte comidas y dietas realistas.
+        </p>
+
+        <div class="field">
+            <label for="likes">Alimentos que te gustan</label>
+            <textarea id="likes" name="likes" rows="2" maxlength="1000"
+                      placeholder="Pollo, arroz, salmón, yogur griego..."><?= e(old('likes', $profile['likes'] ?? '')) ?></textarea>
+        </div>
+
+        <div class="field">
+            <label for="dislikes">Alimentos que no te gustan</label>
+            <textarea id="dislikes" name="dislikes" rows="2" maxlength="1000"
+                      placeholder="Coliflor, hígado..."><?= e(old('dislikes', $profile['dislikes'] ?? '')) ?></textarea>
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="allergies">Alergias</label>
+                <textarea id="allergies" name="allergies" rows="2" maxlength="1000"
+                          placeholder="Frutos secos, marisco..."><?= e(old('allergies', $profile['allergies'] ?? '')) ?></textarea>
+            </div>
+
+            <div class="field">
+                <label for="intolerances">Intolerancias</label>
+                <textarea id="intolerances" name="intolerances" rows="2" maxlength="1000"
+                          placeholder="Lactosa, gluten..."><?= e(old('intolerances', $profile['intolerances'] ?? '')) ?></textarea>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn--primary">Guardar y recalcular</button>
+    </form>
+</section>
+
+<!-- ============================================================ -->
+<!-- Reparto de macros                                            -->
+<!-- ============================================================ -->
+<section class="card">
+    <h2 class="card__title">Reparto de macros</h2>
+
+    <form method="post" action="<?= e(url('/perfil/macros')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <label class="switch">
+            <input type="checkbox" name="macros_manual" value="1" id="macros_manual" <?= $manual ? 'checked' : '' ?>>
+            <span>Ajustar mis macros a mano</span>
+        </label>
+        <p class="field__hint">
+            Si lo desactivas, Fuerzalia los recalcula solo a partir de tu peso y tu objetivo.
+        </p>
+
+        <div class="field-row field-row--4" id="macros-fields">
+            <div class="field">
+                <label for="target_kcal">Calorías</label>
+                <input type="number" id="target_kcal" name="target_kcal" min="800" max="8000" step="10"
+                       value="<?= e($profile['target_kcal'] ?? '') ?>" <?= $manual ? '' : 'disabled' ?>>
+            </div>
+            <div class="field">
+                <label for="target_protein_g">Proteína (g)</label>
+                <input type="number" id="target_protein_g" name="target_protein_g" min="0" max="500" step="1"
+                       value="<?= e($profile['target_protein_g'] ?? '') ?>" <?= $manual ? '' : 'disabled' ?>>
+            </div>
+            <div class="field">
+                <label for="target_carbs_g">Hidratos (g)</label>
+                <input type="number" id="target_carbs_g" name="target_carbs_g" min="0" max="1000" step="1"
+                       value="<?= e($profile['target_carbs_g'] ?? '') ?>" <?= $manual ? '' : 'disabled' ?>>
+            </div>
+            <div class="field">
+                <label for="target_fat_g">Grasa (g)</label>
+                <input type="number" id="target_fat_g" name="target_fat_g" min="0" max="400" step="1"
+                       value="<?= e($profile['target_fat_g'] ?? '') ?>" <?= $manual ? '' : 'disabled' ?>>
+            </div>
+        </div>
+
+        <p class="field__hint" id="macros-sum" aria-live="polite"></p>
+
+        <button type="submit" class="btn btn--primary">Guardar macros</button>
+    </form>
+</section>
+
+<!-- ============================================================ -->
+<!-- Contraseña                                                   -->
+<!-- ============================================================ -->
+<!-- Asistente de IA: proveedor, modelo y clave propia -->
+<?php
+$aiHasKey    = UserAiSettings::hasKey($aiSettings);
+$aiProvider  = $aiSettings !== null && isset(UserAiSettings::PROVIDERS[$aiSettings['provider']])
+    ? (string) $aiSettings['provider'] : 'anthropic';
+$aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
+?>
+<section class="card" id="ia">
+    <h2 class="card__title">Asistente de IA</h2>
+    <p class="card__note mb-md">
+        El chat, los planes de dieta, las alternativas y el análisis de fotos usan
+        <strong>tu propia clave de API</strong>: el gasto va a tu cuenta del proveedor.
+        La clave se guarda cifrada y nunca llega al navegador.
+    </p>
+
+    <?php if ($aiHasKey) : ?>
+        <div class="alert alert--success">
+            <span class="alert__icon" aria-hidden="true"><?= icon('check') ?></span>
+            <span>
+                Clave guardada (termina en <code>…<?= e((string) $aiSettings['api_key_hint']) ?></code>) ·
+                <?= e(UserAiSettings::providerLabel($aiProvider)) ?> · <?= e($aiModel !== '' ? $aiModel : UserAiSettings::DEFAULT_MODEL[$aiProvider]) ?>.
+                <?php if (!empty($aiSettings['verified_at'])) : ?>
+                    Comprobada el <?= e(format_date(substr((string) $aiSettings['verified_at'], 0, 10))) ?>.
+                <?php else : ?>
+                    Aún sin probar.
+                <?php endif; ?>
+            </span>
+        </div>
+    <?php elseif ($aiHasSharedKey) : ?>
+        <div class="alert alert--info">
+            <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
+            <span>
+                Ahora mismo usas la clave compartida de este servidor
+                (<?= e(UserAiSettings::providerLabel($aiConnection['provider'] ?? 'anthropic')) ?> · <?= e((string) ($aiConnection['model'] ?? '')) ?>).
+                Si guardas la tuya, se usará la tuya.
+            </span>
+        </div>
+    <?php else : ?>
+        <div class="alert alert--warning">
+            <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
+            <span>El asistente está desactivado para tu cuenta hasta que guardes una clave.</span>
+        </div>
+    <?php endif; ?>
+
+    <form method="post" action="<?= e(url('/perfil/ia')) ?>" novalidate data-ai-settings>
+        <?= csrf_field() ?>
+
+        <fieldset class="field">
+            <legend>Proveedor</legend>
+            <div class="radio-group">
+                <?php foreach (UserAiSettings::PROVIDERS as $key => $label) : ?>
+                    <label class="radio-card">
+                        <input type="radio" name="provider" value="<?= e($key) ?>" <?= $aiProvider === $key ? 'checked' : '' ?>>
+                        <span>
+                            <?= e($label) ?>
+                            <span class="radio-card__meta">Claves <?= e(UserAiSettings::KEY_PREFIXES[$key]) ?></span>
+                        </span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <?php if (has_error('provider')) : ?><p class="field__error"><?= e(error_for('provider')) ?></p><?php endif; ?>
+        </fieldset>
+
+        <div class="field-row">
+            <?php foreach (UserAiSettings::MODELS as $key => $models) : ?>
+                <?php
+                $isCurrentProvider = $key === $aiProvider;
+                $inList            = $isCurrentProvider && isset($models[$aiModel]);
+                $selected          = $isCurrentProvider ? ($inList ? $aiModel : ($aiModel !== '' ? '__custom' : UserAiSettings::DEFAULT_MODEL[$key])) : UserAiSettings::DEFAULT_MODEL[$key];
+                ?>
+                <div class="field" data-ai-models="<?= e($key) ?>" <?= $isCurrentProvider ? '' : 'hidden' ?>>
+                    <label for="model_<?= e($key) ?>">Modelo · <?= e(UserAiSettings::providerLabel($key)) ?></label>
+                    <select id="model_<?= e($key) ?>" name="model_<?= e($key) ?>">
+                        <?php foreach ($models as $id => $label) : ?>
+                            <option value="<?= e($id) ?>" <?= $selected === $id ? 'selected' : '' ?>><?= e($label) ?></option>
+                        <?php endforeach; ?>
+                        <option value="__custom" <?= $selected === '__custom' ? 'selected' : '' ?>>Otro modelo (escribir el identificador)</option>
+                    </select>
+                </div>
+            <?php endforeach; ?>
+
+            <div class="field" data-ai-custom <?= ($aiModel !== '' && !isset(UserAiSettings::MODELS[$aiProvider][$aiModel])) ? '' : 'hidden' ?>>
+                <label for="custom_model">Identificador del modelo</label>
+                <input type="text" id="custom_model" name="custom_model" maxlength="80"
+                       value="<?= e(old('custom_model', isset(UserAiSettings::MODELS[$aiProvider][$aiModel]) ? '' : $aiModel)) ?>"
+                       placeholder="tal y como aparece en la documentación del proveedor"
+                       class="<?= has_error('custom_model') ? 'has-error' : '' ?>">
+                <?php if (has_error('custom_model')) : ?><p class="field__error"><?= e(error_for('custom_model')) ?></p><?php endif; ?>
+                <p class="field__hint">La lista de arriba es orientativa: aquí puedes poner cualquier modelo que admita tu clave.</p>
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="api_key">
+                Clave de API
+                <?php if ($aiHasKey) : ?><span class="field__optional">(déjala en blanco para conservar la guardada)</span><?php endif; ?>
+            </label>
+            <input type="password" id="api_key" name="api_key" autocomplete="off" spellcheck="false"
+                   placeholder="<?= $aiHasKey ? '••••••••••••' : 'Pega aquí tu clave' ?>"
+                   class="<?= has_error('api_key') ? 'has-error' : '' ?>">
+            <?php if (has_error('api_key')) : ?><p class="field__error"><?= e(error_for('api_key')) ?></p><?php endif; ?>
+            <p class="field__hint">
+                La consigues en
+                <a href="<?= e(UserAiSettings::CONSOLE_URLS['anthropic']) ?>" target="_blank" rel="noopener">console.anthropic.com</a> o en
+                <a href="<?= e(UserAiSettings::CONSOLE_URLS['openai']) ?>" target="_blank" rel="noopener">platform.openai.com</a>.
+                Necesita saldo o un método de pago en esa cuenta.
+            </p>
+        </div>
+
+        <div class="form-footer">
+            <p class="card__note">
+                Límites diarios por cuenta: <?= e((string) $aiQuotas['chat']) ?> mensajes de chat ·
+                <?= e((string) $aiQuotas['plan']) ?> planes · <?= e((string) $aiQuotas['alt']) ?> alternativas ·
+                <?= e((string) $aiQuotas['photo']) ?> fotos.
+            </p>
+            <button type="submit" class="btn btn--primary">Guardar</button>
+        </div>
+    </form>
+
+    <?php if ($aiHasKey) : ?>
+        <div class="actions-row mt-md" style="margin-bottom:0">
+            <form method="post" action="<?= e(url('/perfil/ia/probar')) ?>" class="inline-form" data-submit-text="Probando…">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn--secondary btn--sm"><?= icon('sparkles') ?> Probar la conexión</button>
+            </form>
+            <form method="post" action="<?= e(url('/perfil/ia/quitar')) ?>" class="inline-form"
+                  data-confirm="Se borrará tu clave y el asistente dejará de funcionar para tu cuenta. ¿Continuar?">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn-link btn-link--danger">Quitar mi clave</button>
+            </form>
+        </div>
+    <?php endif; ?>
+</section>
+
+<section class="card">
+    <h2 class="card__title">Cambiar contraseña</h2>
+
+    <form method="post" action="<?= e(url('/perfil/password')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <div class="field">
+            <label for="current_password">Contraseña actual</label>
+            <input type="password" id="current_password" name="current_password" autocomplete="current-password" required
+                   class="<?= has_error('current_password') ? 'has-error' : '' ?>">
+            <?php if (has_error('current_password')) : ?><p class="field__error"><?= e(error_for('current_password')) ?></p><?php endif; ?>
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="new_password">Contraseña nueva</label>
+                <input type="password" id="new_password" name="password" autocomplete="new-password" required
+                       class="<?= has_error('password') ? 'has-error' : '' ?>">
+                <?php if (has_error('password')) : ?><p class="field__error"><?= e(error_for('password')) ?></p><?php endif; ?>
+            </div>
+            <div class="field">
+                <label for="password_confirm">Repítela</label>
+                <input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" required
+                       class="<?= has_error('password_confirm') ? 'has-error' : '' ?>">
+                <?php if (has_error('password_confirm')) : ?><p class="field__error"><?= e(error_for('password_confirm')) ?></p><?php endif; ?>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn--secondary">Cambiar contraseña</button>
+    </form>
+</section>

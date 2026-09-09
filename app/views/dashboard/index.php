@@ -1,0 +1,273 @@
+<?php
+/**
+ * Inicio: resumen del día.
+ *
+ * @var array<string, mixed>      $profile
+ * @var bool                      $profileReady
+ * @var array<string, float>      $todayTotals
+ * @var array<string, mixed>|null $planToday
+ * @var array<string, mixed>|null $openSession
+ * @var array<string, mixed>|null $suggestedDay
+ * @var array<string, mixed>|null $lastSession
+ * @var int                       $weekSessions
+ * @var array<int, array<string, mixed>> $recentRecords
+ * @var array<string, mixed>|null $latestWeight
+ * @var float|null                $weightChange30
+ * @var int                       $streak
+ * @var array<string, mixed>      $user
+ */
+
+$targetKcal = (int) ($profile['target_kcal'] ?? 0);
+$eaten      = (float) $todayTotals['kcal'];
+$remaining  = $targetKcal > 0 ? $targetKcal - $eaten : null;
+
+// Saludo según la hora, que cuesta poco y se agradece.
+$hour     = (int) date('G');
+$greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour < 21 ? 'Buenas tardes' : 'Buenas noches'));
+?>
+<div class="dash-head">
+    <h1 class="page-title"><?= e($greeting) ?>, <?= e($user['name']) ?></h1>
+    <?php if ($streak > 1) : ?>
+        <span class="streak" title="Días seguidos registrando entrenos o comidas">
+            <?= icon('flame') ?> <?= e((string) $streak) ?> días seguidos
+        </span>
+    <?php endif; ?>
+</div>
+
+<p class="card__note dash-date"><?= e(format_date_long(today())) ?></p>
+
+<?php if (!$profileReady) : ?>
+    <div class="alert alert--warning">
+        <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
+        <span>
+            Aún no tenemos tus calorías objetivo.
+            <a href="<?= e(url('/perfil')) ?>">Completa tu perfil</a> y todo lo demás cobrará sentido.
+        </span>
+    </div>
+<?php endif; ?>
+
+<?php if ($openSession !== null) : ?>
+    <div class="alert alert--info">
+        <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
+        <span>
+            Tienes un entreno de hoy sin cerrar.
+            <a href="<?= e(url('/gym/entrenos/' . $openSession['id'])) ?>">Continuar</a>
+        </span>
+    </div>
+<?php endif; ?>
+
+<!-- Accesos rápidos -->
+<nav class="quick-actions" aria-label="Accesos rápidos">
+    <a class="quick-action quick-action--primary" href="<?= e(url('/gym/entrenar')) ?>">
+        <span class="quick-action__icon"><?= icon('dumbbell') ?></span> Registrar entreno
+    </a>
+    <a class="quick-action" href="<?= e(url('/nutricion')) ?>">
+        <span class="quick-action__icon"><?= icon('utensils') ?></span> Añadir comida
+    </a>
+    <a class="quick-action" href="<?= e(url('/nutricion/foto')) ?>">
+        <span class="quick-action__icon"><?= icon('camera') ?></span> Foto de comida
+    </a>
+    <a class="quick-action" href="<?= e(url('/gym/peso')) ?>">
+        <span class="quick-action__icon"><?= icon('scale') ?></span> Anotar peso
+    </a>
+    <a class="quick-action" href="<?= e(url('/ia')) ?>">
+        <span class="quick-action__icon"><?= icon('sparkles') ?></span> Preguntar a la IA
+    </a>
+</nav>
+
+<div class="grid grid--cards">
+
+    <!-- Calorías de hoy -->
+    <section class="card card--compact">
+        <div class="card__header">
+            <h2 class="card__title">Calorías de hoy</h2>
+            <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion')) ?>">Diario</a>
+        </div>
+
+        <?php if ($remaining === null) : ?>
+            <p class="big-number">—<span class="big-number__unit">kcal</span></p>
+        <?php else : ?>
+            <?php
+            $isOver  = $remaining < 0;
+            $percent = min(100, ($eaten / $targetKcal) * 100);
+            ?>
+            <div class="ring-card">
+                <div class="ring <?= $isOver ? 'ring--over' : '' ?>"
+                     style="--pct: <?= e((string) round($percent, 1)) ?>" role="img"
+                     aria-label="Has comido <?= e(format_number($eaten, 0)) ?> de <?= e(format_number($targetKcal, 0)) ?> kcal">
+                    <div class="ring__inner">
+                        <strong class="ring__value"><?= e(format_number(abs($remaining), 0)) ?></strong>
+                        <span class="ring__label"><?= $isOver ? 'kcal de más' : 'kcal restantes' ?></span>
+                    </div>
+                </div>
+                <div class="ring-card__side">
+                    <div class="kpi">
+                        <span class="kpi__label">Comido</span>
+                        <span><strong><?= e(format_number($eaten, 0)) ?></strong> <small>kcal</small></span>
+                    </div>
+                    <div class="kpi">
+                        <span class="kpi__label">Objetivo</span>
+                        <span><strong><?= e(format_number($targetKcal, 0)) ?></strong> <small>kcal</small></span>
+                    </div>
+                    <div class="kpi">
+                        <span class="kpi__label">Registros</span>
+                        <span><strong><?= e((string) ($todayTotals['entries'] ?? 0)) ?></strong> <small>hoy</small></span>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($targetKcal > 0) : ?>
+            <?php
+            $barTotals = $todayTotals;
+            $barTargets = [
+                'kcal'    => $targetKcal,
+                'protein' => (int) ($profile['target_protein_g'] ?? 0),
+                'carbs'   => (int) ($profile['target_carbs_g'] ?? 0),
+                'fat'     => (int) ($profile['target_fat_g'] ?? 0),
+            ];
+            require VIEWS_PATH . '/partials/macro-bars.php';
+            ?>
+        <?php else : ?>
+            <p class="card__note">Completa tu perfil para ver el progreso.</p>
+        <?php endif; ?>
+    </section>
+
+    <!-- Entreno de hoy -->
+    <section class="card card--compact">
+        <div class="card__header">
+            <h2 class="card__title">Entreno de hoy</h2>
+            <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym')) ?>">Gym</a>
+        </div>
+
+        <?php if ($suggestedDay !== null) : ?>
+            <p class="dash-suggestion">
+                <strong><?= e($suggestedDay['name']) ?></strong>
+                <span class="list__meta"><?= e($suggestedDay['routine_name']) ?></span>
+            </p>
+
+            <?php if (!empty($suggestedDay['last_session_date'])) : ?>
+                <p class="card__note">
+                    Último entreno con rutina: <?= e(format_date($suggestedDay['last_session_date'])) ?>
+                </p>
+            <?php endif; ?>
+
+            <form method="post" action="<?= e(url('/gym/entrenar')) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="routine_day_id" value="<?= e((string) $suggestedDay['id']) ?>">
+                <input type="hidden" name="session_date" value="<?= e(today()) ?>">
+                <button type="submit" class="btn btn--primary btn--sm">Empezar este entreno</button>
+            </form>
+        <?php else : ?>
+            <p class="empty-state empty-state--sm">
+                No tienes rutinas activas con días.
+                <a href="<?= e(url('/gym/rutinas')) ?>">Crea una</a> o entrena libre.
+            </p>
+            <a class="btn btn--secondary btn--sm" href="<?= e(url('/gym/entrenar')) ?>">Entreno libre</a>
+        <?php endif; ?>
+
+        <p class="card__note">
+            <?= e((string) $weekSessions) ?> entreno<?= $weekSessions === 1 ? '' : 's' ?> en los últimos 7 días.
+        </p>
+    </section>
+</div>
+
+<!-- Plan de dieta de hoy -->
+<?php if ($planToday !== null) : ?>
+    <section class="card">
+        <div class="card__header">
+            <h2 class="card__title">Tu plan para hoy · <?= e($planToday['day_name']) ?></h2>
+            <a class="btn btn--ghost btn--sm" href="<?= e(url('/ia/dietas/' . $planToday['plan']['id'])) ?>">
+                Ver plan
+            </a>
+        </div>
+
+        <p class="card__note">
+            <?= e($planToday['plan']['name']) ?> ·
+            <?= e(format_number($planToday['kcal'], 0)) ?> kcal en <?= e((string) count($planToday['meals'])) ?> comidas
+        </p>
+
+        <ul class="list list--compact">
+            <?php foreach ($planToday['meals'] as $meal) : ?>
+                <li class="list__item">
+                    <span>
+                        <span class="tag tag--muted"><?= e(MealEntry::mealLabel((string) $meal['meal_type'])) ?></span>
+                        <?= e($meal['title']) ?>
+                    </span>
+                    <span class="list__meta"><?= e(format_number((float) $meal['kcal'], 0)) ?> kcal</span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+
+        <form method="post" action="<?= e(url('/ia/dietas/' . $planToday['plan']['id'] . '/aplicar')) ?>">
+            <?= csrf_field() ?>
+            <input type="hidden" name="day_number" value="<?= e((string) $planToday['day_number']) ?>">
+            <input type="hidden" name="entry_date" value="<?= e(today()) ?>">
+            <button type="submit" class="btn btn--secondary btn--sm">Volcar este día a mi diario</button>
+        </form>
+    </section>
+<?php endif; ?>
+
+<div class="grid grid--cards">
+
+    <!-- Peso -->
+    <section class="card card--compact">
+        <div class="card__header">
+            <h2 class="card__title">Peso corporal</h2>
+            <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/peso')) ?>">Anotar</a>
+        </div>
+
+        <p class="big-number">
+            <?= $latestWeight === null ? '—' : e(format_number((float) $latestWeight['weight_kg'], 1)) ?>
+            <span class="big-number__unit">kg</span>
+        </p>
+
+        <?php if ($latestWeight !== null) : ?>
+            <p class="card__note">Medido el <?= e(format_date($latestWeight['measured_on'])) ?></p>
+        <?php else : ?>
+            <p class="card__note">Aún no has anotado ningún peso.</p>
+        <?php endif; ?>
+
+        <?php if ($weightChange30 !== null) : ?>
+            <p class="trend <?= $weightChange30 < 0 ? 'trend--down' : ($weightChange30 > 0 ? 'trend--up' : '') ?>">
+                <?= $weightChange30 > 0 ? '+' : '' ?><?= e(format_number($weightChange30, 2)) ?> kg en 30 días
+            </p>
+        <?php endif; ?>
+    </section>
+
+    <!-- Récords -->
+    <section class="card card--compact">
+        <div class="card__header">
+            <h2 class="card__title">Últimos récords</h2>
+            <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/progreso')) ?>">Progreso</a>
+        </div>
+
+        <?php if ($recentRecords === []) : ?>
+            <p class="empty-state empty-state--sm">
+                Registra algunos entrenos y aquí verás tus mejores marcas.
+            </p>
+        <?php else : ?>
+            <ul class="list list--compact">
+                <?php foreach ($recentRecords as $record) : ?>
+                    <li class="list__item">
+                        <span><?= e($record['exercise_name']) ?></span>
+                        <span class="list__meta">
+                            <strong><?= e(format_number((float) $record['estimated_1rm'], 1)) ?> kg</strong>
+                            1RM · <?= e(format_date($record['session_date'])) ?>
+                        </span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+
+        <?php if ($lastSession !== null) : ?>
+            <p class="card__note">
+                Último entreno:
+                <a href="<?= e(url('/gym/entrenos/' . $lastSession['id'])) ?>">
+                    <?= e($lastSession['title'] ?: ($lastSession['day_name'] ?? 'Entreno')) ?>
+                </a>
+                · <?= e(format_date($lastSession['session_date'])) ?>
+            </p>
+        <?php endif; ?>
+    </section>
+</div>

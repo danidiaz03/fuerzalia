@@ -1,0 +1,252 @@
+<?php
+/**
+ * Editor de una rutina: días y ejercicios.
+ *
+ * @var array<string, mixed> $routine  incluye 'days', y cada día 'exercises'
+ * @var array<string, array<int, array<string, mixed>>> $groupedExercises
+ */
+
+$days      = $routine['days'];
+$lastIndex = count($days) - 1;
+?>
+<h1 class="page-title"><?= e($routine['name']) ?></h1>
+
+<p class="card__note">
+    <a href="<?= e(url('/gym/rutinas')) ?>">&larr; Todas las rutinas</a>
+</p>
+
+<!-- Datos de la rutina -->
+<section class="card">
+    <details>
+        <summary class="details-summary">Nombre, descripción y estado</summary>
+
+        <form method="post" action="<?= e(url('/gym/rutinas/' . $routine['id'])) ?>" class="mt-md" novalidate>
+            <?= csrf_field() ?>
+
+            <div class="field">
+                <label for="name">Nombre</label>
+                <input type="text" id="name" name="name" maxlength="120" required value="<?= e($routine['name']) ?>">
+            </div>
+
+            <div class="field">
+                <label for="description">Descripción</label>
+                <textarea id="description" name="description" rows="2" maxlength="1000"><?= e($routine['description'] ?? '') ?></textarea>
+            </div>
+
+            <label class="switch">
+                <input type="checkbox" name="is_active" value="1" <?= (int) $routine['is_active'] === 1 ? 'checked' : '' ?>>
+                <span>Rutina activa (aparece al empezar un entreno)</span>
+            </label>
+
+            <div class="mt-md">
+                <button type="submit" class="btn btn--primary">Guardar</button>
+            </div>
+        </form>
+    </details>
+</section>
+
+<!-- Días -->
+<?php if ($days === []) : ?>
+    <section class="card">
+        <p class="empty-state">
+            Esta rutina no tiene días todavía. Añade el primero abajo
+            (por ejemplo «Día A · Empuje» o «Lunes · Pierna»).
+        </p>
+    </section>
+<?php endif; ?>
+
+<?php foreach ($days as $index => $day) : ?>
+    <section class="card" id="dia-<?= e((string) $day['id']) ?>">
+        <div class="card__header">
+            <h2 class="card__title">
+                <span class="day-badge"><?= e((string) $day['day_order']) ?></span>
+                <?= e($day['name']) ?>
+            </h2>
+
+            <div class="list__actions">
+                <?php if ($index > 0) : ?>
+                    <form method="post" action="<?= e(url('/gym/dias/' . $day['id'] . '/mover')) ?>" class="inline-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="direccion" value="up">
+                        <button type="submit" class="btn btn--ghost btn--sm" title="Subir día">↑</button>
+                    </form>
+                <?php endif; ?>
+
+                <?php if ($index < $lastIndex) : ?>
+                    <form method="post" action="<?= e(url('/gym/dias/' . $day['id'] . '/mover')) ?>" class="inline-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="direccion" value="down">
+                        <button type="submit" class="btn btn--ghost btn--sm" title="Bajar día">↓</button>
+                    </form>
+                <?php endif; ?>
+
+                <form method="post" action="<?= e(url('/gym/dias/' . $day['id'] . '/borrar')) ?>"
+                      class="inline-form"
+                      data-confirm="¿Borrar el día «<?= e($day['name']) ?>» y sus ejercicios?">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn-link btn-link--danger">Borrar día</button>
+                </form>
+            </div>
+        </div>
+
+        <?php if (!empty($day['notes'])) : ?>
+            <p class="card__note"><?= e($day['notes']) ?></p>
+        <?php endif; ?>
+
+        <!-- Ejercicios del día -->
+        <?php if ($day['exercises'] === []) : ?>
+            <p class="empty-state">Sin ejercicios. Añade el primero abajo.</p>
+        <?php else : ?>
+            <ul class="list">
+                <?php $lastEx = count($day['exercises']) - 1; ?>
+                <?php foreach ($day['exercises'] as $position => $item) : ?>
+                    <li class="list__item list__item--stacked">
+                        <div>
+                            <span class="list__title"><?= e($item['name']) ?></span>
+                            <p class="list__meta">
+                                <?= e(Exercise::groupLabel($item['muscle_group'])) ?>
+                                · <?= e((string) $item['target_sets']) ?> ×
+                                <?= e((string) $item['target_reps_min']) ?>-<?= e((string) $item['target_reps_max']) ?> reps
+                                · descanso <?= e((string) $item['target_rest_sec']) ?> s
+                                <?php if (!empty($item['notes'])) : ?>
+                                    · <?= e($item['notes']) ?>
+                                <?php endif; ?>
+                            </p>
+                        </div>
+
+                        <div class="list__actions">
+                            <?php if ($position > 0) : ?>
+                                <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $item['id'] . '/mover')) ?>" class="inline-form">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="direccion" value="up">
+                                    <button type="submit" class="btn btn--ghost btn--sm" title="Subir">↑</button>
+                                </form>
+                            <?php endif; ?>
+
+                            <?php if ($position < $lastEx) : ?>
+                                <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $item['id'] . '/mover')) ?>" class="inline-form">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="direccion" value="down">
+                                    <button type="submit" class="btn btn--ghost btn--sm" title="Bajar">↓</button>
+                                </form>
+                            <?php endif; ?>
+
+                            <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $item['id'] . '/borrar')) ?>" class="inline-form">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn-link btn-link--danger">Quitar</button>
+                            </form>
+                        </div>
+
+                        <details class="full-width">
+                            <summary class="details-summary details-summary--sm">Editar objetivos</summary>
+
+                            <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $item['id'])) ?>" class="target-form">
+                                <?= csrf_field() ?>
+
+                                <div class="field">
+                                    <label>Series</label>
+                                    <input type="number" name="target_sets" min="1" max="20" value="<?= e((string) $item['target_sets']) ?>">
+                                </div>
+                                <div class="field">
+                                    <label>Reps mín.</label>
+                                    <input type="number" name="target_reps_min" min="1" max="100" value="<?= e((string) $item['target_reps_min']) ?>">
+                                </div>
+                                <div class="field">
+                                    <label>Reps máx.</label>
+                                    <input type="number" name="target_reps_max" min="1" max="100" value="<?= e((string) $item['target_reps_max']) ?>">
+                                </div>
+                                <div class="field">
+                                    <label>Descanso (s)</label>
+                                    <input type="number" name="target_rest_sec" min="0" max="600" step="15" value="<?= e((string) $item['target_rest_sec']) ?>">
+                                </div>
+                                <div class="field field--wide">
+                                    <label>Notas</label>
+                                    <input type="text" name="notes" maxlength="255" value="<?= e($item['notes'] ?? '') ?>">
+                                </div>
+                                <div class="field field--actions">
+                                    <button type="submit" class="btn btn--secondary btn--sm">Guardar</button>
+                                </div>
+                            </form>
+                        </details>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+
+        <!-- Añadir ejercicio a este día -->
+        <details class="mt-md">
+            <summary class="details-summary details-summary--sm">Añadir ejercicio a este día</summary>
+
+            <div data-exercise-picker>
+            <form method="post" action="<?= e(url('/gym/dias/' . $day['id'] . '/ejercicios')) ?>" class="target-form">
+                <?= csrf_field() ?>
+
+                <div class="field field--wide">
+                    <label for="ex-<?= e((string) $day['id']) ?>">Ejercicio</label>
+                    <select id="ex-<?= e((string) $day['id']) ?>" name="exercise_id" required>
+                        <option value="">Elige uno…</option>
+                        <?php foreach ($groupedExercises as $groupKey => $groupExercises) : ?>
+                            <optgroup label="<?= e(Exercise::groupLabel($groupKey)) ?>" data-group="<?= e($groupKey) ?>">
+                                <?php foreach ($groupExercises as $option) : ?>
+                                    <option value="<?= e((string) $option['id']) ?>"><?= e($option['name']) ?></option>
+                                <?php endforeach; ?>
+                            </optgroup>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Series</label>
+                    <input type="number" name="target_sets" min="1" max="20" value="3">
+                </div>
+                <div class="field">
+                    <label>Reps mín.</label>
+                    <input type="number" name="target_reps_min" min="1" max="100" value="8">
+                </div>
+                <div class="field">
+                    <label>Reps máx.</label>
+                    <input type="number" name="target_reps_max" min="1" max="100" value="12">
+                </div>
+                <div class="field">
+                    <label>Descanso (s)</label>
+                    <input type="number" name="target_rest_sec" min="0" max="600" step="15" value="90">
+                </div>
+                <div class="field field--actions">
+                    <button type="submit" class="btn btn--primary btn--sm">Añadir</button>
+                </div>
+            </form>
+
+            <?php
+            $quickId  = 'dia-' . $day['id'];
+            $returnTo = '/gym/rutinas/' . $routine['id'] . '#dia-' . $day['id'];
+            require VIEWS_PATH . '/partials/exercise-quick-create.php';
+            ?>
+            </div>
+        </details>
+    </section>
+<?php endforeach; ?>
+
+<!-- Añadir día -->
+<section class="card">
+    <h2 class="card__title">Añadir un día</h2>
+
+    <form method="post" action="<?= e(url('/gym/rutinas/' . $routine['id'] . '/dias')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="day_name">Nombre del día</label>
+                <input type="text" id="day_name" name="name" maxlength="120" required
+                       placeholder="Día A · Empuje">
+            </div>
+            <div class="field">
+                <label for="day_notes">Notas (opcional)</label>
+                <input type="text" id="day_notes" name="notes" maxlength="500">
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn--primary">Añadir día</button>
+    </form>
+</section>
+
+<script src="<?= e(asset('js/exercises.js')) ?>" defer></script>

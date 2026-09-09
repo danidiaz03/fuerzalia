@@ -1,0 +1,151 @@
+<?php
+/**
+ * Fuerzalia - Configuración de ejemplo.
+ *
+ * Copia este archivo como "config.php" en la misma carpeta y rellena tus datos.
+ * NUNCA subas config.php a un repositorio público: contiene credenciales.
+ */
+
+return [
+
+    // ------------------------------------------------------------------
+    // Aplicación
+    // ------------------------------------------------------------------
+    'app' => [
+        'name'     => 'Fuerzalia',
+        // URL base pública, SIN barra final. Ej: https://fuerzalia.midominio.com
+        'url'      => 'https://tudominio.com',
+        // 'production' oculta los errores al usuario; 'development' los muestra.
+        'env'      => 'production',
+        'timezone' => 'Europe/Madrid',
+        'locale'   => 'es_ES',
+    ],
+
+    // ------------------------------------------------------------------
+    // Base de datos (hPanel > Bases de datos MySQL)
+    // ------------------------------------------------------------------
+    'db' => [
+        'host'    => 'localhost',
+        'port'    => 3306,
+        'name'    => 'u123456789_fuerzalia',
+        'user'    => 'u123456789_fuerzalia',
+        'pass'    => 'TU_PASSWORD_AQUI',
+        'charset' => 'utf8mb4',
+    ],
+
+    // ------------------------------------------------------------------
+    // Sesión y seguridad
+    // ------------------------------------------------------------------
+    'session' => [
+        'name'     => 'fuerzalia_session',
+        // Duración de la sesión en segundos (por defecto 30 días).
+        'lifetime' => 60 * 60 * 24 * 30,
+        // true si el sitio se sirve por HTTPS (recomendado y gratis en Hostinger).
+        'secure'   => true,
+    ],
+
+    'security' => [
+        // Intentos de login fallidos permitidos antes de bloquear temporalmente.
+        'max_login_attempts' => 5,
+        // Minutos de bloqueo tras superar los intentos.
+        'lockout_minutes'    => 15,
+        // Validez del enlace de recuperación de contraseña, en minutos.
+        'reset_token_ttl'    => 60,
+        // Enlaces de recuperación que se pueden pedir por cuenta y hora
+        // (por IP se permite el triple). Evita el bombardeo de buzones.
+        'reset_max_per_hour' => 3,
+
+        // Solo si vas a ejecutar database/diagnostico.php desde el navegador
+        // (porque no tienes SSH). Pon aquí una cadena larga y aleatoria y
+        // llama a /diagnostico.php?token=esa-cadena. Déjalo vacío si no lo usas.
+        'diagnostic_token'   => '',
+
+        // Clave con la que se cifran las claves de API que cada usuario
+        // guarda en su perfil. Genera una y NO la cambies después (si la
+        // cambias, nadie podrá usar su clave hasta que la vuelva a pegar):
+        //     php -r "echo bin2hex(random_bytes(32));"
+        // Si la dejas vacía se deriva de las credenciales de la base de datos:
+        // funciona, pero cambiar la contraseña de la BD invalidaría las claves.
+        'encryption_key'     => '',
+    ],
+
+    // ------------------------------------------------------------------
+    // Correo saliente
+    // ------------------------------------------------------------------
+    'mail' => [
+        // 'mail'  -> función mail() de PHP (simple, pero suele caer en spam)
+        // 'smtp'  -> SMTP autenticado (recomendado; usa el buzón de tu dominio)
+        // 'log'   -> no envía nada, escribe el correo en /logs (útil para probar)
+        'driver'      => 'mail',
+
+        'from_email'  => 'no-reply@tudominio.com',
+        'from_name'   => 'Fuerzalia',
+
+        // Solo se usan si driver = 'smtp'. Datos en hPanel > Correos > Cuentas.
+        'smtp' => [
+            'host'       => 'smtp.hostinger.com',
+            'port'       => 465,
+            // 'ssl' para el puerto 465, 'tls' para el 587.
+            'encryption' => 'ssl',
+            'username'   => 'no-reply@tudominio.com',
+            'password'   => '',
+            'timeout'    => 15,
+        ],
+    ],
+
+    // ------------------------------------------------------------------
+    // Inteligencia artificial
+    // ------------------------------------------------------------------
+    // Cada usuario pone SU clave de API en su perfil y elige proveedor
+    // (Anthropic u OpenAI) y modelo; el gasto va a su cuenta. Lo de aquí
+    // es opcional: una clave compartida del servidor para quien no tenga
+    // la suya. Déjala vacía si cada cual debe usar la propia.
+    'ai' => [
+        'api_key'     => '',
+        // Proveedor y modelo de la clave compartida: 'anthropic' u 'openai'.
+        'provider'    => 'anthropic',
+        'model'       => 'claude-sonnet-5',
+
+        // Puntos de entrada de cada API. No hace falta tocarlos.
+        'api_url'        => 'https://api.anthropic.com/v1/messages',
+        'api_version'    => '2023-06-01',
+        'openai_api_url' => 'https://api.openai.com/v1/chat/completions',
+
+        // Un plan de 7 días necesita bastante espacio de respuesta.
+        'max_tokens'  => 6000,
+        'timeout'     => 90,
+
+        // Límites diarios por usuario, para que la factura no se dispare.
+        // Se cuentan en la tabla ai_usage_daily y no se pueden reiniciar
+        // borrando conversaciones.
+        'daily_chat_limit' => 20,
+        'daily_plan_limit' => 3,
+        'daily_alt_limit'  => 10,
+        // Fotos de comida analizadas al día. Cada una envía la imagen a la
+        // API, así que cuesta bastante más que un mensaje de chat.
+        'daily_photo_limit' => 10,
+    ],
+
+    // ------------------------------------------------------------------
+    // API de alimentos (Open Food Facts)
+    // ------------------------------------------------------------------
+    'food_api' => [
+        'search_url'  => 'https://world.openfoodfacts.org/cgi/search.pl',
+        'product_url' => 'https://world.openfoodfacts.org/api/v2/product/',
+        // Open Food Facts pide identificarse con un User-Agent propio.
+        'user_agent'  => 'Fuerzalia/1.0 (contacto@tudominio.com)',
+        'timeout'     => 10,
+        'max_results' => 20,
+        // Días tras los cuales se refresca un alimento cacheado desde OFF.
+        'cache_days'  => 90,
+    ],
+
+    // ------------------------------------------------------------------
+    // Registro de errores
+    // ------------------------------------------------------------------
+    'log' => [
+        'enabled' => true,
+        // 'debug' | 'info' | 'warning' | 'error'
+        'level'   => 'warning',
+    ],
+];

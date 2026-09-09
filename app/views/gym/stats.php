@@ -1,0 +1,156 @@
+<?php
+/**
+ * Progreso: gráficas de fuerza, volumen y récords.
+ * Los datos se cargan por fetch desde /api/gym/stats/...
+ *
+ * @var array<int, array<string, mixed>> $trained
+ * @var int   $selectedId
+ * @var array<int, array<string, mixed>> $records
+ * @var array<int, array<string, mixed>> $muscleVolume
+ * @var int   $sessionsWeek
+ * @var int   $sessionsMonth
+ * @var int   $totalSessions
+ */
+?>
+<h1 class="page-title">Progreso</h1>
+
+<section class="card card--compact">
+    <div class="stats">
+        <div class="stat">
+            <span class="stat__label">Últimos 7 días</span>
+            <span class="stat__value"><?= e((string) $sessionsWeek) ?></span>
+            <span class="stat__unit">entrenos</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Últimos 30 días</span>
+            <span class="stat__value"><?= e((string) $sessionsMonth) ?></span>
+            <span class="stat__unit">entrenos</span>
+        </div>
+        <div class="stat stat--highlight">
+            <span class="stat__label">Total</span>
+            <span class="stat__value"><?= e((string) $totalSessions) ?></span>
+            <span class="stat__unit">sesiones</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Ejercicios</span>
+            <span class="stat__value"><?= e((string) count($trained)) ?></span>
+            <span class="stat__unit">entrenados</span>
+        </div>
+    </div>
+</section>
+
+<?php if ($trained === []) : ?>
+    <section class="card">
+        <p class="empty-state">
+            Todavía no hay datos que graficar.
+            <a href="<?= e(url('/gym/entrenar')) ?>">Registra un entreno</a> y vuelve por aquí.
+        </p>
+    </section>
+<?php else : ?>
+
+    <!-- Progreso por ejercicio -->
+    <section class="card">
+        <h2 class="card__title">Progreso por ejercicio</h2>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="chart-exercise">Ejercicio</label>
+                <select id="chart-exercise">
+                    <?php foreach ($trained as $exercise) : ?>
+                        <option value="<?= e((string) $exercise['id']) ?>"
+                            <?= (int) $exercise['id'] === $selectedId ? 'selected' : '' ?>>
+                            <?= e($exercise['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="chart-range">Periodo</label>
+                <select id="chart-range">
+                    <option value="90">Últimos 3 meses</option>
+                    <option value="180">Últimos 6 meses</option>
+                    <option value="365" selected>Último año</option>
+                    <option value="1825">Todo</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="chart-wrap">
+            <canvas id="chart-progress" height="260" aria-label="Evolución del 1RM estimado y el peso máximo"></canvas>
+        </div>
+        <p class="card__note">
+            El 1RM estimado usa la fórmula de Epley y solo se calcula en series de hasta 15 repeticiones.
+        </p>
+    </section>
+
+    <!-- Volumen semanal -->
+    <section class="card">
+        <h2 class="card__title">Volumen semanal</h2>
+        <div class="chart-wrap">
+            <canvas id="chart-volume" height="240" aria-label="Volumen total levantado por semana"></canvas>
+        </div>
+        <p class="card__note">Volumen = suma de peso × repeticiones, sin contar series de calentamiento.</p>
+    </section>
+
+    <!-- Reparto por grupo muscular -->
+    <section class="card">
+        <h2 class="card__title">Reparto por grupo muscular (28 días)</h2>
+
+        <?php if ($muscleVolume === []) : ?>
+            <p class="empty-state">Sin datos en los últimos 28 días.</p>
+        <?php else : ?>
+            <div class="chart-wrap chart-wrap--small">
+                <canvas id="chart-muscle" height="240" aria-label="Volumen por grupo muscular"></canvas>
+            </div>
+
+            <ul class="list list--compact">
+                <?php foreach ($muscleVolume as $row) : ?>
+                    <li class="list__item">
+                        <span><?= e(Exercise::groupLabel($row['muscle_group'])) ?></span>
+                        <span class="list__meta">
+                            <?= e(format_number((float) $row['volume'], 0)) ?> kg
+                            · <?= e((string) $row['total_sets']) ?> series
+                        </span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
+
+    <!-- Récords -->
+    <section class="card">
+        <h2 class="card__title">Récords personales</h2>
+
+        <?php if ($records === []) : ?>
+            <p class="empty-state">Aún no hay récords estimados.</p>
+        <?php else : ?>
+            <table class="sets-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Ejercicio</th>
+                        <th scope="col">1RM est.</th>
+                        <th scope="col">Peso máx.</th>
+                        <th scope="col">Último</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($records as $record) : ?>
+                        <tr>
+                            <td>
+                                <?= e($record['exercise_name']) ?>
+                                <span class="tag tag--muted"><?= e(Exercise::groupLabel($record['muscle_group'])) ?></span>
+                            </td>
+                            <td><strong><?= e(format_number((float) $record['best_1rm'], 1)) ?> kg</strong></td>
+                            <td><?= e(format_number((float) $record['top_weight'], 1)) ?> kg</td>
+                            <td><?= e(format_date($record['last_date'])) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </section>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+    <script src="<?= e(asset('js/charts.js')) ?>" defer></script>
+<?php endif; ?>

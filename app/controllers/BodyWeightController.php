@@ -1,0 +1,91 @@
+<?php
+/**
+ * Fuerzalia - Registro y evolución del peso corporal.
+ */
+
+declare(strict_types=1);
+
+final class BodyWeightController extends Controller
+{
+    protected string $activeNav = 'gym';
+
+    /** GET /gym/peso */
+    public function index(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $profile = UserProfile::forUser($userId);
+        $latest  = BodyWeight::latest($userId);
+        $height  = (int) ($profile['height_cm'] ?? 0);
+        $kg      = $latest === null ? null : (float) $latest['weight_kg'];
+
+        $this->pageTitle = 'Peso corporal';
+        $this->render('gym/body-weight', [
+            'entries'  => Database::fetchAll(
+                'SELECT * FROM body_weights WHERE user_id = ? ORDER BY measured_on DESC LIMIT 60',
+                [$userId]
+            ),
+            'latest'   => $latest,
+            'change7'  => BodyWeight::change($userId, 7),
+            'change30' => BodyWeight::change($userId, 30),
+            'change90' => BodyWeight::change($userId, 90),
+            'bmi'      => ($kg !== null && $height > 0) ? NutritionCalculator::bmi($kg, $height) : null,
+        ]);
+    }
+
+    /** POST /gym/peso */
+    public function store(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v = new Validator($_POST);
+        $v->required('weight_kg', 'Indica el peso.')
+          ->numericBetween('weight_kg', 25, 400, 'El peso debe estar entre 25 y 400 kg.');
+        $v->validDate('measured_on');
+        $v->maxLength('notes', 255);
+
+        $bodyFat = $v->float('body_fat_pct');
+        if ($bodyFat !== null) {
+            $v->numericBetween('body_fat_pct', 2, 70, 'El porcentaje de grasa debe estar entre 2 y 70.');
+        }
+
+        $date = $v->date('measured_on') ?? today();
+
+        if ($date > today()) {
+            $v->check('measured_on', false, 'No puedes registrar un peso con fecha futura.');
+        }
+
+        if ($v->fails()) {
+            $this->backWithErrors($v->errors(), '/gym/peso');
+        }
+
+        BodyWeight::record(
+            $userId,
+            $date,
+            (float) $v->float('weight_kg'),
+            $bodyFat,
+            $v->string('notes') ?: null
+        );
+
+        // El peso alimenta el cálculo de calorías, así que lo recalculamos.
+        UserProfile::recalculate($userId);
+
+        flash('success', 'Peso registrado.');
+        redirect('/gym/peso');
+    }
+
+    /** POST /gym/peso/{id}/borrar */
+    public function destroy(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        BodyWeight::deleteForUser((int) $id, $userId);
+        UserProfile::recalculate($userId);
+
+        flash('success', 'Registro eliminado.');
+        redirect('/gym/peso');
+    }
+}

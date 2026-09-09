@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuerzalia · Vista previa de las pantallas</title>
+<style>
+  :root { --naranja:#e8590c; --borde:#e4e7eb; --texto:#1f2933; --suave:#52606d; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:2rem 1rem 4rem; font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         color:var(--texto); background:#f4f5f7; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  h1 { font-size:1.6rem; margin:0 0 .25rem; }
+  h1 span { color:var(--naranja); }
+  .sub { color:var(--suave); margin:0 0 2rem; font-size:.95rem; }
+  .aviso { background:#fff6e5; border-left:3px solid #b26b00; color:#7a4a00;
+           padding:.75rem 1rem; border-radius:8px; font-size:.85rem; margin-bottom:2rem; }
+  .grid { display:grid; gap:1.25rem; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+  .card { background:#fff; border:1px solid var(--borde); border-radius:12px; overflow:hidden;
+          box-shadow:0 1px 3px rgba(16,24,40,.08); text-decoration:none; color:inherit; display:block;
+          transition:border-color .15s ease, transform .15s ease; }
+  .card:hover { border-color:var(--naranja); transform:translateY(-2px); }
+  .card__frame { height:190px; overflow:hidden; border-bottom:1px solid var(--borde); background:#fff; }
+  .card__frame iframe { width:1000px; height:760px; border:0; transform:scale(.38); transform-origin:0 0; }
+  .card__body { padding:.85rem 1rem; }
+  .card__title { font-weight:600; font-size:.98rem; }
+  .card__meta { color:var(--suave); font-size:.8rem; margin-top:2px; }
+  footer { margin-top:2.5rem; color:var(--suave); font-size:.82rem; }
+  code { background:#fff; border:1px solid var(--borde); border-radius:4px; padding:1px 5px; font-size:.85em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fit<span>Track</span> · vista previa</h1>
+  <p class="sub">Diez pantallas, tal cual las devuelve la aplicación con datos de ejemplo. Siguen el tema claro u oscuro de tu sistema.</p>
+
+  <div class="aviso">
+    <strong>Capturas de la aplicación funcionando.</strong> Estas páginas son la respuesta HTML
+    real de Fuerzalia tras registrar un usuario, completar el perfil, crear una rutina, apuntar un
+    entreno, registrar comidas y guardar un plan de dieta. Se les ha quitado el JavaScript, así que
+    los formularios, el buscador y las gráficas no responden aquí.
+  </div>
+
+  <div class="grid">
+    <a class="card" href="02-dashboard.html">
+      <div class="card__frame"><iframe src="02-dashboard.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Inicio</div>
+        <div class="card__meta">Entreno de hoy, calorías restantes, peso y récords</div></div>
+    </a>
+    <a class="card" href="03-diario.html">
+      <div class="card__frame"><iframe src="03-diario.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Diario de comidas</div>
+        <div class="card__meta">Cuatro comidas con barras de progreso frente al objetivo</div></div>
+    </a>
+    <a class="card" href="04-entreno.html">
+      <div class="card__frame"><iframe src="04-entreno.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Registrar entreno</div>
+        <div class="card__meta">Series con peso, reps y RPE, y lo que hiciste la última vez</div></div>
+    </a>
+    <a class="card" href="10-foto.html">
+      <div class="card__frame"><iframe src="10-foto.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Foto de una comida</div>
+        <div class="card__meta">Lo que la IA detectó en el plato, en una tabla editable antes de volcarlo al diario</div></div>
+    </a>
+    <a class="card" href="05-plan-dieta.html">
+      <div class="card__frame"><iframe src="05-plan-dieta.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Plan de dieta de la IA</div>
+        <div class="card__meta">Día a día, con el botón de volcarlo al diario</div></div>
+    </a>
+    <a class="card" href="06-perfil.html">
+      <div class="card__frame"><iframe src="06-perfil.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Perfil y objetivos</div>
+        <div class="card__meta">TMB, TDEE, macros, preferencias y tu clave de IA</div></div>
+    </a>
+    <a class="card" href="07-gym.html">
+      <div class="card__frame"><iframe src="07-gym.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Gimnasio</div>
+        <div class="card__meta">Rutinas, últimos entrenos y récords</div></div>
+    </a>
+    <a class="card" href="08-progreso.html">
+      <div class="card__frame"><iframe src="08-progreso.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Progreso</div>
+        <div class="card__meta">Gráficas de 1RM, volumen semanal y PRs</div></div>
+    </a>
+    <a class="card" href="09-ia.html">
+      <div class="card__frame"><iframe src="09-ia.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Asistente de IA</div>
+        <div class="card__meta">Chat, fotos, planes de dieta y alternativas</div></div>
+    </a>
+    <a class="card" href="01-login.html">
+      <div class="card__frame"><iframe src="01-login.html" scrolling="no" loading="lazy"></iframe></div>
+      <div class="card__body"><div class="card__title">Acceso</div>
+        <div class="card__meta">Login, registro y recuperación de contraseña</div></div>
+    </a>
+  </div>
+
+  <footer>
+    Para ver la aplicación funcionando de verdad hace falta PHP 8 y MySQL:
+    <code>./arrancar.sh</code> (o <code>docker compose up</code>).
+  </footer>
+</div>
+</body>
+</html>

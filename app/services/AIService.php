@@ -1,0 +1,1410 @@
+<?php
+/**
+ * Fuerzalia - Agente nutricional con IA.
+ *
+ * Puntos importantes:
+ *   - Cada usuario pone su propia clave de API en su perfil y elige
+ *     proveedor (Anthropic u OpenAI) y modelo. El gasto va a su cuenta.
+ *     Como red de seguridad, config/config.php puede definir una clave
+ *     compartida del servidor para quien no tenga la suya.
+ *   - La clave nunca llega al navegador: el frontend llama a nuestros
+ *     endpoints PHP y es este servicio quien habla con la API.
+ *   - Cada petición y cada respuesta quedan guardadas en ai_conversations.
+ *   - Hay un límite diario por usuario y tipo de petición.
+ *   - Para los planes de dieta y las fotos se exige JSON y se valida antes
+ *     de guardar: nunca se confía en que el modelo devuelva la forma correcta.
+ */
+
+declare(strict_types=1);
+
+final class AIService
+{
+    /** Comidas válidas en un plan, alineadas con el ENUM de la BD. */
+    private const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+    /** Formatos de imagen que acepta la API de mensajes. */
+    public const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+    /** Tamaño máximo de la imagen ya decodificada: 3 MB. */
+    public const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+
+    private static string $lastError = '';
+
+    /** Código HTTP y mensaje de la última respuesta de la API, para decidir reintentos. */
+    private static int $lastStatus = 0;
+    private static string $lastApiMessage = '';
+
+    public static function lastError(): string
+    {
+        return self::$lastError;
+    }
+
+    // =================================================================
+    // Conexión: con qué proveedor, modelo y clave se habla por cada usuario
+    // =================================================================
+
+    /**
+     * Proveedor, modelo y clave con los que llamar a la API por este
+     * usuario. Prioridad: su clave propia (perfil) y, si no tiene, la
+     * clave compartida del servidor (config), si la hay.
+     *
+     * @return array{provider:string, model:string, api_key:string, source:string}|null
+     */
+    public static function connectionFor(int $userId): ?array
+    {
+        static $cache = [];
+
+        if (array_key_exists($userId, $cache)) {
+            return $cache[$userId];
+        }
+
+        $connection = null;
+        $row        = UserAiSettings::forUser($userId);
+
+        if (UserAiSettings::hasKey($row)) {
+            $key = UserAiSettings::apiKey($row);
+
+            if ($key !== null) {
+                $provider   = isset(UserAiSettings::PROVIDERS[$row['provider']]) ? (string) $row['provider'] : 'anthropic';
+                $connection = [
+                    'provider' => $provider,
+                    'model'    => trim((string) $row['model']) !== '' ? (string) $row['model'] : UserAiSettings::DEFAULT_MODEL[$provider],
+                    'api_key'  => $key,
+                    'source'   => 'user',
+                ];
+            } else {
+                // Cifrada con otra clave (cambió encryption_key o la contraseña de la BD).
+                Logger::warning('No se pudo descifrar la clave de IA del usuario', ['user_id' => $userId]);
+            }
+        }
+
+        if ($connection === null) {
+            $shared = trim((string) config('ai.api_key', ''));
+
+            if ($shared !== '') {
+                $provider   = (string) config('ai.provider', 'anthropic');
+                $provider   = isset(UserAiSettings::PROVIDERS[$provider]) ? $provider : 'anthropic';
+                $connection = [
+                    'provider' => $provider,
+                    'model'    => (string) config('ai.model', UserAiSettings::DEFAULT_MODEL[$provider]),
+                    'api_key'  => $shared,
+                    'source'   => 'server',
+                ];
+            }
+        }
+
+        return $cache[$userId] = $connection;
+    }
+
+    /** ¿Puede este usuario usar la IA? */
+    public static function isConfigured(int $userId): bool
+    {
+        return function_exists('curl_init') && self::connectionFor($userId) !== null;
+    }
+
+    /** Motivo por el que no está disponible, para avisar al usuario. */
+    public static function unavailableReason(int $userId): ?string
+    {
+        if (!function_exists('curl_init')) {
+            return 'Este servidor no tiene cURL habilitado, así que no se puede llamar a la API.';
+        }
+
+        if (self::connectionFor($userId) === null) {
+            return 'Añade tu clave de API en tu perfil para activar el asistente.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Petición mínima para comprobar que la clave y el modelo funcionan.
+     * No cuenta contra ninguna cuota ni se guarda en el historial.
+     *
+     * @param array{provider:string, model:string, api_key:string} $connection
+     * @return array{ok:bool, error:string|null, model:string|null}
+     */
+    public static function testConnection(array $connection): array
+    {
+        $response = self::request(
+            $connection,
+            'Responde únicamente con la palabra OK.',
+            [['role' => 'user', 'content' => 'Prueba de conexión.']],
+            // Holgura para los modelos que razonan antes de responder.
+            2048
+        );
+
+        return ['ok' => $response['ok'], 'error' => $response['error'], 'model' => $response['model']];
+    }
+
+    // =================================================================
+    // Límites de uso
+    // =================================================================
+
+    /**
+     * Peticiones que le quedan hoy al usuario para un tipo dado.
+     *
+     * @return array{used:int, limit:int, left:int}
+     */
+    public static function quota(int $userId, string $type): array
+    {
+        $limit = match ($type) {
+            'diet_plan'    => (int) config('ai.daily_plan_limit', 3),
+            'alternatives' => (int) config('ai.daily_alt_limit', 10),
+            'photo'        => (int) config('ai.daily_photo_limit', 10),
+            default        => (int) config('ai.daily_chat_limit', 20),
+        };
+
+        // El contador sale de ai_usage_daily, no del historial: así no se
+        // puede reiniciar borrando conversaciones.
+        $used = AiUsage::countToday($userId, $type);
+
+        return ['used' => $used, 'limit' => $limit, 'left' => max(0, $limit - $used)];
+    }
+
+    /** ¿Puede el usuario hacer otra petición de este tipo hoy? */
+    public static function canRequest(int $userId, string $type): bool
+    {
+        return self::quota($userId, $type)['left'] > 0;
+    }
+
+    // =================================================================
+    // Chat libre
+    // =================================================================
+
+    /**
+     * Envía un mensaje del usuario y devuelve la respuesta de la IA.
+     *
+     * @return array{ok:bool, text:string, thread_id:string, error:string|null}
+     */
+    public static function chat(int $userId, ?string $threadId, string $message): array
+    {
+        $threadId = ($threadId !== null && $threadId !== '') ? $threadId : AiConversation::newThreadId();
+        $message  = trim($message);
+
+        if ($message === '') {
+            return self::failure($threadId, 'Escribe una pregunta.');
+        }
+
+        if (!self::canRequest($userId, 'chat')) {
+            $quota = self::quota($userId, 'chat');
+
+            return self::failure(
+                $threadId,
+                "Has llegado al límite de {$quota['limit']} consultas al día. Vuelve mañana."
+            );
+        }
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return self::failure($threadId, (string) self::unavailableReason($userId));
+        }
+
+        // El historial se lee ANTES de guardar el mensaje nuevo,
+        // porque lo añadimos aparte al final de la lista.
+        $history   = AiConversation::historyForApi($userId, $threadId, 12);
+        $history[] = ['role' => 'user', 'content' => mb_substr($message, 0, 4000)];
+
+        $response = self::request($connection, self::systemPrompt($userId), $history);
+
+        if (!$response['ok']) {
+            // Si la API falló no se cuenta cuota: el usuario no ha gastado nada.
+            AiConversation::log($userId, $threadId, 'chat', 'user', $message, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return self::failure($threadId, (string) $response['error']);
+        }
+
+        AiUsage::increment($userId, 'chat');
+        AiConversation::log($userId, $threadId, 'chat', 'user', $message);
+        AiConversation::log($userId, $threadId, 'chat', 'assistant', $response['text'], [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ]);
+
+        return ['ok' => true, 'text' => $response['text'], 'thread_id' => $threadId, 'error' => null];
+    }
+
+    // =================================================================
+    // Alternativas a una comida
+    // =================================================================
+
+    /**
+     * Pide alternativas a una comida concreta.
+     *
+     * @return array{ok:bool, text:string, thread_id:string, error:string|null}
+     */
+    public static function suggestAlternatives(int $userId, string $mealDescription, ?string $context = null): array
+    {
+        $threadId = AiConversation::newThreadId();
+
+        if (trim($mealDescription) === '') {
+            return self::failure($threadId, 'Describe la comida que quieres cambiar.');
+        }
+
+        if (!self::canRequest($userId, 'alternatives')) {
+            $quota = self::quota($userId, 'alternatives');
+
+            return self::failure(
+                $threadId,
+                "Has llegado al límite de {$quota['limit']} peticiones al día. Vuelve mañana."
+            );
+        }
+
+        $prompt = "Quiero cambiar esta comida:\n\n" . mb_substr(trim($mealDescription), 0, 1500) . "\n\n";
+
+        if ($context !== null && trim($context) !== '') {
+            $prompt .= 'Ten en cuenta además: ' . mb_substr(trim($context), 0, 500) . "\n\n";
+        }
+
+        $prompt .= 'Proponme 3 alternativas con calorías y macros parecidos. '
+            . 'Para cada una: nombre, ingredientes con gramos, y el total de kcal, proteína, '
+            . 'hidratos y grasa. Sé concreto con las cantidades y respeta mis alergias y gustos.';
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return self::failure($threadId, (string) self::unavailableReason($userId));
+        }
+
+        $response = self::request($connection, self::systemPrompt($userId), [['role' => 'user', 'content' => $prompt]]);
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'alternatives', 'user', $prompt, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return self::failure($threadId, (string) $response['error']);
+        }
+
+        AiUsage::increment($userId, 'alternatives');
+        AiConversation::log($userId, $threadId, 'alternatives', 'user', $prompt);
+        AiConversation::log($userId, $threadId, 'alternatives', 'assistant', $response['text'], [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ]);
+
+        return ['ok' => true, 'text' => $response['text'], 'thread_id' => $threadId, 'error' => null];
+    }
+
+    // =================================================================
+    // Plan de dieta semanal (respuesta en JSON)
+    // =================================================================
+
+    /**
+     * Genera un plan semanal. La IA responde en JSON y aquí se valida
+     * campo a campo antes de que llegue a la base de datos.
+     *
+     * @param array<string, mixed> $options days, meals_per_day, notes
+     * @return array{ok:bool, plan:array|null, conversation_id:int|null, error:string|null}
+     */
+    public static function generateDietPlan(int $userId, array $options = []): array
+    {
+        $threadId = AiConversation::newThreadId();
+
+        if (!self::canRequest($userId, 'diet_plan')) {
+            $quota = self::quota($userId, 'diet_plan');
+
+            return [
+                'ok'              => false,
+                'plan'            => null,
+                'conversation_id' => null,
+                'error'           => "Has llegado al límite de {$quota['limit']} planes al día. Vuelve mañana.",
+            ];
+        }
+
+        $days        = max(1, min(7, (int) ($options['days'] ?? 7)));
+        $mealsPerDay = max(3, min(6, (int) ($options['meals_per_day'] ?? 4)));
+        $notes       = mb_substr(trim((string) ($options['notes'] ?? '')), 0, 800);
+
+        $prompt = self::dietPlanPrompt($userId, $days, $mealsPerDay, $notes);
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return [
+                'ok'              => false,
+                'plan'            => null,
+                'conversation_id' => null,
+                'error'           => (string) self::unavailableReason($userId),
+            ];
+        }
+
+        $response = self::request(
+            $connection,
+            self::systemPrompt($userId) . "\n\n" . self::jsonInstructions(),
+            [['role' => 'user', 'content' => $prompt]],
+            // Un plan de 7 días necesita bastante espacio.
+            max(4096, (int) config('ai.max_tokens', 4096))
+        );
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'diet_plan', 'user', $prompt, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return ['ok' => false, 'plan' => null, 'conversation_id' => null, 'error' => $response['error']];
+        }
+
+        // La llamada se ha realizado: cuenta, aunque el JSON venga mal.
+        AiUsage::increment($userId, 'diet_plan');
+
+        $parsed = self::parseDietPlanJson($response['text'], $days);
+
+        if ($parsed === null) {
+            AiConversation::log($userId, $threadId, 'diet_plan', 'user', $prompt);
+            AiConversation::log($userId, $threadId, 'diet_plan', 'assistant', $response['text'], [
+                'model'         => $response['model'],
+                'tokens_in'     => $response['tokens_in'],
+                'tokens_out'    => $response['tokens_out'],
+                'status'        => 'error',
+                'error_message' => 'La respuesta no era un JSON válido: ' . self::$lastError,
+            ]);
+
+            return [
+                'ok'              => false,
+                'plan'            => null,
+                'conversation_id' => null,
+                'error'           => 'La IA no devolvió un plan con el formato esperado. Inténtalo otra vez.',
+            ];
+        }
+
+        AiConversation::log($userId, $threadId, 'diet_plan', 'user', $prompt);
+
+        $conversationId = AiConversation::log($userId, $threadId, 'diet_plan', 'assistant', $response['text'], [
+            'model'         => $response['model'],
+            'tokens_in'     => $response['tokens_in'],
+            'tokens_out'    => $response['tokens_out'],
+            'response_json' => $parsed,
+        ]);
+
+        return ['ok' => true, 'plan' => $parsed, 'conversation_id' => $conversationId, 'error' => null];
+    }
+
+    /**
+     * Extrae y valida el JSON del plan.
+     *
+     * El modelo a veces envuelve el JSON en ```json ... ``` o añade una
+     * frase antes. Se limpia y, si aun así falla, se busca el primer
+     * objeto JSON completo del texto.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function parseDietPlanJson(string $text, int $expectedDays = 7): ?array
+    {
+        self::$lastError = '';
+
+        $decoded = self::extractJson($text);
+
+        if ($decoded === null) {
+            self::$lastError = 'no se pudo decodificar';
+
+            return null;
+        }
+
+        if (!isset($decoded['days']) || !is_array($decoded['days']) || $decoded['days'] === []) {
+            self::$lastError = 'falta la lista de días';
+
+            return null;
+        }
+
+        $plan = [
+            'plan_name' => mb_substr(self::text($decoded['plan_name'] ?? '') ?: 'Plan de dieta', 0, 180),
+            'notes'     => mb_substr(self::text($decoded['notes'] ?? ''), 0, 2000),
+            'days'      => [],
+        ];
+
+        $usedDayNumbers = [];
+
+        foreach ($decoded['days'] as $index => $day) {
+            if (!is_array($day)) {
+                continue;
+            }
+
+            // El número de día debe estar entre 1 y 7 y no repetirse.
+            $number = (int) ($day['day_number'] ?? ($index + 1));
+            if ($number < 1 || $number > 7 || isset($usedDayNumbers[$number])) {
+                $number = count($usedDayNumbers) + 1;
+            }
+
+            if ($number > 7) {
+                break;
+            }
+
+            $usedDayNumbers[$number] = true;
+
+            $meals    = [];
+            $rawMeals = is_array($day['meals'] ?? null) ? $day['meals'] : [];
+            $position = 1;
+
+            foreach ($rawMeals as $meal) {
+                if (!is_array($meal)) {
+                    continue;
+                }
+
+                $type = (string) ($meal['meal_type'] ?? 'snack');
+                if (!in_array($type, self::MEAL_TYPES, true)) {
+                    $type = 'snack';
+                }
+
+                $title = self::text($meal['title'] ?? '');
+                if ($title === '') {
+                    continue; // Una comida sin nombre no aporta nada.
+                }
+
+                $meals[] = [
+                    'meal_type'   => $type,
+                    'position'    => $position++,
+                    'title'       => mb_substr($title, 0, 180),
+                    'description' => mb_substr(self::text($meal['description'] ?? ''), 0, 1500),
+                    'items'       => self::parseItems($meal['items'] ?? null),
+                    'kcal'        => self::clamp($meal['kcal'] ?? 0, 0, 5000),
+                    'protein_g'   => self::clamp($meal['protein_g'] ?? 0, 0, 500),
+                    'carbs_g'     => self::clamp($meal['carbs_g'] ?? 0, 0, 800),
+                    'fat_g'       => self::clamp($meal['fat_g'] ?? 0, 0, 400),
+                ];
+
+                if ($position > 8) {
+                    break; // Más de 8 comidas al día no tiene sentido.
+                }
+            }
+
+            if ($meals === []) {
+                continue;
+            }
+
+            $plan['days'][] = [
+                'day_number' => $number,
+                'day_name'   => mb_substr(self::text($day['day_name'] ?? '') ?: ('Día ' . $number), 0, 60),
+                'meals'      => $meals,
+            ];
+        }
+
+        if ($plan['days'] === []) {
+            self::$lastError = 'ningún día con comidas válidas';
+
+            return null;
+        }
+
+        // Ordenamos por número de día, que el modelo puede haberlos desordenado.
+        usort($plan['days'], static fn (array $a, array $b): int => $a['day_number'] <=> $b['day_number']);
+
+        return $plan;
+    }
+
+    /**
+     * Normaliza la lista de ingredientes de una comida.
+     *
+     * @return array<int, array{name:string, grams:float}>
+     */
+    private static function parseItems(mixed $items): array
+    {
+        if (!is_array($items)) {
+            return [];
+        }
+
+        $clean = [];
+
+        foreach ($items as $item) {
+            // Puede venir como objeto {name, grams} o como texto suelto.
+            if (is_string($item)) {
+                $name = trim($item);
+                if ($name !== '') {
+                    $clean[] = ['name' => mb_substr($name, 0, 120), 'grams' => 0.0];
+                }
+                continue;
+            }
+
+            if (!is_array($item)) {
+                continue;
+            }
+
+            $name = self::text($item['name'] ?? $item['food'] ?? '');
+
+            if ($name === '') {
+                continue;
+            }
+
+            $clean[] = [
+                'name'  => mb_substr($name, 0, 120),
+                'grams' => self::clamp($item['grams'] ?? $item['quantity_g'] ?? 0, 0, 5000),
+            ];
+
+            if (count($clean) >= 20) {
+                break;
+            }
+        }
+
+        return $clean;
+    }
+
+    // =================================================================
+    // Foto de una comida (respuesta en JSON con esquema)
+    // =================================================================
+
+    /**
+     * Estima qué hay en una foto de comida: alimentos, gramos y macros.
+     *
+     * La imagen no se guarda en ningún sitio. Viaja a la API en la propia
+     * petición y se descarta; en ai_conversations solo quedan el texto de
+     * apoyo del usuario y la respuesta del modelo.
+     *
+     * @param string $imageBase64 imagen en base64, sin el prefijo data:
+     * @return array{ok:bool, analysis:array|null, error:string|null}
+     */
+    public static function analyzeMealPhoto(
+        int $userId,
+        string $imageBase64,
+        string $mediaType,
+        string $hint = ''
+    ): array {
+        $threadId = AiConversation::newThreadId();
+        $hint     = mb_substr(trim($hint), 0, 500);
+
+        if (!in_array($mediaType, self::IMAGE_TYPES, true)) {
+            return self::photoFailure('Formato de imagen no admitido. Usa JPG, PNG o WebP.');
+        }
+
+        if (!self::canRequest($userId, 'photo')) {
+            $quota = self::quota($userId, 'photo');
+
+            return self::photoFailure("Has llegado al límite de {$quota['limit']} fotos al día. Vuelve mañana.");
+        }
+
+        $prompt = 'Analiza esta foto de comida: identifica qué hay en el plato, estima cuánto pesa '
+            . 'cada cosa en gramos y calcula sus calorías y macros.';
+
+        if ($hint !== '') {
+            $prompt .= "\n\nPistas de la persona sobre la foto: " . $hint;
+        }
+
+        $messages = [[
+            'role'    => 'user',
+            'content' => [
+                [
+                    'type'   => 'image',
+                    'source' => ['type' => 'base64', 'media_type' => $mediaType, 'data' => $imageBase64],
+                ],
+                ['type' => 'text', 'text' => $prompt],
+            ],
+        ]];
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return self::photoFailure((string) self::unavailableReason($userId));
+        }
+
+        $system = self::photoSystemPrompt();
+
+        // Con salida estructurada la API garantiza un JSON que cumple el esquema.
+        $response = self::request($connection, $system, $messages, 2048, self::photoSchema());
+
+        // Si el modelo configurado no admite salida estructurada, se pide el
+        // JSON por instrucciones y se valida igual: el resultado es el mismo.
+        if (!$response['ok'] && self::schemaWasRejected()) {
+            Logger::info('El modelo no admite salida estructurada; se reintenta la foto sin esquema', [
+                'provider' => $connection['provider'],
+                'model'    => $connection['model'],
+            ]);
+            $response = self::request($connection, $system . "\n\n" . self::photoJsonInstructions(), $messages, 2048);
+        }
+
+        $logText = '[foto de comida]' . ($hint !== '' ? ' ' . $hint : '');
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'photo', 'user', $logText, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return self::photoFailure((string) $response['error']);
+        }
+
+        // La imagen ya ha viajado a la API: cuenta, salga bien o mal el JSON.
+        AiUsage::increment($userId, 'photo');
+
+        $parsed = self::parsePhotoAnalysis($response['text']);
+
+        AiConversation::log($userId, $threadId, 'photo', 'user', $logText);
+
+        $extra = [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ];
+
+        if ($parsed === null) {
+            $extra['status']        = 'error';
+            $extra['error_message'] = 'La respuesta no era un JSON válido: ' . self::$lastError;
+        } else {
+            $extra['response_json'] = $parsed;
+        }
+
+        AiConversation::log($userId, $threadId, 'photo', 'assistant', $response['text'], $extra);
+
+        if ($parsed === null) {
+            return self::photoFailure('La IA no devolvió un análisis con el formato esperado. Prueba con otra foto.');
+        }
+
+        if (!$parsed['is_food']) {
+            return self::photoFailure(
+                'En la foto no parece haber comida.' . ($parsed['notes'] !== '' ? ' ' . $parsed['notes'] : ''),
+                $parsed
+            );
+        }
+
+        return ['ok' => true, 'analysis' => $parsed, 'error' => null];
+    }
+
+    /**
+     * Valida y normaliza el análisis de la foto.
+     *
+     * Aunque la API garantice el esquema, aquí se acotan los números y se
+     * recalculan los totales a partir de los alimentos: nunca se confía en
+     * la suma que haga el modelo.
+     *
+     * @return array{is_food:bool, title:string, confidence:string, notes:string, items:array, total:array}|null
+     */
+    public static function parsePhotoAnalysis(string $text): ?array
+    {
+        self::$lastError = '';
+
+        $decoded = self::extractJson($text);
+
+        if ($decoded === null) {
+            self::$lastError = 'no se pudo decodificar';
+
+            return null;
+        }
+
+        $items = [];
+
+        foreach ((is_array($decoded['items'] ?? null) ? $decoded['items'] : []) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            $name = self::text($item['name'] ?? '');
+
+            if ($name === '') {
+                continue;
+            }
+
+            $items[] = [
+                'name'      => mb_substr($name, 0, 120),
+                'grams'     => self::clamp($item['grams'] ?? 0, 0, 5000),
+                'kcal'      => self::clamp($item['kcal'] ?? 0, 0, 5000),
+                'protein_g' => self::clamp($item['protein_g'] ?? 0, 0, 500),
+                'carbs_g'   => self::clamp($item['carbs_g'] ?? 0, 0, 800),
+                'fat_g'     => self::clamp($item['fat_g'] ?? 0, 0, 400),
+            ];
+
+            if (count($items) >= 15) {
+                break;
+            }
+        }
+
+        $total = ['kcal' => 0.0, 'protein_g' => 0.0, 'carbs_g' => 0.0, 'fat_g' => 0.0, 'grams' => 0.0];
+
+        foreach ($items as $item) {
+            $total['kcal']      += $item['kcal'];
+            $total['protein_g'] += $item['protein_g'];
+            $total['carbs_g']   += $item['carbs_g'];
+            $total['fat_g']     += $item['fat_g'];
+            $total['grams']     += $item['grams'];
+        }
+
+        $confidence = strtolower(self::text($decoded['confidence'] ?? ''));
+
+        if (!in_array($confidence, ['low', 'medium', 'high'], true)) {
+            $confidence = 'medium';
+        }
+
+        $isFood = filter_var($decoded['is_food'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
+
+        // Comida sin ningún alimento reconocible es lo mismo que no ser comida.
+        if ($items === []) {
+            $isFood = false;
+        }
+
+        return [
+            'is_food'    => $isFood,
+            'title'      => mb_substr(self::text($decoded['title'] ?? '') ?: 'Comida', 0, 180),
+            'confidence' => $confidence,
+            'notes'      => mb_substr(self::text($decoded['notes'] ?? ''), 0, 1000),
+            'items'      => $items,
+            'total'      => array_map(static fn (float $v): float => round($v, 1), $total),
+        ];
+    }
+
+    /** Esquema JSON que se exige a la API para el análisis de la foto. */
+    private static function photoSchema(): array
+    {
+        $number = ['type' => 'number'];
+
+        return [
+            'type'       => 'object',
+            'properties' => [
+                'is_food'    => ['type' => 'boolean'],
+                'title'      => ['type' => 'string'],
+                'confidence' => ['type' => 'string', 'enum' => ['low', 'medium', 'high']],
+                'notes'      => ['type' => 'string'],
+                'items'      => [
+                    'type'  => 'array',
+                    'items' => [
+                        'type'       => 'object',
+                        'properties' => [
+                            'name'      => ['type' => 'string'],
+                            'grams'     => $number,
+                            'kcal'      => $number,
+                            'protein_g' => $number,
+                            'carbs_g'   => $number,
+                            'fat_g'     => $number,
+                        ],
+                        'required'             => ['name', 'grams', 'kcal', 'protein_g', 'carbs_g', 'fat_g'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            'required'             => ['is_food', 'title', 'confidence', 'notes', 'items'],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** Prompt de sistema del análisis de fotos. No necesita el perfil del usuario. */
+    private static function photoSystemPrompt(): string
+    {
+        return <<<'TXT'
+Eres el estimador nutricional de Fuerzalia, una aplicación de seguimiento de alimentación. Recibes la foto de una comida y devuelves qué alimentos hay, cuánto pesa cada uno y sus calorías y macros. Respondes en español de España.
+
+CÓMO ESTIMAR
+- Separa el plato en sus componentes (por ejemplo: arroz, pollo, aceite de aliño), no lo trates como un único alimento salvo que sea un producto envasado.
+- Estima los gramos usando referencias visuales: un plato llano estándar mide unos 26 cm, un tenedor unos 20 cm, una mano adulta unos 18 cm. Usa pesos en cocinado.
+- Si se ve un envase con etiqueta o marca reconocible, apóyate en sus valores.
+- Usa los nombres habituales en España y valores nutricionales de tablas de composición de alimentos españolas. Redondea los gramos a múltiplos de 5.
+- Sé realista y algo conservador: es mejor una estimación razonable que una cifra exacta inventada.
+- Indica en "confidence" cuánto te fías: "high" si la comida y las raciones se ven claras, "medium" si hay dudas razonables, "low" si la foto es mala, hay comida oculta o las cantidades son difíciles de ver.
+- En "notes" cuenta en una o dos frases lo que no has podido ver bien o qué asumes (salsas, aceite, azúcar añadido, tamaño del plato). Sin introducciones.
+- Si en la imagen no hay comida ni bebida, pon "is_food" a false, deja "items" vacío y explica brevemente en "notes" qué ves.
+- Nunca más de 12 alimentos. Agrupa lo pequeño ("verduras salteadas") si hace falta.
+TXT;
+    }
+
+    /** Instrucciones de formato cuando la API no admite salida estructurada. */
+    private static function photoJsonInstructions(): string
+    {
+        return <<<'TXT'
+FORMATO DE RESPUESTA OBLIGATORIO
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin vallas de código markdown, con esta estructura exacta:
+
+{
+  "is_food": true,
+  "title": "Arroz con pollo y ensalada",
+  "confidence": "medium",
+  "notes": "Asumo unos 10 g de aceite en el aliño; la salsa no se distingue bien.",
+  "items": [
+    {"name": "Arroz blanco cocido", "grams": 180, "kcal": 234, "protein_g": 4.8, "carbs_g": 50.4, "fat_g": 0.5}
+  ]
+}
+
+Todos los valores numéricos son números, no cadenas. "confidence" solo puede ser "low", "medium" o "high".
+TXT;
+    }
+
+    /**
+     * Saca el JSON de una respuesta que puede venir con vallas de markdown
+     * o con texto alrededor. Devuelve null si no hay nada decodificable.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function extractJson(string $text): ?array
+    {
+        $raw = trim($text);
+
+        // Quitamos las vallas de código markdown si las hay.
+        $raw = preg_replace('/^```(?:json)?\s*/i', '', $raw) ?? $raw;
+        $raw = preg_replace('/\s*```$/', '', $raw) ?? $raw;
+        $raw = trim($raw);
+
+        $decoded = json_decode($raw, true);
+
+        // Plan B: quedarnos con lo que hay entre la primera { y la última }.
+        if (!is_array($decoded)) {
+            $start = strpos($raw, '{');
+            $end   = strrpos($raw, '}');
+
+            if ($start !== false && $end !== false && $end > $start) {
+                $decoded = json_decode(substr($raw, $start, $end - $start + 1), true);
+            }
+        }
+
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /** @return array{ok:bool, analysis:array|null, error:string} */
+    private static function photoFailure(string $message, ?array $analysis = null): array
+    {
+        self::$lastError = $message;
+
+        return ['ok' => false, 'analysis' => $analysis, 'error' => $message];
+    }
+
+    // =================================================================
+    // Construcción del prompt
+    // =================================================================
+
+    /**
+     * Prompt de sistema: quién es la IA y qué sabe del usuario.
+     */
+    public static function systemPrompt(int $userId): string
+    {
+        $user    = User::find($userId);
+        $profile = UserProfile::forUser($userId);
+        $weight  = BodyWeight::latestWeight($userId);
+        $age     = NutritionCalculator::age($profile['birth_date'] ?? null);
+
+        $lines = [];
+
+        $lines[] = 'Eres el asistente de nutrición de Fuerzalia, una aplicación de seguimiento '
+            . 'de entrenamiento y alimentación. Hablas siempre en español de España, con un tono '
+            . 'cercano y directo, sin florituras.';
+        $lines[] = '';
+        $lines[] = 'PERFIL DE LA PERSONA CON LA QUE HABLAS';
+
+        if ($user !== null) {
+            $lines[] = '- Nombre: ' . $user['name'];
+        }
+
+        $lines[] = '- Sexo: ' . (($profile['sex'] ?? 'm') === 'f' ? 'mujer' : 'hombre');
+
+        if ($age !== null) {
+            $lines[] = '- Edad: ' . $age . ' años';
+        }
+
+        if (!empty($profile['height_cm'])) {
+            $lines[] = '- Altura: ' . $profile['height_cm'] . ' cm';
+        }
+
+        if ($weight !== null) {
+            $lines[] = '- Peso actual: ' . rtrim(rtrim(number_format($weight, 2, '.', ''), '0'), '.') . ' kg';
+        }
+
+        $lines[] = '- Objetivo: ' . (NutritionCalculator::GOAL_LABELS[$profile['goal'] ?? 'maintain'] ?? 'mantener');
+        $lines[] = '- Nivel de actividad: '
+            . (NutritionCalculator::ACTIVITY_LABELS[$profile['activity_level'] ?? 'moderate'] ?? 'moderado');
+
+        if (!empty($profile['target_kcal'])) {
+            $lines[] = sprintf(
+                '- Objetivo diario: %d kcal, %d g de proteína, %d g de hidratos, %d g de grasa',
+                (int) $profile['target_kcal'],
+                (int) ($profile['target_protein_g'] ?? 0),
+                (int) ($profile['target_carbs_g'] ?? 0),
+                (int) ($profile['target_fat_g'] ?? 0)
+            );
+        }
+
+        // Estas cuatro son las restricciones que NUNCA se pueden saltar.
+        $lines[] = '';
+        $lines[] = 'PREFERENCIAS Y RESTRICCIONES';
+        $lines[] = '- Le gusta: ' . self::orNone($profile['likes'] ?? null);
+        $lines[] = '- NO le gusta: ' . self::orNone($profile['dislikes'] ?? null);
+        $lines[] = '- ALERGIAS: ' . self::orNone($profile['allergies'] ?? null);
+        $lines[] = '- Intolerancias: ' . self::orNone($profile['intolerances'] ?? null);
+
+        if (!empty($profile['notes'])) {
+            $lines[] = '- Otras notas: ' . $profile['notes'];
+        }
+
+        $lines[] = '';
+        $lines[] = 'QUÉ HA COMIDO ESTOS ÚLTIMOS 7 DÍAS';
+        $lines[] = MealEntry::recentSummaryText($userId, 7);
+
+        $average = MealEntry::averageLastDays($userId, 7);
+        if ($average['days'] > 0) {
+            $lines[] = sprintf(
+                'Media de los %d días con registro: %d kcal (P %dg / HC %dg / G %dg).',
+                $average['days'],
+                (int) round($average['kcal']),
+                (int) round($average['protein_g']),
+                (int) round($average['carbs_g']),
+                (int) round($average['fat_g'])
+            );
+        }
+
+        $lines[] = '';
+        $lines[] = 'CÓMO DEBES RESPONDER';
+        $lines[] = '- Da siempre cantidades concretas en gramos y las calorías y macros de lo que propongas.';
+        $lines[] = '- Ajústate a sus calorías y macros objetivo. Si te pide algo que se aleja mucho, dilo.';
+        $lines[] = '- Usa alimentos habituales en España y fáciles de encontrar en un supermercado.';
+        $lines[] = '- NUNCA propongas nada que contenga sus alérgenos. Es la regla más importante.';
+        $lines[] = '- Evita sus intolerancias y, si puedes, los alimentos que no le gustan.';
+        $lines[] = '- No hagas diagnósticos ni recomiendes suplementos, medicamentos ni dietas muy '
+            . 'restrictivas (por debajo de su metabolismo basal). Si te pregunta por un problema de '
+            . 'salud, síntomas, un trastorno alimentario o algo que se salga de la nutrición general, '
+            . 'dile con naturalidad que eso lo tiene que ver un profesional sanitario.';
+        $lines[] = '- Sé breve. Nada de introducciones largas ni de repetir la pregunta.';
+
+        return implode("\n", $lines);
+    }
+
+    /** Instrucciones extra cuando se espera JSON. */
+    private static function jsonInstructions(): string
+    {
+        return <<<'TXT'
+FORMATO DE RESPUESTA OBLIGATORIO
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después
+y sin vallas de código markdown. Esta es la estructura exacta:
+
+{
+  "plan_name": "nombre corto del plan",
+  "notes": "consejos generales, compra semanal, batch cooking...",
+  "days": [
+    {
+      "day_number": 1,
+      "day_name": "Lunes",
+      "meals": [
+        {
+          "meal_type": "breakfast",
+          "title": "Avena con plátano y yogur",
+          "description": "Cómo se prepara, en una o dos frases.",
+          "items": [
+            {"name": "Copos de avena", "grams": 60},
+            {"name": "Yogur griego 0%", "grams": 150}
+          ],
+          "kcal": 450,
+          "protein_g": 28,
+          "carbs_g": 55,
+          "fat_g": 12
+        }
+      ]
+    }
+  ]
+}
+
+Reglas del JSON:
+- "meal_type" solo puede ser: "breakfast", "lunch", "dinner" o "snack".
+- "day_number" va de 1 (lunes) a 7 (domingo).
+- Todos los valores numéricos son números, no cadenas de texto.
+- Las calorías de cada día deben sumar aproximadamente el objetivo diario.
+TXT;
+    }
+
+    /** Petición concreta del plan de dieta. */
+    private static function dietPlanPrompt(int $userId, int $days, int $mealsPerDay, string $notes): string
+    {
+        $profile = UserProfile::forUser($userId);
+        $kcal    = (int) ($profile['target_kcal'] ?? 0);
+
+        $prompt = "Genérame un plan de comidas para {$days} días, con {$mealsPerDay} comidas al día.";
+
+        if ($kcal > 0) {
+            $prompt .= " Cada día debe sumar aproximadamente {$kcal} kcal y respetar mis macros objetivo.";
+        }
+
+        $prompt .= ' Varía los platos entre días, pero repite ingredientes para que la compra sea '
+            . 'sencilla y se pueda cocinar en tandas.';
+
+        if ($notes !== '') {
+            $prompt .= "\n\nTen en cuenta además: " . $notes;
+        }
+
+        return $prompt;
+    }
+
+    // =================================================================
+    // Transporte
+    // =================================================================
+
+    /** ¿El último error fue porque la API no admite el esquema JSON pedido? */
+    private static function schemaWasRejected(): bool
+    {
+        return self::$lastStatus === 400
+            && preg_match('/output_config|response_format|json_schema|structured/i', self::$lastApiMessage) === 1;
+    }
+
+    /**
+     * Llama a la API del proveedor de la conexión y devuelve una respuesta
+     * normalizada, igual para todos.
+     *
+     * Los mensajes van en un formato neutro: cada uno lleva role y content,
+     * que puede ser texto o una lista de bloques {type: text|image}. El
+     * bloque de imagen sigue la forma de Anthropic
+     * ({type: image, source: {type: base64, media_type, data}}) y se
+     * convierte para OpenAI.
+     *
+     * @param array{provider:string, model:string, api_key:string} $connection
+     * @param array<int, array{role:string, content:string|array}> $messages
+     * @param array<string, mixed>|null $jsonSchema esquema que debe cumplir la respuesta
+     * @return array{ok:bool, text:string, model:string|null, tokens_in:int, tokens_out:int, error:string|null}
+     */
+    private static function request(
+        array $connection,
+        string $system,
+        array $messages,
+        ?int $maxTokens = null,
+        ?array $jsonSchema = null
+    ): array {
+        self::$lastError      = '';
+        self::$lastStatus     = 0;
+        self::$lastApiMessage = '';
+
+        if (!function_exists('curl_init')) {
+            return self::apiFailure('Este servidor no tiene cURL habilitado, así que no se puede llamar a la API.');
+        }
+
+        if ($messages === []) {
+            return self::apiFailure('No hay ningún mensaje que enviar.');
+        }
+
+        $maxTokens = max(256, min(16000, $maxTokens ?? (int) config('ai.max_tokens', 4096)));
+
+        return $connection['provider'] === 'openai'
+            ? self::requestOpenAI($connection, $system, $messages, $maxTokens, $jsonSchema)
+            : self::requestAnthropic($connection, $system, $messages, $maxTokens, $jsonSchema);
+    }
+
+    /** API de mensajes de Anthropic. */
+    private static function requestAnthropic(array $connection, string $system, array $messages, int $maxTokens, ?array $jsonSchema): array
+    {
+        $payload = [
+            'model'      => $connection['model'],
+            'max_tokens' => $maxTokens,
+            'system'     => $system,
+            'messages'   => $messages,
+        ];
+
+        if ($jsonSchema !== null) {
+            $payload['output_config'] = ['format' => ['type' => 'json_schema', 'schema' => $jsonSchema]];
+        }
+
+        $result = self::httpPost(
+            (string) config('ai.api_url', UserAiSettings::API_URLS['anthropic']),
+            [
+                'Content-Type: application/json',
+                'x-api-key: ' . $connection['api_key'],
+                'anthropic-version: ' . (string) config('ai.api_version', '2023-06-01'),
+            ],
+            $payload
+        );
+
+        if (!$result['ok']) {
+            return self::apiFailure($result['error']);
+        }
+
+        $decoded = $result['body'];
+
+        if ($result['status'] !== 200) {
+            return self::apiError(
+                'anthropic',
+                $result['status'],
+                (string) ($decoded['error']['message'] ?? 'error desconocido'),
+                (string) ($decoded['error']['type'] ?? '')
+            );
+        }
+
+        // Los modelos más recientes pueden declinar una petición por sus
+        // filtros de seguridad: llega un 200 con stop_reason = refusal.
+        if (($decoded['stop_reason'] ?? '') === 'refusal') {
+            Logger::warning('La API de IA declinó la petición', [
+                'provider' => 'anthropic',
+                'category' => $decoded['stop_details']['category'] ?? null,
+            ]);
+
+            return self::apiFailure('El asistente ha declinado responder a esta petición.');
+        }
+
+        // La respuesta trae una lista de bloques; nos quedamos con el texto.
+        $text = '';
+        foreach (($decoded['content'] ?? []) as $block) {
+            if (is_array($block) && ($block['type'] ?? '') === 'text') {
+                $text .= (string) ($block['text'] ?? '');
+            }
+        }
+
+        return self::apiSuccess(
+            $text,
+            isset($decoded['model']) ? (string) $decoded['model'] : $connection['model'],
+            (int) ($decoded['usage']['input_tokens'] ?? 0),
+            (int) ($decoded['usage']['output_tokens'] ?? 0)
+        );
+    }
+
+    /** API de chat completions de OpenAI. */
+    private static function requestOpenAI(array $connection, string $system, array $messages, int $maxTokens, ?array $jsonSchema): array
+    {
+        $converted = [['role' => 'system', 'content' => $system]];
+
+        foreach ($messages as $message) {
+            $converted[] = [
+                'role'    => ($message['role'] ?? 'user') === 'assistant' ? 'assistant' : 'user',
+                'content' => self::openAiContent($message['content'] ?? ''),
+            ];
+        }
+
+        $payload = [
+            'model'                 => $connection['model'],
+            'messages'              => $converted,
+            // Los modelos actuales usan este nombre; max_tokens está obsoleto.
+            'max_completion_tokens' => $maxTokens,
+        ];
+
+        if ($jsonSchema !== null) {
+            $payload['response_format'] = [
+                'type'        => 'json_schema',
+                'json_schema' => ['name' => 'fuerzalia_response', 'strict' => true, 'schema' => $jsonSchema],
+            ];
+        }
+
+        $result = self::httpPost(
+            (string) config('ai.openai_api_url', UserAiSettings::API_URLS['openai']),
+            [
+                'Content-Type: application/json',
+                'Authorization: Bearer ' . $connection['api_key'],
+            ],
+            $payload
+        );
+
+        if (!$result['ok']) {
+            return self::apiFailure($result['error']);
+        }
+
+        $decoded = $result['body'];
+
+        if ($result['status'] !== 200) {
+            return self::apiError(
+                'openai',
+                $result['status'],
+                (string) ($decoded['error']['message'] ?? 'error desconocido'),
+                (string) ($decoded['error']['type'] ?? ($decoded['error']['code'] ?? ''))
+            );
+        }
+
+        $choice = $decoded['choices'][0] ?? null;
+
+        if (!is_array($choice)) {
+            return self::apiFailure('La respuesta del servicio de IA no tenía contenido.');
+        }
+
+        if (!empty($choice['message']['refusal']) || ($choice['finish_reason'] ?? '') === 'content_filter') {
+            Logger::warning('La API de IA declinó la petición', ['provider' => 'openai']);
+
+            return self::apiFailure('El asistente ha declinado responder a esta petición.');
+        }
+
+        // El contenido puede venir como texto o como lista de partes.
+        $content = $choice['message']['content'] ?? '';
+        $text    = '';
+
+        if (is_string($content)) {
+            $text = $content;
+        } elseif (is_array($content)) {
+            foreach ($content as $part) {
+                if (is_array($part) && ($part['type'] ?? '') === 'text') {
+                    $text .= (string) ($part['text'] ?? '');
+                }
+            }
+        }
+
+        return self::apiSuccess(
+            $text,
+            isset($decoded['model']) ? (string) $decoded['model'] : $connection['model'],
+            (int) ($decoded['usage']['prompt_tokens'] ?? 0),
+            (int) ($decoded['usage']['completion_tokens'] ?? 0)
+        );
+    }
+
+    /**
+     * Convierte el contenido neutro de un mensaje al formato de OpenAI.
+     *
+     * @return string|array<int, array<string, mixed>>
+     */
+    private static function openAiContent(string|array $content): string|array
+    {
+        if (is_string($content)) {
+            return $content;
+        }
+
+        $parts = [];
+
+        foreach ($content as $block) {
+            if (!is_array($block)) {
+                continue;
+            }
+
+            if (($block['type'] ?? '') === 'text') {
+                $parts[] = ['type' => 'text', 'text' => (string) ($block['text'] ?? '')];
+            } elseif (($block['type'] ?? '') === 'image') {
+                $source  = is_array($block['source'] ?? null) ? $block['source'] : [];
+                $parts[] = [
+                    'type'      => 'image_url',
+                    'image_url' => [
+                        'url'    => 'data:' . ($source['media_type'] ?? 'image/jpeg') . ';base64,' . ($source['data'] ?? ''),
+                        'detail' => 'auto',
+                    ],
+                ];
+            }
+        }
+
+        return $parts;
+    }
+
+    /**
+     * POST con cuerpo JSON. Devuelve el estado HTTP y el cuerpo decodificado.
+     *
+     * @param array<int, string> $headers
+     * @param array<string, mixed> $payload
+     * @return array{ok:bool, status:int, body:array<string, mixed>, error:string}
+     */
+    private static function httpPost(string $url, array $headers, array $payload): array
+    {
+        $timeout = max(10, min(180, (int) config('ai.timeout', 60)));
+
+        $ch = curl_init();
+
+        curl_setopt_array($ch, [
+            CURLOPT_URL            => $url,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => $timeout,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HTTPHEADER     => $headers,
+        ]);
+
+        $body   = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error  = curl_error($ch);
+
+        // Desde PHP 8.0 el handle es un objeto que se libera solo, y en 8.5
+        // curl_close() está deprecado: llamarlo aquí rompería la petición.
+        unset($ch);
+
+        if ($body === false || $error !== '') {
+            Logger::error('Fallo de red al llamar a la API de IA', ['error' => $error, 'url' => $url]);
+
+            return ['ok' => false, 'status' => 0, 'body' => [], 'error' => 'No se pudo conectar con el servicio de IA. Inténtalo en un momento.'];
+        }
+
+        $decoded = json_decode((string) $body, true);
+
+        self::$lastStatus = $status;
+
+        if (!is_array($decoded)) {
+            Logger::error('Respuesta no JSON de la API de IA', ['status' => $status, 'url' => $url]);
+
+            return ['ok' => false, 'status' => $status, 'body' => [], 'error' => 'La respuesta del servicio de IA no se pudo interpretar.'];
+        }
+
+        return ['ok' => true, 'status' => $status, 'body' => $decoded, 'error' => ''];
+    }
+
+    /** Error HTTP de la API: detalle al log, mensaje entendible al usuario. */
+    private static function apiError(string $provider, int $status, string $message, string $type): array
+    {
+        self::$lastApiMessage = $message;
+
+        Logger::error('Error de la API de IA', [
+            'provider' => $provider,
+            'status'   => $status,
+            'type'     => $type,
+            'message'  => $message,
+        ]);
+
+        return self::apiFailure(match (true) {
+            $status === 401,
+            $status === 403 => 'La clave de API no es válida o no tiene permisos. Revísala en tu perfil.',
+            $status === 404 => 'El modelo elegido no existe o no está disponible para esta clave. Cámbialo en tu perfil.',
+            $status === 429 => 'Se ha superado el límite de peticiones o el saldo de la cuenta del proveedor. Prueba en unos minutos.',
+            $status >= 500  => 'El servicio de IA no está disponible ahora mismo. Inténtalo más tarde.',
+            default         => 'El servicio de IA ha devuelto un error. Inténtalo de nuevo.',
+        });
+    }
+
+    /** Respuesta correcta normalizada. Un texto vacío se trata como error. */
+    private static function apiSuccess(string $text, string $model, int $tokensIn, int $tokensOut): array
+    {
+        $text = trim($text);
+
+        if ($text === '') {
+            return self::apiFailure('El servicio de IA devolvió una respuesta vacía. Prueba con otro modelo o vuelve a intentarlo.');
+        }
+
+        return [
+            'ok'         => true,
+            'text'       => $text,
+            'model'      => $model,
+            'tokens_in'  => $tokensIn,
+            'tokens_out' => $tokensOut,
+            'error'      => null,
+        ];
+    }
+
+    // =================================================================
+    // Utilidades
+    // =================================================================
+
+    /** @return array{ok:bool, text:string, model:null, tokens_in:int, tokens_out:int, error:string} */
+    private static function apiFailure(string $message): array
+    {
+        self::$lastError = $message;
+
+        return [
+            'ok'         => false,
+            'text'       => '',
+            'model'      => null,
+            'tokens_in'  => 0,
+            'tokens_out' => 0,
+            'error'      => $message,
+        ];
+    }
+
+    /** @return array{ok:bool, text:string, thread_id:string, error:string} */
+    private static function failure(string $threadId, string $message): array
+    {
+        self::$lastError = $message;
+
+        return ['ok' => false, 'text' => '', 'thread_id' => $threadId, 'error' => $message];
+    }
+
+    /** Texto limpio de un valor que puede venir de cualquier forma. */
+    private static function text(mixed $value): string
+    {
+        if (is_string($value)) {
+            return trim($value);
+        }
+
+        return is_scalar($value) ? trim((string) $value) : '';
+    }
+
+    /** Número acotado; acepta "450" y "450 kcal". */
+    private static function clamp(mixed $value, float $min, float $max): float
+    {
+        if (is_string($value)) {
+            $value = str_replace(',', '.', $value);
+            $value = preg_replace('/[^0-9.\-]/', '', $value) ?? '';
+        }
+
+        $number = is_numeric($value) ? (float) $value : 0.0;
+
+        return round(max($min, min($max, $number)), 2);
+    }
+
+    /** Devuelve el texto o "nada indicado" si está vacío. */
+    private static function orNone(?string $value): string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? 'nada indicado' : mb_substr($value, 0, 500);
+    }
+}

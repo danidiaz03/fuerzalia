@@ -1,0 +1,37 @@
+<?php
+/** Formulario de acceso. */
+?>
+<div class="auth-card">
+    <h1 class="auth-card__title">Iniciar sesión</h1>
+    <p class="auth-card__subtitle">Entra para seguir tus entrenos y tu nutrición.</p>
+
+    <form method="post" action="<?= e(url('/login')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" autocomplete="email" required
+                   value="<?= e(old('email')) ?>"
+                   class="<?= has_error('email') ? 'has-error' : '' ?>">
+            <?php if (has_error('email')) : ?>
+                <p class="field__error"><?= e(error_for('email')) ?></p>
+            <?php endif; ?>
+        </div>
+
+        <div class="field">
+            <label for="password">Contraseña</label>
+            <input type="password" id="password" name="password" autocomplete="current-password" required
+                   class="<?= has_error('password') ? 'has-error' : '' ?>">
+            <?php if (has_error('password')) : ?>
+                <p class="field__error"><?= e(error_for('password')) ?></p>
+            <?php endif; ?>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--block">Entrar</button>
+    </form>
+
+    <div class="auth-card__links">
+        <a href="<?= e(url('/recuperar')) ?>">He olvidado mi contraseña</a>
+        <a href="<?= e(url('/registro')) ?>">Crear una cuenta</a>
+    </div>
+</div>

@@ -1,0 +1,593 @@
+-- =====================================================================
+-- Fuerzalia - Esquema de base de datos
+-- MySQL 8.0+ / InnoDB / utf8mb4
+--
+-- Importación en Hostinger:
+--   hPanel > Bases de datos MySQL > phpMyAdmin > pestaña "Importar"
+--   Selecciona este archivo. NO crea la base de datos: impórtalo dentro
+--   de la base de datos que ya hayas creado en hPanel.
+-- =====================================================================
+
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+SET SQL_MODE = 'STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION';
+
+
+-- =====================================================================
+-- 1. AUTENTICACIÓN Y PERFIL
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- users: cuentas de la aplicación.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `users`;
+CREATE TABLE `users` (
+    `id`             INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+    `email`          VARCHAR(190)    NOT NULL,
+    `password_hash`  VARCHAR(255)    NOT NULL COMMENT 'Generado con password_hash()',
+    `name`           VARCHAR(100)    NOT NULL,
+    `is_active`      TINYINT(1)      NOT NULL DEFAULT 1,
+    `last_login_at`  DATETIME        NULL DEFAULT NULL,
+    -- Cambia al cambiar la contraseña. Las sesiones abiertas guardan este
+    -- valor: si deja de coincidir, se cierran solas. Así, cambiar la
+    -- contraseña expulsa de verdad a quien tuviera una cookie robada.
+    `password_changed_at` DATETIME   NULL DEFAULT NULL,
+    `created_at`     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_users_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- password_resets: tokens de recuperación de contraseña.
+-- Guardamos el HASH del token, nunca el token en claro.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `password_resets`;
+CREATE TABLE `password_resets` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`     INT UNSIGNED NOT NULL,
+    `token_hash`  CHAR(64)     NOT NULL COMMENT 'hash_hmac sha256 del token enviado por email',
+    `expires_at`  DATETIME     NOT NULL,
+    `used_at`     DATETIME     NULL DEFAULT NULL,
+    `request_ip`  VARCHAR(45)  NULL DEFAULT NULL COMMENT 'IP solicitante (IPv4 o IPv6)',
+    `created_at`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_password_resets_token` (`token_hash`),
+    KEY `idx_password_resets_user` (`user_id`, `expires_at`),
+    -- Para el freno por IP: evita el bombardeo de buzones.
+    KEY `idx_password_resets_ip` (`request_ip`, `created_at`),
+    CONSTRAINT `fk_password_resets_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- login_attempts: control de fuerza bruta en el login.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `login_attempts`;
+CREATE TABLE `login_attempts` (
+    `id`          INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    `email`       VARCHAR(190)  NOT NULL,
+    `ip`          VARCHAR(45)   NULL DEFAULT NULL,
+    `successful`  TINYINT(1)    NOT NULL DEFAULT 0,
+    `created_at`  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_login_attempts_email_date` (`email`, `created_at`),
+    -- El freno también mira por IP, para frenar el password spraying.
+    KEY `idx_login_attempts_ip_date` (`ip`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- user_profiles: datos antropométricos y objetivos. Relación 1:1 con users.
+-- El peso actual NO está aquí: sale de la última fila de body_weights.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `user_profiles`;
+CREATE TABLE `user_profiles` (
+    `id`                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`           INT UNSIGNED NOT NULL,
+
+    -- Datos personales
+    `sex`               ENUM('m','f')   NOT NULL DEFAULT 'm',
+    `birth_date`        DATE            NULL DEFAULT NULL,
+    `height_cm`         SMALLINT UNSIGNED NULL DEFAULT NULL,
+
+    -- Objetivos
+    `activity_level`    ENUM('sedentary','light','moderate','active','very_active')
+                        NOT NULL DEFAULT 'moderate',
+    `goal`              ENUM('lose_fat','maintain','gain_muscle')
+                        NOT NULL DEFAULT 'maintain',
+
+    -- Cálculos (Mifflin-St Jeor). Se recalculan al guardar el perfil o el peso.
+    `tmb_kcal`          SMALLINT UNSIGNED NULL DEFAULT NULL COMMENT 'Metabolismo basal',
+    `tdee_kcal`         SMALLINT UNSIGNED NULL DEFAULT NULL COMMENT 'TMB x factor actividad',
+    `target_kcal`       SMALLINT UNSIGNED NULL DEFAULT NULL COMMENT 'Calorías objetivo diarias',
+    `target_protein_g`  SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `target_carbs_g`    SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `target_fat_g`      SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `macros_manual`     TINYINT(1)      NOT NULL DEFAULT 0
+                        COMMENT '1 = el usuario fijó los macros a mano; no recalcular',
+
+    -- Preferencias alimentarias (texto libre, se inyectan en el prompt de la IA)
+    `likes`             TEXT NULL,
+    `dislikes`          TEXT NULL,
+    `allergies`         TEXT NULL,
+    `intolerances`      TEXT NULL,
+    `notes`             TEXT NULL,
+
+    `created_at`        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_user_profiles_user` (`user_id`),
+    CONSTRAINT `fk_user_profiles_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- user_ai_settings: proveedor, modelo y clave de API del asistente, por
+-- usuario. Cada persona paga su propio consumo. La clave se guarda
+-- cifrada con AES-256-GCM (app/core/Crypto.php), nunca en claro.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `user_ai_settings`;
+CREATE TABLE `user_ai_settings` (
+    `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`      INT UNSIGNED NOT NULL,
+    `provider`     ENUM('anthropic','openai') NOT NULL DEFAULT 'anthropic',
+    `model`        VARCHAR(80)  NOT NULL DEFAULT '' COMMENT 'Identificador del modelo en el proveedor',
+    `api_key_enc`  TEXT         NULL DEFAULT NULL COMMENT 'Clave cifrada; nunca en claro',
+    `api_key_hint` VARCHAR(8)   NULL DEFAULT NULL COMMENT 'Últimos caracteres, para saber cuál hay guardada',
+    `verified_at`  DATETIME     NULL DEFAULT NULL COMMENT 'Última vez que la clave respondió bien',
+    `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_user_ai_settings_user` (`user_id`),
+    CONSTRAINT `fk_user_ai_settings_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================================
+-- 2. GIMNASIO
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- exercises: catálogo. user_id NULL = ejercicio global (seeds).
+--            user_id con valor = ejercicio personalizado de ese usuario.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `exercises`;
+CREATE TABLE `exercises` (
+    `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`       INT UNSIGNED NULL DEFAULT NULL,
+    `name`          VARCHAR(120) NOT NULL,
+    `muscle_group`  ENUM('chest','back','shoulders','biceps','triceps','legs',
+                         'glutes','hamstrings','calves','core','forearms',
+                         'full_body','cardio') NOT NULL DEFAULT 'full_body',
+    `equipment`     ENUM('barbell','dumbbell','machine','cable','bodyweight',
+                         'kettlebell','band','other') NOT NULL DEFAULT 'other',
+    `is_custom`     TINYINT(1)   NOT NULL DEFAULT 0,
+    `is_unilateral` TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = se registra por lado',
+    `notes`         TEXT NULL,
+    `created_at`    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    -- En un índice UNIQUE, MySQL considera distintos todos los NULL, así que
+    -- UNIQUE(user_id, name) NO impediría duplicar el catálogo global.
+    -- Esta columna calculada convierte el NULL en 0 y arregla el problema.
+    -- VIRTUAL y no STORED: InnoDB rechaza una clave foránea con ON DELETE
+    -- CASCADE sobre la columna base de una generada almacenada (error 1215).
+    -- Virtual se indexa igual y no ocupa espacio en la fila.
+    `owner_key`     INT UNSIGNED GENERATED ALWAYS AS (IFNULL(`user_id`, 0)) VIRTUAL,
+
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_exercises_owner_name` (`owner_key`, `name`),
+    KEY `idx_exercises_group` (`muscle_group`),
+    CONSTRAINT `fk_exercises_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- routines: plantillas de entrenamiento del usuario.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `routines`;
+CREATE TABLE `routines` (
+    `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`      INT UNSIGNED NOT NULL,
+    `name`         VARCHAR(120) NOT NULL,
+    `description`  TEXT NULL,
+    `is_active`    TINYINT(1)   NOT NULL DEFAULT 1,
+    `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_routines_user` (`user_id`, `is_active`),
+    CONSTRAINT `fk_routines_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- routine_days: días dentro de una rutina ("Día A - Empuje").
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `routine_days`;
+CREATE TABLE `routine_days` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `routine_id`  INT UNSIGNED NOT NULL,
+    `day_order`   TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `name`        VARCHAR(120) NOT NULL,
+    `notes`       TEXT NULL,
+    `created_at`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_routine_days_order` (`routine_id`, `day_order`),
+    CONSTRAINT `fk_routine_days_routine`
+        FOREIGN KEY (`routine_id`) REFERENCES `routines` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- routine_exercises: ejercicios de cada día con sus objetivos.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `routine_exercises`;
+CREATE TABLE `routine_exercises` (
+    `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `routine_day_id`   INT UNSIGNED NOT NULL,
+    `exercise_id`      INT UNSIGNED NOT NULL,
+    `position`         TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `target_sets`      TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    `target_reps_min`  TINYINT UNSIGNED NOT NULL DEFAULT 8,
+    `target_reps_max`  TINYINT UNSIGNED NOT NULL DEFAULT 12,
+    `target_rest_sec`  SMALLINT UNSIGNED NOT NULL DEFAULT 90,
+    `notes`            VARCHAR(255) NULL,
+    `created_at`       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_routine_exercises_day` (`routine_day_id`, `position`),
+    KEY `idx_routine_exercises_exercise` (`exercise_id`),
+    CONSTRAINT `fk_routine_exercises_day`
+        FOREIGN KEY (`routine_day_id`) REFERENCES `routine_days` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_routine_exercises_exercise`
+        FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- workout_sessions: una sesión de entrenamiento realizada.
+-- routine_day_id NULL permite registrar entrenos libres.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `workout_sessions`;
+CREATE TABLE `workout_sessions` (
+    `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`         INT UNSIGNED NOT NULL,
+    `routine_day_id`  INT UNSIGNED NULL DEFAULT NULL,
+    `session_date`    DATE         NOT NULL,
+    `started_at`      DATETIME     NULL DEFAULT NULL,
+    `finished_at`     DATETIME     NULL DEFAULT NULL,
+    `title`           VARCHAR(120) NULL,
+    `notes`           TEXT NULL,
+    `created_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_workout_sessions_user_date` (`user_id`, `session_date`),
+    KEY `idx_workout_sessions_day` (`routine_day_id`),
+    CONSTRAINT `fk_workout_sessions_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_workout_sessions_day`
+        FOREIGN KEY (`routine_day_id`) REFERENCES `routine_days` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- workout_sets: cada serie registrada.
+-- estimated_1rm se calcula al guardar (fórmula de Epley) para que las
+-- gráficas y los PRs no tengan que recalcularlo en cada consulta.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `workout_sets`;
+CREATE TABLE `workout_sets` (
+    `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `session_id`     INT UNSIGNED NOT NULL,
+    `exercise_id`    INT UNSIGNED NOT NULL,
+    `user_id`        INT UNSIGNED NOT NULL COMMENT 'Desnormalizado: acelera las gráficas por usuario',
+    `set_number`     TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `weight_kg`      DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `reps`           SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    `rpe`            DECIMAL(3,1) NULL DEFAULT NULL COMMENT 'Escala 1-10, medio punto',
+    `is_warmup`      TINYINT(1)   NOT NULL DEFAULT 0,
+    `estimated_1rm`  DECIMAL(6,2) NULL DEFAULT NULL COMMENT 'Epley: peso * (1 + reps/30)',
+    `notes`          VARCHAR(255) NULL,
+    `created_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_workout_sets_session` (`session_id`, `set_number`),
+    KEY `idx_workout_sets_user_exercise` (`user_id`, `exercise_id`, `created_at`),
+    KEY `idx_workout_sets_pr` (`user_id`, `exercise_id`, `estimated_1rm`),
+    CONSTRAINT `fk_workout_sets_session`
+        FOREIGN KEY (`session_id`) REFERENCES `workout_sessions` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_workout_sets_exercise`
+        FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_workout_sets_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- body_weights: registro de peso corporal (un valor por día como máximo).
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `body_weights`;
+CREATE TABLE `body_weights` (
+    `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`        INT UNSIGNED NOT NULL,
+    `measured_on`    DATE         NOT NULL,
+    `weight_kg`      DECIMAL(5,2) NOT NULL,
+    `body_fat_pct`   DECIMAL(4,1) NULL DEFAULT NULL,
+    `notes`          VARCHAR(255) NULL,
+    `created_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_body_weights_user_date` (`user_id`, `measured_on`),
+    CONSTRAINT `fk_body_weights_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================================
+-- 3. NUTRICIÓN
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- foods: alimentos. Valores SIEMPRE normalizados por 100 g.
+--   user_id NULL  -> alimento global (seeds o caché de Open Food Facts)
+--   user_id valor -> alimento propio del usuario
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `foods`;
+CREATE TABLE `foods` (
+    `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`         INT UNSIGNED NULL DEFAULT NULL,
+    `source`          ENUM('seed','off','custom') NOT NULL DEFAULT 'custom',
+    `off_barcode`     VARCHAR(64)  NULL DEFAULT NULL
+                      COMMENT 'Código de barras de Open Food Facts, o clave "seed-..." en los alimentos iniciales',
+    `name`            VARCHAR(180) NOT NULL,
+    `brand`           VARCHAR(120) NULL DEFAULT NULL,
+
+    -- Macros por 100 g
+    `kcal_100g`       DECIMAL(7,2) NOT NULL DEFAULT 0.00,
+    `protein_100g`    DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `carbs_100g`      DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `fat_100g`        DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `fiber_100g`      DECIMAL(6,2) NULL DEFAULT NULL,
+    `sugar_100g`      DECIMAL(6,2) NULL DEFAULT NULL,
+    `saturated_100g`  DECIMAL(6,2) NULL DEFAULT NULL,
+    `salt_100g`       DECIMAL(6,2) NULL DEFAULT NULL,
+
+    `serving_g`       SMALLINT UNSIGNED NULL DEFAULT NULL COMMENT 'Ración habitual en gramos',
+    `serving_label`   VARCHAR(60)  NULL DEFAULT NULL COMMENT 'Ej: "1 rebanada", "1 vaso"',
+    `image_url`       VARCHAR(255) NULL DEFAULT NULL,
+    `is_verified`     TINYINT(1)   NOT NULL DEFAULT 0,
+    `last_synced_at`  DATETIME     NULL DEFAULT NULL COMMENT 'Última sincronización con OFF',
+    `created_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_foods_barcode` (`off_barcode`),
+    KEY `idx_foods_user` (`user_id`),
+    KEY `idx_foods_name` (`name`),
+    FULLTEXT KEY `ft_foods_search` (`name`, `brand`),
+    CONSTRAINT `fk_foods_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- recipes: recetas propias. Los macros totales se cachean al editar.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `recipes`;
+CREATE TABLE `recipes` (
+    `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`         INT UNSIGNED NOT NULL,
+    `name`            VARCHAR(180) NOT NULL,
+    `servings`        DECIMAL(5,2) NOT NULL DEFAULT 1.00,
+    `instructions`    TEXT NULL,
+
+    -- Totales de la receta COMPLETA (no por ración). Recalculados al guardar.
+    `total_weight_g`  DECIMAL(8,2) NOT NULL DEFAULT 0.00,
+    `total_kcal`      DECIMAL(8,2) NOT NULL DEFAULT 0.00,
+    `total_protein_g` DECIMAL(7,2) NOT NULL DEFAULT 0.00,
+    `total_carbs_g`   DECIMAL(7,2) NOT NULL DEFAULT 0.00,
+    `total_fat_g`     DECIMAL(7,2) NOT NULL DEFAULT 0.00,
+
+    `created_at`      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_recipes_user` (`user_id`, `name`),
+    CONSTRAINT `fk_recipes_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- recipe_items: ingredientes de cada receta.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `recipe_items`;
+CREATE TABLE `recipe_items` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `recipe_id`  INT UNSIGNED NOT NULL,
+    `food_id`    INT UNSIGNED NOT NULL,
+    `grams`      DECIMAL(7,2) NOT NULL,
+    `position`   TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_recipe_items_recipe` (`recipe_id`, `position`),
+    KEY `idx_recipe_items_food` (`food_id`),
+    CONSTRAINT `fk_recipe_items_recipe`
+        FOREIGN KEY (`recipe_id`) REFERENCES `recipes` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_recipe_items_food`
+        FOREIGN KEY (`food_id`) REFERENCES `foods` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- meal_entries: diario de comidas.
+-- Los macros se guardan CONGELADOS en el momento de registrar la comida:
+-- si mañana corriges los datos del alimento, el historial no cambia.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `meal_entries`;
+CREATE TABLE `meal_entries` (
+    `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`      INT UNSIGNED NOT NULL,
+    `entry_date`   DATE         NOT NULL,
+    `meal_type`    ENUM('breakfast','lunch','dinner','snack') NOT NULL DEFAULT 'breakfast',
+
+    -- Origen de la entrada. Los tres casos posibles:
+    --   food_id   -> un alimento de la tabla foods
+    --   recipe_id -> una receta propia
+    --   ambos NULL -> una comida que no corresponde a ningún alimento concreto:
+    --                 de un plan de la IA (source = 'diet_plan'), estimada a
+    --                 partir de una foto (source = 'ai_photo') o tecleada a
+    --                 mano con sus calorías (source = 'quick')
+    -- La regla se valida en la aplicación, NO con un CHECK: MySQL 8.0.16+
+    -- prohíbe las acciones ON DELETE sobre columnas usadas en un CHECK,
+    -- y estas dos necesitan ON DELETE SET NULL para no perder historial.
+    `food_id`      INT UNSIGNED NULL DEFAULT NULL,
+    `recipe_id`    INT UNSIGNED NULL DEFAULT NULL,
+
+    `label`        VARCHAR(180) NOT NULL COMMENT 'Nombre mostrado, copiado al registrar',
+    `quantity_g`   DECIMAL(7,2) NULL DEFAULT NULL COMMENT 'Gramos si es alimento',
+    `servings`     DECIMAL(5,2) NULL DEFAULT NULL COMMENT 'Raciones si es receta',
+
+    -- Snapshot de macros de ESTA entrada
+    `kcal`         DECIMAL(7,2) NOT NULL DEFAULT 0.00,
+    `protein_g`    DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `carbs_g`      DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `fat_g`        DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+
+    `source`       ENUM('manual','recipe','diet_plan','ai_photo','quick') NOT NULL DEFAULT 'manual',
+    `created_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_meal_entries_user_date` (`user_id`, `entry_date`, `meal_type`),
+    KEY `idx_meal_entries_food` (`food_id`),
+    KEY `idx_meal_entries_recipe` (`recipe_id`),
+    CONSTRAINT `fk_meal_entries_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_meal_entries_food`
+        FOREIGN KEY (`food_id`) REFERENCES `foods` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_meal_entries_recipe`
+        FOREIGN KEY (`recipe_id`) REFERENCES `recipes` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================================
+-- 4. INTELIGENCIA ARTIFICIAL
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- ai_conversations: historial de mensajes con la IA.
+-- thread_id agrupa los mensajes de una misma conversación de chat.
+-- El límite diario se calcula con un COUNT sobre (user_id, created_at).
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `ai_conversations`;
+CREATE TABLE `ai_conversations` (
+    `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`        INT UNSIGNED NOT NULL,
+    `thread_id`      CHAR(36)     NOT NULL COMMENT 'UUID que agrupa una conversación',
+    `type`           ENUM('chat','diet_plan','alternatives','photo') NOT NULL DEFAULT 'chat',
+    `role`           ENUM('user','assistant') NOT NULL,
+    `content`        MEDIUMTEXT   NOT NULL,
+    `response_json`  JSON         NULL DEFAULT NULL COMMENT 'Payload estructurado si lo hay',
+    `model`          VARCHAR(60)  NULL DEFAULT NULL,
+    `tokens_in`      INT UNSIGNED NULL DEFAULT NULL,
+    `tokens_out`     INT UNSIGNED NULL DEFAULT NULL,
+    `status`         ENUM('ok','error') NOT NULL DEFAULT 'ok',
+    `error_message`  VARCHAR(500) NULL DEFAULT NULL,
+    `created_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_ai_conversations_user_date` (`user_id`, `created_at`),
+    KEY `idx_ai_conversations_thread` (`thread_id`, `id`),
+    KEY `idx_ai_conversations_limit` (`user_id`, `type`, `role`, `created_at`),
+    CONSTRAINT `fk_ai_conversations_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- ai_usage_daily: contador de peticiones a la IA por usuario, día y tipo.
+--
+-- Va en su propia tabla y NO se deduce contando ai_conversations: si el
+-- contador saliera del historial, bastaría con borrar una conversación
+-- para poner la cuota a cero y seguir gastando la clave de la API.
+-- Esta tabla no se borra desde ninguna parte de la aplicación.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `ai_usage_daily`;
+CREATE TABLE `ai_usage_daily` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`    INT UNSIGNED NOT NULL,
+    `usage_date` DATE         NOT NULL,
+    `type`       ENUM('chat','diet_plan','alternatives','photo') NOT NULL,
+    `requests`   INT UNSIGNED NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_ai_usage_day` (`user_id`, `usage_date`, `type`),
+    CONSTRAINT `fk_ai_usage_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- diet_plans: planes de dieta generados por la IA.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `diet_plans`;
+CREATE TABLE `diet_plans` (
+    `id`                   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`              INT UNSIGNED NOT NULL,
+    `ai_conversation_id`   INT UNSIGNED NULL DEFAULT NULL,
+    `name`                 VARCHAR(180) NOT NULL,
+    `start_date`           DATE NULL DEFAULT NULL,
+    `end_date`             DATE NULL DEFAULT NULL,
+    `target_kcal`          SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `target_protein_g`     SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `target_carbs_g`       SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `target_fat_g`         SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `status`               ENUM('draft','active','archived') NOT NULL DEFAULT 'draft',
+    `raw_json`             LONGTEXT NULL COMMENT 'Respuesta original de la IA, por si acaso',
+    `created_at`           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_diet_plans_user` (`user_id`, `status`, `created_at`),
+    CONSTRAINT `fk_diet_plans_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_diet_plans_conversation`
+        FOREIGN KEY (`ai_conversation_id`) REFERENCES `ai_conversations` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- diet_plan_meals: cada comida del plan. items_json permite el botón
+-- "aplicar este día a mi diario" (inserta filas en meal_entries).
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `diet_plan_meals`;
+CREATE TABLE `diet_plan_meals` (
+    `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `diet_plan_id`  INT UNSIGNED NOT NULL,
+    `day_number`    TINYINT UNSIGNED NOT NULL COMMENT '1 = lunes ... 7 = domingo',
+    `meal_type`     ENUM('breakfast','lunch','dinner','snack') NOT NULL,
+    `position`      TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `title`         VARCHAR(180) NOT NULL,
+    `description`   TEXT NULL,
+    `items_json`    JSON NULL COMMENT '[{"name":"...","grams":100,"food_id":null}, ...]',
+    `kcal`          DECIMAL(7,2) NOT NULL DEFAULT 0.00,
+    `protein_g`     DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `carbs_g`       DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `fat_g`         DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `created_at`    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_diet_plan_meals_plan` (`diet_plan_id`, `day_number`, `position`),
+    CONSTRAINT `fk_diet_plan_meals_plan`
+        FOREIGN KEY (`diet_plan_id`) REFERENCES `diet_plans` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- Fin del esquema.

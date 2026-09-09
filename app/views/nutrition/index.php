@@ -1,0 +1,323 @@
+<?php
+/**
+ * Diario de comidas de un día.
+ *
+ * @var string $date
+ * @var string $previousDate
+ * @var string $nextDate
+ * @var bool   $isToday
+ * @var array<string, array{label:string, entries:array, totals:array}> $meals
+ * @var array<string, float> $totals
+ * @var array<string, int>   $targets
+ * @var bool   $profileReady
+ * @var array<int, array<string, mixed>> $frequentFoods
+ * @var array<int, array<string, mixed>> $recipes
+ */
+?>
+<h1 class="page-title">Diario de comidas</h1>
+
+<!-- Navegación por días -->
+<nav class="day-nav" aria-label="Cambiar de día">
+    <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion') . '?fecha=' . $previousDate) ?>"
+       aria-label="Día anterior">&larr;</a>
+
+    <form method="get" action="<?= e(url('/nutricion')) ?>" class="day-nav__form">
+        <label class="sr-only" for="fecha">Fecha</label>
+        <input type="date" id="fecha" name="fecha" value="<?= e($date) ?>"
+               max="<?= e(date('Y-m-d', strtotime('+7 days'))) ?>">
+        <button type="submit" class="btn btn--secondary btn--sm">Ir</button>
+    </form>
+
+    <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion') . '?fecha=' . $nextDate) ?>"
+       aria-label="Día siguiente">&rarr;</a>
+</nav>
+
+<p class="card__note day-nav__label">
+    <?= e(format_date_long($date)) ?>
+    <?php if ($isToday) : ?><span class="tag">hoy</span><?php endif; ?>
+    <?php if (!$isToday) : ?>
+        · <a href="<?= e(url('/nutricion')) ?>">Volver a hoy</a>
+    <?php endif; ?>
+</p>
+
+<?php if (!$profileReady) : ?>
+    <div class="alert alert--warning">
+        <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
+        <span>
+            No tienes calorías objetivo calculadas, así que no puedo mostrarte el progreso.
+            <a href="<?= e(url('/perfil')) ?>">Completa tu perfil</a>.
+        </span>
+    </div>
+<?php endif; ?>
+
+<!-- Resumen del día -->
+<section class="card">
+    <h2 class="card__title">Resumen del día</h2>
+
+    <?php
+    $barTotals  = $totals;
+    $barTargets = $targets;
+    require VIEWS_PATH . '/partials/macro-bars.php';
+    ?>
+
+    <p class="card__note">
+        <?= e((string) $totals['entries']) ?> entradas registradas ·
+        <a href="<?= e(url('/nutricion/semana')) ?>">ver resumen semanal</a>
+    </p>
+</section>
+
+<!-- Comidas -->
+<?php foreach ($meals as $mealKey => $meal) : ?>
+    <section class="card" id="comida-<?= e($mealKey) ?>">
+        <div class="card__header">
+            <div>
+                <h2 class="card__title"><?= e($meal['label']) ?></h2>
+                <span class="list__meta">
+                    <?= e(format_number($meal['totals']['kcal'], 0)) ?> kcal
+                    <?php if ($meal['entries'] !== []) : ?>
+                        · P <?= e(format_number($meal['totals']['protein_g'], 0)) ?> g
+                        · HC <?= e(format_number($meal['totals']['carbs_g'], 0)) ?> g
+                        · G <?= e(format_number($meal['totals']['fat_g'], 0)) ?> g
+                    <?php endif; ?>
+                </span>
+            </div>
+            <a class="btn btn--secondary btn--sm"
+               href="<?= e(url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey) ?>"
+               title="Hacer una foto y que la IA estime las calorías">
+                <?= icon('camera') ?> Foto
+            </a>
+        </div>
+
+        <?php if ($meal['entries'] === []) : ?>
+            <p class="empty-state empty-state--sm">Nada registrado todavía.</p>
+        <?php else : ?>
+            <ul class="list">
+                <?php foreach ($meal['entries'] as $entry) : ?>
+                    <?php
+                    $isRecipe    = $entry['recipe_id'] !== null;
+                    $hasQuantity = $isRecipe || $entry['quantity_g'] !== null;
+                    $sourceTag   = match ((string) $entry['source']) {
+                        'recipe'    => ['receta', 'tag--muted'],
+                        'diet_plan' => ['plan', 'tag--info'],
+                        'ai_photo'  => ['foto', 'tag--info'],
+                        'quick'     => ['rápida', 'tag--muted'],
+                        default     => null,
+                    };
+                    ?>
+                    <li class="list__item list__item--stacked">
+                        <div>
+                            <span class="list__title"><?= e($entry['label']) ?></span>
+                            <?php if ($sourceTag !== null) : ?>
+                                <span class="tag <?= e($sourceTag[1]) ?>"><?= e($sourceTag[0]) ?></span>
+                            <?php endif; ?>
+
+                            <p class="list__meta">
+                                <?php if ($isRecipe) : ?>
+                                    <?= e(format_number((float) $entry['servings'], 2)) ?> raciones
+                                <?php elseif ($entry['quantity_g'] !== null) : ?>
+                                    <?= e(format_number((float) $entry['quantity_g'], 0)) ?> g
+                                <?php endif; ?>
+                                · <strong><?= e(format_number((float) $entry['kcal'], 0)) ?> kcal</strong>
+                                · P <?= e(format_number((float) $entry['protein_g'], 1)) ?>
+                                · HC <?= e(format_number((float) $entry['carbs_g'], 1)) ?>
+                                · G <?= e(format_number((float) $entry['fat_g'], 1)) ?>
+                            </p>
+                        </div>
+
+                        <div class="list__actions">
+                            <?php if ($hasQuantity) : ?>
+                            <form method="post" action="<?= e(url('/nutricion/comidas/' . $entry['id'])) ?>"
+                                  class="qty-form">
+                                <?= csrf_field() ?>
+                                <label class="sr-only" for="qty-<?= e((string) $entry['id']) ?>">
+                                    <?= $isRecipe ? 'Raciones' : 'Gramos' ?>
+                                </label>
+                                <input type="number" id="qty-<?= e((string) $entry['id']) ?>" name="quantity"
+                                       min="0.1" max="<?= $isRecipe ? '50' : '20000' ?>"
+                                       step="<?= $isRecipe ? '0.25' : '1' ?>"
+                                       inputmode="decimal"
+                                       value="<?= e(number_value($isRecipe ? (float) $entry['servings'] : (float) $entry['quantity_g'], $isRecipe ? 2 : 0)) ?>">
+                                <button type="submit" class="btn btn--ghost btn--sm">Ajustar</button>
+                            </form>
+                            <?php endif; ?>
+
+                            <a class="btn-link"
+                               href="<?= e(url('/ia/alternativas') . '?comida=' . $entry['id']) ?>"
+                               title="Pedirle alternativas al asistente">Cambiar</a>
+
+                            <form method="post" action="<?= e(url('/nutricion/comidas/' . $entry['id'] . '/borrar')) ?>"
+                                  class="inline-form">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn-link btn-link--danger" aria-label="Quitar del diario">×</button>
+                            </form>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+
+        <!-- Añadir a esta comida -->
+        <details class="mt-md food-picker" data-meal="<?= e($mealKey) ?>">
+            <summary class="details-summary details-summary--sm">Añadir a <?= e(mb_strtolower($meal['label'])) ?></summary>
+
+            <!-- Buscador (se activa con JavaScript; sin él, el enlace de abajo) -->
+            <div class="field mt-md">
+                <label for="search-<?= e($mealKey) ?>">Buscar alimento</label>
+                <input type="search" id="search-<?= e($mealKey) ?>" class="food-search__input"
+                       placeholder="Pollo, avena, 8410000000000…" autocomplete="off">
+                <p class="field__hint">
+                    Busca primero en la base local; si no encuentra nada, consulta Open Food Facts.
+                    También puedes escribir un código de barras.
+                </p>
+            </div>
+
+            <div class="food-search__results" hidden></div>
+
+            <!-- Formulario real: es el que envía los datos, con o sin JS -->
+            <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="target-form food-picker__form">
+                <?= csrf_field() ?>
+                <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+                <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
+                <input type="hidden" name="food_id" value="" class="food-picker__id">
+
+                <div class="field field--wide">
+                    <label for="chosen-<?= e($mealKey) ?>">Alimento elegido</label>
+                    <input type="text" id="chosen-<?= e($mealKey) ?>" class="food-picker__name"
+                           readonly placeholder="Ninguno todavía">
+                </div>
+
+                <div class="field">
+                    <label for="grams-<?= e($mealKey) ?>">Gramos</label>
+                    <input type="number" id="grams-<?= e($mealKey) ?>" name="quantity_g"
+                           min="1" max="20000" step="1" inputmode="numeric" value="100"
+                           class="food-picker__grams">
+                </div>
+
+                <div class="field field--actions">
+                    <button type="submit" class="btn btn--primary btn--sm">Añadir</button>
+                </div>
+            </form>
+
+            <!-- Alimentos frecuentes -->
+            <?php if ($frequentFoods !== []) : ?>
+                <p class="field__hint mt-md">Los que más usas:</p>
+                <div class="chip-row">
+                    <?php foreach ($frequentFoods as $food) : ?>
+                        <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="inline-form">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+                            <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
+                            <input type="hidden" name="food_id" value="<?= e((string) $food['id']) ?>">
+                            <input type="hidden" name="quantity_g" value="<?= e((string) ($food['serving_g'] ?: 100)) ?>">
+                            <button type="submit" class="chip">
+                                <?= e($food['name']) ?>
+                                <small><?= e((string) ($food['serving_g'] ?: 100)) ?> g</small>
+                            </button>
+                        </form>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <!-- Recetas -->
+            <?php if ($recipes !== []) : ?>
+                <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="target-form">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+                    <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
+
+                    <div class="field field--wide">
+                        <label for="recipe-<?= e($mealKey) ?>">…o una receta tuya</label>
+                        <select id="recipe-<?= e($mealKey) ?>" name="recipe_id">
+                            <option value="">Elige una…</option>
+                            <?php foreach ($recipes as $recipe) : ?>
+                                <option value="<?= e((string) $recipe['id']) ?>">
+                                    <?= e($recipe['name']) ?>
+                                    (<?= e(format_number(((float) $recipe['total_kcal']) / max(0.25, (float) $recipe['servings']), 0)) ?> kcal/ración)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="servings-<?= e($mealKey) ?>">Raciones</label>
+                        <input type="number" id="servings-<?= e($mealKey) ?>" name="servings"
+                               min="0.25" max="50" step="0.25" value="1">
+                    </div>
+
+                    <div class="field field--actions">
+                        <button type="submit" class="btn btn--secondary btn--sm">Añadir receta</button>
+                    </div>
+                </form>
+            <?php endif; ?>
+
+            <!-- Entrada rápida: cuando ya sabes las calorías y no quieres buscar -->
+            <details class="mt-md quick-entry">
+                <summary class="details-summary details-summary--sm">Entrada rápida: apuntar calorías a mano</summary>
+
+                <form method="post" action="<?= e(url('/nutricion/comidas/estimada')) ?>" class="target-form" novalidate>
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+                    <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
+                    <input type="hidden" name="source" value="quick">
+
+                    <div class="field field--wide">
+                        <label for="quick-name-<?= e($mealKey) ?>">Qué has comido</label>
+                        <input type="text" id="quick-name-<?= e($mealKey) ?>" name="items[0][name]"
+                               maxlength="180" required placeholder="Menú del día, un trozo de tarta…">
+                    </div>
+                    <div class="field">
+                        <label for="quick-kcal-<?= e($mealKey) ?>">kcal</label>
+                        <input type="number" id="quick-kcal-<?= e($mealKey) ?>" name="items[0][kcal]"
+                               min="0" max="99999" step="1" inputmode="numeric" required>
+                    </div>
+                    <div class="field">
+                        <label for="quick-p-<?= e($mealKey) ?>">Proteína (g)</label>
+                        <input type="number" id="quick-p-<?= e($mealKey) ?>" name="items[0][protein_g]"
+                               min="0" max="9999" step="0.1" inputmode="decimal" placeholder="0">
+                    </div>
+                    <div class="field">
+                        <label for="quick-c-<?= e($mealKey) ?>">Hidratos (g)</label>
+                        <input type="number" id="quick-c-<?= e($mealKey) ?>" name="items[0][carbs_g]"
+                               min="0" max="9999" step="0.1" inputmode="decimal" placeholder="0">
+                    </div>
+                    <div class="field">
+                        <label for="quick-f-<?= e($mealKey) ?>">Grasa (g)</label>
+                        <input type="number" id="quick-f-<?= e($mealKey) ?>" name="items[0][fat_g]"
+                               min="0" max="9999" step="0.1" inputmode="decimal" placeholder="0">
+                    </div>
+                    <div class="field field--actions">
+                        <button type="submit" class="btn btn--secondary btn--sm">Apuntar</button>
+                    </div>
+                </form>
+            </details>
+
+            <p class="field__hint mt-md">
+                ¿No lo encuentras?
+                <a href="<?= e(url('/nutricion/alimentos')) ?>">Búscalo o créalo en la sección de alimentos</a>,
+                o <a href="<?= e(url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey) ?>">hazle una foto</a>.
+            </p>
+        </details>
+    </section>
+<?php endforeach; ?>
+
+<!-- Copiar otro día -->
+<section class="card">
+    <h2 class="card__title">Repetir un menú</h2>
+
+    <form method="post" action="<?= e(url('/nutricion/copiar')) ?>" class="target-form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+
+        <div class="field field--wide">
+            <label for="from_date">Copiar todas las comidas de este día</label>
+            <input type="date" id="from_date" name="from_date"
+                   value="<?= e($previousDate) ?>" max="<?= e(today()) ?>">
+        </div>
+
+        <div class="field field--actions">
+            <button type="submit" class="btn btn--secondary btn--sm">Copiar a <?= e(format_date($date)) ?></button>
+        </div>
+    </form>
+</section>
+
+<script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>

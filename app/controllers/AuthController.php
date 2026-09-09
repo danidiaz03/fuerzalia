@@ -1,0 +1,225 @@
+<?php
+/**
+ * Fuerzalia - Registro, acceso, salida y recuperación de contraseña.
+ */
+
+declare(strict_types=1);
+
+final class AuthController extends Controller
+{
+    protected string $activeNav = 'auth';
+
+    // =================================================================
+    // Registro
+    // =================================================================
+
+    /** GET /registro */
+    public function showRegister(): void
+    {
+        $this->requireGuest();
+
+        $this->pageTitle = 'Crear cuenta';
+        $this->render('auth/register');
+    }
+
+    /** POST /registro */
+    public function register(): void
+    {
+        $this->requireGuest();
+
+        $v = new Validator($_POST);
+        $v->required('name', 'Dinos cómo te llamas.')->maxLength('name', 100);
+        $v->required('email', 'El email es obligatorio.')->email('email')->maxLength('email', 190);
+        $v->required('password', 'La contraseña es obligatoria.')->password('password');
+        $v->matches('password_confirm', 'password', 'Las dos contraseñas no coinciden.');
+
+        $email = mb_strtolower($v->string('email'));
+
+        if ($v->passes() && User::emailExists($email)) {
+            $v->check('email', false, 'Ya existe una cuenta con este email.');
+        }
+
+        if ($v->fails()) {
+            $this->backWithErrors($v->errors(), '/registro');
+        }
+
+        $userId = User::register($v->string('name'), $email, (string) $v->value('password'));
+
+        Logger::info('Usuario registrado', ['user_id' => $userId]);
+
+        Auth::login($userId);
+
+        flash('success', '¡Cuenta creada! Completa tu perfil para calcular tus calorías objetivo.');
+        redirect('/perfil');
+    }
+
+    // =================================================================
+    // Acceso
+    // =================================================================
+
+    /** GET /login */
+    public function showLogin(): void
+    {
+        $this->requireGuest();
+
+        $this->pageTitle = 'Iniciar sesión';
+        $this->render('auth/login');
+    }
+
+    /** POST /login */
+    public function login(): void
+    {
+        $this->requireGuest();
+
+        $v = new Validator($_POST);
+        $v->required('email')->email('email');
+        $v->required('password');
+
+        if ($v->fails()) {
+            $this->backWithErrors($v->errors(), '/login');
+        }
+
+        $error = Auth::attempt($v->string('email'), (string) $v->value('password'));
+
+        if ($error !== null) {
+            $this->backWithErrors(['email' => $error], '/login');
+        }
+
+        // Volvemos a donde el usuario quería ir antes de que le pidiéramos entrar.
+        $intended = Session::get('_intended');
+        Session::forget('_intended');
+
+        flash('success', '¡Bienvenido de nuevo!');
+
+        // is_safe_internal_path() rechaza "//otro-dominio.com" y las
+        // URLs con esquema: sin eso, esto sería una redirección abierta.
+        if (is_string($intended) && is_safe_internal_path($intended)) {
+            if (!headers_sent()) {
+                header('Location: ' . $intended, true, 302);
+            }
+            exit;
+        }
+
+        redirect('/');
+    }
+
+    /** POST /logout */
+    public function logout(): void
+    {
+        Auth::logout();
+        redirect('/login');
+    }
+
+    // =================================================================
+    // Recuperación de contraseña
+    // =================================================================
+
+    /** GET /recuperar */
+    public function showForgot(): void
+    {
+        $this->requireGuest();
+
+        $this->pageTitle = 'Recuperar contraseña';
+        $this->render('auth/forgot');
+    }
+
+    /** POST /recuperar */
+    public function sendResetLink(): void
+    {
+        $this->requireGuest();
+
+        $v = new Validator($_POST);
+        $v->required('email')->email('email');
+
+        if ($v->fails()) {
+            $this->backWithErrors($v->errors(), '/recuperar');
+        }
+
+        $email = mb_strtolower($v->string('email'));
+        $user  = User::findByEmail($email);
+
+        // Respondemos siempre lo mismo exista o no la cuenta: así nadie
+        // puede usar este formulario para averiguar qué emails hay registrados.
+        // Por el mismo motivo, si se ha superado el límite tampoco se dice:
+        // simplemente no se envía nada.
+        if ($user !== null
+            && (int) $user['is_active'] === 1
+            && !PasswordReset::tooManyRequests((int) $user['id'])
+        ) {
+            $token = PasswordReset::createFor((int) $user['id']);
+            $link  = rtrim((string) config('app.url'), '/') . url('/restablecer') . '?token=' . urlencode($token);
+
+            $minutes = (int) config('security.reset_token_ttl', 60);
+
+            $body = '<p>Hola ' . e($user['name']) . ',</p>'
+                . '<p>Has pedido restablecer tu contraseña de Fuerzalia. Pulsa el botón para elegir una nueva:</p>'
+                . '<p style="margin:24px 0;"><a href="' . e($link) . '" '
+                . 'style="background:#e8590c;color:#fff;padding:12px 22px;border-radius:8px;'
+                . 'text-decoration:none;display:inline-block;">Restablecer contraseña</a></p>'
+                . '<p style="font-size:13px;color:#52606d;">El enlace caduca en ' . $minutes . ' minutos. '
+                . 'Si no has sido tú, ignora este correo: tu contraseña no cambiará.</p>'
+                . '<p style="font-size:12px;color:#7b8794;word-break:break-all;">Si el botón no funciona, copia esta dirección en tu navegador:<br>' . e($link) . '</p>';
+
+            MailService::send(
+                $email,
+                'Restablecer tu contraseña de Fuerzalia',
+                MailService::layout('Restablecer contraseña', $body)
+            );
+        }
+
+        flash('info', 'Si ese email está registrado, te hemos enviado un enlace para restablecer la contraseña. Revisa también la carpeta de spam.');
+        redirect('/login');
+    }
+
+    /** GET /restablecer?token=... */
+    public function showReset(): void
+    {
+        $this->requireGuest();
+
+        $token = (string) input('token', '');
+        $reset = PasswordReset::findValid($token);
+
+        if ($reset === null) {
+            flash('error', 'Ese enlace no es válido o ya ha caducado. Pide uno nuevo.');
+            redirect('/recuperar');
+        }
+
+        $this->pageTitle = 'Nueva contraseña';
+        $this->render('auth/reset', ['token' => $token]);
+    }
+
+    /** POST /restablecer */
+    public function resetPassword(): void
+    {
+        $this->requireGuest();
+
+        $v = new Validator($_POST);
+        $v->required('token');
+        $v->required('password')->password('password');
+        $v->matches('password_confirm', 'password', 'Las dos contraseñas no coinciden.');
+
+        $token = (string) $v->value('token', '');
+
+        if ($v->fails()) {
+            Session::setErrors($v->errors());
+            redirect('/restablecer?token=' . urlencode($token));
+        }
+
+        $reset = PasswordReset::findValid($token);
+
+        if ($reset === null) {
+            flash('error', 'Ese enlace no es válido o ya ha caducado. Pide uno nuevo.');
+            redirect('/recuperar');
+        }
+
+        Database::transaction(static function () use ($reset, $v): void {
+            User::updatePassword((int) $reset['user_id'], (string) $v->value('password'));
+            PasswordReset::markUsed((int) $reset['id']);
+        });
+
+        Logger::info('Contraseña restablecida', ['user_id' => $reset['user_id']]);
+
+        flash('success', 'Contraseña actualizada. Ya puedes iniciar sesión.');
+        redirect('/login');
+    }
+}

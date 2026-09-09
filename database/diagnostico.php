@@ -1,0 +1,219 @@
+<?php
+/**
+ * Fuerzalia - Diagnóstico de la instalación.
+ *
+ * Comprueba que el servidor tiene todo lo que la aplicación necesita:
+ * extensiones de PHP, conexión a la base de datos, permisos de escritura
+ * y salida a internet para Open Food Facts y la API de IA.
+ *
+ * CÓMO USARLO
+ *   Por SSH (recomendado):
+ *       php database/diagnostico.php
+ *
+ *   Sin SSH: copia este archivo a /public/diagnostico.php y añade a
+ *   config/config.php una clave secreta:
+ *       'security' => ['diagnostic_token' => 'una-cadena-larga-y-aleatoria'],
+ *   Después ábrelo como https://tudominio.com/diagnostico.php?token=esa-cadena
+ *   y BÓRRALO al terminar.
+ *
+ *   Sin token configurado, la versión web no responde: aunque no muestra
+ *   contraseñas, sí revela versiones, rutas y el listado de tablas, y eso
+ *   no debe quedar accesible para cualquiera.
+ */
+
+declare(strict_types=1);
+
+// Este script vive en /database, así que la raíz está un nivel arriba.
+// Si lo copias a /public, también funciona: probamos las dos rutas.
+$bootstrap = is_file(dirname(__DIR__) . '/config/bootstrap.php')
+    ? dirname(__DIR__) . '/config/bootstrap.php'
+    : dirname(__DIR__) . '/../config/bootstrap.php';
+
+require_once $bootstrap;
+
+$isCli = PHP_SAPI === 'cli';
+
+if (!$isCli) {
+    // Por web hace falta un token secreto. Comparación en tiempo constante.
+    $expected = (string) config('security.diagnostic_token', '');
+    $given    = isset($_GET['token']) && is_string($_GET['token']) ? $_GET['token'] : '';
+
+    if ($expected === '' || !hash_equals($expected, $given)) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit("No encontrado.\n");
+    }
+
+    header('Content-Type: text/plain; charset=utf-8');
+    header('X-Robots-Tag: noindex, nofollow');
+}
+
+/** Imprime una línea de resultado. */
+function check(string $label, bool $ok, string $detail = ''): void
+{
+    printf(
+        "[%s] %-42s %s\n",
+        $ok ? ' OK ' : 'FALLO',
+        $label,
+        $detail
+    );
+}
+
+/**
+ * Línea informativa: algo que conviene saber pero que no es un fallo.
+ * Se usa para lo que es correcto en local y solo sería un problema en producción.
+ */
+function nota(string $label, string $detail = ''): void
+{
+    printf("[NOTA ] %-42s %s\n", $label, $detail);
+}
+
+echo "===========================================\n";
+echo " Fuerzalia - Diagnóstico de la instalación\n";
+echo "===========================================\n\n";
+
+// ---------------------------------------------------------------------
+// 1. PHP y extensiones
+// ---------------------------------------------------------------------
+echo "-- PHP --\n";
+check('Versión de PHP 8.0 o superior', PHP_VERSION_ID >= 80000, PHP_VERSION);
+
+foreach (['pdo_mysql', 'mbstring', 'json', 'openssl', 'curl'] as $extension) {
+    $required = $extension !== 'curl';
+    $loaded   = extension_loaded($extension);
+
+    check(
+        'Extensión ' . $extension,
+        $loaded,
+        $loaded ? '' : ($required ? 'IMPRESCINDIBLE' : 'sin ella no funcionan Open Food Facts ni la IA')
+    );
+}
+
+// ---------------------------------------------------------------------
+// 2. Configuración
+// ---------------------------------------------------------------------
+echo "\n-- Configuración --\n";
+check('config/config.php existe', is_file(CONFIG_PATH . '/config.php'));
+check('app.url definida', config('app.url', '') !== '' && config('app.url') !== 'https://tudominio.com',
+    (string) config('app.url', '(vacía)'));
+// En local se trabaja en 'development' a propósito: ahí no es un fallo,
+// solo un recordatorio de volver a 'production' antes de subir a Hostinger.
+if (config('app.env') === 'production') {
+    check('Entorno en producción', true, 'env = production');
+} else {
+    nota('Entorno de desarrollo', 'env = ' . (string) config('app.env', '?')
+        . ' · correcto en local, cámbialo a production al publicar');
+}
+
+// ---------------------------------------------------------------------
+// 3. Permisos de escritura
+// ---------------------------------------------------------------------
+echo "\n-- Permisos --\n";
+check('/logs se puede escribir', is_writable(LOGS_PATH), LOGS_PATH);
+
+// ---------------------------------------------------------------------
+// 4. Base de datos
+// ---------------------------------------------------------------------
+echo "\n-- Base de datos --\n";
+
+try {
+    $version = Database::value('SELECT VERSION()');
+    check('Conexión establecida', true, (string) $version);
+
+    $expected = [
+        'users', 'password_resets', 'login_attempts', 'user_profiles',
+        'exercises', 'routines', 'routine_days', 'routine_exercises',
+        'workout_sessions', 'workout_sets', 'body_weights',
+        'foods', 'recipes', 'recipe_items', 'meal_entries',
+        'ai_conversations', 'ai_usage_daily', 'diet_plans', 'diet_plan_meals',
+        'user_ai_settings',
+    ];
+
+    $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);
+
+    // SHOW TABLES devuelve la columna con un nombre variable; la releemos así.
+    if ($existing === [] || $existing[0] === null) {
+        $existing = [];
+        foreach (Database::fetchAll('SHOW TABLES') as $row) {
+            $existing[] = (string) reset($row);
+        }
+    }
+
+    $missing = array_diff($expected, $existing);
+
+    check(
+        'Todas las tablas están creadas',
+        $missing === [],
+        $missing === [] ? count($expected) . ' tablas' : 'faltan: ' . implode(', ', $missing)
+    );
+
+    if ($missing === []) {
+        $exercises = (int) Database::value('SELECT COUNT(*) FROM exercises WHERE user_id IS NULL');
+        $foods     = (int) Database::value("SELECT COUNT(*) FROM foods WHERE source = 'seed'");
+
+        check('Ejercicios del catálogo (seeds)', $exercises > 0, $exercises . ' ejercicios');
+        check('Alimentos iniciales (seeds)', $foods > 0, $foods . ' alimentos');
+
+        // El índice FULLTEXT es lo que hace rápido el buscador de alimentos.
+        $fulltext = Database::fetchAll("SHOW INDEX FROM foods WHERE Key_name = 'ft_foods_search'");
+        check('Índice FULLTEXT en foods', $fulltext !== []);
+    }
+} catch (Throwable $e) {
+    check('Conexión establecida', false, $e->getMessage());
+}
+
+// ---------------------------------------------------------------------
+// 5. Salida a internet
+// ---------------------------------------------------------------------
+echo "\n-- Conexiones salientes --\n";
+
+if (!FoodApiService::isAvailable()) {
+    check('Open Food Facts', false, 'cURL no está disponible');
+} else {
+    // Nutella: un código de barras que siempre está en la base de OFF.
+    $id = FoodApiService::fetchByBarcodeAndCache('3017620422003');
+
+    if ($id !== null) {
+        $food = Food::find($id);
+        check('Open Food Facts responde', true, (string) ($food['name'] ?? '') . ' · '
+            . (string) ($food['kcal_100g'] ?? '?') . ' kcal/100 g');
+        check('El producto queda cacheado en local', $food !== null, 'foods.id = ' . $id);
+    } else {
+        check('Open Food Facts responde', false, FoodApiService::lastError());
+        echo "      (Si Hostinger bloquea las conexiones salientes, la aplicación\n";
+        echo "       sigue funcionando con la base local y tus alimentos propios.)\n";
+    }
+}
+
+// Las claves de la IA las pone cada usuario en su perfil; la del servidor es opcional.
+$aiKey = trim((string) config('ai.api_key', ''));
+nota('Claves de IA', $aiKey === ''
+    ? 'cada usuario guarda la suya en Perfil › Asistente de IA (no hay clave compartida)'
+    : 'hay clave compartida del servidor (' . (string) config('ai.provider', 'anthropic') . ' · ' . (string) config('ai.model', '') . ') para quien no tenga la suya');
+
+if (Crypto::usingDerivedKey()) {
+    nota('Clave de cifrado', 'security.encryption_key vacía: se deriva de las credenciales de la BD. '
+        . 'Genera una con  php -r "echo bin2hex(random_bytes(32));"  antes de que la gente guarde sus claves');
+} else {
+    check('Clave de cifrado configurada', true, 'security.encryption_key definida');
+}
+
+// ---------------------------------------------------------------------
+// 6. Correo
+// ---------------------------------------------------------------------
+echo "\n-- Correo --\n";
+$driver = (string) config('mail.driver', 'mail');
+check('Driver configurado', true, $driver);
+
+if ($driver === 'mail') {
+    check('Función mail() disponible', function_exists('mail'),
+        'con mail() los correos suelen ir a spam; considera SMTP');
+}
+
+echo "\n===========================================\n";
+echo " Fin del diagnóstico\n";
+echo "===========================================\n";
+
+if (!$isCli) {
+    echo "\nRecuerda BORRAR este archivo de /public cuando termines.\n";
+}

@@ -1,0 +1,100 @@
+<?php
+/**
+ * Fuerzalia - Modelo de usuario.
+ */
+
+declare(strict_types=1);
+
+final class User extends Model
+{
+    protected static string $table = 'users';
+
+    /**
+     * Busca un usuario por email (siempre en minúsculas).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function findByEmail(string $email): ?array
+    {
+        return Database::fetch(
+            'SELECT * FROM users WHERE email = ? LIMIT 1',
+            [mb_strtolower(trim($email))]
+        );
+    }
+
+    /** ¿Ese email ya está registrado? */
+    public static function emailExists(string $email): bool
+    {
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM users WHERE email = ?',
+            [mb_strtolower(trim($email))]
+        ) > 0;
+    }
+
+    /**
+     * Registra un usuario nuevo y le crea su perfil vacío.
+     * Todo dentro de una transacción: o se crean los dos, o ninguno.
+     */
+    public static function register(string $name, string $email, string $plainPassword): int
+    {
+        return Database::transaction(static function () use ($name, $email, $plainPassword): int {
+            $userId = Database::insert('users', [
+                'name'          => mb_substr(trim($name), 0, 100),
+                'email'         => mb_strtolower(trim($email)),
+                'password_hash' => password_hash($plainPassword, PASSWORD_DEFAULT),
+                'is_active'     => 1,
+            ]);
+
+            // Perfil con los valores por defecto; el usuario lo completa después.
+            Database::insert('user_profiles', ['user_id' => $userId]);
+
+            return $userId;
+        });
+    }
+
+    /**
+     * Cambia la contraseña de un usuario.
+     *
+     * Al tocar password_changed_at, todas las sesiones abiertas con el
+     * valor anterior dejan de ser válidas (ver Auth::user()).
+     */
+    public static function updatePassword(int $userId, string $plainPassword): void
+    {
+        Database::update(
+            'users',
+            [
+                'password_hash'       => password_hash($plainPassword, PASSWORD_DEFAULT),
+                'password_changed_at' => date('Y-m-d H:i:s'),
+            ],
+            ['id' => $userId]
+        );
+    }
+
+    /**
+     * Vuelve a hashear la MISMA contraseña con el coste actual.
+     *
+     * A diferencia de updatePassword(), no toca password_changed_at:
+     * la contraseña no ha cambiado, así que las sesiones abiertas en
+     * otros dispositivos deben seguir siendo válidas.
+     */
+    public static function rehashPassword(int $userId, string $plainPassword): void
+    {
+        Database::update(
+            'users',
+            ['password_hash' => password_hash($plainPassword, PASSWORD_DEFAULT)],
+            ['id' => $userId]
+        );
+    }
+
+    /** Actualiza la fecha del último acceso. */
+    public static function touchLastLogin(int $userId): void
+    {
+        Database::query('UPDATE users SET last_login_at = NOW() WHERE id = ?', [$userId]);
+    }
+
+    /** Cambia el nombre visible. */
+    public static function updateName(int $userId, string $name): void
+    {
+        Database::update('users', ['name' => mb_substr(trim($name), 0, 100)], ['id' => $userId]);
+    }
+}

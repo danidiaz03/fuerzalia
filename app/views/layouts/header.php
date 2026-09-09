@@ -1,0 +1,60 @@
+<?php
+/**
+ * Cabecera común. Espera las variables $pageTitle y $activeNav.
+ *
+ * @var string $pageTitle
+ * @var string $activeNav
+ * @var array<string, mixed>|null $user
+ */
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)">
+    <meta name="description" content="Fuerzalia: seguimiento de entrenamiento y nutrición.">
+
+    <!-- Instalable en el móvil como una app (pantalla de inicio, sin barra del navegador). -->
+    <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Fuerzalia">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
+    <link rel="icon" href="<?= e(asset('img/icon.svg')) ?>" type="image/svg+xml">
+
+    <!-- Datos que necesita app.js. Van en <meta> y no en un <script> inline
+         para poder mantener una Content-Security-Policy estricta. -->
+    <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
+    <meta name="base-url" content="<?= e(base_path_uri()) ?>">
+
+    <title><?= e($pageTitle ?? 'Fuerzalia') ?> · Fuerzalia</title>
+
+    <!-- theme.js va SIN defer y antes del CSS: aplica el tema guardado
+         antes del primer pintado, para que no haya destello. -->
+    <script src="<?= e(asset('js/theme.js')) ?>"></script>
+    <link rel="stylesheet" href="<?= e(asset('css/main.css')) ?>">
+
+    <!-- app.js va aquí con defer para que se ejecute ANTES que los scripts
+         de cada página, que dependen de window.Fuerzalia. -->
+    <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+<?php if (!empty($user)) : ?>
+    <?php require VIEWS_PATH . '/layouts/nav.php'; ?>
+<?php else : ?>
+    <header class="topbar topbar--guest">
+        <a class="brand" href="<?= e(url('/')) ?>">
+            <span class="brand__mark"><?= icon('dumbbell') ?></span>
+            <span class="brand__text">Fit<span class="brand__accent">Track</span></span>
+        </a>
+    </header>
+<?php endif; ?>
+
+<main id="contenido" class="container">
+    <?php require VIEWS_PATH . '/partials/flash.php'; ?>

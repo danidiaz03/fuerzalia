@@ -1,0 +1,162 @@
+<?php
+/**
+ * Fuerzalia - Front controller.
+ *
+ * Único punto de entrada de la aplicación. Toda petición pasa por aquí
+ * (gracias al .htaccess) y se despacha a su controlador.
+ *
+ * Las rutas van agrupadas por módulo: cuenta, gimnasio, nutrición y
+ * asistente de IA. Los endpoints JSON de cada módulo cuelgan de /api.
+ */
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/config/bootstrap.php';
+
+$router = new Router();
+
+// ---------------------------------------------------------------------
+// Autenticación (solo para invitados)
+// ---------------------------------------------------------------------
+$router->get('/login',          'AuthController@showLogin');
+$router->post('/login',         'AuthController@login');
+
+$router->get('/registro',       'AuthController@showRegister');
+$router->post('/registro',      'AuthController@register');
+
+$router->get('/recuperar',      'AuthController@showForgot');
+$router->post('/recuperar',     'AuthController@sendResetLink');
+
+$router->get('/restablecer',    'AuthController@showReset');
+$router->post('/restablecer',   'AuthController@resetPassword');
+
+$router->post('/logout',        'AuthController@logout');
+
+// ---------------------------------------------------------------------
+// Zona privada
+// ---------------------------------------------------------------------
+$router->get('/',                 'DashboardController@index');
+
+$router->get('/perfil',           'ProfileController@show');
+$router->post('/perfil',          'ProfileController@update');
+$router->post('/perfil/macros',   'ProfileController@updateMacros');
+$router->post('/perfil/password', 'ProfileController@updatePassword');
+$router->post('/perfil/ia',       'ProfileController@updateAi');
+$router->post('/perfil/ia/probar', 'ProfileController@testAi');
+$router->post('/perfil/ia/quitar', 'ProfileController@removeAiKey');
+
+// ---------------------------------------------------------------------
+// Gimnasio
+// ---------------------------------------------------------------------
+$router->get('/gym', 'GymController@index');
+
+// Catálogo de ejercicios
+$router->get('/gym/ejercicios',                 'ExerciseController@index');
+$router->post('/gym/ejercicios',                'ExerciseController@store');
+$router->post('/gym/ejercicios/{id}/borrar',    'ExerciseController@destroy');
+
+// Rutinas
+$router->get('/gym/rutinas',                    'RoutineController@index');
+$router->post('/gym/rutinas',                   'RoutineController@store');
+$router->get('/gym/rutinas/{id}',               'RoutineController@show');
+$router->post('/gym/rutinas/{id}',              'RoutineController@update');
+$router->post('/gym/rutinas/{id}/duplicar',     'RoutineController@duplicate');
+$router->post('/gym/rutinas/{id}/borrar',       'RoutineController@destroy');
+$router->post('/gym/rutinas/{id}/dias',         'RoutineController@addDay');
+
+// Días de rutina
+$router->post('/gym/dias/{id}/renombrar',       'RoutineController@renameDay');
+$router->post('/gym/dias/{id}/mover',           'RoutineController@moveDay');
+$router->post('/gym/dias/{id}/borrar',          'RoutineController@deleteDay');
+$router->post('/gym/dias/{id}/ejercicios',      'RoutineController@addExercise');
+
+// Ejercicios dentro de un día
+$router->post('/gym/rutina-ejercicios/{id}',            'RoutineController@updateExercise');
+$router->post('/gym/rutina-ejercicios/{id}/mover',      'RoutineController@moveExercise');
+$router->post('/gym/rutina-ejercicios/{id}/borrar',     'RoutineController@removeExercise');
+
+// Entrenamientos
+$router->get('/gym/entrenar',                   'WorkoutController@start');
+$router->post('/gym/entrenar',                  'WorkoutController@create');
+$router->get('/gym/historial',                  'WorkoutController@history');
+$router->get('/gym/entrenos/{id}',              'WorkoutController@log');
+$router->post('/gym/entrenos/{id}/series',      'WorkoutController@addSet');
+$router->post('/gym/entrenos/{id}/finalizar',   'WorkoutController@finish');
+$router->post('/gym/entrenos/{id}/reabrir',     'WorkoutController@reopen');
+$router->post('/gym/entrenos/{id}/borrar',      'WorkoutController@destroy');
+$router->post('/gym/series/{id}/borrar',        'WorkoutController@deleteSet');
+
+// Progreso y peso corporal
+$router->get('/gym/progreso',                   'StatsController@index');
+$router->get('/gym/peso',                       'BodyWeightController@index');
+$router->post('/gym/peso',                      'BodyWeightController@store');
+$router->post('/gym/peso/{id}/borrar',          'BodyWeightController@destroy');
+
+// ---------------------------------------------------------------------
+// Endpoints JSON (fetch). Todos exigen sesión y token CSRF en POST.
+// ---------------------------------------------------------------------
+$router->get('/api/gym/ultima-vez',             'WorkoutController@lastPerformance');
+$router->get('/api/gym/stats/ejercicio',        'StatsController@exerciseProgress');
+$router->get('/api/gym/stats/volumen',          'StatsController@weeklyVolume');
+$router->get('/api/gym/stats/grupos',           'StatsController@muscleVolume');
+$router->get('/api/gym/stats/peso',             'StatsController@bodyWeight');
+
+// ---------------------------------------------------------------------
+// Nutrición
+// ---------------------------------------------------------------------
+$router->get('/nutricion',                          'NutritionController@index');
+$router->get('/nutricion/semana',                   'NutritionController@week');
+$router->get('/nutricion/foto',                     'NutritionController@photoForm');
+$router->post('/nutricion/foto',                    'NutritionController@analyzePhoto');
+$router->post('/nutricion/comidas',                 'NutritionController@addEntry');
+// Antes de /nutricion/comidas/{id}: si no, «estimada» se tomaría por un id.
+$router->post('/nutricion/comidas/estimada',        'NutritionController@addEstimated');
+$router->post('/nutricion/comidas/{id}',            'NutritionController@updateEntry');
+$router->post('/nutricion/comidas/{id}/borrar',     'NutritionController@deleteEntry');
+$router->post('/nutricion/copiar',                  'NutritionController@copyDay');
+
+// Alimentos
+$router->get('/nutricion/alimentos',                'FoodController@index');
+$router->post('/nutricion/alimentos',               'FoodController@store');
+$router->post('/nutricion/alimentos/{id}/borrar',   'FoodController@destroy');
+
+// Recetas
+$router->get('/nutricion/recetas',                  'RecipeController@index');
+$router->post('/nutricion/recetas',                 'RecipeController@store');
+$router->get('/nutricion/recetas/{id}',             'RecipeController@show');
+$router->post('/nutricion/recetas/{id}',            'RecipeController@update');
+$router->post('/nutricion/recetas/{id}/borrar',     'RecipeController@destroy');
+$router->post('/nutricion/recetas/{id}/ingredientes', 'RecipeController@addItem');
+$router->post('/nutricion/recetas/{id}/al-diario',  'RecipeController@addToDiary');
+$router->post('/nutricion/receta-items/{id}',        'RecipeController@updateItem');
+$router->post('/nutricion/receta-items/{id}/borrar', 'RecipeController@removeItem');
+
+// Endpoints JSON de nutrición
+$router->get('/api/nutricion/alimentos',            'FoodController@search');
+$router->get('/api/nutricion/codigo',               'FoodController@barcode');
+$router->get('/api/nutricion/resumen',              'NutritionController@daySummary');
+$router->get('/api/nutricion/stats/semana',         'NutritionController@weekStats');
+
+// ---------------------------------------------------------------------
+// Agente nutricional con IA
+// ---------------------------------------------------------------------
+$router->get('/ia',                          'AiController@index');
+
+// Chat
+$router->get('/ia/chat',                     'AiController@chat');
+$router->post('/ia/chat',                    'AiController@sendMessage');
+$router->post('/ia/chat/borrar',             'AiController@deleteThread');
+
+// Alternativas a una comida
+$router->get('/ia/alternativas',             'AiController@alternativesForm');
+$router->post('/ia/alternativas',            'AiController@alternatives');
+
+// Planes de dieta
+$router->get('/ia/dietas',                   'DietPlanController@index');
+$router->post('/ia/dietas',                  'DietPlanController@generate');
+$router->get('/ia/dietas/{id}',              'DietPlanController@show');
+$router->post('/ia/dietas/{id}/aplicar',     'DietPlanController@applyDay');
+$router->post('/ia/dietas/{id}/activar',     'DietPlanController@activate');
+$router->post('/ia/dietas/{id}/borrar',      'DietPlanController@destroy');
+
+$router->dispatch();

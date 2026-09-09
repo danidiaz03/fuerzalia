@@ -1,0 +1,53 @@
+# Fuerzalia - entorno completo sin instalar nada en tu equipo.
+#
+#   docker compose up
+#
+# Después: http://localhost:8080
+#
+# La primera vez tarda un par de minutos (descarga PHP y MySQL e importa
+# el esquema). Las siguientes es cuestión de segundos.
+#
+# Para empezar de cero con la base de datos vacía:
+#   docker compose down -v && docker compose up
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: fuerzalia-db
+    environment:
+      MYSQL_ROOT_PASSWORD: fuerzalia
+      MYSQL_DATABASE: fuerzalia
+      MYSQL_USER: fuerzalia
+      MYSQL_PASSWORD: fuerzalia
+    # MySQL ejecuta solo lo que encuentre aquí la primera vez que arranca.
+    volumes:
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seeds.sql:/docker-entrypoint-initdb.d/02-seeds.sql:ro
+      - fuerzalia-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ufuerzalia", "-pfuerzalia"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # Puerto expuesto por si quieres conectarte con un cliente gráfico.
+    ports:
+      - "3307:3306"
+
+  web:
+    build: ./docker
+    container_name: fuerzalia-web
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    # El código va montado: lo que edites se ve al recargar, sin reconstruir.
+    volumes:
+      - .:/var/www/html
+    environment:
+      # Las lee config/config.docker.php
+      FUERZALIA_DB_HOST: db
+      FUERZALIA_URL: http://localhost:8080
+
+volumes:
+  fuerzalia-db:

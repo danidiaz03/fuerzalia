@@ -1,0 +1,9 @@
+# Configuración real con credenciales
+/config/config.php
+
+# Registros
+/logs/*.log
+
+# Sistema
+.DS_Store
+Thumbs.db

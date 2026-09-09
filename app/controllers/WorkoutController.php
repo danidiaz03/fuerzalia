@@ -1,0 +1,358 @@
+<?php
+/**
+ * Fuerzalia - Registro de entrenamientos.
+ *
+ * La pantalla de registro funciona sin JavaScript (formularios POST
+ * normales). Si hay JS, workout.js intercepta el envío y usa la misma
+ * ruta por fetch: el controlador responde JSON o redirección según
+ * cómo llegue la petición.
+ */
+
+declare(strict_types=1);
+
+final class WorkoutController extends Controller
+{
+    protected string $activeNav = 'gym';
+
+    // =================================================================
+    // Empezar un entreno
+    // =================================================================
+
+    /** GET /gym/entrenar */
+    public function start(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        // Rutinas activas con sus días, para el selector.
+        $routines = [];
+        foreach (Routine::activeForUser($userId) as $routine) {
+            $routine['days'] = RoutineDay::forRoutine((int) $routine['id']);
+            $routines[]      = $routine;
+        }
+
+        $this->pageTitle = 'Empezar entreno';
+        $this->render('gym/workout-start', [
+            'routines'    => $routines,
+            'openSession' => WorkoutSession::openToday($userId),
+        ]);
+    }
+
+    /** POST /gym/entrenar */
+    public function create(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v    = new Validator($_POST);
+        $date = $v->date('session_date') ?? today();
+
+        // No dejamos registrar entrenos en el futuro.
+        if ($date > today()) {
+            $date = today();
+        }
+
+        $dayId = $v->int('routine_day_id');
+        $title = null;
+
+        if ($dayId !== null && $dayId > 0) {
+            $day = RoutineDay::findForUser($dayId, $userId);
+
+            if ($day === null) {
+                flash('error', 'Ese día de rutina no existe.');
+                redirect('/gym/entrenar');
+            }
+
+            $title = $day['routine_name'] . ' · ' . $day['name'];
+        } else {
+            $dayId = null;
+            $title = $v->string('title') ?: 'Entreno libre';
+        }
+
+        $sessionId = WorkoutSession::start($userId, $dayId, $date, $title);
+
+        redirect('/gym/entrenos/' . $sessionId);
+    }
+
+    // =================================================================
+    // Registrar series
+    // =================================================================
+
+    /** GET /gym/entrenos/{id} */
+    public function log(string $id): void
+    {
+        $user    = $this->requireAuth();
+        $userId  = (int) $user['id'];
+        $session = WorkoutSession::withSets((int) $id, $userId);
+
+        if ($session === null) {
+            flash('error', 'Ese entrenamiento no existe.');
+            redirect('/gym/historial');
+        }
+
+        // Ejercicios previstos por la rutina (si el entreno viene de una).
+        $planned = $session['routine_day_id'] !== null
+            ? RoutineExercise::forDay((int) $session['routine_day_id'])
+            : [];
+
+        // Unimos previstos y ya registrados, sin repetir.
+        $blocks   = [];
+        $seen     = [];
+
+        foreach ($planned as $item) {
+            $exerciseId = (int) $item['exercise_id'];
+            $seen[$exerciseId] = true;
+
+            $blocks[] = [
+                'exercise_id'   => $exerciseId,
+                'exercise_name' => $item['name'],
+                'muscle_group'  => $item['muscle_group'],
+                'target'        => $item,
+                'sets'          => [],
+            ];
+        }
+
+        // Añadimos las series ya registradas a su bloque, o creamos uno nuevo
+        // si el usuario entrenó algo que no estaba en la rutina.
+        foreach ($session['exercises'] as $logged) {
+            $exerciseId = (int) $logged['exercise_id'];
+            $found      = false;
+
+            foreach ($blocks as $index => $block) {
+                if ($block['exercise_id'] === $exerciseId) {
+                    $blocks[$index]['sets'] = $logged['sets'];
+                    $found = true;
+                    break;
+                }
+            }
+
+            if (!$found) {
+                $blocks[] = [
+                    'exercise_id'   => $exerciseId,
+                    'exercise_name' => $logged['exercise_name'],
+                    'muscle_group'  => $logged['muscle_group'],
+                    'target'        => null,
+                    'sets'          => $logged['sets'],
+                ];
+                $seen[$exerciseId] = true;
+            }
+        }
+
+        // Lo que hizo la última vez en cada ejercicio.
+        $lastPerformance = [];
+        foreach ($blocks as $block) {
+            $lastPerformance[$block['exercise_id']] = WorkoutSet::lastPerformance(
+                $userId,
+                $block['exercise_id'],
+                (int) $session['id']
+            );
+        }
+
+        $this->pageTitle = 'Registrar entreno';
+        $this->render('gym/workout-log', [
+            'session'          => $session,
+            'blocks'           => $blocks,
+            'lastPerformance'  => $lastPerformance,
+            'groupedExercises' => Exercise::groupedForSelect($userId),
+        ]);
+    }
+
+    /**
+     * POST /gym/entrenos/{id}/series
+     * Responde JSON si la petición viene por fetch; si no, redirige.
+     */
+    public function addSet(string $id): void
+    {
+        $user      = $this->requireAuth();
+        $userId    = (int) $user['id'];
+        $sessionId = (int) $id;
+
+        $session = WorkoutSession::findForUser($sessionId, $userId);
+
+        if ($session === null) {
+            $this->respond(false, 'Ese entrenamiento no existe.', '/gym/historial');
+        }
+
+        // Los datos pueden venir de un formulario o de un fetch con JSON.
+        $data = is_json_request() && $_POST === [] ? $this->jsonInput() : $_POST;
+        $v    = new Validator($data);
+
+        $v->required('exercise_id', 'Falta el ejercicio.');
+        $v->required('reps', 'Indica las repeticiones.')->numericBetween('reps', 0, 1000);
+        $v->numericBetween('weight_kg', 0, 1000, 'El peso debe estar entre 0 y 1000 kg.');
+
+        $rpe = $v->float('rpe');
+        if ($rpe !== null) {
+            $v->numericBetween('rpe', 1, 10, 'El RPE va de 1 a 10.');
+        }
+
+        $exerciseId = (int) $v->int('exercise_id');
+
+        if ($exerciseId <= 0 || Exercise::findAvailable($exerciseId, $userId) === null) {
+            $v->check('exercise_id', false, 'Ese ejercicio no está disponible.');
+        }
+
+        if ($v->fails()) {
+            $this->respond(false, (string) $v->firstError(), '/gym/entrenos/' . $sessionId, $v->errors());
+        }
+
+        $setId = WorkoutSet::add(
+            $sessionId,
+            $userId,
+            $exerciseId,
+            (float) ($v->float('weight_kg') ?? 0),
+            (int) $v->float('reps'),
+            $rpe,
+            $v->bool('is_warmup'),
+            $v->string('notes') ?: null
+        );
+
+        if (is_json_request()) {
+            $sets = WorkoutSet::forSessionExercise($sessionId, $exerciseId, $userId);
+
+            $this->jsonOk([
+                'set_id'  => $setId,
+                'sets'    => $sets,
+                'summary' => StrengthCalculator::summarize($sets),
+            ]);
+        }
+
+        redirect('/gym/entrenos/' . $sessionId . '#ej-' . $exerciseId);
+    }
+
+    /** POST /gym/series/{id}/borrar */
+    public function deleteSet(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $set = Database::fetch(
+            'SELECT session_id, exercise_id FROM workout_sets WHERE id = ? AND user_id = ? LIMIT 1',
+            [(int) $id, $userId]
+        );
+
+        if ($set === null) {
+            $this->respond(false, 'Esa serie no existe.', '/gym/historial');
+        }
+
+        WorkoutSet::deleteOwned((int) $id, $userId);
+
+        if (is_json_request()) {
+            $sets = WorkoutSet::forSessionExercise(
+                (int) $set['session_id'],
+                (int) $set['exercise_id'],
+                $userId
+            );
+
+            $this->jsonOk([
+                'sets'    => $sets,
+                'summary' => StrengthCalculator::summarize($sets),
+            ]);
+        }
+
+        redirect('/gym/entrenos/' . $set['session_id'] . '#ej-' . $set['exercise_id']);
+    }
+
+    // =================================================================
+    // Cerrar y gestionar sesiones
+    // =================================================================
+
+    /** POST /gym/entrenos/{id}/finalizar */
+    public function finish(string $id): void
+    {
+        $user = $this->requireAuth();
+
+        $notes = mb_substr((string) input('notes', ''), 0, 2000);
+        WorkoutSession::finish((int) $id, (int) $user['id'], $notes !== '' ? $notes : null);
+
+        flash('success', '¡Entreno guardado!');
+        redirect('/gym/entrenos/' . (int) $id);
+    }
+
+    /** POST /gym/entrenos/{id}/reabrir */
+    public function reopen(string $id): void
+    {
+        $user = $this->requireAuth();
+
+        WorkoutSession::reopen((int) $id, (int) $user['id']);
+
+        redirect('/gym/entrenos/' . (int) $id);
+    }
+
+    /** POST /gym/entrenos/{id}/borrar */
+    public function destroy(string $id): void
+    {
+        $user = $this->requireAuth();
+
+        // Las series se borran en cascada por la clave foránea.
+        $deleted = WorkoutSession::deleteForUser((int) $id, (int) $user['id']);
+
+        flash($deleted ? 'success' : 'error', $deleted ? 'Entrenamiento eliminado.' : 'No se ha podido eliminar.');
+        redirect('/gym/historial');
+    }
+
+    /** GET /gym/historial */
+    public function history(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $page    = max(1, (int) input('pagina', 1));
+        $perPage = 20;
+
+        $sessions = WorkoutSession::history($userId, $perPage, ($page - 1) * $perPage);
+        $total    = WorkoutSession::totalFor($userId);
+
+        $this->pageTitle = 'Historial de entrenos';
+        $this->render('gym/history', [
+            'sessions'   => $sessions,
+            'page'       => $page,
+            'perPage'    => $perPage,
+            'total'      => $total,
+            'totalPages' => (int) ceil($total / $perPage),
+        ]);
+    }
+
+    // =================================================================
+    // API
+    // =================================================================
+
+    /** GET /api/gym/ultima-vez?exercise_id=&session_id= */
+    public function lastPerformance(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $exerciseId = (int) input('exercise_id', 0);
+        $sessionId  = (int) input('session_id', 0);
+
+        if ($exerciseId <= 0 || Exercise::findAvailable($exerciseId, $userId) === null) {
+            $this->jsonError('Ejercicio no válido.', 404);
+        }
+
+        $this->jsonOk([
+            'last' => WorkoutSet::lastPerformance($userId, $exerciseId, $sessionId > 0 ? $sessionId : null),
+        ]);
+    }
+
+    /**
+     * Responde según el tipo de petición: JSON para fetch, redirección
+     * con mensaje flash para un formulario normal.
+     *
+     * @param array<string, string> $errors
+     */
+    private function respond(bool $ok, string $message, string $fallbackUrl, array $errors = []): never
+    {
+        if (is_json_request()) {
+            $ok ? $this->jsonOk(['message' => $message]) : $this->jsonError($message, 422);
+        }
+
+        if ($errors !== []) {
+            Session::setErrors($errors);
+            Session::setOldInput($_POST);
+        }
+
+        flash($ok ? 'success' : 'error', $message);
+        redirect($fallbackUrl);
+    }
+}

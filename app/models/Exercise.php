@@ -1,0 +1,200 @@
+<?php
+/**
+ * Fuerzalia - Catálogo de ejercicios.
+ *
+ * user_id NULL  -> ejercicio global, visible para todos (viene de seeds.sql)
+ * user_id valor -> ejercicio personalizado, solo de ese usuario
+ */
+
+declare(strict_types=1);
+
+final class Exercise extends Model
+{
+    protected static string $table = 'exercises';
+
+    /** Grupos musculares, alineados con el ENUM de la base de datos. */
+    public const MUSCLE_GROUPS = [
+        'chest'      => 'Pecho',
+        'back'       => 'Espalda',
+        'shoulders'  => 'Hombro',
+        'biceps'     => 'Bíceps',
+        'triceps'    => 'Tríceps',
+        'legs'       => 'Pierna',
+        'glutes'     => 'Glúteo',
+        'hamstrings' => 'Isquiotibiales',
+        'calves'     => 'Gemelo',
+        'core'       => 'Core',
+        'forearms'   => 'Antebrazo',
+        'full_body'  => 'Cuerpo completo',
+        'cardio'     => 'Cardio',
+    ];
+
+    public const EQUIPMENT = [
+        'barbell'    => 'Barra',
+        'dumbbell'   => 'Mancuerna',
+        'machine'    => 'Máquina',
+        'cable'      => 'Polea',
+        'bodyweight' => 'Peso corporal',
+        'kettlebell' => 'Kettlebell',
+        'band'       => 'Goma elástica',
+        'other'      => 'Otro',
+    ];
+
+    /** Nombre legible de un grupo muscular. */
+    public static function groupLabel(?string $key): string
+    {
+        return self::MUSCLE_GROUPS[$key ?? ''] ?? '—';
+    }
+
+    /** Nombre legible del material. */
+    public static function equipmentLabel(?string $key): string
+    {
+        return self::EQUIPMENT[$key ?? ''] ?? '—';
+    }
+
+    /**
+     * Ejercicios disponibles para un usuario: los globales más los suyos.
+     *
+     * @param string|null $group  filtro por grupo muscular
+     * @param string|null $search búsqueda por nombre
+     * @return array<int, array<string, mixed>>
+     */
+    public static function available(int $userId, ?string $group = null, ?string $search = null): array
+    {
+        $sql    = 'SELECT * FROM exercises WHERE (user_id IS NULL OR user_id = ?)';
+        $params = [$userId];
+
+        // Solo aceptamos grupos de la lista cerrada: nunca llega texto libre al SQL.
+        if ($group !== null && isset(self::MUSCLE_GROUPS[$group])) {
+            $sql     .= ' AND muscle_group = ?';
+            $params[] = $group;
+        }
+
+        if ($search !== null && $search !== '') {
+            $sql     .= ' AND name LIKE ?';
+            // Escapamos los comodines de LIKE para que se busquen como texto.
+            $params[] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
+        }
+
+        $sql .= ' ORDER BY is_custom DESC, name ASC';
+
+        return Database::fetchAll($sql, $params);
+    }
+
+    /**
+     * Un ejercicio, siempre que sea global o del propio usuario.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function findAvailable(int $id, int $userId): ?array
+    {
+        return Database::fetch(
+            'SELECT * FROM exercises
+             WHERE id = ? AND (user_id IS NULL OR user_id = ?)
+             LIMIT 1',
+            [$id, $userId]
+        );
+    }
+
+    /**
+     * Ejercicios agrupados por grupo muscular, para los desplegables.
+     *
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    public static function groupedForSelect(int $userId): array
+    {
+        $grouped = [];
+
+        foreach (self::available($userId) as $exercise) {
+            $grouped[(string) $exercise['muscle_group']][] = $exercise;
+        }
+
+        // Ordenamos según el orden de MUSCLE_GROUPS, no alfabéticamente.
+        $ordered = [];
+        foreach (array_keys(self::MUSCLE_GROUPS) as $key) {
+            if (isset($grouped[$key])) {
+                $ordered[$key] = $grouped[$key];
+            }
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * Crea un ejercicio personalizado. Devuelve su ID.
+     *
+     * @throws RuntimeException si el usuario ya tiene uno con ese nombre
+     */
+    public static function createCustom(
+        int $userId,
+        string $name,
+        string $muscleGroup,
+        string $equipment,
+        bool $isUnilateral = false,
+        ?string $notes = null
+    ): int {
+        $name = mb_substr(trim($name), 0, 120);
+
+        if (self::nameExistsForUser($userId, $name)) {
+            throw new RuntimeException('Ya tienes un ejercicio con ese nombre.');
+        }
+
+        return Database::insert('exercises', [
+            'user_id'       => $userId,
+            'name'          => $name,
+            'muscle_group'  => isset(self::MUSCLE_GROUPS[$muscleGroup]) ? $muscleGroup : 'full_body',
+            'equipment'     => isset(self::EQUIPMENT[$equipment]) ? $equipment : 'other',
+            'is_custom'     => 1,
+            'is_unilateral' => $isUnilateral ? 1 : 0,
+            'notes'         => $notes,
+        ]);
+    }
+
+    /** ¿Ese usuario ya tiene un ejercicio con ese nombre? */
+    public static function nameExistsForUser(int $userId, string $name): bool
+    {
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM exercises WHERE user_id = ? AND name = ?',
+            [$userId, $name]
+        ) > 0;
+    }
+
+    /**
+     * Actualiza un ejercicio propio. Los globales no se pueden tocar.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function updateCustom(int $id, int $userId, array $data): int
+    {
+        return Database::update('exercises', $data, ['id' => $id, 'user_id' => $userId]);
+    }
+
+    /**
+     * Borra un ejercicio propio. Solo si no se está usando en ninguna
+     * rutina ni entreno: si no, se perdería el historial.
+     */
+    public static function deleteCustom(int $id, int $userId): bool
+    {
+        $inUse = (int) Database::value(
+            'SELECT
+                (SELECT COUNT(*) FROM routine_exercises WHERE exercise_id = ?) +
+                (SELECT COUNT(*) FROM workout_sets      WHERE exercise_id = ?)',
+            [$id, $id]
+        );
+
+        if ($inUse > 0) {
+            return false;
+        }
+
+        return Database::delete('exercises', ['id' => $id, 'user_id' => $userId]) > 0;
+    }
+
+    /** Número de ejercicios personalizados del usuario. */
+    public static function customCount(int $userId): int
+    {
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM exercises WHERE user_id = ?',
+            [$userId]
+        );
+    }
+}
