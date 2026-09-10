@@ -13,8 +13,12 @@ $items = [
     ['key' => 'gym',       'url' => '/gym',       'label' => 'Gym',       'icon' => 'dumbbell'],
     ['key' => 'nutrition', 'url' => '/nutricion', 'label' => 'Nutrición', 'icon' => 'salad'],
     ['key' => 'ai',        'url' => '/ia',        'label' => 'IA',        'icon' => 'sparkles'],
+    ['key' => 'friends',   'url' => '/amigos',    'label' => 'Amigos',    'icon' => 'friends'],
     ['key' => 'profile',   'url' => '/perfil',    'label' => 'Perfil',    'icon' => 'user'],
 ];
+
+// Solicitudes de amistad sin contestar, para el aviso del menú.
+$pendingFriends = Friendship::pendingCount((int) $user['id']);
 
 $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
 ?>
@@ -46,11 +50,20 @@ $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
 <nav class="mainnav" aria-label="Navegación principal">
     <?php foreach ($items as $item) : ?>
         <?php $isActive = ($activeNav ?? '') === $item['key']; ?>
+        <?php $badge = ($item['key'] === 'friends') ? $pendingFriends : 0; ?>
         <a class="mainnav__link<?= $isActive ? ' is-active' : '' ?>"
            href="<?= e(url($item['url'])) ?>"
            <?= $isActive ? 'aria-current="page"' : '' ?>>
-            <span class="mainnav__icon"><?= icon($item['icon']) ?></span>
+            <span class="mainnav__icon">
+                <?= icon($item['icon']) ?>
+                <?php if ($badge > 0) : ?>
+                    <span class="mainnav__badge"><?= e((string) min($badge, 9)) ?><?= $badge > 9 ? '+' : '' ?></span>
+                <?php endif; ?>
+            </span>
             <span class="mainnav__label"><?= e($item['label']) ?></span>
+            <?php if ($badge > 0) : ?>
+                <span class="sr-only"><?= e(plural($badge, 'solicitud pendiente', 'solicitudes pendientes')) ?></span>
+            <?php endif; ?>
         </a>
     <?php endforeach; ?>
 </nav>

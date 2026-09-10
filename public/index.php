@@ -46,14 +46,33 @@ $router->post('/perfil/ia/probar', 'ProfileController@testAi');
 $router->post('/perfil/ia/quitar', 'ProfileController@removeAiKey');
 
 // ---------------------------------------------------------------------
+// Amigos y rutinas compartidas
+// ---------------------------------------------------------------------
+$router->get('/amigos',                            'FriendController@index');
+$router->post('/amigos/solicitar',                 'FriendController@sendRequest');
+// Las solicitudes cuelgan de /amigos/solicitudes para que «solicitudes»
+// no pueda confundirse con el id de una amistad.
+$router->post('/amigos/solicitudes/{id}/aceptar',  'FriendController@accept');
+$router->post('/amigos/solicitudes/{id}/rechazar', 'FriendController@decline');
+$router->post('/amigos/solicitudes/{id}/cancelar', 'FriendController@cancel');
+$router->post('/amigos/{id}/eliminar',             'FriendController@remove');
+
+$router->get('/rutinas-compartidas',               'RoutineShareController@index');
+$router->get('/rutinas-compartidas/{id}',          'RoutineShareController@show');
+$router->post('/rutinas-compartidas/{id}/copiar',  'RoutineShareController@copy');
+$router->post('/rutinas-compartidas/{id}/quitar',  'RoutineShareController@revoke');
+
+// ---------------------------------------------------------------------
 // Gimnasio
 // ---------------------------------------------------------------------
 $router->get('/gym', 'GymController@index');
 
 // Catálogo de ejercicios
-$router->get('/gym/ejercicios',                 'ExerciseController@index');
-$router->post('/gym/ejercicios',                'ExerciseController@store');
-$router->post('/gym/ejercicios/{id}/borrar',    'ExerciseController@destroy');
+$router->get('/gym/ejercicios',                    'ExerciseController@index');
+$router->post('/gym/ejercicios',                   'ExerciseController@store');
+$router->post('/gym/ejercicios/{id}/borrar',       'ExerciseController@destroy');
+$router->post('/gym/ejercicios/{id}/imagen',       'ExerciseController@updateMedia');
+$router->post('/gym/ejercicios/{id}/imagen/quitar', 'ExerciseController@removeMedia');
 
 // Rutinas
 $router->get('/gym/rutinas',                    'RoutineController@index');
@@ -61,6 +80,7 @@ $router->post('/gym/rutinas',                   'RoutineController@store');
 $router->get('/gym/rutinas/{id}',               'RoutineController@show');
 $router->post('/gym/rutinas/{id}',              'RoutineController@update');
 $router->post('/gym/rutinas/{id}/duplicar',     'RoutineController@duplicate');
+$router->post('/gym/rutinas/{id}/compartir',    'RoutineShareController@share');
 $router->post('/gym/rutinas/{id}/borrar',       'RoutineController@destroy');
 $router->post('/gym/rutinas/{id}/dias',         'RoutineController@addDay');
 

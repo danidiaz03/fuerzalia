@@ -106,9 +106,17 @@ final class ExerciseController extends Controller
     {
         $user = $this->requireAuth();
 
-        $deleted = Exercise::deleteCustom((int) $id, (int) $user['id']);
+        $exercise = Exercise::findForUser((int) $id, (int) $user['id']);
+        $deleted  = Exercise::deleteCustom((int) $id, (int) $user['id']);
 
         if ($deleted) {
+            // El archivo se borra después: si el ejercicio no se hubiera
+            // podido eliminar, la imagen tiene que seguir donde estaba.
+            if ($exercise !== null) {
+                ExerciseMediaService::remove($exercise['media_url'] ?? null);
+                ExerciseMediaService::remove($exercise['media_url_alt'] ?? null);
+            }
+
             flash('success', 'Ejercicio eliminado.');
         } else {
             flash(
@@ -117,6 +125,126 @@ final class ExerciseController extends Controller
             );
         }
 
+        redirect('/gym/ejercicios');
+    }
+
+    // =================================================================
+    // Imagen o GIF demostrativo
+    // =================================================================
+
+    /**
+     * POST /gym/ejercicios/{id}/imagen
+     *
+     * Solo sobre ejercicios propios: los del catálogo global los ven todos
+     * los usuarios y sus imágenes las pone el script de importación.
+     *
+     * Se aceptan dos archivos: con uno basta (un GIF ya se mueve solo) y
+     * con dos se alternan para animar el gesto, que es como vienen las
+     * imágenes de los bancos libres (posición inicial y final).
+     */
+    public function updateMedia(string $id): void
+    {
+        $user       = $this->requireAuth();
+        $userId     = (int) $user['id'];
+        $exerciseId = (int) $id;
+
+        $exercise = Exercise::findForUser($exerciseId, $userId);
+
+        if ($exercise === null) {
+            flash('error', 'Solo puedes cambiar la imagen de tus propios ejercicios.');
+            redirect('/gym/ejercicios');
+        }
+
+        $v = new Validator($_POST);
+        $v->maxLength('media_credit', 180);
+
+        if ($v->fails()) {
+            flash('error', (string) reset($v->errors()));
+            redirect('/gym/ejercicios');
+        }
+
+        $nuevas = [];
+
+        // Los fallos de subida se cuentan con flash y no con errores de
+        // campo: el formulario vive dentro de un <details> plegado por
+        // ejercicio, así que un mensaje junto al campo no se vería.
+        foreach (['media' => 'media_url', 'media_alt' => 'media_url_alt'] as $campo => $columna) {
+            $file = $_FILES[$campo] ?? null;
+
+            // Campo vacío: se conserva lo que hubiera.
+            if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+
+            $result = ExerciseMediaService::store($file, $exerciseId);
+
+            if (!$result['ok']) {
+                // Lo ya subido en esta misma petición se deshace para no
+                // dejar archivos sueltos que no apunte nadie.
+                foreach ($nuevas as $huerfana) {
+                    ExerciseMediaService::remove($huerfana);
+                }
+
+                flash('error', '«' . $exercise['name'] . '»: ' . (string) $result['error']);
+                redirect('/gym/ejercicios');
+            }
+
+            $nuevas[$columna] = (string) $result['path'];
+        }
+
+        if ($nuevas === [] && $v->string('media_credit') === (string) ($exercise['media_credit'] ?? '')) {
+            flash('warning', 'No has elegido ninguna imagen.');
+            redirect('/gym/ejercicios');
+        }
+
+        $principal = $nuevas['media_url']     ?? ($exercise['media_url'] ?? null);
+        $segunda   = $nuevas['media_url_alt'] ?? ($exercise['media_url_alt'] ?? null);
+
+        // Si solo se ha subido la segunda foto, pasa a ser la principal:
+        // con media_url vacío no se pintaría nada y el archivo quedaría ahí
+        // sin que nadie lo viera.
+        if (($principal === null || $principal === '') && $segunda !== null && $segunda !== '') {
+            $principal = $segunda;
+            $segunda   = null;
+        }
+
+        Exercise::setMedia(
+            $exerciseId,
+            $userId,
+            $principal,
+            $segunda,
+            $v->string('media_credit') ?: null
+        );
+
+        // Las que se han sustituido ya no las apunta nadie.
+        foreach ($nuevas as $columna => $_) {
+            if (!empty($exercise[$columna])) {
+                ExerciseMediaService::remove((string) $exercise[$columna]);
+            }
+        }
+
+        flash('success', 'Imagen guardada.');
+        redirect('/gym/ejercicios');
+    }
+
+    /** POST /gym/ejercicios/{id}/imagen/quitar */
+    public function removeMedia(string $id): void
+    {
+        $user     = $this->requireAuth();
+        $userId   = (int) $user['id'];
+        $exercise = Exercise::findForUser((int) $id, $userId);
+
+        if ($exercise === null) {
+            flash('error', 'Solo puedes cambiar la imagen de tus propios ejercicios.');
+            redirect('/gym/ejercicios');
+        }
+
+        Exercise::setMedia((int) $id, $userId, null, null, null);
+
+        ExerciseMediaService::remove($exercise['media_url'] ?? null);
+        ExerciseMediaService::remove($exercise['media_url_alt'] ?? null);
+
+        flash('success', 'Imagen quitada.');
         redirect('/gym/ejercicios');
     }
 }

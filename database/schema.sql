@@ -169,6 +169,15 @@ CREATE TABLE `exercises` (
     `is_custom`     TINYINT(1)   NOT NULL DEFAULT 0,
     `is_unilateral` TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = se registra por lado',
     `notes`         TEXT NULL,
+
+    -- Imagen o GIF que enseña el movimiento. Guardan una ruta relativa
+    -- dentro de /public (uploads/ejercicios/...) o una URL https. Con las
+    -- dos rellenas se alternan para animar el gesto; con un GIF basta la
+    -- primera. media_credit es la atribución cuando la licencia la exige.
+    `media_url`     VARCHAR(255) NULL DEFAULT NULL,
+    `media_url_alt` VARCHAR(255) NULL DEFAULT NULL,
+    `media_credit`  VARCHAR(180) NULL DEFAULT NULL,
+
     `created_at`    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
@@ -585,6 +594,70 @@ CREATE TABLE `diet_plan_meals` (
     KEY `idx_diet_plan_meals_plan` (`diet_plan_id`, `day_number`, `position`),
     CONSTRAINT `fk_diet_plan_meals_plan`
         FOREIGN KEY (`diet_plan_id`) REFERENCES `diet_plans` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================================
+-- 5. SOCIAL
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- friendships: solicitudes de amistad y amistades ya aceptadas.
+--
+-- Una sola fila por pareja, con la dirección de quien mandó la solicitud.
+-- El par inverso (B -> A cuando ya existe A -> B) se comprueba en el
+-- modelo: un índice UNIQUE no puede mirar las dos columnas en los dos
+-- órdenes a la vez.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `friendships`;
+CREATE TABLE `friendships` (
+    `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `requester_id` INT UNSIGNED NOT NULL COMMENT 'Quien envía la solicitud',
+    `addressee_id` INT UNSIGNED NOT NULL COMMENT 'Quien la recibe',
+    `status`       ENUM('pending','accepted','blocked') NOT NULL DEFAULT 'pending',
+    `responded_at` DATETIME  NULL DEFAULT NULL COMMENT 'Cuándo se aceptó o rechazó',
+    `created_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_friendships_pair` (`requester_id`, `addressee_id`),
+    KEY `idx_friendships_addressee` (`addressee_id`, `status`),
+    KEY `idx_friendships_requester` (`requester_id`, `status`),
+    CONSTRAINT `chk_friendships_distintos` CHECK (`requester_id` <> `addressee_id`),
+    CONSTRAINT `fk_friendships_requester`
+        FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_friendships_addressee`
+        FOREIGN KEY (`addressee_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- routine_shares: rutinas que un usuario comparte con un amigo concreto.
+--
+-- Compartir da acceso de lectura, no copia nada. El amigo la ve tal y como
+-- está y, si le interesa, la duplica en su cuenta: a partir de ahí la copia
+-- es suya y tocarla no afecta al original.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `routine_shares`;
+CREATE TABLE `routine_shares` (
+    `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `routine_id`     INT UNSIGNED NOT NULL,
+    `owner_id`       INT UNSIGNED NOT NULL COMMENT 'Dueño de la rutina, desnormalizado para filtrar rápido',
+    `shared_with_id` INT UNSIGNED NOT NULL,
+    `message`        VARCHAR(255) NULL DEFAULT NULL COMMENT 'Nota opcional al compartir',
+    `copied_at`      DATETIME  NULL DEFAULT NULL COMMENT 'Cuándo la duplicó el amigo, si lo hizo',
+    `created_at`     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_routine_shares_destino` (`routine_id`, `shared_with_id`),
+    KEY `idx_routine_shares_destino` (`shared_with_id`, `created_at`),
+    KEY `idx_routine_shares_owner` (`owner_id`),
+    CONSTRAINT `chk_routine_shares_distintos` CHECK (`owner_id` <> `shared_with_id`),
+    CONSTRAINT `fk_routine_shares_routine`
+        FOREIGN KEY (`routine_id`) REFERENCES `routines` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_routine_shares_owner`
+        FOREIGN KEY (`owner_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_routine_shares_destino`
+        FOREIGN KEY (`shared_with_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

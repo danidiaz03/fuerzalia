@@ -14,6 +14,8 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Configuración del correo](#configuración-del-correo)
 - [El agente de nutrición](#el-agente-de-nutrición)
 - [Foto de una comida](#foto-de-una-comida)
+- [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
+- [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
@@ -36,6 +38,10 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 **Foto de una comida.** Le haces una foto al plato y la IA estima qué hay, cuánto pesa cada cosa y sus calorías y macros. Revisas la tabla, descartas lo que no comiste, corriges gramos y lo vuelcas al diario. Ver [Foto de una comida](#foto-de-una-comida).
 
 **Asistente de IA.** Chat que conoce tu perfil y lo que has comido, planes de dieta semanales que puedes volcar al diario día a día, y alternativas a una comida concreta. Cada usuario pone su propia clave de API en su perfil y elige proveedor (Anthropic u OpenAI) y modelo: el gasto va a su cuenta.
+
+**Amigos.** Solicitudes de amistad por email y lista de amigos. Puedes compartirles una rutina: la ven en solo lectura y, si les gusta, la copian a su cuenta. Nadie ve tu diario, tu peso ni tus entrenos. Ver [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas).
+
+**Imágenes de los ejercicios.** Cada ejercicio puede llevar un GIF o un par de fotos del movimiento. El catálogo global se sirve desde tu propio hosting con imágenes de dominio público, y en los tuyos subes lo que quieras. Ver [Imágenes de los ejercicios](#imágenes-de-los-ejercicios).
 
 **Interfaz.** Pensada para el móvil: barra de navegación inferior, tema claro y oscuro (sigue al sistema o se fuerza con un botón), y se puede instalar en la pantalla de inicio como una app.
 
@@ -68,7 +74,7 @@ En **hPanel → Bases de datos → Bases de datos MySQL**:
 
 En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa la pestaña **Importar**:
 
-1. Primero `database/schema.sql` — crea las 20 tablas.
+1. Primero `database/schema.sql` — crea las 22 tablas.
 2. Después `database/seeds.sql` — 87 ejercicios y 43 alimentos básicos.
 
 Ninguno de los dos crea la base de datos: impórtalos **dentro** de la que ya has creado. `seeds.sql` es idempotente, puedes reimportarlo sin duplicar nada.
@@ -256,6 +262,62 @@ Si el hosting bloquea las conexiones salientes o falta cURL, el servicio devuelv
 
 ---
 
+## Amigos y rutinas compartidas
+
+### Añadir a alguien
+
+En **Amigos** escribes el email con el que se registró y le llega una solicitud, que tiene que aceptar. El mensaje de respuesta es siempre el mismo («si esa persona tiene cuenta…»), tanto si el email existe como si no: así el formulario no sirve para averiguar qué correos están registrados.
+
+Si esa persona ya te había escrito a ti, mandarle tú la solicitud vale como un «sí» y quedáis amigos directamente.
+
+### Qué ve un amigo
+
+Solo las rutinas que le compartas a propósito. **Nada más**: ni tu diario de comidas, ni tu peso, ni tus entrenos, ni tu perfil.
+
+### Compartir una rutina
+
+Desde el editor de la rutina, en «Compartir con un amigo». Compartir da acceso de **lectura**: la rutina sigue siendo tuya y él la ve tal y como esté en cada momento. No puede cambiarla.
+
+Puedes dejar de compartirla cuando quieras, y al deshacer una amistad se retiran automáticamente las rutinas que os hubierais compartido en los dos sentidos.
+
+### Copiarla
+
+Quien la recibe puede duplicarla en su cuenta con un botón. A partir de ahí la copia es suya y tocarla no afecta al original.
+
+Si la rutina usa ejercicios personalizados de su autor (que por definición nadie más ve), esos ejercicios **se copian también** al catálogo de quien duplica. Sin eso la copia apuntaría a ejercicios que su nuevo dueño no puede ni ver ni elegir, y el editor se quedaría a medias.
+
+---
+
+## Imágenes de los ejercicios
+
+Cada ejercicio puede llevar una imagen o un GIF que enseñe el movimiento. Hay dos campos: con **uno** basta (un GIF ya se mueve solo) y con **dos** se alternan cada 1,8 s con una animación CSS, que es como se anima el catálogo global. Sin JavaScript: la Content-Security-Policy del proyecto no admite scripts en línea, y así también funciona con `prefers-reduced-motion` (la animación se para y queda el primer fotograma).
+
+### El catálogo global
+
+Las imágenes salen de [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), un banco de más de 800 ejercicios publicado bajo la licencia **Unlicense**, es decir, dominio público: sin coste, sin permisos y sin obligación de citar. Aun así se guarda la procedencia en `exercises.media_credit`.
+
+Para descargarlas, por SSH y desde la raíz del proyecto:
+
+```bash
+php database/importar-medios-ejercicios.php
+```
+
+Baja dos fotogramas por ejercicio a `public/uploads/ejercicios` y rellena las columnas `media_url` y `media_url_alt`. Ocupa unos 11 MB en total y cubre 86 de los 87 ejercicios del catálogo («Burpees» no está en el banco). Se puede repetir: salta los que ya tienen imagen, y con `--forzar` los rehace.
+
+Si tu hosting no tiene SSH, ejecútalo en local y sube por FTP la carpeta `public/uploads/ejercicios` junto con el volcado de la tabla `exercises`.
+
+**Por qué se descargan en vez de enlazarlas:** la cabecera `Content-Security-Policy` trae `img-src 'self'`, así que una imagen de otro dominio no se vería; además no dependemos de que un repositorio ajeno siga ahí mañana.
+
+**Por qué no hay GIFs animados de verdad:** los bancos que los tienen (por ejemplo Gym visual) exigen una licencia de pago. Este proyecto no depende de ningún servicio con coste, así que se usan los dos fotogramas y se animan con CSS.
+
+### Tus ejercicios
+
+En **Gym > Ejercicios**, cada ejercicio tuyo tiene un desplegable para subirle una imagen. Los del catálogo global no se pueden tocar desde la aplicación: son comunes a todos los usuarios.
+
+Se aceptan GIF, JPG, PNG y WEBP de hasta 3 MB. Antes de guardar nada se comprueba que la subida es real, el tamaño, el tipo MIME leído **del contenido** con `finfo` (no el que dice el navegador) y que `getimagesize()` la reconoce. El nombre del archivo lo genera el servidor: nunca se usa el que traía. La carpeta lleva su propio `.htaccess` con una lista blanca de extensiones, así que aunque alguien lograra colar un `.php` dentro, el servidor no lo serviría.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -264,6 +326,7 @@ fuerzalia/
 │   ├── index.php        Front controller: todas las peticiones pasan por aquí
 │   ├── .htaccess        Rutas amigables + cabeceras de seguridad
 │   ├── manifest.webmanifest  Para instalarla en el móvil como app
+│   ├── uploads/         Imágenes de los ejercicios (con su propio .htaccess)
 │   └── assets/
 │       ├── css/main.css     Estilos, mobile-first, tema claro y oscuro
 │       ├── img/             Icono de la app (SVG y PNG)
@@ -274,16 +337,17 @@ fuerzalia/
 │   ├── controllers/     Un controlador por módulo
 │   ├── models/          Acceso a datos, un modelo por tabla principal
 │   ├── services/        MailService, NutritionCalculator, StrengthCalculator,
-│   │                    FoodApiService, AIService
+│   │                    FoodApiService, AIService, ExerciseMediaService
 │   └── views/           Plantillas PHP con layout común
 ├── config/
 │   ├── config.example.php   Plantilla de configuración
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       20 tablas con claves foráneas e índices
+│   ├── schema.sql       22 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
+│   ├── importar-medios-ejercicios.php  Baja las imágenes del catálogo
 │   └── diagnostico.php  Comprueba que el servidor tiene todo lo necesario
 └── logs/                Registro de errores (no accesible por HTTP)
 ```
@@ -315,7 +379,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | Ruta | Qué hace |
 |---|---|
 | `/gym` | Portada del módulo |
-| `/gym/ejercicios` | Catálogo global + tus ejercicios propios |
+| `/gym/ejercicios` | Catálogo global + tus ejercicios propios, con su imagen |
 | `/gym/rutinas` | Listado y creación de rutinas |
 | `/gym/rutinas/{id}` | Editor: días, ejercicios y objetivos |
 | `/gym/entrenar` | Elegir día de rutina o entreno libre |
@@ -323,6 +387,14 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/historial` | Todas las sesiones, paginadas |
 | `/gym/progreso` | Gráficas de 1RM, volumen semanal y PRs |
 | `/gym/peso` | Registro y evolución del peso corporal |
+
+### Amigos
+
+| Ruta | Qué hace |
+|---|---|
+| `/amigos` | Añadir por email, solicitudes y lista de amigos |
+| `/rutinas-compartidas` | Las que te han pasado y las que has pasado tú |
+| `/rutinas-compartidas/{id}` | Ver una rutina compartida, en solo lectura |
 
 ### Nutrición
 

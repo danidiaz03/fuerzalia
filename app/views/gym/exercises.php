@@ -108,31 +108,95 @@
     <?php else : ?>
         <ul class="list">
             <?php foreach ($exercises as $exercise) : ?>
-                <li class="list__item">
-                    <span>
-                        <?= e($exercise['name']) ?>
-                        <?php if ((int) $exercise['is_custom'] === 1) : ?>
-                            <span class="tag">propio</span>
-                        <?php endif; ?>
-                        <?php if ((int) $exercise['is_unilateral'] === 1) : ?>
-                            <span class="tag tag--muted">unilateral</span>
-                        <?php endif; ?>
-                    </span>
+                <?php
+                $esPropio  = (int) $exercise['is_custom'] === 1;
+                $tieneFoto = Exercise::hasMedia($exercise);
+                $campoId   = (string) $exercise['id'];
+                ?>
+                <li class="list__item list__item--media">
+                    <?php
+                    // Miniatura del movimiento, si el ejercicio tiene imagen.
+                    $mediaSize = 'sm';
+                    require VIEWS_PATH . '/partials/exercise-media.php';
+                    ?>
 
-                    <span class="list__meta">
-                        <?= e(Exercise::groupLabel($exercise['muscle_group'])) ?>
-                        · <?= e(Exercise::equipmentLabel($exercise['equipment'])) ?>
+                    <div class="list__body">
+                        <span>
+                            <?= e($exercise['name']) ?>
+                            <?php if ($esPropio) : ?>
+                                <span class="tag">propio</span>
+                            <?php endif; ?>
+                            <?php if ((int) $exercise['is_unilateral'] === 1) : ?>
+                                <span class="tag tag--muted">unilateral</span>
+                            <?php endif; ?>
+                        </span>
 
-                        <?php if ((int) $exercise['is_custom'] === 1) : ?>
-                            <form method="post"
-                                  action="<?= e(url('/gym/ejercicios/' . $exercise['id'] . '/borrar')) ?>"
-                                  class="inline-form"
-                                  data-confirm="¿Seguro que quieres borrar «<?= e($exercise['name']) ?>»?">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="btn-link btn-link--danger"><?= icon('trash') ?> Borrar</button>
-                            </form>
+                        <span class="list__meta">
+                            <?= e(Exercise::groupLabel($exercise['muscle_group'])) ?>
+                            · <?= e(Exercise::equipmentLabel($exercise['equipment'])) ?>
+
+                            <?php if ($esPropio) : ?>
+                                <form method="post"
+                                      action="<?= e(url('/gym/ejercicios/' . $exercise['id'] . '/borrar')) ?>"
+                                      class="inline-form"
+                                      data-confirm="¿Seguro que quieres borrar «<?= e($exercise['name']) ?>»?">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="btn-link btn-link--danger"><?= icon('trash') ?> Borrar</button>
+                                </form>
+                            <?php endif; ?>
+                        </span>
+
+                        <?php if ($esPropio) : ?>
+                            <details class="media-editor">
+                                <summary class="details-summary details-summary--sm">
+                                    <?= icon('image') ?>
+                                    <?= $tieneFoto ? 'Cambiar la imagen' : 'Añadir una imagen o GIF' ?>
+                                </summary>
+
+                                <form method="post" class="mt-md"
+                                      action="<?= e(url('/gym/ejercicios/' . $exercise['id'] . '/imagen')) ?>"
+                                      enctype="multipart/form-data">
+                                    <?= csrf_field() ?>
+
+                                    <div class="field">
+                                        <label for="media-<?= e($campoId) ?>">Imagen o GIF</label>
+                                        <input type="file" id="media-<?= e($campoId) ?>" name="media"
+                                               accept="image/gif,image/jpeg,image/png,image/webp">
+                                    </div>
+
+                                    <div class="field">
+                                        <label for="media-alt-<?= e($campoId) ?>">Segunda foto (opcional)</label>
+                                        <input type="file" id="media-alt-<?= e($campoId) ?>" name="media_alt"
+                                               accept="image/gif,image/jpeg,image/png,image/webp">
+                                        <p class="field__hint">
+                                            Con un GIF basta. Si subes dos fotos (posición inicial y final),
+                                            se alternan solas y se ve el movimiento.
+                                        </p>
+                                    </div>
+
+                                    <div class="field">
+                                        <label for="credit-<?= e($campoId) ?>">Autoría (opcional)</label>
+                                        <input type="text" id="credit-<?= e($campoId) ?>" name="media_credit"
+                                               maxlength="180" value="<?= e($exercise['media_credit'] ?? '') ?>"
+                                               placeholder="De dónde sale la imagen, si hay que citarla">
+                                    </div>
+
+                                    <p class="field__hint">Máximo 3 MB. Formatos: GIF, JPG, PNG o WEBP.</p>
+
+                                    <button type="submit" class="btn btn--primary btn--sm">Guardar imagen</button>
+                                </form>
+
+                                <?php if ($tieneFoto) : ?>
+                                    <form method="post" class="mt-sm"
+                                          action="<?= e(url('/gym/ejercicios/' . $exercise['id'] . '/imagen/quitar')) ?>"
+                                          data-confirm="Se borrará la imagen de «<?= e($exercise['name']) ?>». ¿Continuar?">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn-link btn-link--danger">Quitar la imagen</button>
+                                    </form>
+                                <?php endif; ?>
+                            </details>
                         <?php endif; ?>
-                    </span>
+                    </div>
                 </li>
             <?php endforeach; ?>
         </ul>

@@ -1673,6 +1673,101 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 }
 
 /* ---------------------------------------------------------------------
+   14b. Amigos, rutinas compartidas e imágenes de ejercicios
+   --------------------------------------------------------------------- */
+
+.mt-sm { margin-top: var(--space-sm); }
+
+/* Aviso de solicitudes pendientes sobre el icono del menú. */
+.mainnav__icon { position: relative; }
+.mainnav__badge {
+    position: absolute;
+    top: -3px;
+    right: .35rem;
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 .22rem;
+    border-radius: 999px;
+    background: var(--color-error);
+    color: #fff;
+    font-size: .62rem;
+    font-weight: 700;
+    line-height: 1rem;
+    text-align: center;
+}
+
+/* Fila de lista con miniatura a la izquierda. */
+.list__item--media {
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: var(--space-sm);
+}
+.list__body {
+    flex: 1 1 auto;
+    /* Sin esto, un nombre largo desborda en vez de partirse. */
+    min-width: 0;
+}
+
+/* Imagen o GIF del ejercicio.
+   Con dos fotogramas se alternan con una animación CSS y se ve el gesto,
+   sin JavaScript. La regla global de prefers-reduced-motion desactiva la
+   animación y deja la primera imagen fija, que es justo lo deseable. */
+.exercise-media {
+    position: relative;
+    flex: 0 0 auto;
+    margin: 0;
+    overflow: hidden;
+    line-height: 0;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+.exercise-media--sm { width: 4.25rem; height: 4.25rem; }
+.exercise-media--md { width: 100%; max-width: 22rem; aspect-ratio: 4 / 3; }
+
+.exercise-media__frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.exercise-media__frame--b {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+.exercise-media--anim .exercise-media__frame--b {
+    animation: exercise-frames 1.8s steps(1) infinite;
+}
+@keyframes exercise-frames {
+    0%, 50%      { opacity: 0; }
+    50.01%, 100% { opacity: 1; }
+}
+
+.exercise-media__credit {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 2px 6px;
+    background: rgba(0, 0, 0, .55);
+    color: #fff;
+    font-size: .65rem;
+    line-height: 1.3;
+    text-align: center;
+}
+/* En miniatura no cabe: la autoría se ve en la ficha grande. */
+.exercise-media--sm .exercise-media__credit { display: none; }
+
+/* Formulario de imagen dentro de cada ejercicio propio. */
+.media-editor { margin-top: var(--space-sm); }
+.media-editor input[type="file"] {
+    width: 100%;
+    font-size: .85rem;
+}
+
+
+/* ---------------------------------------------------------------------
    15. Preferencias del usuario e impresión
    --------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {

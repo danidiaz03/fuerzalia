@@ -4,10 +4,19 @@
  *
  * @var array<string, mixed> $routine  incluye 'days', y cada día 'exercises'
  * @var array<string, array<int, array<string, mixed>>> $groupedExercises
+ * @var array<int, array<string, mixed>> $friends amigos con los que se puede compartir
+ * @var array<int, array<string, mixed>> $shares  con quién está compartida ya
  */
 
 $days      = $routine['days'];
 $lastIndex = count($days) - 1;
+
+// Amigos a los que todavía no se les ha pasado esta rutina.
+$yaCompartida = array_map('intval', array_column($shares, 'friend_id'));
+$disponibles  = array_values(array_filter(
+    $friends,
+    static fn (array $friend): bool => !in_array((int) $friend['id'], $yaCompartida, true)
+));
 ?>
 <div class="page-head">
     <div class="page-head__main">
@@ -53,6 +62,76 @@ $lastIndex = count($days) - 1;
                 <button type="submit" class="btn btn--primary">Guardar</button>
             </div>
         </form>
+    </details>
+</section>
+
+<!-- Compartir con amigos -->
+<section class="card">
+    <details<?= $shares !== [] ? ' open' : '' ?>>
+        <summary class="details-summary">
+            <?= icon('share') ?> Compartir con un amigo
+            <?php if ($shares !== []) : ?>
+                <span class="tag tag--success"><?= e((string) count($shares)) ?></span>
+            <?php endif; ?>
+        </summary>
+
+        <?php if ($friends === []) : ?>
+            <p class="empty-state mt-md">
+                Todavía no tienes amigos en Fuerzalia.
+                <a href="<?= e(url('/amigos')) ?>">Añade a alguien</a> y podrás pasarle esta rutina.
+            </p>
+        <?php elseif ($disponibles === []) : ?>
+            <p class="card__note mt-md">Ya la has compartido con todos tus amigos.</p>
+        <?php else : ?>
+            <form method="post" action="<?= e(url('/gym/rutinas/' . $routine['id'] . '/compartir')) ?>" class="mt-md">
+                <?= csrf_field() ?>
+
+                <div class="field">
+                    <label for="friend_id">¿Con quién?</label>
+                    <select id="friend_id" name="friend_id" required>
+                        <?php foreach ($disponibles as $friend) : ?>
+                            <option value="<?= e((string) $friend['id']) ?>"><?= e($friend['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="share_message">Nota (opcional)</label>
+                    <input type="text" id="share_message" name="message" maxlength="255"
+                           placeholder="Prueba esta, a mí me va muy bien">
+                </div>
+
+                <p class="field__hint">
+                    Verá la rutina y podrá copiarla, pero no cambiar la tuya.
+                    No accede a tus entrenos, tu peso ni tu diario.
+                </p>
+
+                <button type="submit" class="btn btn--primary">Compartir</button>
+            </form>
+        <?php endif; ?>
+
+        <?php if ($shares !== []) : ?>
+            <ul class="list mt-md">
+                <?php foreach ($shares as $share) : ?>
+                    <li class="list__item">
+                        <div>
+                            <span class="list__title"><?= e($share['friend_name']) ?></span>
+                            <p class="list__meta">
+                                Desde el <?= e(format_date(substr((string) $share['created_at'], 0, 10))) ?>
+                                <?php if (!empty($share['copied_at'])) : ?>· ya la ha copiado<?php endif; ?>
+                            </p>
+                        </div>
+
+                        <form method="post" action="<?= e(url('/rutinas-compartidas/' . $share['id'] . '/quitar')) ?>"
+                              class="inline-form"
+                              data-confirm="<?= e($share['friend_name']) ?> dejará de ver esta rutina. La copia que ya hubiera hecho sigue siendo suya. ¿Continuar?">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn-link btn-link--danger">Dejar de compartir</button>
+                        </form>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
     </details>
 </section>
 

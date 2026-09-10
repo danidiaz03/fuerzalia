@@ -59,7 +59,8 @@ final class Routine extends Model
         );
 
         $exercises = Database::fetchAll(
-            'SELECT re.*, e.name, e.muscle_group, e.equipment
+            'SELECT re.*, e.name, e.muscle_group, e.equipment,
+                    e.media_url, e.media_url_alt, e.media_credit
              FROM routine_exercises re
              INNER JOIN exercises e ON e.id = re.exercise_id
              INNER JOIN routine_days d ON d.id = re.routine_day_id

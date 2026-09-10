@@ -1,0 +1,27 @@
+# Carpeta de imágenes subidas por los usuarios.
+# Aquí NUNCA se ejecuta código: solo se sirven imágenes.
+
+Options -Indexes
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+
+<IfModule mod_mime.c>
+    RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phps
+    RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phps
+</IfModule>
+
+# Lista blanca: solo se sirve lo que sea una imagen. Todo lo demás,
+# incluido cualquier .php que alguien lograra colar, se deniega.
+<FilesMatch ".*">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "(?i)\.(gif|jpe?g|png|webp)$">
+    Require all granted
+</FilesMatch>

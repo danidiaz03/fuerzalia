@@ -197,4 +197,89 @@ final class Exercise extends Model
             [$userId]
         );
     }
+
+    // =================================================================
+    // Copia entre usuarios
+    // =================================================================
+
+    /**
+     * Devuelve un ID de ejercicio que este usuario pueda usar de verdad.
+     *
+     * Hace falta al copiar la rutina de un amigo: los ejercicios globales
+     * valen tal cual, pero los personalizados del amigo no son visibles
+     * para nadie más. En ese caso se busca uno propio que se llame igual y,
+     * si no lo hay, se clona en el catálogo del usuario (con su imagen).
+     *
+     * @return int el ID a usar, o 0 si el ejercicio original ya no existe
+     */
+    public static function adoptForUser(int $exerciseId, int $userId): int
+    {
+        $original = self::find($exerciseId);
+
+        if ($original === null) {
+            return 0;
+        }
+
+        // Global o ya suyo: se usa el mismo.
+        if ($original['user_id'] === null || (int) $original['user_id'] === $userId) {
+            return $exerciseId;
+        }
+
+        $name = (string) $original['name'];
+
+        $mine = Database::fetch(
+            'SELECT id FROM exercises WHERE user_id = ? AND name = ? LIMIT 1',
+            [$userId, $name]
+        );
+
+        if ($mine !== null) {
+            return (int) $mine['id'];
+        }
+
+        return Database::insert('exercises', [
+            'user_id'       => $userId,
+            'name'          => $name,
+            'muscle_group'  => $original['muscle_group'],
+            'equipment'     => $original['equipment'],
+            'is_custom'     => 1,
+            'is_unilateral' => $original['is_unilateral'],
+            'notes'         => $original['notes'],
+            'media_url'     => $original['media_url'] ?? null,
+            'media_url_alt' => $original['media_url_alt'] ?? null,
+            'media_credit'  => $original['media_credit'] ?? null,
+        ]);
+    }
+
+    // =================================================================
+    // Imagen o GIF demostrativo
+    // =================================================================
+
+    /**
+     * Guarda el medio de un ejercicio propio.
+     *
+     * Los globales no se tocan desde la aplicación: son de todos los
+     * usuarios y sus imágenes las pone el script de importación.
+     *
+     * @param string|null $url    ruta dentro de /public o URL https
+     * @param string|null $alt    segundo fotograma, para animar el gesto
+     * @param string|null $credit atribución, si la licencia la exige
+     */
+    public static function setMedia(int $id, int $userId, ?string $url, ?string $alt = null, ?string $credit = null): bool
+    {
+        return self::updateCustom($id, $userId, [
+            'media_url'     => $url,
+            'media_url_alt' => $alt,
+            'media_credit'  => $credit !== null && $credit !== '' ? mb_substr($credit, 0, 180) : null,
+        ]) > 0;
+    }
+
+    /**
+     * ¿Tiene este ejercicio algo que enseñar?
+     *
+     * @param array<string, mixed> $exercise
+     */
+    public static function hasMedia(array $exercise): bool
+    {
+        return trim((string) ($exercise['media_url'] ?? '')) !== '';
+    }
 }

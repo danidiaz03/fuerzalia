@@ -58,10 +58,18 @@ final class RoutineController extends Controller
             redirect('/gym/rutinas');
         }
 
+        // Con quién se puede compartir y con quién está compartida ya.
+        $shares = array_values(array_filter(
+            RoutineShare::sentBy($userId),
+            static fn (array $share): bool => (int) $share['routine_id'] === (int) $id
+        ));
+
         $this->pageTitle = $routine['name'];
         $this->render('gym/routine-edit', [
             'routine'          => $routine,
             'groupedExercises' => Exercise::groupedForSelect($userId),
+            'friends'          => Friendship::friendsOf($userId),
+            'shares'           => $shares,
         ]);
     }
 

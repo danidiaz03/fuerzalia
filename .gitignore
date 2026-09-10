@@ -7,3 +7,9 @@
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Imágenes que suben los usuarios (la carpeta y su .htaccess sí se versionan)
+/public/uploads/**
+!/public/uploads/**/
+!/public/uploads/**/.htaccess
+!/public/uploads/**/.gitkeep
