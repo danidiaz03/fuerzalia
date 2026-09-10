@@ -208,6 +208,8 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
     </section>
 <?php endif; ?>
 
+<?php require VIEWS_PATH . '/partials/dash-coach.php'; ?>
+
 <div class="grid grid--cards">
 
     <!-- Peso -->

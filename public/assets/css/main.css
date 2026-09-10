@@ -1835,3 +1835,163 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     /* Cada día del plan o de la rutina, en su propia página si hace falta. */
     section[id^="dia-"] { break-inside: avoid; page-break-inside: avoid; }
 }
+
+
+/* ---------------------------------------------------------------------
+   16. Rutina generada por IA, coach semanal y lista de la compra
+   --------------------------------------------------------------------- */
+
+/* Material disponible del generador de rutinas: casillas en rejilla,
+   que en móvil caben dos por fila sin apretarse. */
+.checkbox-grid {
+    display: grid;
+    gap: var(--space-sm) var(--space-md);
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+.checkbox-grid .switch { font-weight: 500; color: var(--color-text); }
+
+/* Acciones del coach: numeradas, con el porqué debajo en tono suave. */
+.coach-actions {
+    list-style: none;
+    counter-reset: coach;
+    margin: 0 0 var(--space-md);
+    padding: 0;
+    display: grid;
+    gap: var(--space-sm);
+}
+.coach-action {
+    counter-increment: coach;
+    position: relative;
+    padding: var(--space-sm) var(--space-md) var(--space-sm) 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+.coach-action::before {
+    content: counter(coach);
+    position: absolute;
+    top: var(--space-sm);
+    left: var(--space-sm);
+    width: 1.5rem;
+    height: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-primary-text);
+    font-size: .8rem;
+    font-weight: 700;
+}
+.coach-action__title { margin: 0; font-weight: 600; line-height: 1.35; }
+.coach-action__why {
+    margin: .3rem 0 0;
+    font-size: .875rem;
+    color: var(--color-text-soft);
+    line-height: 1.45;
+}
+
+/* Resumen del coach en la pantalla de inicio. */
+.dash-coach__summary {
+    margin: 0 0 var(--space-sm);
+    line-height: 1.55;
+    color: var(--color-text);
+}
+
+/* Lista de la compra. */
+.shopping__tools { align-items: center; margin-bottom: var(--space-sm); }
+
+/* Reserva su hueco aunque esté vacío: al copiar la lista no se mueve
+   nada de sitio. */
+.shopping__status {
+    margin: 0;
+    min-height: 1.1rem;
+    font-size: .85rem;
+    color: var(--color-success);
+}
+
+.shopping__list {
+    list-style: none;
+    margin: 0 0 var(--space-md);
+    padding: 0;
+}
+
+.shopping__item { border-bottom: 1px solid var(--color-border); }
+.shopping__item:last-child { border-bottom: 0; }
+
+/* La fila entera es la etiqueta de la casilla: se marca tocando en
+   cualquier punto, que en el móvil y con el carro en la mano importa. */
+.shopping__row {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: .6rem .25rem;
+    cursor: pointer;
+    margin: 0;
+}
+.shopping__row input {
+    accent-color: var(--color-primary);
+    width: 1.25rem;
+    height: 1.25rem;
+    cursor: pointer;
+}
+.shopping__name { min-width: 0; overflow-wrap: anywhere; }
+.shopping__amount {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--color-text-soft);
+    white-space: nowrap;
+}
+
+.shopping__item.is-done .shopping__name,
+.shopping__item.is-done .shopping__amount {
+    text-decoration: line-through;
+    color: var(--color-text-muted);
+}
+
+.shopping__days {
+    margin: 0 0 .5rem 2.1rem;
+    font-size: .8rem;
+    color: var(--color-text-muted);
+    line-height: 1.45;
+}
+
+.shopping__plain summary { cursor: pointer; font-weight: 600; }
+.shopping__pre {
+    margin: var(--space-sm) 0 0;
+    padding: var(--space-sm);
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: .8rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* En papel: sin herramientas ni bloque de texto plano, con la casilla
+   dibujada como un cuadrado para ir tachando a boli. */
+@media print {
+    .shopping__tools,
+    .shopping__status,
+    .shopping__plain { display: none !important; }
+
+    /* La lista entera no cabe en una hoja: si se le deja el
+       «break-inside: avoid» que llevan todas las .card, el navegador la
+       empuja a la página siguiente y deja la primera casi en blanco. */
+    .shopping {
+        break-inside: auto;
+        page-break-inside: auto;
+        border: 0;
+        padding: 0;
+    }
+
+    .shopping__list { break-inside: auto; }
+    /* Que un epígrafe no se quede solo al final de la hoja. */
+    .shopping .card__subtitle { break-after: avoid; page-break-after: avoid; }
+    .shopping__item { break-inside: avoid; page-break-inside: avoid; }
+    .shopping__row { padding: 2pt 0; }
+    .shopping__row input { -webkit-appearance: none; appearance: none; border: 1pt solid #666; width: 10pt; height: 10pt; }
+    .shopping__days { color: #444; }
+}

@@ -66,6 +66,10 @@ final class DashboardController extends Controller
             'latestWeight'   => BodyWeight::latest($userId),
             'weightChange30' => BodyWeight::change($userId, 30),
 
+            // Coach semanal (parcial dash-coach.php)
+            'coachLatest'    => AiConversation::latestOfType($userId, 'coach'),
+            'coachAvailable' => AIService::isConfigured($userId),
+
             // Constancia
             'streak'         => $this->currentStreak($userId),
         ]);

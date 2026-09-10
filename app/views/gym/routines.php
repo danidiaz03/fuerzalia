@@ -13,6 +13,19 @@
     </div>
 </div>
 
+<section class="card card--compact">
+    <div class="card__header">
+        <h2 class="card__title">¿No sabes por dónde empezar?</h2>
+    </div>
+    <p class="card__note">
+        La IA te monta una rutina completa a partir de tu perfil, los días que puedas
+        entrenar y el material que tengas. Luego la editas como cualquier otra.
+    </p>
+    <a class="btn btn--secondary" href="<?= e(url('/gym/rutinas/ia')) ?>">
+        <?= icon('target') ?> Generar con IA
+    </a>
+</section>
+
 <section class="card">
     <h2 class="card__title">Nueva rutina</h2>
 

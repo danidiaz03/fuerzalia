@@ -173,6 +173,37 @@ final class AiConversation extends Model
         ];
     }
 
+    /**
+     * Última respuesta correcta de un tipo (p. ej. el último análisis del
+     * coach), con response_json ya decodificado en la clave 'data'.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function latestOfType(int $userId, string $type): ?array
+    {
+        if (!isset(self::TYPES[$type])) {
+            return null;
+        }
+
+        $row = Database::fetch(
+            "SELECT * FROM ai_conversations
+             WHERE user_id = ? AND type = ? AND role = 'assistant' AND status = 'ok'
+               AND response_json IS NOT NULL
+             ORDER BY id DESC
+             LIMIT 1",
+            [$userId, $type]
+        );
+
+        if ($row === null) {
+            return null;
+        }
+
+        $decoded     = json_decode((string) $row['response_json'], true);
+        $row['data'] = is_array($decoded) ? $decoded : [];
+
+        return $row;
+    }
+
     /** Borra un hilo completo del usuario. */
     public static function deleteThread(int $userId, string $threadId): int
     {

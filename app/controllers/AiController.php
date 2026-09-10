@@ -29,6 +29,8 @@ final class AiController extends Controller
             'planQuota'    => AIService::quota($userId, 'diet_plan'),
             'altQuota'     => AIService::quota($userId, 'alternatives'),
             'photoQuota'   => AIService::quota($userId, 'photo'),
+            'routineQuota' => AIService::quota($userId, 'routine'),
+            'coachQuota'   => AIService::quota($userId, 'coach'),
             'threads'      => AiConversation::threadsFor($userId, 8),
             'plans'        => array_slice(DietPlan::listForUser($userId), 0, 5),
             'activePlan'   => DietPlan::activeFor($userId),

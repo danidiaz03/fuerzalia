@@ -39,6 +39,8 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 
 **Asistente de IA.** Chat que conoce tu perfil y lo que has comido, planes de dieta semanales que puedes volcar al diario día a día, y alternativas a una comida concreta. Cada usuario pone su propia clave de API en su perfil y elige proveedor (Anthropic u OpenAI) y modelo: el gasto va a su cuenta.
 
+**Rutinas, coach y lista de la compra.** La IA te monta una rutina de entrenamiento completa con tu material y tus días, y la guarda como una rutina tuya editable. El coach semanal repasa tus entrenos, tus comidas y tu peso y te dice qué ajustar. Y de cualquier plan de dieta sale una lista de la compra agrupada por categorías, con casillas, cantidades sumadas y botones de copiar y compartir. Ver [Rutina generada por IA](#rutina-generada-por-ia), [Coach semanal](#coach-semanal) y [Lista de la compra](#lista-de-la-compra).
+
 **Amigos.** Solicitudes de amistad por email y lista de amigos. Puedes compartirles una rutina: la ven en solo lectura y, si les gusta, la copian a su cuenta. Nadie ve tu diario, tu peso ni tus entrenos. Ver [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas).
 
 **Imágenes de los ejercicios.** Cada ejercicio puede llevar un GIF o un par de fotos del movimiento. El catálogo global se sirve desde tu propio hosting con imágenes de dominio público, y en los tuyos subes lo que quieras. Ver [Imágenes de los ejercicios](#imágenes-de-los-ejercicios).
@@ -201,7 +203,7 @@ El gasto va a la cuenta de cada cual. La clave se guarda **cifrada** (AES-256-GC
 ],
 ```
 
-Se usa solo para quien no tenga clave propia; en cuanto alguien guarda la suya, se usa la suya. Los límites diarios (`daily_chat_limit`, `daily_plan_limit`, `daily_alt_limit`, `daily_photo_limit`) se aplican por usuario en ambos casos.
+Se usa solo para quien no tenga clave propia; en cuanto alguien guarda la suya, se usa la suya. Los límites diarios (`daily_chat_limit`, `daily_plan_limit`, `daily_alt_limit`, `daily_photo_limit`, `daily_routine_limit`, `daily_coach_limit`) se aplican por usuario en ambos casos.
 
 **Dos proveedores, una misma lógica.** `AIService` construye los mensajes en un formato neutro y `requestAnthropic()` / `requestOpenAI()` los traducen: la API de mensajes de Anthropic con `output_config` para exigir JSON con esquema, y *chat completions* de OpenAI con `response_format` de tipo `json_schema` (`strict: true`) y las imágenes como `image_url` en base64. La respuesta vuelve normalizada (texto, modelo, tokens), así que el resto de la aplicación no sabe con quién ha hablado. Si un modelo rechaza el esquema JSON, se reintenta pidiéndolo por instrucciones y se valida igual.
 
@@ -217,9 +219,57 @@ Para el plan semanal se le exige responder solo con un objeto JSON con una estru
 
 Cada día del plan tiene un botón para volcarlo al diario. Las comidas se registran con `source = 'diet_plan'` para distinguirlas de lo que has pesado de verdad, y sus macros son los que estimó la IA: si luego cocinas y pesas, ajusta las cantidades.
 
+### Rutina generada por IA
+
+En **Gym → Mis rutinas → «Generar con IA»** (o desde la tarjeta «Rutina a medida» de `/ia`) llegas a `/gym/rutinas/ia`. Le dices el objetivo (viene precargado del perfil), los días por semana (2-6), los minutos por sesión (30, 45, 60 o 90), tu nivel y el material del que dispones, y opcionalmente 500 caracteres de notas para lesiones y preferencias. Cuota `routine`: `ai.daily_routine_limit`, **3 rutinas al día** por defecto.
+
+El prompt de sistema (`AIService::trainingSystemPrompt()`) lleva tu perfil físico y **la lista completa de nombres del catálogo de ejercicios que tienes disponible**, pidiéndole que use esos nombres cuando el ejercicio exista: así la rutina se enlaza con tu historial, tus récords y las imágenes de cada ejercicio.
+
+**Qué se valida antes de tocar la base** (`AIService::parseRoutineJson()`):
+
+| Campo | Regla |
+|---|---|
+| `days` | entre 1 y 7; los días sin ningún ejercicio válido se descartan |
+| `exercises` | entre 1 y 12 por día; los que vienen sin nombre se descartan |
+| `muscle_group` | uno de `Exercise::MUSCLE_GROUPS`; se acepta la clave (`chest`), la etiqueta (`Pecho`) y su plural. Lo que no se reconoce cae en `full_body` |
+| `equipment` | igual, contra `Exercise::EQUIPMENT`; por defecto `other` |
+| `sets` | 1-10 (3 si no es un número) |
+| `reps_min` / `reps_max` | 1-30 cada uno; si vienen del revés se les da la vuelta en lugar de tirarlos |
+| `rest_sec` | 30-300 segundos |
+| `name`, `notes` | recortados a 120 y 255 caracteres |
+
+Si nada de eso da una rutina usable, **no se crea nada** y se te pide reintentar.
+
+La materialización la hace `RoutineService::createFromPlan()`, **en una transacción**: crea la rutina (activa), sus días en orden y sus ejercicios con sus objetivos. Cada nombre se resuelve contra tu catálogo normalizando (minúsculas, sin acentos, sin signos, sin espacios de más): primero coincidencia exacta y, si no, por inclusión (`press banca` ⊂ `press banca con barra`), quedándose con el candidato de longitud más parecida y solo a partir de seis caracteres, para que «remo» no case con cualquier cosa. Lo que no existe se crea como **ejercicio propio tuyo** con `Exercise::createCustom()` y el grupo y el material que indicó la IA; el mismo nombre repetido en otro día reutiliza el ejercicio recién creado en vez de duplicarlo. Al terminar te deja en el editor de la rutina para que la revises y ajustes.
+
+La pantalla avisa de que esto no es un entrenador personal y de que conviene empezar conservador.
+
+### Coach semanal
+
+`/ia/coach` mira lo que has registrado y te lo cuenta en pocas frases. Cuota `coach`: `ai.daily_coach_limit`, **2 análisis al día** por defecto.
+
+El contexto que se le manda (`AIService::coachContext()`) es:
+
+- Perfil y objetivos, con el metabolismo basal y las calorías y macros objetivo.
+- Alimentación de 7 días: `MealEntry::recentSummaryText(7)` y la media de `MealEntry::averageLastDays(7)`, con la diferencia respecto al objetivo.
+- Entrenamiento de **7 y 28 días**: sesiones, días distintos, series efectivas y volumen (`WorkoutSet::periodTotals()`), días y series por grupo muscular (`WorkoutSet::daysByMuscleGroup()`) y los récords nuevos de la semana (`WorkoutSet::recentRecords()`).
+- Peso: primer y último registro de los últimos 30 días, con su variación.
+
+La respuesta es JSON: `summary` (2-4 frases), `wins` (**máximo 3**, lista vacía si no los hay), `actions` (2-3, cada una con `title` y `why` apoyado en un dato) y `warning` opcional. `AIService::parseCoachJson()` exige el resumen (sin él se rechaza la respuesta), recorta logros y acciones a tres, acepta que una acción venga como frase suelta en vez de objeto, y limita las longitudes (resumen 1500, logro 200, título 160, motivo 500, aviso 600 caracteres).
+
+**Reglas del prompt:** nunca diagnósticos, ni enfermedades, ni medicación, ni suplementos; nunca recomendar comer por debajo del metabolismo basal; y rellenar `warning` derivando a un médico, dietista-nutricionista o fisioterapeuta si ve déficit excesivo, pérdida de peso mayor del 1 % semanal, subidas bruscas de volumen, entrenar a diario sin descanso o cualquier mención a dolor o síntomas. Si no hay datos suficientes lo dice en vez de inventarse tendencias.
+
+Cada análisis se guarda en `ai_conversations` (`type = 'coach'`, un hilo por análisis, el resultado validado en `response_json`): no hay tabla nueva. `AiConversation::latestOfType()` recupera el último. En la pantalla de inicio, el parcial `dash-coach.php` enseña el resumen y las acciones si el análisis es **de los últimos 7 días**; si no, un botón para pedir uno nuevo.
+
+### Lista de la compra
+
+Desde un plan de dieta, el botón **«Lista de la compra»** lleva a `/ia/dietas/{id}/compra`. **No llama a la IA ni gasta cuota**: `ShoppingListService::build()` recorre los `items_json` de todas las comidas del plan, suma los gramos por nombre normalizado (la misma normalización que la rutina: «PECHUGA  DE  POLLO» y «pechuga de pollo» son lo mismo) y reparte el resultado en seis categorías de supermercado —Carne y pescado, Huevos y lácteos, Fruta y verdura, Cereales/pan/legumbres, Despensa y aceites, y Otros— con un mapa de palabras clave. Las palabras se comparan **como palabras completas y con plural** (`/(?<![a-z0-9])(?:sal)(?:s|es)?(?![a-z0-9])/`), no como subcadenas: si no, «sal» casaría con «salmón».
+
+Cada fila lleva una casilla, el nombre y la cantidad total en gramos, o en kilos con un decimal a partir de 1000 g (`format_grams()`). El estado de las casillas se guarda en `localStorage` por plan: es del dispositivo (lo que ya has echado al carro), no del usuario, así que no viaja al servidor. Un interruptor **«por días»** despliega el desglose de cada producto, y los botones **«Copiar lista»** y **«Compartir»** usan el portapapeles y `navigator.share`; cada uno solo aparece si el navegador lo admite. El texto plano lo genera PHP (`ShoppingListService::toText()`), así que el portapapeles dice exactamente lo mismo que la pantalla, y está también en un `<details>` para poder seleccionarlo sin JavaScript. La página se imprime bien: fuera las herramientas, casillas cuadradas para tachar a boli y saltos de página entre productos.
+
 ### Aviso
 
-Todas las pantallas del agente muestran el mismo aviso: las respuestas las genera un modelo de lenguaje, pueden contener errores en cantidades y valores nutricionales, y no sustituyen a un dietista-nutricionista colegiado ni a tu médico.
+Todas las pantallas del agente muestran el mismo aviso: las respuestas las genera un modelo de lenguaje, pueden contener errores en cantidades y valores nutricionales, y no sustituyen a un dietista-nutricionista colegiado ni a tu médico. La pantalla de la rutina añade el suyo: no es un entrenador personal y no ha visto cómo te mueves.
 
 ---
 
@@ -331,13 +381,15 @@ fuerzalia/
 │       ├── css/main.css     Estilos, mobile-first, tema claro y oscuro
 │       ├── img/             Icono de la app (SVG y PNG)
 │       └── js/              app.js, theme.js, workout.js, exercises.js,
-│                            nutrition.js, photo.js, charts.js, ai-chat.js
+│                            nutrition.js, photo.js, charts.js, ai-chat.js,
+│                            shopping-list.js
 ├── app/
 │   ├── core/            Router, Database, Auth, Session, Csrf, Validator, Logger, helpers
 │   ├── controllers/     Un controlador por módulo
 │   ├── models/          Acceso a datos, un modelo por tabla principal
 │   ├── services/        MailService, NutritionCalculator, StrengthCalculator,
-│   │                    FoodApiService, AIService, ExerciseMediaService
+│   │                    FoodApiService, AIService, ExerciseMediaService,
+│   │                    RoutineService, ShoppingListService
 │   └── views/           Plantillas PHP con layout común
 ├── config/
 │   ├── config.example.php   Plantilla de configuración
@@ -381,6 +433,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym` | Portada del módulo |
 | `/gym/ejercicios` | Catálogo global + tus ejercicios propios, con su imagen |
 | `/gym/rutinas` | Listado y creación de rutinas |
+| `/gym/rutinas/ia` | Generar una rutina con IA: objetivo, días, tiempo, nivel y material |
 | `/gym/rutinas/{id}` | Editor: días, ejercicios y objetivos |
 | `/gym/entrenar` | Elegir día de rutina o entreno libre |
 | `/gym/entrenos/{id}` | Registrar series con peso, reps y RPE |
@@ -416,8 +469,10 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/ia` | Portada: qué puede hacer, cuota restante, planes y conversaciones |
 | `/ia/chat` | Chat de nutrición, con hilos guardados |
 | `/ia/alternativas` | Tres alternativas a una comida concreta |
+| `/ia/coach` | Coach semanal: último análisis y botón para pedir uno nuevo |
 | `/ia/dietas` | Generar un plan y listado de los guardados |
 | `/ia/dietas/{id}` | Plan día a día, con botón de volcarlo al diario |
+| `/ia/dietas/{id}/compra` | Lista de la compra del plan, agrupada por categorías |
 
 ### Endpoints JSON
 

@@ -92,6 +92,30 @@ final class DietPlanController extends Controller
         $this->render('ai/plan-show', ['plan' => $plan]);
     }
 
+    /** GET /ia/dietas/{id}/compra — lista de la compra del plan */
+    public function shoppingList(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+        $plan   = DietPlan::withMeals((int) $id, $userId);
+
+        if ($plan === null) {
+            flash('error', 'Ese plan no existe.');
+            redirect('/ia/dietas');
+        }
+
+        $list = ShoppingListService::build($plan);
+
+        $this->pageTitle = 'Lista de la compra';
+        $this->render('ai/shopping-list', [
+            'plan' => $plan,
+            'list' => $list,
+            // El texto plano se arma en PHP y viaja en un data-* para que
+            // «Copiar» y «Compartir» den exactamente lo que se ve.
+            'text' => ShoppingListService::toText($list, 'Lista de la compra · ' . $plan['name']),
+        ]);
+    }
+
     /** POST /ia/dietas/{id}/aplicar — copiar un día al diario */
     public function applyDay(string $id): void
     {
