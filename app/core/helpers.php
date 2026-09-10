@@ -412,6 +412,9 @@ if (!function_exists('icon')) {
             'label'       => 'M5 3h14v18H5ZM8 8h8M8 12h8M8 16h5',
             'cart'        => 'M3 4h2l2.5 11h11L21 7H6.5M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
             'target'      => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+            'barcode'     => 'M4 8V5h3M17 5h3v3M4 16v3h3M17 19h3v-3M8 9v6M11.5 9v6M14 9v6M16 9v6',
+            'bookmark'    => 'M6 3h12v18l-6-4-6 4Z',
+            'bolt'        => 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
         ];
 
         $d = $paths[$name] ?? $paths['info'];

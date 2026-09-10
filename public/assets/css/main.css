@@ -2025,3 +2025,138 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .shopping__row input { -webkit-appearance: none; appearance: none; border: 1pt solid #666; width: 10pt; height: 10pt; }
     .shopping__days { color: #444; }
 }
+
+
+/* ---------------------------------------------------------------------
+   16. Plantillas de comidas, registro rápido y escáner de códigos
+   --------------------------------------------------------------------- */
+
+/* «Guardar como plantilla» bajo la lista de cada comida: el resumen del
+   <details> se viste de .btn-link y el formulario aparece debajo. */
+.tpl-save { margin-top: var(--space-sm); }
+.tpl-save__summary { list-style: none; }
+.tpl-save__summary::-webkit-details-marker { display: none; }
+.tpl-save[open] > .tpl-save__summary { border-color: var(--color-primary); color: var(--color-text); }
+
+.tpl-save__body { margin: var(--space-sm) 0 0; }
+.tpl-save__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-sm);
+    margin-top: var(--space-sm);
+    padding: var(--space-md);
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+}
+.tpl-save__name { flex: 1 1 14rem; margin-bottom: 0; }
+.tpl-save__hint { flex-basis: 100%; margin: 0; }
+
+/* Chip de plantilla: con icono y una segunda línea corta. */
+.chip--template { gap: 6px; }
+.chip--template .icon { width: 1em; height: 1em; vertical-align: -.1em; color: var(--color-primary); }
+.chip--template small { white-space: nowrap; }
+
+/* Registro rápido en la tarjeta «Calorías de hoy» del inicio. */
+.quick-log {
+    margin-top: var(--space-md);
+    padding-top: var(--space-sm);
+    border-top: 1px solid var(--color-border);
+}
+.quick-log__title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin: 0;
+    font-size: .85rem;
+    font-weight: 700;
+    color: var(--color-text-soft);
+}
+.quick-log__title .icon { width: 1em; height: 1em; vertical-align: -.12em; color: var(--color-primary); }
+.quick-log__title .list__meta { font-weight: 400; margin: 0; }
+.quick-log .card__note { margin-top: var(--space-xs); }
+.quick-log .chip-row { margin-top: var(--space-sm); }
+
+/* Buscador con botón «Escanear» al lado del campo (el botón solo existe con JS). */
+.food-search__row { display: flex; gap: var(--space-xs); align-items: stretch; }
+.food-search__row .food-search__input { flex: 1 1 auto; min-width: 0; }
+.food-search__row .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* Panel de la cámara: vídeo con marco guía y línea de lectura. */
+.scanner { margin: var(--space-sm) 0; }
+.scanner__stage {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    max-height: 60vh;
+    overflow: hidden;
+    background: #000;
+    border-radius: var(--radius-sm);
+}
+.scanner__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.scanner__guide {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 72%;
+    height: 36%;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(255, 255, 255, .85);
+    border-radius: var(--radius-xs);
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .35);
+    pointer-events: none;
+}
+.scanner__line {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 50%;
+    height: 2px;
+    background: var(--color-primary);
+    box-shadow: 0 0 8px var(--color-primary);
+    animation: scanner-sweep 1.8s ease-in-out infinite alternate;
+}
+@keyframes scanner-sweep {
+    from { transform: translateY(-2.2rem); }
+    to   { transform: translateY(2.2rem); }
+}
+.scanner__close {
+    position: absolute;
+    top: var(--space-xs);
+    right: var(--space-xs);
+    width: 2.25rem;
+    height: 2.25rem;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .6);
+    color: #fff;
+    font: inherit;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.scanner__close:hover,
+.scanner__close:focus-visible { background: rgba(0, 0, 0, .85); }
+.scanner__status {
+    margin: var(--space-xs) 0 0;
+    font-size: .85rem;
+    color: var(--color-text-soft);
+}
+.scanner__status--error { color: var(--color-error); font-weight: 600; }
+
+@media (min-width: 768px) {
+    .scanner__stage { max-width: 32rem; max-height: 24rem; }
+    .tpl-save__name { flex-basis: 20rem; }
+}
+
+@media print {
+    .tpl-save,
+    .quick-log,
+    .scanner,
+    [data-barcode-scan] { display: none !important; }
+}

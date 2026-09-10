@@ -141,6 +141,14 @@ $router->post('/nutricion/comidas/{id}',            'NutritionController@updateE
 $router->post('/nutricion/comidas/{id}/borrar',     'NutritionController@deleteEntry');
 $router->post('/nutricion/copiar',                  'NutritionController@copyDay');
 
+// Plantillas de comidas. Las rutas literales van antes que las de {id}.
+$router->get('/nutricion/plantillas',                   'MealTemplateController@index');
+$router->post('/nutricion/plantillas',                  'MealTemplateController@store');
+$router->post('/nutricion/plantillas/{id}',             'MealTemplateController@update');
+$router->post('/nutricion/plantillas/{id}/aplicar',     'MealTemplateController@apply');
+$router->post('/nutricion/plantillas/{id}/borrar',      'MealTemplateController@destroy');
+$router->post('/nutricion/plantilla-items/{id}/borrar', 'MealTemplateController@removeItem');
+
 // Alimentos
 $router->get('/nutricion/alimentos',                'FoodController@index');
 $router->post('/nutricion/alimentos',               'FoodController@store');

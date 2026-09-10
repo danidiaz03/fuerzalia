@@ -147,6 +147,15 @@
             }
         });
 
+        // Código leído con la cámara (barcode-scanner.js): el servidor ya
+        // trata una cadena de 8 a 14 dígitos como código de barras, así que
+        // basta con lanzar la misma búsqueda al momento.
+        input.addEventListener('fuerzalia:barcode', function () {
+            window.clearTimeout(timer);
+            lastQuery = '';
+            search(false);
+        });
+
         // Elegir un resultado rellena el formulario real.
         results.addEventListener('click', function (event) {
             const button = event.target.closest('[data-food-id]');

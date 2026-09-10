@@ -14,6 +14,8 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Configuración del correo](#configuración-del-correo)
 - [El agente de nutrición](#el-agente-de-nutrición)
 - [Foto, texto y etiqueta](#foto-texto-y-etiqueta)
+- [Foto de una comida](#foto-de-una-comida)
+- [Plantillas de comidas y registro rápido](#plantillas-de-comidas-y-registro-rápido)
 - [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
@@ -76,7 +78,7 @@ En **hPanel → Bases de datos → Bases de datos MySQL**:
 
 En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa la pestaña **Importar**:
 
-1. Primero `database/schema.sql` — crea las 22 tablas.
+1. Primero `database/schema.sql` — crea las 24 tablas.
 2. Después `database/seeds.sql` — 87 ejercicios y 43 alimentos básicos.
 
 Ninguno de los dos crea la base de datos: impórtalos **dentro** de la que ya has creado. `seeds.sql` es idempotente, puedes reimportarlo sin duplicar nada.
@@ -332,6 +334,24 @@ En el mismo desplegable de «Añadir» de cada comida hay una **entrada rápida*
 
 ---
 
+## Plantillas de comidas y registro rápido
+
+Para lo que repites siempre —el mismo desayuno, el tupper del trabajo— no hace falta volver a buscar cada alimento.
+
+**Guardar una comida como plantilla.** En el diario, cada bloque de comida que ya tiene entradas muestra un botón **«Guardar como plantilla»** (un `<details>` con un formulario mínimo, así que funciona sin JavaScript). Solo se copian las filas que apuntan a un alimento o una receta de verdad: las estimadas por foto, las entradas rápidas y las de un plan no tienen nada detrás que recalcular, así que se quedan fuera y se avisa cuántas.
+
+Importante: **una plantilla no guarda calorías ni macros**, guarda una lista de «este alimento, estos gramos» (o «esta receta, estas raciones»). Cada vez que la aplicas, `MealTemplate::apply()` vuelve a calcular los macros con los datos **actuales** de `Food::macrosFor()` / `MealEntry::addRecipe()` — igual que si añadieras cada cosa a mano ese día. Si mientras tanto borraste el alimento o la receta, esa fila se salta al aplicar y te lo dice el mensaje («2 filas saltadas porque su alimento ya no existe»); la propia página de gestión (`/nutricion/plantillas`) también marca esas filas con la etiqueta «ya no existe» para que las quites.
+
+**Aplicar una plantilla.** En el desplegable «Añadir a…» de cada comida del diario hay una fila «Tus plantillas» con un chip por plantilla (nombre · nº de alimentos · kcal aproximadas con los datos de hoy). Un toque hace `POST /nutricion/plantillas/{id}/aplicar` con la fecha y la comida de ese bloque, y vuelve al diario con el resultado. Si la petición llega por fetch, responde JSON en su lugar.
+
+**Gestionarlas.** En `/nutricion/plantillas` ves cada plantilla con su contenido, puedes quitar una fila suelta, renombrarla, cambiar su comida por defecto (la que se preselecciona al aplicarla desde el registro rápido) o borrarla — borrar una plantilla no toca lo que ya metiste en el diario con ella.
+
+**Registro rápido en el inicio.** La tarjeta «Calorías de hoy» del panel principal incluye un bloque con chips de tus plantillas y de los alimentos que más repites (`Food::frequentFor()`, con su ración habitual), todos apuntando a la comida que toca según la hora (desayuno hasta las 11, comida hasta las 16, snack hasta las 20, cena el resto — `MealTemplate::mealTypeForNow()`). Son formularios POST normales: un toque y ya está, sin pasar por el diario ni por JavaScript.
+
+Tablas: `meal_templates` (una fila por plantilla) y `meal_template_items` (sus filas, con `food_id`/`recipe_id` a `NULL` si el original se borró). Si vienes de una instalación existente, importa `database/migrations/2026-09-11-plantillas-de-comidas.sql`.
+
+---
+
 ## Cómo funciona el buscador de alimentos
 
 1. **Base local primero.** Se busca en `foods` con un índice `FULLTEXT` sobre nombre y marca. Si las palabras son demasiado cortas para el motor de texto completo, cae automáticamente en una búsqueda `LIKE`.
@@ -340,6 +360,21 @@ En el mismo desplegable de «Añadir» de cada comida hay una **entrada rápida*
 4. **Refresco.** Un producto cacheado se vuelve a pedir a la API pasados `food_api.cache_days` días (90 por defecto).
 
 Si el hosting bloquea las conexiones salientes o falta cURL, el servicio devuelve una lista vacía, lo registra en `/logs` y la aplicación sigue funcionando con la base local y tus alimentos propios.
+
+### Escanear el código de barras con la cámara
+
+En el buscador de `/nutricion/alimentos` y en el buscador de cada comida del diario aparece un botón **«Escanear»** — pero solo si el navegador expone `navigator.mediaDevices.getUserMedia`; sin eso (o sin JavaScript) no se muestra nada y la búsqueda manual sigue igual. Al pulsarlo se abre un panel con la cámara trasera (`facingMode: environment`) y una guía visual.
+
+Para leer el código, `public/assets/js/barcode-scanner.js` prueba dos vías:
+
+1. **`BarcodeDetector` nativo** (Chrome/Edge), si el navegador lo trae, para `ean_13`, `ean_8`, `upc_a`, `upc_e` y `code_128`.
+2. **`@zxing/library`** si no hay detector nativo (Safari/iOS, Firefox): se carga bajo demanda desde `cdn.jsdelivr.net` con versión fijada (`@zxing/library@0.21.3`, permitida por la CSP), y solo la primera vez que alguien pulsa «Escanear» — quien no usa el escáner no descarga nada de más.
+
+En cuanto se lee un código, la cámara se apaga, el código se escribe en el campo de búsqueda y se lanza la misma búsqueda que ya trata las cadenas de 8 a 14 dígitos como código de barras (punto 3 de arriba). Los errores se explican en lenguaje llano — permiso denegado, sin cámara, cámara ocupada, sin conexión para cargar el lector — y siempre terminan invitando a escribir el código a mano.
+
+**Aviso sobre `Permissions-Policy`.** `public/.htaccess` envía `Permissions-Policy: camera=()`, que desactiva la cámara para todo el sitio a nivel de navegador, sin importar el código de esta función. El script lo detecta (`document.permissionsPolicy.allowsFeature('camera')`) y, cuando el navegador expone esa API, oculta el botón «Escanear» en vez de enseñar uno que fallaría siempre. **Para que el escáner funcione de verdad hace falta cambiar esa cabecera a `camera=(self)`** — no se ha tocado en este cambio porque `.htaccess` queda fuera de lo que se puede editar aquí.
+
+**Cómo probarlo en el móvil:** el navegador solo concede la cámara en HTTPS (o en `localhost`), así que hace falta servir el sitio por HTTPS para probarlo desde el móvil de verdad. Entra a `/nutricion/alimentos` o al diario, pulsa «Escanear», acepta el permiso de la cámara y encuadra un código de barras real (el envase de cualquier producto envasado sirve).
 
 ---
 
@@ -414,6 +449,7 @@ fuerzalia/
 │       └── js/              app.js, theme.js, workout.js, exercises.js,
 │                            nutrition.js, photo.js, charts.js, ai-chat.js,
 │                            shopping-list.js
+│                            barcode-scanner.js
 ├── app/
 │   ├── core/            Router, Database, Auth, Session, Csrf, Validator, Logger, helpers
 │   ├── controllers/     Un controlador por módulo
@@ -427,7 +463,7 @@ fuerzalia/
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       22 tablas con claves foráneas e índices
+│   ├── schema.sql       24 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
 │   ├── importar-medios-ejercicios.php  Baja las imágenes del catálogo
@@ -494,6 +530,12 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/nutricion/alimentos/etiqueta` | (POST) Foto de la tabla nutricional: rellena el formulario de crear alimento |
 | `/nutricion/recetas` | Listado de recetas |
 | `/nutricion/recetas/{id}` | Editor: ingredientes y macros por ración |
+| `/nutricion/plantillas` | Gestionar plantillas: contenido, renombrar, borrar |
+| `/nutricion/plantillas` | (POST) Guardar una comida del diario como plantilla |
+| `/nutricion/plantillas/{id}` | (POST) Renombrar y cambiar la comida por defecto |
+| `/nutricion/plantillas/{id}/aplicar` | (POST) Volcar la plantilla al diario |
+| `/nutricion/plantillas/{id}/borrar` | (POST) Borrar la plantilla |
+| `/nutricion/plantilla-items/{id}/borrar` | (POST) Quitar una fila suelta de una plantilla |
 
 ### Asistente de IA
 

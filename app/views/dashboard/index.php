@@ -127,6 +127,7 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
                 'fat'     => (int) ($profile['target_fat_g'] ?? 0),
             ];
             require VIEWS_PATH . '/partials/macro-bars.php';
+            require VIEWS_PATH . '/partials/dash-registro-rapido.php';
             ?>
         <?php else : ?>
             <p class="card__note">Completa tu perfil para ver el progreso.</p>
