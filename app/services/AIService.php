@@ -355,7 +355,24 @@ final class AIService
         // La llamada se ha realizado: cuenta, aunque el JSON venga mal.
         AiUsage::increment($userId, 'diet_plan');
 
-        $parsed = self::parseDietPlanJson($response['text'], $days);
+        // El modelo puede devolver cualquier cosa: si la respuesta tiene una
+        // forma que el parser no había previsto, se trata como un formato
+        // inválido más y no como un error de la aplicación. La respuesta
+        // completa queda en ai_conversations para poder revisarla.
+        try {
+            $parsed = self::parseDietPlanJson($response['text'], $days);
+        } catch (Throwable $e) {
+            Logger::error('No se pudo interpretar el plan de dieta de la IA', [
+                'user_id'   => $userId,
+                'thread_id' => $threadId,
+                'excepcion' => $e->getMessage(),
+                'file'      => $e->getFile(),
+                'line'      => $e->getLine(),
+            ]);
+
+            self::$lastError = 'forma inesperada de la respuesta';
+            $parsed          = null;
+        }
 
         if ($parsed === null) {
             AiConversation::log($userId, $threadId, 'diet_plan', 'user', $prompt);
@@ -371,7 +388,9 @@ final class AIService
                 'ok'              => false,
                 'plan'            => null,
                 'conversation_id' => null,
-                'error'           => 'La IA no devolvió un plan con el formato esperado. Inténtalo otra vez.',
+                'error'           => 'La IA no ha devuelto el plan en el formato esperado, así que no se ha guardado nada. '
+                    . 'Suele arreglarse volviendo a darle a «Generar plan»; si se repite, prueba con menos días '
+                    . 'o con otro modelo en tu perfil.',
             ];
         }
 
@@ -422,19 +441,31 @@ final class AIService
 
         $usedDayNumbers = [];
 
-        foreach ($decoded['days'] as $index => $day) {
+        // Orden de aparición del día dentro de la respuesta. No se usa la
+        // clave del foreach porque "days" no siempre llega como lista: el
+        // modelo puede devolverlo como objeto con los días por nombre
+        // ({"lunes": {...}, "martes": {...}}), y entonces la clave es texto.
+        $order = 0;
+
+        foreach ($decoded['days'] as $day) {
             if (!is_array($day)) {
                 continue;
             }
 
-            // El número de día debe estar entre 1 y 7 y no repetirse.
-            $number = (int) ($day['day_number'] ?? ($index + 1));
+            $order++;
+
+            // El número de día debe estar entre 1 y 7 y no repetirse. Si el
+            // modelo no lo manda, se usa el orden de aparición; y si ese ya
+            // está cogido, el primer hueco libre.
+            $raw    = $day['day_number'] ?? $order;
+            $number = is_numeric($raw) ? (int) $raw : $order;
+
             if ($number < 1 || $number > 7 || isset($usedDayNumbers[$number])) {
-                $number = count($usedDayNumbers) + 1;
+                $number = self::firstFreeDayNumber($usedDayNumbers);
             }
 
-            if ($number > 7) {
-                break;
+            if ($number === 0) {
+                break; // Ya hay siete días: lo que venga detrás sobra.
             }
 
             $usedDayNumbers[$number] = true;
@@ -496,6 +527,23 @@ final class AIService
         usort($plan['days'], static fn (array $a, array $b): int => $a['day_number'] <=> $b['day_number']);
 
         return $plan;
+    }
+
+    /**
+     * Primer número de día (1-7) que todavía no se ha usado.
+     *
+     * @param array<int, bool> $used
+     * @return int 0 si ya están los siete cogidos
+     */
+    private static function firstFreeDayNumber(array $used): int
+    {
+        for ($number = 1; $number <= 7; $number++) {
+            if (!isset($used[$number])) {
+                return $number;
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -1267,6 +1315,24 @@ TXT;
     private static function httpPost(string $url, array $headers, array $payload): array
     {
         $timeout = max(10, min(180, (int) config('ai.timeout', 60)));
+
+        // Un plan semanal tarda tranquilamente más de un minuto, y en hosting
+        // compartido max_execution_time suele venir en 30 s. Si PHP corta antes
+        // que cURL, la petición muere con un error fatal y el usuario se queda
+        // con una página en blanco. Se intenta ampliar el límite mientras dura
+        // la llamada y, si el hosting no lo permite, se recorta el timeout de
+        // cURL para fallar de forma controlada y con un mensaje entendible.
+        $margen = 15;
+        $limite = (int) ini_get('max_execution_time');
+
+        if ($limite > 0 && $limite < $timeout + $margen) {
+            @set_time_limit($timeout + $margen);
+            $limite = (int) ini_get('max_execution_time');
+
+            if ($limite > 0 && $limite < $timeout + $margen) {
+                $timeout = max(10, $limite - 5);
+            }
+        }
 
         $ch = curl_init();
 

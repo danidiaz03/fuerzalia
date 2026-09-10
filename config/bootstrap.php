@@ -112,7 +112,18 @@ set_error_handler(static function (int $severity, string $message, string $file,
 
 // Cualquier excepción no capturada acaba aquí: se registra y se muestra un 500 limpio.
 set_exception_handler(static function (Throwable $e) use ($isDev): void {
+    // Referencia corta que se le enseña al usuario y queda en el log. Permite
+    // localizar el fallo concreto sin contar en pantalla qué ha pasado.
+    try {
+        $errorRef = strtoupper(bin2hex(random_bytes(3)));
+    } catch (Throwable) {
+        // Sin generador aleatorio disponible: la hora sirve igual para
+        // encontrar la línea en el log.
+        $errorRef = strtoupper(substr(dechex(hrtime(true)), -6));
+    }
+
     Logger::error($e->getMessage(), [
+        'ref'   => $errorRef,
         'file'  => $e->getFile(),
         'line'  => $e->getLine(),
         'trace' => $e->getTraceAsString(),
@@ -127,6 +138,7 @@ set_exception_handler(static function (Throwable $e) use ($isDev): void {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode([
             'ok'    => false,
+            'ref'   => $errorRef,
             'error' => $isDev ? $e->getMessage() : 'Se ha producido un error interno.',
         ], JSON_UNESCAPED_UNICODE);
         return;
