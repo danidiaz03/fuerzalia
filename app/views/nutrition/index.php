@@ -12,6 +12,7 @@
  * @var bool   $profileReady
  * @var array<int, array<string, mixed>> $frequentFoods
  * @var array<int, array<string, mixed>> $recipes
+ * @var array<int, array<string, mixed>> $templates plantillas de comidas (MealTemplate::listForUser)
  */
 ?>
 <div class="page-head">
@@ -23,6 +24,7 @@
         <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/semana')) ?>"><?= icon('chart') ?> Semana</a>
         <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/alimentos')) ?>"><?= icon('search') ?> Alimentos</a>
         <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/recetas')) ?>"><?= icon('utensils') ?> Recetas</a>
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/plantillas')) ?>"><?= icon('bookmark') ?> Plantillas</a>
     </div>
 </div>
 
@@ -164,6 +166,46 @@
                     </li>
                 <?php endforeach; ?>
             </ul>
+
+            <!-- Guardar esta comida como plantilla (solo lo que apunta a un alimento o receta) -->
+            <?php
+            $savable = count(array_filter(
+                $meal['entries'],
+                static fn (array $entry): bool => $entry['food_id'] !== null || $entry['recipe_id'] !== null
+            ));
+            $estimated = count($meal['entries']) - $savable;
+            ?>
+            <details class="tpl-save">
+                <summary class="btn-link tpl-save__summary"><?= icon('bookmark') ?> Guardar como plantilla</summary>
+
+                <?php if ($savable === 0) : ?>
+                    <p class="field__hint tpl-save__body">
+                        Aquí no hay nada que guardar: las entradas estimadas por foto, las rápidas y las de un plan
+                        no tienen un alimento de la base detrás, y una plantilla necesita recalcular los macros al aplicarla.
+                    </p>
+                <?php else : ?>
+                    <form method="post" action="<?= e(url('/nutricion/plantillas')) ?>" class="tpl-save__form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+                        <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
+
+                        <div class="field tpl-save__name">
+                            <label for="tpl-name-<?= e($mealKey) ?>">Nombre de la plantilla</label>
+                            <input type="text" id="tpl-name-<?= e($mealKey) ?>" name="name" maxlength="120" required
+                                   placeholder="<?= e($meal['label']) ?> de siempre">
+                        </div>
+
+                        <button type="submit" class="btn btn--secondary btn--sm">Guardar</button>
+
+                        <p class="field__hint tpl-save__hint">
+                            Se guardan <?= e(plural($savable, 'entrada', 'entradas')) ?> con sus cantidades.
+                            <?php if ($estimated > 0) : ?>
+                                <?= e(plural($estimated, 'entrada estimada (foto, rápida o plan) se queda fuera', 'entradas estimadas (foto, rápida o plan) se quedan fuera')) ?>: no tienen alimento asociado.
+                            <?php endif; ?>
+                        </p>
+                    </form>
+                <?php endif; ?>
+            </details>
         <?php endif; ?>
 
         <!-- Añadir a esta comida -->
@@ -173,8 +215,17 @@
             <!-- Buscador (se activa con JavaScript; sin él, el enlace de abajo) -->
             <div class="field mt-md">
                 <label for="search-<?= e($mealKey) ?>">Buscar alimento</label>
-                <input type="search" id="search-<?= e($mealKey) ?>" class="food-search__input"
-                       placeholder="Pollo, avena, 8410000000000…" autocomplete="off">
+                <div class="food-search__row">
+                    <input type="search" id="search-<?= e($mealKey) ?>" class="food-search__input"
+                           placeholder="Pollo, avena, 8410000000000…" autocomplete="off">
+                    <!-- Solo aparece con JavaScript y cámara: lo destapa barcode-scanner.js -->
+                    <button type="button" class="btn btn--secondary btn--sm" hidden
+                            data-barcode-scan data-scan-target="search-<?= e($mealKey) ?>" data-scan-action="search"
+                            title="Escanear un código de barras con la cámara">
+                        <?= icon('barcode') ?> Escanear
+                    </button>
+                </div>
+                <div class="scanner" data-scanner-panel hidden></div>
                 <p class="field__hint">
                     Busca primero en la base local; si no encuentra nada, consulta Open Food Facts.
                     También puedes escribir un código de barras.
@@ -207,6 +258,34 @@
                     <button type="submit" class="btn btn--primary btn--sm">Añadir</button>
                 </div>
             </form>
+
+            <!-- Tus plantillas: cada chip vuelca la plantilla entera a esta comida -->
+            <p class="field__hint mt-md">
+                Tus plantillas
+                · <a href="<?= e(url('/nutricion/plantillas')) ?>">gestionar</a>
+                <?php if (($templates ?? []) === []) : ?>
+                    · guarda una comida con «Guardar como plantilla» y aparecerá aquí.
+                <?php endif; ?>
+            </p>
+            <?php if (($templates ?? []) !== []) : ?>
+                <div class="chip-row">
+                    <?php foreach ($templates as $template) : ?>
+                        <form method="post" action="<?= e(url('/nutricion/plantillas/' . $template['id'] . '/aplicar')) ?>" class="inline-form">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+                            <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
+                            <button type="submit" class="chip chip--template"
+                                    title="Añadir «<?= e($template['name']) ?>» a <?= e(mb_strtolower($meal['label'])) ?>">
+                                <?= icon('bookmark') ?> <?= e($template['name']) ?>
+                                <small>
+                                    <?= e(plural((int) $template['items_count'], 'alimento', 'alimentos')) ?>
+                                    · ~<?= e(format_number((float) $template['kcal_estimate'], 0)) ?> kcal
+                                </small>
+                            </button>
+                        </form>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
 
             <!-- Alimentos frecuentes -->
             <?php if ($frequentFoods !== []) : ?>
@@ -331,3 +410,4 @@
 </section>
 
 <script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>
+<script src="<?= e(asset('js/barcode-scanner.js')) ?>" defer></script>

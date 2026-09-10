@@ -55,6 +55,11 @@ final class DashboardController extends Controller
             'todayTotals'    => $todayTotals,
             'planToday'      => $planToday,
 
+            // Registro rápido: plantillas y alimentos frecuentes a la comida que toca
+            'quickTemplates' => MealTemplate::listForUser($userId),
+            'quickFoods'     => Food::frequentFor($userId, 6),
+            'quickMeal'      => MealTemplate::mealTypeForNow(),
+
             // Entrenamiento
             'openSession'    => WorkoutSession::openToday($userId),
             'suggestedDay'   => Routine::suggestNextDay($userId),

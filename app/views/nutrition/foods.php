@@ -44,11 +44,19 @@
 
         <div class="field field--actions">
             <button type="submit" class="btn btn--primary">Buscar</button>
+            <!-- Solo aparece con JavaScript y cámara: lo destapa barcode-scanner.js -->
+            <button type="button" class="btn btn--secondary" hidden
+                    data-barcode-scan data-scan-target="q" data-scan-action="submit"
+                    title="Escanear un código de barras con la cámara">
+                <?= icon('barcode') ?> Escanear
+            </button>
             <?php if ($query !== '') : ?>
                 <a class="btn btn--ghost" href="<?= e(url('/nutricion/alimentos')) ?>">Limpiar</a>
             <?php endif; ?>
         </div>
     </form>
+
+    <div class="scanner" data-scanner-panel hidden></div>
 
     <?php if ($apiNotice !== null) : ?>
         <p class="card__note"><?= e($apiNotice) ?></p>
@@ -237,3 +245,5 @@
         </table>
     <?php endif; ?>
 </section>
+
+<script src="<?= e(asset('js/barcode-scanner.js')) ?>" defer></script>

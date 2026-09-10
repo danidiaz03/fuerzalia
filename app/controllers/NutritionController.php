@@ -35,6 +35,7 @@ final class NutritionController extends Controller
             'profileReady'  => UserProfile::isComplete($profile),
             'frequentFoods' => Food::frequentFor($userId, 8),
             'recipes'       => Recipe::listForUser($userId),
+            'templates'     => MealTemplate::listForUser($userId),
         ]);
     }
 

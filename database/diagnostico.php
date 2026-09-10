@@ -127,6 +127,7 @@ try {
         'foods', 'recipes', 'recipe_items', 'meal_entries',
         'ai_conversations', 'ai_usage_daily', 'diet_plans', 'diet_plan_meals',
         'user_ai_settings', 'friendships', 'routine_shares',
+        'meal_templates', 'meal_template_items',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);
