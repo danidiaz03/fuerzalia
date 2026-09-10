@@ -24,14 +24,14 @@ $confidenceLabels = [
 $diaryUrl = url('/nutricion') . '?fecha=' . $date;
 ?>
 <div class="page-head">
-    <div>
+    <div class="page-head__main">
+        <a class="back-link" href="<?= e($diaryUrl) ?>"><?= icon('arrow-left') ?> Diario</a>
         <h1 class="page-title">Foto de una comida</h1>
         <p class="page-lead">
             Haz una foto al plato y la IA estima qué hay, cuánto pesa y sus calorías.
             Tú revisas los números antes de guardarlos.
         </p>
     </div>
-    <a class="btn btn--ghost btn--sm" href="<?= e($diaryUrl) ?>"><?= icon('arrow-left') ?> Volver al diario</a>
 </div>
 
 <?php if (!$available) : ?>

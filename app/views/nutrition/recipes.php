@@ -5,12 +5,13 @@
  * @var array<int, array<string, mixed>> $recipes
  */
 ?>
-<h1 class="page-title">Mis recetas</h1>
-
-<p class="card__note">
-    Una receta agrupa varios alimentos y calcula los macros por ración.
-    Después la añades al diario de una sola vez.
-</p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/nutricion', 'Diario') ?>
+        <h1 class="page-title">Mis recetas</h1>
+        <p class="page-lead">Una receta agrupa varios alimentos y calcula los macros por ración. Después la añades al diario de una sola vez.</p>
+    </div>
+</div>
 
 <section class="card">
     <h2 class="card__title">Nueva receta</h2>
@@ -65,8 +66,8 @@
                             <?= e($recipe['name']) ?>
                         </a>
                         <p class="list__meta">
-                            <?= e((string) $recipe['items_count']) ?> ingredientes
-                            · <?= e(format_number($servings, 2)) ?> raciones
+                            <?= e(plural((int) $recipe['items_count'], 'ingrediente', 'ingredientes')) ?>
+                            · <?= e(plural($servings, 'ración', 'raciones', $servings == floor($servings) ? 0 : 2)) ?>
                             · <strong><?= e(format_number($perKcal, 0)) ?> kcal/ración</strong>
                             (<?= e(format_number($perWeight, 0)) ?> g)
                         </p>

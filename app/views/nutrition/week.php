@@ -9,12 +9,13 @@
  * @var array<string, int> $targets
  */
 ?>
-<h1 class="page-title">Resumen semanal</h1>
-
-<p class="card__note">
-    Del <?= e(format_date($from)) ?> al <?= e(format_date($to)) ?> ·
-    <a href="<?= e(url('/nutricion')) ?>">volver al diario</a>
-</p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/nutricion', 'Diario') ?>
+        <h1 class="page-title">Resumen semanal</h1>
+        <p class="page-lead">Del <?= e(format_date($from)) ?> al <?= e(format_date($to)) ?>: media diaria frente a tu objetivo y evolución de las calorías.</p>
+    </div>
+</div>
 
 <!-- Media diaria -->
 <section class="card">
@@ -24,8 +25,7 @@
         <p class="empty-state">Sin registros esta semana.</p>
     <?php else : ?>
         <p class="card__note">
-            Calculada sobre los <?= e((string) $average['days']) ?>
-            día<?= $average['days'] === 1 ? '' : 's' ?> con comidas registradas.
+            Calculada sobre <?= $average['days'] === 1 ? 'el único día' : 'los ' . e((string) $average['days']) . ' días' ?> con comidas registradas.
         </p>
 
         <?php

@@ -40,9 +40,15 @@ if (!function_exists('e')) {
 
 if (!function_exists('base_path_uri')) {
     /**
-     * Prefijo de URL en el que vive la aplicación.
-     * Devuelve '' si el dominio apunta directamente a /public,
+     * Prefijo de URL en el que vive la aplicación, tal y como lo ve el
+     * navegador. Devuelve '' si el dominio apunta directamente a /public,
      * o '/subcarpeta' si está instalada en un subdirectorio.
+     *
+     * Caso Hostinger sin poder cambiar la carpeta raíz: el proyecto entero
+     * está en public_html y el .htaccess de la raíz reescribe internamente
+     * cada petición hacia public/. Entonces SCRIPT_NAME es /public/index.php
+     * pero la URL que pidió el navegador no lleva /public: se quita ese
+     * tramo para que los enlaces y los estáticos salgan limpios.
      */
     function base_path_uri(): string
     {
@@ -51,6 +57,13 @@ if (!function_exists('base_path_uri')) {
         if ($base === null) {
             $script = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
             $base   = ($script === '/' || $script === '.') ? '' : rtrim($script, '/');
+
+            $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+
+            if ($base !== '' && str_ends_with($base, '/public')
+                && $uri !== $base && !str_starts_with($uri, $base . '/') && !str_starts_with($uri, $base . '?')) {
+                $base = substr($base, 0, -strlen('/public'));
+            }
         }
 
         return $base;
@@ -399,6 +412,28 @@ if (!function_exists('icon')) {
         return '<svg class="icon' . ($class !== '' ? ' ' . e($class) : '') . '" viewBox="0 0 24 24" width="24" height="24"'
             . ' fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'
             . ' aria-hidden="true" focusable="false"><path d="' . $d . '"/></svg>';
+    }
+}
+
+if (!function_exists('back_link')) {
+    /**
+     * Botón de «volver» para encima del título de una página interior.
+     */
+    function back_link(string $path, string $label): string
+    {
+        return '<a class="back-link" href="' . e(url($path)) . '">' . icon('arrow-left') . ' ' . e($label) . '</a>';
+    }
+}
+
+if (!function_exists('plural')) {
+    /**
+     * Cantidad con su sustantivo bien concordado: «1 entrada», «3 entradas».
+     */
+    function plural(int|float $count, string $singular, string $plural, int $decimals = 0): string
+    {
+        $isOne = abs($count - 1) < 0.000001;
+
+        return format_number($count, $decimals) . ' ' . ($isOne ? $singular : $plural);
     }
 }
 

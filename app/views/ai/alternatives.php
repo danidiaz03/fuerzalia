@@ -10,9 +10,13 @@
  * @var string|null $question
  */
 ?>
-<h1 class="page-title">Cambiar una comida</h1>
-
-<p class="card__note"><a href="<?= e(url('/ia')) ?>">&larr; Asistente</a></p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/ia', 'Asistente') ?>
+        <h1 class="page-title">Cambiar una comida</h1>
+        <p class="page-lead">Dile qué comida quieres sustituir y te propone tres alternativas con calorías y macros parecidos.</p>
+    </div>
+</div>
 
 <?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 

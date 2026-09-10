@@ -17,7 +17,7 @@
 ?>
 <details class="quick-create" data-quick-exercise>
     <summary class="details-summary details-summary--sm">
-        <?= icon('plus') ?> ¿No está en la lista? Crea un ejercicio nuevo
+        ¿No está en la lista? Crea un ejercicio nuevo
     </summary>
 
     <form method="post" action="<?= e(url('/gym/ejercicios')) ?>" class="target-form quick-create__form" novalidate>

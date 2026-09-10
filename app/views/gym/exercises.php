@@ -8,13 +8,16 @@
  * @var int                              $customCount
  */
 ?>
-<h1 class="page-title">Ejercicios</h1>
-
-<p class="card__note">
-    <?= e((string) count($exercises)) ?> ejercicios visibles ·
-    <?= e((string) $customCount) ?> creados por ti.
-    Los del catálogo son comunes a todos; los tuyos llevan la etiqueta «propio».
-</p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/gym', 'Gimnasio') ?>
+        <h1 class="page-title">Ejercicios</h1>
+        <p class="page-lead">
+            <?= e(plural(count($exercises), 'ejercicio visible', 'ejercicios visibles')) ?> · <?= e(plural((int) $customCount, 'creado por ti', 'creados por ti')) ?>.
+            Los del catálogo son comunes a todos; los tuyos llevan la etiqueta «propio».
+        </p>
+    </div>
+</div>
 
 <!-- Filtros -->
 <section class="card">
@@ -126,7 +129,7 @@
                                   class="inline-form"
                                   data-confirm="¿Seguro que quieres borrar «<?= e($exercise['name']) ?>»?">
                                 <?= csrf_field() ?>
-                                <button type="submit" class="btn-link btn-link--danger">Borrar</button>
+                                <button type="submit" class="btn-link btn-link--danger"><?= icon('trash') ?> Borrar</button>
                             </form>
                         <?php endif; ?>
                     </span>

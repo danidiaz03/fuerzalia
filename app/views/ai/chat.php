@@ -13,14 +13,18 @@
  * @var array<int, array<string, mixed>> $threads
  */
 ?>
-<h1 class="page-title">Chat de nutrición</h1>
-
-<p class="card__note">
-    <a href="<?= e(url('/ia')) ?>">&larr; Asistente</a>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/ia', 'Asistente') ?>
+        <h1 class="page-title">Chat de nutrición</h1>
+        <p class="page-lead">Pregunta lo que quieras sobre tu alimentación: conoce tu perfil, tus objetivos y lo que has comido esta semana.</p>
+    </div>
     <?php if ($threadId !== null) : ?>
-        · <a href="<?= e(url('/ia/chat')) ?>">Empezar una conversación nueva</a>
+        <div class="page-head__actions">
+            <a class="btn btn--secondary btn--sm" href="<?= e(url('/ia/chat')) ?>"><?= icon('plus') ?> Conversación nueva</a>
+        </div>
     <?php endif; ?>
-</p>
+</div>
 
 <?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 
@@ -107,7 +111,7 @@
                         <?= e($thread['preview'] ?: 'Conversación') ?>
                     </a>
                     <span class="list__meta">
-                        <?= e((string) $thread['messages']) ?> mensajes
+                        <?= e(plural((int) $thread['messages'], 'mensaje', 'mensajes')) ?>
                         · <?= e(format_date(substr((string) $thread['last_at'], 0, 10))) ?>
                     </span>
                 </li>

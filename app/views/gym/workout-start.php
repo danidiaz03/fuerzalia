@@ -6,7 +6,13 @@
  * @var array<string, mixed>|null        $openSession
  */
 ?>
-<h1 class="page-title">Empezar entreno</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/gym', 'Gimnasio') ?>
+        <h1 class="page-title">Empezar entreno</h1>
+        <p class="page-lead">Elige el día de tu rutina que toca hoy, o entrena libre e improvisa los ejercicios.</p>
+    </div>
+</div>
 
 <?php if ($openSession !== null) : ?>
     <div class="alert alert--info">

@@ -8,9 +8,16 @@
  * @var int $totalPages
  */
 ?>
-<h1 class="page-title">Historial de entrenos</h1>
-
-<p class="card__note"><?= e((string) $total) ?> sesiones registradas.</p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/gym', 'Gimnasio') ?>
+        <h1 class="page-title">Historial de entrenos</h1>
+        <p class="page-lead"><?= e(plural((int) $total, 'sesión registrada', 'sesiones registradas')) ?>.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--primary btn--sm" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('plus') ?> Nuevo entreno</a>
+    </div>
+</div>
 
 <section class="card">
     <?php if ($sessions === []) : ?>
@@ -35,7 +42,7 @@
                             <?php if (!empty($session['routine_name'])) : ?>
                                 · <?= e($session['routine_name']) ?>
                             <?php endif; ?>
-                            · <?= e((string) $session['sets_count']) ?> series
+                            · <?= e(plural((int) $session['sets_count'], 'serie', 'series')) ?>
                             · <?= e(format_number((float) $session['volume'], 0)) ?> kg de volumen
                             <?php $duration = WorkoutSession::durationMinutes($session); ?>
                             <?php if ($duration !== null) : ?>

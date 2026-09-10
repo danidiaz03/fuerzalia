@@ -50,6 +50,15 @@ AddDefaultCharset UTF-8
 </IfModule>
 
 # ---------------------------------------------------------------------
+# Tipos MIME que el servidor puede no conocer. Sin el del manifest, el
+# navegador no ofrece «Añadir a pantalla de inicio».
+# ---------------------------------------------------------------------
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+    AddType image/svg+xml .svg
+</IfModule>
+
+# ---------------------------------------------------------------------
 # Caché de estáticos.
 # ---------------------------------------------------------------------
 <IfModule mod_expires.c>

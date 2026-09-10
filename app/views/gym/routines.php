@@ -5,7 +5,13 @@
  * @var array<int, array<string, mixed>> $routines
  */
 ?>
-<h1 class="page-title">Mis rutinas</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/gym', 'Gimnasio') ?>
+        <h1 class="page-title">Mis rutinas</h1>
+        <p class="page-lead">Una rutina agrupa tus entrenos por días («Día A · Empuje», «Lunes · Pierna»). Al empezar un entreno eliges el día que toca.</p>
+    </div>
+</div>
 
 <section class="card">
     <h2 class="card__title">Nueva rutina</h2>

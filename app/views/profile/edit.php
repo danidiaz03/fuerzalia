@@ -13,7 +13,12 @@
 $weightValue = $latestWeight === null ? '' : rtrim(rtrim((string) $latestWeight['weight_kg'], '0'), '.');
 $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 ?>
-<h1 class="page-title">Mi perfil</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <h1 class="page-title">Mi perfil</h1>
+        <p class="page-lead">Tus datos y objetivo, el reparto de macros, la clave del asistente de IA y la contraseña.</p>
+    </div>
+</div>
 
 <?php if (!UserProfile::isComplete($profile)) : ?>
     <div class="alert alert--info">
@@ -135,12 +140,25 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 
         <fieldset class="field">
             <legend>Objetivo</legend>
+            <?php
+            // Qué implica cada objetivo, para que la elección sea informada.
+            $goalMeta = [
+                'lose_fat'    => 'Déficit del 20 % y más proteína (2,2 g/kg) para conservar músculo',
+                'maintain'    => 'Comes lo que gastas; 1,8 g/kg de proteína',
+                'gain_muscle' => 'Superávit del 12 % y 2 g/kg de proteína',
+            ];
+            ?>
             <div class="radio-group">
                 <?php foreach (NutritionCalculator::GOAL_LABELS as $value => $label) : ?>
                     <label class="radio-card">
                         <input type="radio" name="goal" value="<?= e($value) ?>"
                             <?= ($profile['goal'] ?? 'maintain') === $value ? 'checked' : '' ?>>
-                        <span><?= e($label) ?></span>
+                        <span>
+                            <?= e($label) ?>
+                            <?php if (isset($goalMeta[$value])) : ?>
+                                <span class="radio-card__meta"><?= e($goalMeta[$value]) ?></span>
+                            <?php endif; ?>
+                        </span>
                     </label>
                 <?php endforeach; ?>
             </div>

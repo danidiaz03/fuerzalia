@@ -7,18 +7,21 @@
 
 $targetKcal = (int) ($plan['target_kcal'] ?? 0);
 ?>
-<h1 class="page-title"><?= e($plan['name']) ?></h1>
-
-<p class="card__note">
-    <a href="<?= e(url('/ia/dietas')) ?>">&larr; Todos los planes</a>
-    · <?= e(count($plan['days'])) ?> días
-    <?php if ($targetKcal > 0) : ?>
-        · objetivo <?= e(format_number((float) $targetKcal, 0)) ?> kcal/día
-    <?php endif; ?>
-    <?php if ($plan['status'] === 'active') : ?>
-        · <span class="tag tag--success">activo</span>
-    <?php endif; ?>
-</p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/ia/dietas', 'Todos los planes') ?>
+        <h1 class="page-title"><?= e($plan['name']) ?></h1>
+        <p class="page-lead">
+            <?= e(plural(count($plan['days']), 'día', 'días')) ?>
+            <?php if ($targetKcal > 0) : ?>
+                · objetivo <?= e(format_number((float) $targetKcal, 0)) ?> kcal/día
+            <?php endif; ?>
+            <?php if ($plan['status'] === 'active') : ?>
+                · <span class="tag tag--success">activo</span>
+            <?php endif; ?>
+        </p>
+    </div>
+</div>
 
 <?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 

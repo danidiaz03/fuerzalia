@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Fuerzalia">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="csrf-token" content="7ebdc5a49927574f94d8e4cc391a0b1756f509eb7d4174ecd02538621cc6eb39">
+    <meta name="csrf-token" content="3446efbcc580816c821c9392cdafa13d93dfdd5ebb68ddddbe28744a01284a06">
     <meta name="base-url" content="">
 
     <title>Asistente de nutrición · Fuerzalia</title>
@@ -247,6 +247,25 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
     margin-bottom: var(--space-md);
 }
 
+/* Botón de volver: se pone encima del título de la página. */
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 2.15rem;
+    padding: .3rem .75rem .3rem .55rem;
+    margin-bottom: var(--space-sm);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text-soft);
+    font-size: .82rem;
+    font-weight: 600;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
+.back-link:hover { text-decoration: none; color: var(--color-text); border-color: var(--color-text-muted); background: var(--color-surface-2); }
+.back-link .icon { width: 1rem; height: 1rem; }
+
 /* Cabecera de página con título, texto de apoyo y una acción a la derecha. */
 .page-head {
     display: flex;
@@ -257,12 +276,15 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
     margin-bottom: var(--space-lg);
 }
 .page-head .page-title { margin-bottom: var(--space-xs); }
+.page-head__main { min-width: 0; flex: 1 1 22rem; }
+.page-head__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
 .page-lead {
     margin: 0;
     color: var(--color-text-soft);
     font-size: .95rem;
     max-width: 44rem;
 }
+.page-lead .tag { vertical-align: baseline; }
 
 /* Barra superior */
 .topbar {
@@ -295,18 +317,20 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .brand:hover { text-decoration: none; }
 .brand__text { white-space: nowrap; }
-.brand span, .brand__accent { color: var(--color-primary); }
-.brand__mark {
+.brand__accent { color: var(--color-primary); }
+.brand__mark,
+.brand .brand__mark {
     display: inline-flex;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.85rem;
+    height: 1.85rem;
     border-radius: 8px;
     background: var(--color-primary);
     color: #fff;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
 }
-.brand__mark .icon { width: 1.1rem; height: 1.1rem; vertical-align: 0; }
+.brand__mark .icon { width: 1.2rem; height: 1.2rem; vertical-align: 0; stroke-width: 2.2; }
 
 .topbar__user,
 .topbar__actions {
@@ -426,15 +450,29 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .mainnav__icon .icon { width: 1.35rem; height: 1.35rem; vertical-align: 0; }
 
-/* Pie */
+/* Pie: mismo ancho y márgenes que .container, alineado con las tarjetas. */
 .footer {
-    padding: var(--space-lg) var(--space-md);
-    text-align: center;
+    margin-top: var(--space-xl);
+    border-top: 1px solid var(--color-border);
     font-size: .8rem;
     color: var(--color-text-muted);
 }
+.footer__inner {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-md);
+}
 .footer p { margin: 0 0 var(--space-xs); }
-.footer__disclaimer { max-width: 40rem; margin: 0 auto; font-size: .75rem; }
+.footer__brand {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+}
+.footer__brand .brand__mark { width: 1.35rem; height: 1.35rem; border-radius: 6px; }
+.footer__brand .brand__mark .icon { width: .85rem; height: .85rem; }
+.footer__disclaimer { max-width: 44rem; margin: 0; font-size: .75rem; line-height: 1.5; }
 
 /* ---------------------------------------------------------------------
    4. Tarjetas
@@ -447,7 +485,8 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
     padding: var(--space-lg);
     margin-bottom: var(--space-lg);
 }
-.card--compact { padding: var(--space-md); margin-bottom: 0; }
+.card--compact { padding: var(--space-md); }
+.grid > .card { margin-bottom: 0; }
 .card--muted { background: var(--color-surface-2); box-shadow: none; }
 
 .card__title {
@@ -565,31 +604,49 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .form-footer .card__note,
 .form-footer .quota { margin: 0; flex: 1 1 14rem; }
 
-/* Radios en forma de tarjeta */
-.radio-group { display: grid; gap: var(--space-xs); }
+/* Radios en forma de tarjeta: el botón a la izquierda, el texto (y su
+   descripción opcional .radio-card__meta) a la derecha, siempre alineados. */
+.radio-group { display: grid; gap: var(--space-sm); }
 
-.radio-card {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    padding: var(--space-sm) var(--space-md);
-    border: 1px solid var(--color-border);
+.radio-card,
+.field .radio-card,
+.field label.radio-card {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: .75rem;
+    padding: .85rem 1rem;
+    border: 1.5px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     cursor: pointer;
-    font-weight: 500;
+    font-weight: 600;
     font-size: .95rem;
-    transition: border-color .15s ease, background-color .15s ease;
+    line-height: 1.35;
+    color: var(--color-text);
+    margin: 0;
+    transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
 }
-.radio-card:hover { border-color: var(--color-border-strong); }
+.radio-card:hover { border-color: var(--color-primary); }
+.radio-card > span { display: block; min-width: 0; }
+.radio-card input {
+    accent-color: var(--color-primary);
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: .05rem 0 0;
+    cursor: pointer;
+}
 .radio-card:has(input:checked) {
     border-color: var(--color-primary);
     background: var(--color-primary-light);
-    color: var(--color-primary-dark);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
 }
-.radio-card input { accent-color: var(--color-primary); width: 1.1rem; height: 1.1rem; }
+.radio-card:has(input:focus-visible) { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.radio-card input:focus-visible { outline: none; }
 
-.switch {
+.switch,
+.field .switch,
+.field label.switch {
     display: flex;
     align-items: center;
     gap: var(--space-sm);
@@ -597,6 +654,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
     font-size: .9rem;
     cursor: pointer;
     color: var(--color-text-soft);
+    margin: 0;
 }
 .switch input { accent-color: var(--color-primary); width: 1.15rem; height: 1.15rem; }
 
@@ -872,6 +930,8 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 
 .list__title { font-weight: 600; color: var(--color-text); }
 a.list__title:hover { color: var(--color-primary); }
+.list__item > a:not(.btn):not(.btn-link):not(.list__title) { font-weight: 600; color: var(--color-text); }
+.list__item > a:not(.btn):not(.btn-link):not(.list__title):hover { color: var(--color-primary); }
 
 .list__meta {
     display: flex;
@@ -911,42 +971,80 @@ a.list__title:hover { color: var(--color-primary); }
 .tag--info    { background: var(--color-info-bg);    color: var(--color-info); }
 .tag--danger  { background: var(--color-error-bg);   color: var(--color-error); }
 
-/* Estado vacío */
+/* Estado vacío: una caja suave con borde discontinuo, no una frase perdida. */
 .empty-state {
-    color: var(--color-text-muted);
+    color: var(--color-text-soft);
     font-size: .9rem;
-    padding: var(--space-md) 0;
+    line-height: 1.5;
+    padding: var(--space-md) var(--space-lg);
     margin: 0;
+    text-align: center;
+    background: var(--color-surface-2);
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-sm);
 }
-.empty-state--sm { padding: var(--space-xs) 0; font-size: .85rem; }
+.empty-state a { font-weight: 600; }
+.empty-state--sm { padding: var(--space-sm) var(--space-md); font-size: .85rem; }
 
-/* Botón con aspecto de enlace */
+/* Acciones secundarias (Cambiar, Quitar, Borrar…): botones pequeños con
+   borde, para que se reconozcan como botones y no como texto suelto. */
 .btn-link {
-    background: none;
-    border: none;
-    padding: .25rem .35rem;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 2.15rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    padding: .3rem .75rem;
     font: inherit;
     font-size: .8rem;
-    color: var(--color-text-muted);
+    font-weight: 600;
+    color: var(--color-text-soft);
     cursor: pointer;
-    text-decoration: underline;
-    border-radius: var(--radius-xs);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-.btn-link:hover { color: var(--color-text); }
-.btn-link--danger { color: var(--color-error); }
-.btn-link--danger:hover { color: var(--color-error); background: var(--color-error-bg); text-decoration: none; }
+.btn-link:hover { color: var(--color-text); background: var(--color-surface-2); border-color: var(--color-text-muted); text-decoration: none; }
+.btn-link .icon { width: 1em; height: 1em; }
+.btn-link--danger { color: var(--color-error); border-color: color-mix(in srgb, var(--color-error) 45%, transparent); }
+.btn-link--danger:hover { color: var(--color-error); background: var(--color-error-bg); border-color: var(--color-error); }
 
-/* Bloques desplegables */
+/* Bloques desplegables: el resumen es una fila con chevron propio, en vez
+   del triángulo del navegador, que cambia de aspecto en cada sistema. */
 .details-summary {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
     cursor: pointer;
     font-weight: 600;
     font-size: .92rem;
-    color: var(--color-primary-dark);
-    padding: var(--space-xs) 0;
-    list-style: revert;
+    color: var(--color-text);
+    padding: .6rem .85rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    list-style: none;
+    user-select: none;
+    transition: background-color .15s ease, border-color .15s ease;
 }
-.details-summary--sm { font-size: .82rem; font-weight: 500; color: var(--color-text-muted); }
-.details-summary:hover { color: var(--color-primary); }
+.details-summary::-webkit-details-marker { display: none; }
+.details-summary::before {
+    content: "";
+    flex-shrink: 0;
+    width: .5rem;
+    height: .5rem;
+    margin: 0 .15rem 0 .1rem;
+    border-right: 2px solid var(--color-primary);
+    border-bottom: 2px solid var(--color-primary);
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform .15s ease;
+}
+details[open] > .details-summary::before { transform: translateY(1px) rotate(-135deg); }
+.details-summary:hover { border-color: var(--color-primary); }
+details[open] > .details-summary { margin-bottom: var(--space-sm); }
+.details-summary--sm { font-size: .85rem; font-weight: 500; padding: .5rem .75rem; }
 .details-summary .icon { width: 1em; height: 1em; vertical-align: -.15em; }
 
 /* Numerito del día en una rutina */
@@ -1129,7 +1227,9 @@ a.list__title:hover { color: var(--color-primary); }
     display: block;
     font-size: .78rem;
     font-weight: 400;
+    line-height: 1.4;
     color: var(--color-text-muted);
+    margin-top: 2px;
 }
 
 /* ---------------------------------------------------------------------
@@ -1559,6 +1659,7 @@ a.list__title:hover { color: var(--color-primary); }
     body { padding-bottom: 0; }
 
     .container { padding: var(--space-lg); }
+    .footer__inner { padding: var(--space-lg); }
     .page-title { font-size: 1.9rem; }
     .quick-actions { grid-template-columns: repeat(5, 1fr); }
 
@@ -1681,7 +1782,7 @@ a.list__title:hover { color: var(--color-primary); }
            aria-label="Perfil de Smoke Test">S</a>
 
         <form method="post" action="/logout" class="inline-form">
-            <input type="hidden" name="_token" value="7ebdc5a49927574f94d8e4cc391a0b1756f509eb7d4174ecd02538621cc6eb39">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
+            <input type="hidden" name="_token" value="3446efbcc580816c821c9392cdafa13d93dfdd5ebb68ddddbe28744a01284a06">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="topbar__logout-label">Salir</span>
             </button>
         </form>
@@ -1722,7 +1823,12 @@ a.list__title:hover { color: var(--color-primary); }
     </nav>
 
 <main id="contenido" class="container">
-    <h1 class="page-title">Asistente de nutrición</h1>
+    <div class="page-head">
+    <div class="page-head__main">
+        <h1 class="page-title">Asistente de nutrición</h1>
+        <p class="page-lead">Chat, análisis de fotos, planes de dieta y alternativas, siempre con tu perfil y lo que has comido como contexto.</p>
+    </div>
+</div>
 
 <div class="disclaimer" role="note">
     <strong>Esto no es consejo médico.</strong>
@@ -1800,7 +1906,7 @@ a.list__title:hover { color: var(--color-primary); }
         </div>
         <p>
             <a class="list__title" href="/ia/dietas/1">
-                Semana de dÃ©ficit suave            </a>
+                Semana de déficit suave            </a>
         </p>
         <p class="card__note">
                             Objetivo 2.181 kcal ·
@@ -1814,11 +1920,9 @@ a.list__title:hover { color: var(--color-primary); }
 
             <ul class="list">
                             <li class="list__item">
-                    <a href="/ia/dietas/1">Semana de dÃ©ficit suave</a>
+                    <a href="/ia/dietas/1">Semana de déficit suave</a>
                     <span class="list__meta">
-                        2 días
-                        · 8 comidas
-                        · 09/09/2026                    </span>
+                        2 días                        · 8 comidas                        · 09/09/2026                    </span>
                 </li>
                     </ul>
     </section>
@@ -1833,11 +1937,16 @@ a.list__title:hover { color: var(--color-primary); }
 </main>
 
 <footer class="footer">
-    <p>Fuerzalia · Seguimiento de entrenamiento y nutrición</p>
-    <p class="footer__disclaimer">
-        La información de esta aplicación es orientativa y no sustituye el consejo
-        de un profesional sanitario o de un dietista-nutricionista colegiado.
-    </p>
+    <div class="footer__inner">
+        <p class="footer__brand">
+            <span class="brand__mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span>
+            <span>Fit<span class="brand__accent">Track</span> · Seguimiento de entrenamiento y nutrición</span>
+        </p>
+        <p class="footer__disclaimer">
+            La información de esta aplicación es orientativa y no sustituye el consejo
+            de un profesional sanitario o de un dietista-nutricionista colegiado.
+        </p>
+    </div>
 </footer>
 
 </body>

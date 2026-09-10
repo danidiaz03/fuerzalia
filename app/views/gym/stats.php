@@ -12,7 +12,13 @@
  * @var int   $totalSessions
  */
 ?>
-<h1 class="page-title">Progreso</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/gym', 'Gimnasio') ?>
+        <h1 class="page-title">Progreso</h1>
+        <p class="page-lead">1RM estimado por ejercicio, volumen semanal y reparto por grupo muscular.</p>
+    </div>
+</div>
 
 <section class="card card--compact">
     <div class="stats">

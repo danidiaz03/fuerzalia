@@ -184,7 +184,7 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
 
         <p class="card__note">
             <?= e($planToday['plan']['name']) ?> ·
-            <?= e(format_number($planToday['kcal'], 0)) ?> kcal en <?= e((string) count($planToday['meals'])) ?> comidas
+            <?= e(format_number($planToday['kcal'], 0)) ?> kcal en <?= e(plural(count($planToday['meals']), 'comida', 'comidas')) ?>
         </p>
 
         <ul class="list list--compact">

@@ -9,11 +9,22 @@
 $days      = $routine['days'];
 $lastIndex = count($days) - 1;
 ?>
-<h1 class="page-title"><?= e($routine['name']) ?></h1>
-
-<p class="card__note">
-    <a href="<?= e(url('/gym/rutinas')) ?>">&larr; Todas las rutinas</a>
-</p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/gym/rutinas', 'Todas las rutinas') ?>
+        <h1 class="page-title"><?= e($routine['name']) ?></h1>
+        <p class="page-lead">
+            <?= e((string) count($days)) ?> día<?= count($days) === 1 ? '' : 's' ?>
+            · <?= (int) $routine['is_active'] === 1 ? '<span class="tag tag--success">activa</span>' : '<span class="tag tag--muted">inactiva</span>' ?>
+            <?php if (!empty($routine['description'])) : ?>
+                · <?= e($routine['description']) ?>
+            <?php endif; ?>
+        </p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--primary btn--sm" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Entrenar</a>
+    </div>
+</div>
 
 <!-- Datos de la rutina -->
 <section class="card">
@@ -84,7 +95,7 @@ $lastIndex = count($days) - 1;
                       class="inline-form"
                       data-confirm="¿Borrar el día «<?= e($day['name']) ?>» y sus ejercicios?">
                     <?= csrf_field() ?>
-                    <button type="submit" class="btn-link btn-link--danger">Borrar día</button>
+                    <button type="submit" class="btn-link btn-link--danger"><?= icon('trash') ?> Borrar día</button>
                 </form>
             </div>
         </div>
@@ -133,7 +144,7 @@ $lastIndex = count($days) - 1;
 
                             <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $item['id'] . '/borrar')) ?>" class="inline-form">
                                 <?= csrf_field() ?>
-                                <button type="submit" class="btn-link btn-link--danger">Quitar</button>
+                                <button type="submit" class="btn-link btn-link--danger"><?= icon('x') ?> Quitar</button>
                             </form>
                         </div>
 

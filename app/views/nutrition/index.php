@@ -14,7 +14,17 @@
  * @var array<int, array<string, mixed>> $recipes
  */
 ?>
-<h1 class="page-title">Diario de comidas</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <h1 class="page-title">Diario de comidas</h1>
+        <p class="page-lead">Apunta lo que comes por comidas y compáralo con tu objetivo.</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/semana')) ?>"><?= icon('chart') ?> Semana</a>
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/alimentos')) ?>"><?= icon('search') ?> Alimentos</a>
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/recetas')) ?>"><?= icon('utensils') ?> Recetas</a>
+    </div>
+</div>
 
 <!-- Navegación por días -->
 <nav class="day-nav" aria-label="Cambiar de día">
@@ -61,7 +71,7 @@
     ?>
 
     <p class="card__note">
-        <?= e((string) $totals['entries']) ?> entradas registradas ·
+        <?= e(plural((int) $totals['entries'], 'entrada registrada', 'entradas registradas')) ?> ·
         <a href="<?= e(url('/nutricion/semana')) ?>">ver resumen semanal</a>
     </p>
 </section>
@@ -113,7 +123,7 @@
 
                             <p class="list__meta">
                                 <?php if ($isRecipe) : ?>
-                                    <?= e(format_number((float) $entry['servings'], 2)) ?> raciones
+                                    <?= e(plural((float) $entry['servings'], 'ración', 'raciones', ((float) $entry['servings']) == floor((float) $entry['servings']) ? 0 : 2)) ?>
                                 <?php elseif ($entry['quantity_g'] !== null) : ?>
                                     <?= e(format_number((float) $entry['quantity_g'], 0)) ?> g
                                 <?php endif; ?>
@@ -148,7 +158,7 @@
                             <form method="post" action="<?= e(url('/nutricion/comidas/' . $entry['id'] . '/borrar')) ?>"
                                   class="inline-form">
                                 <?= csrf_field() ?>
-                                <button type="submit" class="btn-link btn-link--danger" aria-label="Quitar del diario">×</button>
+                                <button type="submit" class="btn-link btn-link--danger" aria-label="Quitar del diario" title="Quitar del diario"><?= icon('trash') ?></button>
                             </form>
                         </div>
                     </li>

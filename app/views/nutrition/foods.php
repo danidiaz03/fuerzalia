@@ -9,7 +9,13 @@
  * @var bool        $apiReady
  */
 ?>
-<h1 class="page-title">Alimentos</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/nutricion', 'Diario') ?>
+        <h1 class="page-title">Alimentos</h1>
+        <p class="page-lead">Busca en la base local y en Open Food Facts (también por código de barras), o crea los tuyos con sus valores por 100 g.</p>
+    </div>
+</div>
 
 <?php if (!$apiReady) : ?>
     <div class="alert alert--warning">

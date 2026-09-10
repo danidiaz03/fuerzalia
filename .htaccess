@@ -5,8 +5,10 @@
 # (hPanel > Dominios > tu dominio > Carpeta raíz).
 #
 # Si por lo que sea no puedes hacerlo y el dominio apunta a esta carpeta,
-# estas reglas redirigen todo hacia public/ para que nada de /app,
-# /config, /database ni /logs quede accesible desde el navegador.
+# estas reglas reescriben todo internamente hacia public/ para que nada de
+# /app, /config, /database ni /logs quede accesible desde el navegador.
+# La aplicación detecta este caso (helpers.php > base_path_uri) y genera
+# las URLs sin el tramo /public, así que se ven igual de limpias.
 # ---------------------------------------------------------------------
 
 Options -Indexes

@@ -15,7 +15,12 @@
  * @var array{tokens_in:int, tokens_out:int, requests:int} $usage
  */
 ?>
-<h1 class="page-title">Asistente de nutrición</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <h1 class="page-title">Asistente de nutrición</h1>
+        <p class="page-lead">Chat, análisis de fotos, planes de dieta y alternativas, siempre con tu perfil y lo que has comido como contexto.</p>
+    </div>
+</div>
 
 <?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 
@@ -130,8 +135,8 @@
                 <li class="list__item">
                     <a href="<?= e(url('/ia/dietas/' . $plan['id'])) ?>"><?= e($plan['name']) ?></a>
                     <span class="list__meta">
-                        <?= e((string) $plan['days_count']) ?> días
-                        · <?= e((string) $plan['meals_count']) ?> comidas
+                        <?= e(plural((int) $plan['days_count'], 'día', 'días')) ?>
+                        · <?= e(plural((int) $plan['meals_count'], 'comida', 'comidas')) ?>
                         · <?= e(format_date(substr((string) $plan['created_at'], 0, 10))) ?>
                     </span>
                 </li>
@@ -157,7 +162,7 @@
                         <?= e($thread['preview'] ?: 'Conversación') ?>
                     </a>
                     <span class="list__meta">
-                        <?= e((string) $thread['messages']) ?> mensajes
+                        <?= e(plural((int) $thread['messages'], 'mensaje', 'mensajes')) ?>
                         · <?= e(format_date(substr((string) $thread['last_at'], 0, 10))) ?>
                     </span>
                 </li>

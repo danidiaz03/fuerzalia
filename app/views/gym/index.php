@@ -11,7 +11,12 @@
  * @var array<string, mixed>|null        $latestWeight
  */
 ?>
-<h1 class="page-title">Gimnasio</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <h1 class="page-title">Gimnasio</h1>
+        <p class="page-lead">Rutinas por días, registro de series con lo que hiciste la última vez, y tu progreso.</p>
+    </div>
+</div>
 
 <?php if ($openSession !== null) : ?>
     <div class="alert alert--info">
@@ -24,16 +29,18 @@
 <?php endif; ?>
 
 <div class="actions-row">
-    <a class="btn btn--primary" href="<?= e(url('/gym/entrenar')) ?>">Registrar entreno</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/rutinas')) ?>">Mis rutinas</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/peso')) ?>">Anotar peso</a>
+    <a class="btn btn--primary" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar entreno</a>
+    <a class="btn btn--secondary" href="<?= e(url('/gym/rutinas')) ?>"><?= icon('list') ?> Mis rutinas</a>
+    <a class="btn btn--secondary" href="<?= e(url('/gym/peso')) ?>"><?= icon('scale') ?> Anotar peso</a>
+    <a class="btn btn--secondary" href="<?= e(url('/gym/ejercicios')) ?>"><?= icon('search') ?> Ejercicios</a>
+    <a class="btn btn--secondary" href="<?= e(url('/gym/progreso')) ?>"><?= icon('chart') ?> Progreso</a>
 </div>
 
 <div class="grid grid--cards">
     <section class="card card--compact">
         <h2 class="card__title">Esta semana</h2>
         <p class="big-number"><?= e((string) $weekSessions) ?><span class="big-number__unit">entrenos</span></p>
-        <p class="card__note"><?= e((string) $totalSessions) ?> sesiones registradas en total</p>
+        <p class="card__note"><?= e(plural((int) $totalSessions, 'sesión registrada', 'sesiones registradas')) ?> en total</p>
     </section>
 
     <section class="card card--compact">
@@ -97,7 +104,7 @@
                     </a>
                     <span class="list__meta">
                         <?= e(format_date($session['session_date'])) ?>
-                        · <?= e((string) $session['sets_count']) ?> series
+                        · <?= e(plural((int) $session['sets_count'], 'serie', 'series')) ?>
                         · <?= e(format_number((float) $session['volume'], 0)) ?> kg
                         <?php if ($session['finished_at'] === null) : ?>
                             · <span class="tag tag--warning">sin cerrar</span>
@@ -134,9 +141,4 @@
     <?php endif; ?>
 </section>
 
-<p class="card__note">
-    Accesos rápidos:
-    <a href="<?= e(url('/gym/ejercicios')) ?>">catálogo de ejercicios</a> ·
-    <a href="<?= e(url('/gym/progreso')) ?>">gráficas de progreso</a> ·
-    <a href="<?= e(url('/gym/peso')) ?>">peso corporal</a>
-</p>
+

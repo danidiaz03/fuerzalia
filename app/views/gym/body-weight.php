@@ -22,7 +22,13 @@ $renderChange = static function (?float $value): string {
     return '<span class="stat__value ' . $class . '">' . $sign . e(format_number($value, 2)) . '</span>';
 };
 ?>
-<h1 class="page-title">Peso corporal</h1>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/gym', 'Gimnasio') ?>
+        <h1 class="page-title">Peso corporal</h1>
+        <p class="page-lead">Anótalo con regularidad, a la misma hora: el último peso es el que se usa para calcular tus calorías objetivo.</p>
+    </div>
+</div>
 
 <section class="card card--compact">
     <div class="stats">

@@ -14,17 +14,23 @@
 $isFinished = $session['finished_at'] !== null;
 $sessionUrl = url('/gym/entrenos/' . $session['id']);
 ?>
-<h1 class="page-title"><?= e($session['title'] ?: 'Entreno') ?></h1>
-
-<p class="card__note">
-    <?= e(format_date_long($session['session_date'])) ?>
-    <?php if (!empty($session['routine_name'])) : ?>
-        · <?= e($session['routine_name']) ?>
-    <?php endif; ?>
-    <?php if ($isFinished) : ?>
-        · <span class="tag tag--success">finalizado</span>
-    <?php endif; ?>
-</p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/gym/historial', 'Historial') ?>
+        <h1 class="page-title"><?= e($session['title'] ?: 'Entreno') ?></h1>
+        <p class="page-lead">
+            <?= e(format_date_long($session['session_date'])) ?>
+            <?php if (!empty($session['routine_name'])) : ?>
+                · <?= e($session['routine_name']) ?>
+            <?php endif; ?>
+            <?php if ($isFinished) : ?>
+                · <span class="tag tag--success">finalizado</span>
+            <?php else : ?>
+                · <span class="tag tag--warning">en curso</span>
+            <?php endif; ?>
+        </p>
+    </div>
+</div>
 
 <!-- Resumen -->
 <section class="card card--compact">
@@ -290,7 +296,7 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
     <form method="post" action="<?= e($sessionUrl . '/borrar') ?>" class="mt-md"
           data-confirm="Se borrará el entreno completo con todas sus series. Esta acción no se puede deshacer. ¿Continuar?">
         <?= csrf_field() ?>
-        <button type="submit" class="btn-link btn-link--danger">Borrar este entreno</button>
+        <button type="submit" class="btn-link btn-link--danger"><?= icon('trash') ?> Borrar este entreno</button>
     </form>
 </section>
 

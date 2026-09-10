@@ -8,11 +8,13 @@
 
 $perServing = $recipe['per_serving'];
 ?>
-<h1 class="page-title"><?= e($recipe['name']) ?></h1>
-
-<p class="card__note">
-    <a href="<?= e(url('/nutricion/recetas')) ?>">&larr; Todas las recetas</a>
-</p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/nutricion/recetas', 'Todas las recetas') ?>
+        <h1 class="page-title"><?= e($recipe['name']) ?></h1>
+        <p class="page-lead">Añade los ingredientes con sus gramos y los macros por ración se calculan solos.</p>
+    </div>
+</div>
 
 <!-- Macros -->
 <section class="card card--compact">

@@ -118,7 +118,7 @@ En **hPanel → Dominios → tu dominio → Carpeta raíz**, apunta el dominio a
 
 Esta es la parte importante para la seguridad: solo `/public` debe ser visible desde internet.
 
-> **Si no puedes cambiar la carpeta raíz**, sube el proyecto dentro de `public_html`. El `.htaccess` de la raíz redirige todo el tráfico a `/public` y bloquea el acceso directo a las carpetas privadas.
+> **Si no puedes cambiar la carpeta raíz**, sube el proyecto entero dentro de `public_html`. El `.htaccess` de la raíz reescribe internamente todo el tráfico hacia `/public` y bloquea el acceso directo a las carpetas privadas; las URLs siguen siendo limpias (`tudominio.com/perfil`, sin `/public`). Comprueba que tu cliente FTP ha subido los archivos `.htaccess` (los ocultos a veces se quedan fuera): debe haber uno en `public_html/`, `public/`, `app/`, `config/`, `database/` y `logs/`. Después abre `tudominio.com/config/config.php` en el navegador: tiene que dar «Página no encontrada», nunca mostrar el archivo.
 
 ### 6. Permisos de la carpeta de logs
 
@@ -443,7 +443,7 @@ Pon `'env' => 'development'` temporalmente en `config.php` para ver la traza en 
 Falta `mod_rewrite` o el `.htaccess` no se está leyendo. Usa el formato `index.php?r=perfil` para comprobarlo. Si así funciona, es cosa del rewrite.
 
 **Se ven las carpetas /app o /config desde el navegador**
-El dominio no apunta a `/public`. Corrígelo en hPanel o asegúrate de que el `.htaccess` de la raíz está subido.
+El dominio no apunta a `/public` y falta el `.htaccess` de la raíz (o el de esa carpeta): los clientes FTP a veces no suben los archivos ocultos. Súbelos de nuevo con «mostrar archivos ocultos» activado, o apunta el dominio a `/public` en hPanel.
 
 **El buscador de alimentos no encuentra nada de Open Food Facts**
 Ejecuta `database/diagnostico.php`. Suele ser falta de cURL o conexiones salientes bloqueadas. La aplicación sigue funcionando con la base local.

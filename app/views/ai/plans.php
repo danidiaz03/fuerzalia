@@ -10,9 +10,13 @@
  * @var bool $profileReady
  */
 ?>
-<h1 class="page-title">Planes de dieta</h1>
-
-<p class="card__note"><a href="<?= e(url('/ia')) ?>">&larr; Asistente</a></p>
+<div class="page-head">
+    <div class="page-head__main">
+        <?= back_link('/ia', 'Asistente') ?>
+        <h1 class="page-title">Planes de dieta</h1>
+        <p class="page-lead">Un menú completo ajustado a tus calorías y macros, que puedes volcar día a día a tu diario.</p>
+    </div>
+</div>
 
 <?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 
@@ -114,8 +118,8 @@
                         <?php endif; ?>
 
                         <p class="list__meta">
-                            <?= e((string) $plan['days_count']) ?> días
-                            · <?= e((string) $plan['meals_count']) ?> comidas
+                            <?= e(plural((int) $plan['days_count'], 'día', 'días')) ?>
+                            · <?= e(plural((int) $plan['meals_count'], 'comida', 'comidas')) ?>
                             <?php if (!empty($plan['target_kcal'])) : ?>
                                 · <?= e(format_number((float) $plan['target_kcal'], 0)) ?> kcal objetivo
                             <?php endif; ?>
