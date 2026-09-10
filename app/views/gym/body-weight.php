@@ -8,6 +8,8 @@
  * @var float|null $change30
  * @var float|null $change90
  * @var float|null $bmi
+ * @var float|null $trendChange7
+ * @var string     $goal
  */
 
 /** Pinta una variación de peso con su color y su signo. */
@@ -18,6 +20,30 @@ $renderChange = static function (?float $value): string {
 
     $class = $value < 0 ? 'trend--down' : ($value > 0 ? 'trend--up' : '');
     $sign  = $value > 0 ? '+' : '';
+
+    return '<span class="stat__value ' . $class . '">' . $sign . e(format_number($value, 2)) . '</span>';
+};
+
+/**
+ * La tendencia se colorea según el objetivo: en déficit (bajar peso),
+ * que la media móvil baje es una buena señal; en superávit (ganar
+ * músculo), que suba. En mantenimiento no hay un "bien" claro, así que
+ * se deja neutro.
+ */
+$renderTrend = static function (?float $value, string $goal): string {
+    if ($value === null) {
+        return '<span class="stat__value">—</span>';
+    }
+
+    $class = match (true) {
+        $goal === 'lose_fat'    && $value < -0.05 => 'trend--down',
+        $goal === 'lose_fat'    && $value > 0.05  => 'trend--up',
+        $goal === 'gain_muscle' && $value > 0.05  => 'trend--down', // se reutiliza el verde para "va bien"
+        $goal === 'gain_muscle' && $value < -0.05 => 'trend--up',
+        default => '',
+    };
+
+    $sign = $value > 0 ? '+' : '';
 
     return '<span class="stat__value ' . $class . '">' . $sign . e(format_number($value, 2)) . '</span>';
 };
@@ -53,6 +79,11 @@ $renderChange = static function (?float $value): string {
             <span class="stat__label">IMC</span>
             <span class="stat__value"><?= $bmi === null ? '—' : e(format_number($bmi, 1)) ?></span>
             <span class="stat__unit"><?= e(NutritionCalculator::bmiLabel($bmi)) ?></span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Tendencia 7 días</span>
+            <?= $renderTrend($trendChange7, $goal) ?>
+            <span class="stat__unit">kg (media móvil)</span>
         </div>
     </div>
 

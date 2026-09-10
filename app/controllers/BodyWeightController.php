@@ -31,6 +31,10 @@ final class BodyWeightController extends Controller
             'change30' => BodyWeight::change($userId, 30),
             'change90' => BodyWeight::change($userId, 90),
             'bmi'      => ($kg !== null && $height > 0) ? NutritionCalculator::bmi($kg, $height) : null,
+            // Tendencia: variación de la media móvil de 7 días, no del
+            // peso puntual (que puede saltar de un día para otro).
+            'trendChange7' => BodyWeight::trendChange($userId, 7),
+            'goal'         => (string) ($profile['goal'] ?? 'maintain'),
         ]);
     }
 
@@ -71,6 +75,10 @@ final class BodyWeightController extends Controller
 
         // El peso alimenta el cálculo de calorías, así que lo recalculamos.
         UserProfile::recalculate($userId);
+
+        foreach (AchievementService::check($userId, 'weight') as $achievement) {
+            flash('success', 'Logro conseguido: ' . $achievement['title'] . '.');
+        }
 
         flash('success', 'Peso registrado.');
         redirect('/gym/peso');

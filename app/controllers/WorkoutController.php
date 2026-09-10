@@ -207,6 +207,10 @@ final class WorkoutController extends Controller
             $v->string('notes') ?: null
         );
 
+        foreach (AchievementService::check($userId, 'workout_set') as $achievement) {
+            flash('success', 'Logro conseguido: ' . $achievement['title'] . '.');
+        }
+
         if (is_json_request()) {
             $sets = WorkoutSet::forSessionExercise($sessionId, $exerciseId, $userId);
 
@@ -264,6 +268,10 @@ final class WorkoutController extends Controller
 
         $notes = mb_substr((string) input('notes', ''), 0, 2000);
         WorkoutSession::finish((int) $id, (int) $user['id'], $notes !== '' ? $notes : null);
+
+        foreach (AchievementService::check((int) $user['id'], 'workout_finish') as $achievement) {
+            flash('success', 'Logro conseguido: ' . $achievement['title'] . '.');
+        }
 
         flash('success', '¡Entreno guardado!');
         redirect('/gym/entrenos/' . (int) $id);

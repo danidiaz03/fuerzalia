@@ -94,4 +94,78 @@ final class BodyWeight extends Model
 
         return $previous === null ? null : round($current - (float) $previous, 2);
     }
+
+    /**
+     * Media móvil de 7 días, HACIA ATRÁS (trailing): para cada registro,
+     * la media de los pesos de ese día y los anteriores que caigan dentro
+     * de una ventana de 7 días de calendario (no rellena huecos: si un
+     * día no tiene pesaje, simplemente no cuenta en la media de ese
+     * tramo). Es la serie "trend" de la gráfica de /gym/peso y la que
+     * alimenta trendChange().
+     *
+     * @param array<int, array<string, mixed>> $rows ordenados por fecha
+     *        ASC, con measured_on y weight_kg (lo que devuelve history()).
+     * @return array<int, float|null> alineado índice a índice con $rows
+     */
+    public static function movingAverage7(array $rows): array
+    {
+        $trend = [];
+        $count = count($rows);
+
+        for ($i = 0; $i < $count; $i++) {
+            $endTs = strtotime((string) $rows[$i]['measured_on']);
+            $sum   = 0.0;
+            $n     = 0;
+
+            for ($j = $i; $j >= 0; $j--) {
+                $ts = strtotime((string) $rows[$j]['measured_on']);
+
+                if ($endTs === false || $ts === false || ($endTs - $ts) > 6 * 86400) {
+                    break;
+                }
+
+                $sum += (float) $rows[$j]['weight_kg'];
+                $n++;
+            }
+
+            $trend[] = $n > 0 ? round($sum / $n, 2) : null;
+        }
+
+        return $trend;
+    }
+
+    /**
+     * Variación de la tendencia (media móvil de 7 días) entre el último
+     * registro y el punto de tendencia de hace $days días. Null si no hay
+     * histórico suficiente para calcularla.
+     */
+    public static function trendChange(int $userId, int $days = 7): ?float
+    {
+        $rows = self::history($userId, max(30, $days + 30));
+
+        if (count($rows) < 2) {
+            return null;
+        }
+
+        $trend     = self::movingAverage7($rows);
+        $lastIndex = count($trend) - 1;
+        $latest    = $trend[$lastIndex];
+
+        if ($latest === null) {
+            return null;
+        }
+
+        $targetDate = date('Y-m-d', strtotime((string) $rows[$lastIndex]['measured_on'] . " -{$days} days"));
+
+        // El punto de tendencia más próximo (igual o anterior) a esa fecha.
+        $previous = null;
+        for ($i = $lastIndex; $i >= 0; $i--) {
+            if ((string) $rows[$i]['measured_on'] <= $targetDate) {
+                $previous = $trend[$i];
+                break;
+            }
+        }
+
+        return $previous === null ? null : round($latest - $previous, 2);
+    }
 }

@@ -267,6 +267,22 @@ final class ProfileController extends Controller
         redirect('/perfil');
     }
 
+    /** POST /perfil/avisos — preferencia del resumen semanal por correo */
+    public function updateNotifications(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $weeklyEmail = (new Validator($_POST))->bool('weekly_email');
+
+        UserProfile::saveFor($userId, ['weekly_email' => $weeklyEmail ? 1 : 0]);
+
+        flash('success', $weeklyEmail
+            ? 'Recibirás el resumen semanal por correo.'
+            : 'No recibirás más el resumen semanal por correo.');
+        redirect('/perfil#avisos');
+    }
+
     /** POST /perfil/password — cambio de contraseña desde dentro */
     public function updatePassword(): void
     {

@@ -251,18 +251,41 @@
                 return;
             }
 
-            const datasets = [{
-                label: 'Peso (kg)',
-                data: data.series.weight,
-                borderColor: COLORS.primary,
-                backgroundColor: PRIMARY_FILL,
-                tension: .25,
-                fill: true,
-                pointRadius: 2
-            }];
+            // Los pesajes reales van atenuados (son ruidosos día a día);
+            // la tendencia (media móvil de 7 días, calculada en el
+            // servidor) se destaca en línea sólida: es la que de verdad
+            // dice hacia dónde vas.
+            const datasets = [
+                {
+                    label: 'Peso (kg)',
+                    data: data.series.weight,
+                    borderColor: 'color-mix(in srgb, ' + COLORS.primary + ' 45%, transparent)',
+                    backgroundColor: 'transparent',
+                    borderDash: [3, 3],
+                    borderWidth: 1.5,
+                    tension: .2,
+                    pointRadius: 2,
+                    pointBackgroundColor: 'color-mix(in srgb, ' + COLORS.primary + ' 45%, transparent)',
+                    order: 2
+                },
+                {
+                    label: 'Tendencia (media 7 días)',
+                    data: data.series.trend,
+                    borderColor: COLORS.primary,
+                    backgroundColor: PRIMARY_FILL,
+                    borderWidth: 3,
+                    tension: .35,
+                    spanGaps: true,
+                    fill: true,
+                    pointRadius: 0,
+                    order: 1
+                }
+            ];
 
             // La línea de grasa corporal solo se pinta si hay algún dato.
+            let hasFat = false;
             if (data.series.fat.some(function (v) { return v !== null; })) {
+                hasFat = true;
                 datasets.push({
                     label: 'Grasa (%)',
                     data: data.series.fat,
@@ -276,7 +299,7 @@
             }
 
             const options = baseOptions('kg');
-            if (datasets.length > 1) {
+            if (hasFat) {
                 options.scales.y1 = {
                     position: 'right',
                     title: { display: true, text: '%', color: COLORS.text },

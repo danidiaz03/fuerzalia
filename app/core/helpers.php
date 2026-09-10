@@ -408,6 +408,7 @@ if (!function_exists('icon')) {
             'copy'        => 'M9 9h11v11H9ZM4 15V4h11',
             'list'        => 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
             'utensils'    => 'M5 3v18M5 3c-2 0-2 6 0 6M8 3c2 0 2 6 0 6M5 9v12M17 3c-2 2-2 8 0 9v9M17 3c2 2 2 8 0 9',
+            'trophy'      => 'M8 3h8v5a4 4 0 0 1-8 0ZM8 4H4v2a4 4 0 0 0 4 4M16 4h4v2a4 4 0 0 1-4 4M9 16h6v3H9ZM7 21h10M12 12v4',
         ];
 
         $d = $paths[$name] ?? $paths['info'];

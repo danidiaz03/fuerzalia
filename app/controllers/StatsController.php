@@ -107,7 +107,15 @@ final class StatsController extends Controller
         ]);
     }
 
-    /** GET /api/gym/stats/peso?dias= */
+    /**
+     * GET /api/gym/stats/peso?dias=
+     *
+     * La serie "trend" es la media móvil de 7 días hacia atrás (trailing):
+     * cada punto es la media del peso de ese día y los anteriores dentro
+     * de una ventana de 7 días de calendario (ver BodyWeight::movingAverage7()).
+     * Suaviza el ruido normal del peso día a día sin esconder los puntos
+     * reales, que la gráfica sigue dibujando (más tenues).
+     */
     public function bodyWeight(): void
     {
         $user = $this->requireAuth();
@@ -122,6 +130,7 @@ final class StatsController extends Controller
                     static fn (array $r): ?float => $r['body_fat_pct'] === null ? null : (float) $r['body_fat_pct'],
                     $rows
                 ),
+                'trend'  => BodyWeight::movingAverage7($rows),
             ],
         ]);
     }
