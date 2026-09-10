@@ -59,6 +59,10 @@ $router->post('/bienvenida/objetivo', 'OnboardingController@saveStep2');
 $router->get('/bienvenida/rutina',    'OnboardingController@step3');
 $router->post('/bienvenida/rutina',   'OnboardingController@saveStep3');
 $router->post('/bienvenida/saltar',   'OnboardingController@skip');
+$router->post('/perfil/avisos',   'ProfileController@updateNotifications');
+
+// Enlace de baja del resumen semanal (llega desde el propio correo, sin sesión).
+$router->get('/email/baja', 'EmailController@unsubscribe');
 
 // ---------------------------------------------------------------------
 // Amigos y rutinas compartidas
@@ -130,6 +134,17 @@ $router->get('/gym/progreso',                   'StatsController@index');
 $router->get('/gym/peso',                       'BodyWeightController@index');
 $router->post('/gym/peso',                      'BodyWeightController@store');
 $router->post('/gym/peso/{id}/borrar',          'BodyWeightController@destroy');
+
+// ---------------------------------------------------------------------
+// Logros
+// ---------------------------------------------------------------------
+$router->get('/logros', 'AchievementController@index');
+
+// ---------------------------------------------------------------------
+// Compartir la semana (tarjeta de progreso en PNG)
+// ---------------------------------------------------------------------
+$router->get('/compartir',             'ShareController@index');
+$router->get('/compartir/semana.png',  'ShareController@image');
 
 // ---------------------------------------------------------------------
 // Endpoints JSON (fetch). Todos exigen sesión y token CSRF en POST.

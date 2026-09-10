@@ -382,6 +382,29 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
     <?php endif; ?>
 </section>
 
+<!-- ============================================================ -->
+<!-- Avisos                                                       -->
+<!-- ============================================================ -->
+<section class="card" id="avisos">
+    <h2 class="card__title">Avisos</h2>
+
+    <form method="post" action="<?= e(url('/perfil/avisos')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <label class="switch">
+            <input type="checkbox" name="weekly_email" value="1" id="weekly_email"
+                   <?= (int) ($profile['weekly_email'] ?? 1) === 1 ? 'checked' : '' ?>>
+            <span>Resumen semanal por correo</span>
+        </label>
+        <p class="field__hint">
+            Un correo los domingos con tus entrenos, récords, nutrición media y variación de peso de la semana,
+            y un par de ideas para la que viene. También puedes darte de baja desde el enlace del propio correo.
+        </p>
+
+        <button type="submit" class="btn btn--primary">Guardar</button>
+    </form>
+</section>
+
 <section class="card">
     <h2 class="card__title">Cambiar contraseña</h2>
 

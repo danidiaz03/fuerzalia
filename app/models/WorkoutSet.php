@@ -307,6 +307,33 @@ final class WorkoutSet extends Model
     }
 
     /**
+     * Volumen total y número de series de los últimos N días (ventana
+     * corrida, no semana de calendario). Lo usa la tarjeta de «Compartir
+     * mi semana».
+     *
+     * @return array{volume: float, sets: int}
+     */
+    public static function volumeAndSetsLastDays(int $userId, int $days = 7): array
+    {
+        $days = max(1, min(365, $days));
+
+        $row = Database::fetch(
+            'SELECT COALESCE(SUM(ws.weight_kg * ws.reps), 0) AS volume,
+                    COUNT(*) AS total_sets
+             FROM workout_sets ws
+             INNER JOIN workout_sessions s ON s.id = ws.session_id
+             WHERE ws.user_id = ? AND ws.is_warmup = 0
+               AND s.session_date >= (CURDATE() - INTERVAL ' . $days . ' DAY)',
+            [$userId]
+        );
+
+        return [
+            'volume' => (float) ($row['volume'] ?? 0),
+            'sets'   => (int) ($row['total_sets'] ?? 0),
+        ];
+    }
+
+    /**
      * Ejercicios que el usuario ha entrenado alguna vez.
      * Alimenta el desplegable de la pantalla de progreso.
      *

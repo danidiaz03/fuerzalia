@@ -108,6 +108,8 @@ CREATE TABLE `user_profiles` (
     `target_fat_g`      SMALLINT UNSIGNED NULL DEFAULT NULL,
     `macros_manual`     TINYINT(1)      NOT NULL DEFAULT 0
                         COMMENT '1 = el usuario fijó los macros a mano; no recalcular',
+    `weekly_email`      TINYINT(1)      NOT NULL DEFAULT 1
+                        COMMENT '1 = recibe el resumen semanal por correo',
 
     -- Preferencias alimentarias (texto libre, se inyectan en el prompt de la IA)
     `likes`             TEXT NULL,
@@ -720,6 +722,49 @@ CREATE TABLE `routine_shares` (
         FOREIGN KEY (`owner_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_routine_shares_destino`
         FOREIGN KEY (`shared_with_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================================
+-- 6. RETENCIÓN: RESUMEN SEMANAL Y LOGROS
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- weekly_reports: qué semana se le ha enviado ya a cada usuario.
+-- El índice UNIQUE es lo que hace idempotente al script del cron
+-- (database/cron/resumen-semanal.php): si se ejecuta dos veces la misma
+-- semana, la segunda no envía nada.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `weekly_reports`;
+CREATE TABLE `weekly_reports` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`     INT UNSIGNED NOT NULL,
+    `week_start`  DATE         NOT NULL COMMENT 'Lunes de la semana resumida',
+    `sent_at`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_weekly_reports_user_week` (`user_id`, `week_start`),
+    CONSTRAINT `fk_weekly_reports_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- achievements: logros conseguidos. El catálogo (título, descripción,
+-- icono y condición) vive en app/services/AchievementService.php; aquí
+-- solo se guarda el código y cuándo se logró. meta guarda el dato que lo
+-- disparó (el ejercicio del récord, los días de racha...).
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `achievements`;
+CREATE TABLE `achievements` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`     INT UNSIGNED NOT NULL,
+    `code`        VARCHAR(40)  NOT NULL COMMENT 'Clave del catálogo: primer_entreno, racha_7...',
+    `earned_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `meta`        JSON         NULL DEFAULT NULL COMMENT 'Detalle que lo disparó',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_achievements_user_code` (`user_id`, `code`),
+    CONSTRAINT `fk_achievements_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

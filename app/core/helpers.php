@@ -423,6 +423,7 @@ if (!function_exists('icon')) {
             'timer'       => 'M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z',
             'plates'      => 'M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8',
             'repeat'      => 'M17 2l4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4M21 13v3a2 2 0 0 1-2 2H3',
+            'trophy'      => 'M8 3h8v5a4 4 0 0 1-8 0ZM8 4H4v2a4 4 0 0 0 4 4M16 4h4v2a4 4 0 0 1-4 4M9 16h6v3H9ZM7 21h10M12 12v4',
         ];
 
         $d = $paths[$name] ?? $paths['info'];

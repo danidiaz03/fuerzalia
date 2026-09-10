@@ -78,6 +78,7 @@ final class NutritionController extends Controller
             }
 
             MealEntry::addRecipe($userId, $date, $meal, $recipe, $servings);
+            foreach (AchievementService::check($userId, 'meal') as $achievement) { flash('success', 'Logro conseguido: ' . $achievement['title'] . '.'); }
             $this->afterChange($userId, $date, 'Receta añadida al diario.');
         }
 
@@ -104,6 +105,7 @@ final class NutritionController extends Controller
         }
 
         MealEntry::addFood($userId, $date, $meal, $food, $grams);
+        foreach (AchievementService::check($userId, 'meal') as $achievement) { flash('success', 'Logro conseguido: ' . $achievement['title'] . '.'); }
         $this->afterChange($userId, $date, 'Añadido al diario.');
     }
 

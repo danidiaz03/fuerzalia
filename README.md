@@ -19,6 +19,10 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [En el gimnasio: temporizador, progresión, modo entreno y discos](#en-el-gimnasio-temporizador-progresión-modo-entreno-y-discos)
+- [Resumen semanal por email](#resumen-semanal-por-email)
+- [Logros](#logros)
+- [Tendencia de peso](#tendencia-de-peso)
+- [Compartir tu semana](#compartir-tu-semana)
 - [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
 - [Primeros pasos (onboarding)](#primeros-pasos-onboarding)
 - [Exportar tus datos](#exportar-tus-datos)
@@ -59,7 +63,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 | | |
 |---|---|
 | PHP | 8.0 o superior |
-| Extensiones | `pdo_mysql`, `mbstring`, `json`, `openssl` (obligatorias) y `curl` (para Open Food Facts y la IA) |
+| Extensiones | `pdo_mysql`, `mbstring`, `json`, `openssl` (obligatorias), `curl` (para Open Food Facts y la IA) y `gd` (para la tarjeta de «Compartir tu semana»; Hostinger la trae de serie) |
 | Base de datos | MySQL 8 o MariaDB 10.4+ |
 | Servidor web | Apache con `mod_rewrite` (opcional: sin él funciona igual, ver [el router](#cómo-funciona-el-router)) |
 
@@ -492,6 +496,60 @@ El botón **Modo entreno** de la cabecera (solo con JavaScript) agranda los cont
 ### Calculadora de discos
 
 Bajo el peso, un botón **Discos** abre un panel con la barra (20 o 15 kg, a elegir, se recuerda) y los discos por lado necesarios con el juego estándar 25 / 20 / 15 / 10 / 5 / 2,5 / 1,25 kg, en fichas del color estándar de gimnasio (rojo, azul, amarillo, verde, blanco y negro). Se recalcula al escribir el peso, y si no es un peso alcanzable con ese juego de discos, lo dice («faltan 0,5 kg»). Es solo presentación: no cambia nada en el servidor.
+## Resumen semanal por email
+
+Quien tenga activado el aviso (**Perfil → Avisos**, activado por defecto) recibe un correo con lo de la semana: entrenos (número, volumen total, días), récords nuevos de 1RM estimado, media de kcal y macros frente al objetivo y días con comidas registradas, variación de peso (7 y 30 días) y 2-3 ideas para la semana que viene según reglas simples (si registraste comidas menos de 5 de 7 días, si entrenaste menos de 2 veces, si el peso se movió en la dirección contraria a tu objetivo...). El propio correo trae un enlace para darte de baja sin tener que entrar en la aplicación.
+
+Es idempotente: la tabla `weekly_reports` (única por usuario y semana) impide mandar el mismo resumen dos veces si el cron se ejecuta más de una vez la misma semana.
+
+### Programarlo
+
+**Por SSH** (hPanel → Avanzado → Cron Jobs):
+
+```
+Minuto 0 · Hora 18 · Día * · Mes * · Día de la semana 0 (domingo)
+php /home/uXXXXXXXX/domains/tudominio.com/fuerzalia/database/cron/resumen-semanal.php
+```
+
+**Sin SSH**, la misma tarea por URL. Añade a `config.php`:
+
+```php
+'security' => ['cron_token' => 'una-cadena-larga-y-aleatoria'],
+```
+
+Y programa en hPanel un cron con este comando en vez del anterior:
+
+```
+curl -s "https://tudominio.com/cron.php?tarea=resumen-semanal&token=esa-cadena"
+```
+
+Sin el token correcto, `public/cron.php` responde 404, igual que `diagnostico.php`.
+
+---
+
+## Logros
+
+Insignias que se consiguen solas al entrenar, comer o pesarte: primer entreno, 10 y 50 entrenos, un nuevo récord de 1RM estimado, rachas de 7 y 30 días (entreno o comida registrados, la misma racha que ya muestra el inicio), comidas registradas en 7 días distintos, 10 pesajes y completar en 7 días todos los días de tu rutina activa.
+
+Se comprueban justo después de guardar una serie, terminar un entreno, añadir una comida o anotar un peso (`app/services/AchievementService.php`); si se consigue alguno nuevo, aparece como mensaje de éxito. El inicio muestra las últimas conseguidas y un enlace a **/logros** con el catálogo completo, con las pendientes atenuadas.
+
+---
+
+## Tendencia de peso
+
+La gráfica de `/gym/peso` añade, junto a los pesajes reales (más tenues), una línea de tendencia: la media móvil de los últimos 7 días, **hacia atrás** (cada punto es la media de ese día y los anteriores dentro de una ventana de 7 días de calendario, con los datos que de verdad se registraron, sin rellenar huecos). Se calcula en PHP (`BodyWeight::movingAverage7()`) y es la que de verdad dice hacia dónde vas: el peso de un día suelto puede saltar por la retención de agua o la hora a la que te pesaste.
+
+La estadística **«Tendencia 7 días»** compara la media móvil de hoy con la de hace una semana, y se colorea según tu objetivo: si quieres bajar de peso, que la tendencia baje es una buena señal (y al revés si tu objetivo es ganar músculo). En mantenimiento se deja neutra.
+
+---
+
+## Compartir tu semana
+
+En **/compartir** puedes descargar (o compartir, si el navegador lo permite) una tarjeta en PNG con tu semana: kg levantados, entrenos, tu récord destacado y las kcal medias frente al objetivo. Se genera al vuelo con GD (`GET /compartir/semana.png`), sin guardar nada en el servidor.
+
+El botón «Compartir» usa `navigator.share()` con el archivo generado; en los navegadores que no lo admiten (sobre todo de escritorio) se queda oculto y solo se ve «Descargar», que es un enlace normal y funciona siempre.
+
+**Tipografía:** el texto se dibuja con la fuente [Inter](https://github.com/rsms/inter) (licencia SIL Open Font License) en `public/assets/fonts/`. Si el hosting no tuviera la extensión FreeType de GD (`imagettftext`), cae a las fuentes internas de GD (`imagestring`): se ve peor —sin tildes correctas— pero la tarjeta se genera igual en vez de fallar. Hostinger trae GD completo de serie.
 
 ---
 
@@ -501,16 +559,19 @@ Bajo el peso, un botón **Discos** abre un panel con la barra (20 o 15 kg, a ele
 fuerzalia/
 ├── public/              Única carpeta pública (raíz del dominio)
 │   ├── index.php        Front controller: todas las peticiones pasan por aquí
+│   ├── cron.php         Tareas programadas por URL (resumen semanal), con token
 │   ├── .htaccess        Rutas amigables + cabeceras de seguridad
 │   ├── manifest.webmanifest  Para instalarla en el móvil como app
 │   ├── uploads/         Imágenes de los ejercicios (con su propio .htaccess)
 │   └── assets/
 │       ├── css/main.css     Estilos, mobile-first, tema claro y oscuro
 │       ├── img/             Icono de la app (SVG y PNG)
+│       ├── fonts/           Inter (SIL OFL), para la tarjeta de compartir
 │       └── js/              app.js, theme.js, workout.js, exercises.js,
 │                            nutrition.js, photo.js, charts.js, ai-chat.js,
 │                            shopping-list.js
 │                            barcode-scanner.js
+│                            compartir.js
 ├── app/
 │   ├── core/            Router, Database, Auth, Session, Csrf, Validator, Logger, helpers
 │   ├── controllers/     Un controlador por módulo
@@ -519,6 +580,7 @@ fuerzalia/
 │   │                    FoodApiService, AIService, ExerciseMediaService,
 │   │                    RoutineService, ShoppingListService
 │   │                    DataExportService, OnboardingChecklist, RoutineTemplateService
+│   │                    WeeklyReportService, AchievementService, ShareCardService
 │   └── views/           Plantillas PHP con layout común
 ├── config/
 │   ├── config.example.php   Plantilla de configuración
@@ -526,8 +588,10 @@ fuerzalia/
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
 │   ├── schema.sql       24 tablas con claves foráneas e índices
+│   ├── schema.sql       Tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
+│   ├── cron/            Tareas programadas por SSH (resumen-semanal.php)
 │   ├── importar-medios-ejercicios.php  Baja las imágenes del catálogo
 │   └── diagnostico.php  Comprueba que el servidor tiene todo lo necesario
 └── logs/                Registro de errores (no accesible por HTTP)
@@ -557,6 +621,12 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/perfil/borrar` | (POST) Borra tu cuenta y todos tus datos, para siempre |
 | `/bienvenida` | Los tres pasos de la bienvenida tras registrarte (o saltarlos) |
 | `/` | Inicio: entreno de hoy, calorías restantes, peso, récords y la checklist «Empieza bien» |
+| `/perfil` | Datos, objetivo, macros, clave y modelo de IA, avisos y cambio de contraseña |
+| `/` | Inicio: entreno de hoy, calorías restantes, peso, récords y logros |
+| `/logros` | Catálogo completo de logros, conseguidos y pendientes |
+| `/compartir` | Vista previa de la tarjeta de la semana, descargar o compartir |
+| `/compartir/semana.png` | La tarjeta en sí, generada al vuelo con GD |
+| `/email/baja` | Enlace de baja del resumen semanal (llega desde el propio correo, sin sesión) |
 
 ### Gimnasio
 
