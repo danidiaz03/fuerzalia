@@ -43,7 +43,8 @@ AddDefaultCharset UTF-8
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
-    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    # La cámara la usan la foto de comida y el escáner de códigos de barras.
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(self)"
     # Chart.js se carga desde cdn.jsdelivr.net; el resto solo desde el propio dominio.
     # blob: en img-src es para la vista previa de la foto de comida antes de subirla.
     Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.openfoodfacts.org; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
