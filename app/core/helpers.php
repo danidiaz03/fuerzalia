@@ -420,7 +420,6 @@ if (!function_exists('icon')) {
             'smartphone'  => 'M7 3h10v18H7ZM11 18h2',
             'circle'      => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
             'check-circle' => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM8 12l3 3 5-6',
-            'bolt'        => 'M13 2 4.5 13.5H11L10 22l8.5-11.5H13Z',
             'timer'       => 'M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z',
             'plates'      => 'M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8',
             'repeat'      => 'M17 2l4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4M21 13v3a2 2 0 0 1-2 2H3',
