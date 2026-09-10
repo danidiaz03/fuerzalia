@@ -408,6 +408,10 @@ if (!function_exists('icon')) {
             'copy'        => 'M9 9h11v11H9ZM4 15V4h11',
             'list'        => 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
             'utensils'    => 'M5 3v18M5 3c-2 0-2 6 0 6M8 3c2 0 2 6 0 6M5 9v12M17 3c-2 2-2 8 0 9v9M17 3c2 2 2 8 0 9',
+            'bolt'        => 'M13 2 4.5 13.5H11L10 22l8.5-11.5H13Z',
+            'timer'       => 'M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z',
+            'plates'      => 'M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8',
+            'repeat'      => 'M17 2l4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4M21 13v3a2 2 0 0 1-2 2H3',
         ];
 
         $d = $paths[$name] ?? $paths['info'];

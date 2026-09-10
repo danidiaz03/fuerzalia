@@ -1835,3 +1835,307 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     /* Cada día del plan o de la rutina, en su propia página si hace falta. */
     section[id^="dia-"] { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* =====================================================================
+   16. En el gimnasio: temporizador, progresión, modo entreno y discos
+
+   Todo lo de aquí abajo es una mejora progresiva de workout.js: sin
+   JavaScript no existe (la vista no pinta ninguno de estos elementos,
+   o los pinta pero JS los deja ocultos hasta activarlos). Reutiliza las
+   variables de color de la sección 1: nada de paletas nuevas, salvo los
+   dos discos que se explican junto a `.plate--2-5`.
+   ===================================================================== */
+
+/* --- Cabecera del entreno: interruptor y botón de modo entreno -------- */
+.workout-tools__switch { font-size: .85rem; }
+.workout-tools__switch .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+
+.btn--secondary.is-active {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-primary-text);
+}
+
+/* --- Temporizador de descanso: barra fija inferior --------------------
+   En móvil se apoya justo ENCIMA de la barra de navegación (que ya es
+   fixed y mide --nav-height + su hueco de safe-area); en escritorio la
+   navegación deja de ser fixed (ver sección 14) y la barra baja al
+   fondo del todo. */
+.rest-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
+    z-index: 25;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+}
+
+.rest-bar__progress {
+    height: 4px;
+    width: 100%;
+    background: var(--color-primary);
+    transition: width .25s linear;
+}
+.rest-bar.is-done .rest-bar__progress { background: var(--color-success); width: 0 !important; }
+
+.rest-bar__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem var(--space-md);
+    max-width: 960px;
+    margin: 0 auto;
+    padding: .55rem var(--space-md) .7rem;
+}
+
+.rest-bar__info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 8rem;
+}
+.rest-bar__label {
+    font-size: .68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--color-text-muted);
+}
+.rest-bar.is-done .rest-bar__label { color: var(--color-success); }
+.rest-bar__name {
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rest-bar__time {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-primary);
+    flex: 0 0 auto;
+}
+.rest-bar.is-done .rest-bar__time { color: var(--color-success); }
+
+.rest-bar__actions {
+    display: flex;
+    gap: .4rem;
+    flex: 1 1 100%;
+    justify-content: flex-end;
+}
+.rest-bar.is-done .rest-bar__actions { display: none; }
+
+/* Con la barra visible, el contenido necesita ese hueco extra para no
+   quedar tapado detrás (además del que ya reserva `body` para el nav). */
+:root.has-rest-bar body { padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 5.5rem); }
+
+@media (min-width: 640px) {
+    .rest-bar__actions { flex: 0 0 auto; justify-content: flex-start; }
+}
+
+@media (min-width: 900px) {
+    /* La navegación ya no es fixed (sección 14): la barra baja al fondo. */
+    .rest-bar { bottom: 0; }
+    :root.has-rest-bar body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4.5rem); }
+}
+
+/* --- Progresión sugerida: píldora bajo "última vez" -------------------- */
+.suggestion {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .75rem;
+    margin: 0 0 var(--space-sm);
+    border: 1px solid var(--color-info);
+    border-radius: var(--radius-sm);
+    background: var(--color-info-bg);
+    color: var(--color-text);
+    font-size: .85rem;
+}
+.suggestion .icon { width: 1.1em; height: 1.1em; flex-shrink: 0; color: var(--color-info); }
+.suggestion--increase { border-color: var(--color-success); background: var(--color-success-bg); }
+.suggestion--increase .icon { color: var(--color-success); }
+.suggestion--consolidate { border-color: var(--color-warning); background: var(--color-warning-bg); }
+.suggestion--consolidate .icon { color: var(--color-warning); }
+
+.suggestion__text { flex: 1 1 auto; min-width: 0; }
+.suggestion__label {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: .68rem;
+    letter-spacing: .03em;
+    opacity: .8;
+    margin-right: .2rem;
+}
+.suggestion__use { flex-shrink: 0; margin-left: auto; }
+.suggestion__use.is-used { color: var(--color-success); border-color: var(--color-success); }
+
+/* --- Calculadora de discos ---------------------------------------------
+   El botón «Discos» y su panel viven en un envoltorio con posición
+   absoluta, fuera del flujo normal: si colgaran directos del campo de
+   peso, ese campo se haría más alto que sus vecinos (reps, RPE) de la
+   misma fila de la rejilla y `align-items: end` desmontaba el formulario
+   entero (la etiqueta «Reps» quedaba flotando a media altura). Al ser
+   absoluto, el campo de peso mide lo mismo que los demás y no desplaza
+   nada. Se abre hacia ARRIBA (sobre «Última vez» y la tabla, que son
+   consulta, no acción) en vez de hacia abajo: si abriera hacia abajo
+   taparía las reps, el RPE o «Añadir serie», que es justo lo que hace
+   falta tocar justo después de mirar los discos (más notorio en modo
+   entreno, con la rejilla de dos columnas y controles más altos). */
+.field--weight { position: relative; }
+
+.plates-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    z-index: 5;
+    margin-bottom: .35rem;
+}
+.plates-toggle.is-active { color: var(--color-primary); border-color: var(--color-primary); }
+
+.plates {
+    margin-bottom: .35rem;
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+}
+
+.plates__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+    font-size: .8rem;
+}
+.plates__bar-label { font-weight: 600; color: var(--color-text-soft); }
+.plates__bar-options { display: flex; gap: .4rem; }
+.plates__bar-btn {
+    min-height: 1.9rem;
+    padding: .2rem .6rem;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    cursor: pointer;
+}
+.plates__bar-btn[aria-pressed="true"] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-primary-text);
+}
+
+.plates__side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .4rem;
+    min-height: 2.8rem;
+}
+
+/* Fichas de disco: un color por peso, calcado de los discos de gimnasio
+   de verdad (rojo 25, azul 20, amarillo 15, verde 10, blanco 5, negro
+   2,5/1,25). Los cuatro primeros reutilizan los pares color/fondo que ya
+   existen para etiquetas y alertas, así se adaptan solos al tema oscuro.
+   El blanco reutiliza la superficie de una tarjeta. El negro es la única
+   excepción de la hoja: un disco negro tiene que seguir viéndose negro
+   también en modo oscuro, así que lleva un color fijo (ver README). */
+.plate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: var(--shadow);
+    flex-shrink: 0;
+}
+.plate--25   { width: 2.6rem;  height: 2.6rem;  font-size: .8rem;  background: var(--color-error-bg);   color: var(--color-error);   border: 2px solid var(--color-error); }
+.plate--20   { width: 2.35rem; height: 2.35rem; font-size: .76rem; background: var(--color-info-bg);    color: var(--color-info);    border: 2px solid var(--color-info); }
+.plate--15   { width: 2.15rem; height: 2.15rem; font-size: .72rem; background: var(--color-warning-bg); color: var(--color-warning); border: 2px solid var(--color-warning); }
+.plate--10   { width: 1.95rem; height: 1.95rem; font-size: .68rem; background: var(--color-success-bg); color: var(--color-success); border: 2px solid var(--color-success); }
+.plate--5    { width: 1.75rem; height: 1.75rem; font-size: .64rem; background: var(--color-surface);    color: var(--color-text);    border: 2px solid var(--color-border-strong); }
+.plate--2-5  { width: 1.55rem; height: 1.55rem; font-size: .6rem;  background: #1f2937; color: #f4f5f7; border: 2px solid #111827; }
+.plate--1-25 { width: 1.4rem;  height: 1.4rem;  font-size: .58rem; background: #1f2937; color: #f4f5f7; border: 2px solid #111827; }
+
+.plates__note { margin: var(--space-sm) 0 0; font-size: .8rem; color: var(--color-text-soft); }
+.plates__note.is-warning { color: var(--color-warning); font-weight: 600; }
+
+/* --- Modo entreno --------------------------------------------------- */
+
+/* Los pasos ±y «Repetir última serie» se crean siempre en el DOM (para no
+   reconstruir el formulario al activar el modo) pero solo se ven aquí. */
+.stepper { display: flex; align-items: stretch; gap: .4rem; }
+/* flex-basis en 0 (no "auto"): si no, el ancho del 100% del input pelea
+   con el reparto de espacio y el campo se queda casi sin sitio. */
+.stepper input { flex: 1 1 0; min-width: 0; width: auto; }
+.stepper__btn { display: none; }
+.repeat-last { display: none; }
+
+:root.is-training-mode .stepper__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 3rem;
+    min-height: 2.75rem;
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-text-soft);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+:root.is-training-mode .stepper__btn:active { background: var(--color-primary-light); color: var(--color-primary); }
+
+:root.is-training-mode .repeat-last { display: inline-flex; }
+
+/* En pantallas anchas el formulario pasa a 4 columnas + acciones (ver
+   sección 14) y cada campo apenas mide 130 px: ahí no caben ni el paso
+   ±2,5 ni el ±1 junto al número. En modo entreno se vuelve a la rejilla
+   de dos columnas del móvil (bastante más ancha por campo) sea cual sea
+   el tamaño de pantalla: aquí se prioriza el tamaño del control sobre
+   la densidad. */
+:root.is-training-mode .set-form { grid-template-columns: 1fr 1fr; }
+:root.is-training-mode .set-form .field--actions { grid-column: 1 / -1; }
+
+/* Entradas y botones más grandes: menos precisión hace falta entre serie
+   y serie cuando llevas el móvil en la mano y las manos llenas de tiza. */
+:root.is-training-mode .set-form input[type="number"] {
+    font-size: 1.2rem;
+    padding: .9rem;
+    min-height: 3.4rem;
+}
+:root.is-training-mode .set-form .btn {
+    min-height: 3.4rem;
+    font-size: 1.05rem;
+}
+:root.is-training-mode .field--actions { gap: var(--space-sm); }
+:root.is-training-mode .field--actions .btn { flex: 1 1 0; }
+
+/* Resumen compacto: solo el número importa entre serie y serie. */
+:root.is-training-mode .stat__label { display: none; }
+:root.is-training-mode .stat { padding: .5rem var(--space-sm); }
+:root.is-training-mode .stat__value { font-size: 1.15rem; }
+
+/* Fuera lo que no hace falta mientras estás entrenando. */
+:root.is-training-mode .add-exercise-card,
+:root.is-training-mode .delete-session-form,
+:root.is-training-mode .footer,
+:root.is-training-mode .disclaimer { display: none; }
+
+@media (max-width: 499px) {
+    :root.is-training-mode .stepper__btn { width: 2.6rem; }
+}

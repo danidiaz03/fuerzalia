@@ -4,10 +4,41 @@
    Mejora progresiva: la página funciona sin JavaScript con formularios
    POST normales. Si hay JS, enviamos por fetch a la MISMA ruta y
    redibujamos solo la tabla de series, sin recargar la página.
+
+   Además, con JS el registro gana lo que no da una libreta:
+     - temporizador de descanso en una barra fija inferior,
+     - «Usar» la carga sugerida por StrengthCalculator (viene en data-*),
+     - modo entreno: controles grandes, ±2,5 kg / ±1 rep, repetir serie,
+     - calculadora de discos por lado.
+   Nada de esto existe sin JS; los datos que necesita los pone la vista
+   en atributos data-* (la CSP no permite scripts en línea).
    ===================================================================== */
 
 (function () {
     'use strict';
+
+    /** Claves de localStorage. Todas son preferencias o estado recuperable. */
+    const STORAGE = {
+        restAuto:      'fuerzalia-rest-auto',      // '1' | '0'  (temporizador automático)
+        restTimer:     'fuerzalia-rest-timer',     // JSON con el descanso en marcha
+        restDismissed: 'fuerzalia-rest-dismissed', // clave del descanso que el usuario saltó
+        trainingMode:  'fuerzalia-training-mode',  // '1' | '0'
+        barKg:         'fuerzalia-bar-kg'          // '20' | '15'
+    };
+
+    /** Descanso por defecto si el ejercicio no viene de una rutina. */
+    const DEFAULT_REST_SEC = 90;
+
+    /** Pasos de los botones del modo entreno. */
+    const WEIGHT_STEP = 2.5;
+    const REPS_STEP = 1;
+
+    /** Juego estándar de discos, en gramos para no pelearnos con los decimales. */
+    const PLATE_SET_G = [25000, 20000, 15000, 10000, 5000, 2500, 1250];
+
+    // -----------------------------------------------------------------
+    // Utilidades
+    // -----------------------------------------------------------------
 
     /** Se consulta al vuelo por si app.js aún no se hubiera ejecutado. */
     function api(path, options) {
@@ -33,6 +64,17 @@
         });
     }
 
+    /** Número «limpio» para un value de input: 82.5, 80 (nunca 80.00). */
+    function inputNumber(value) {
+        const n = Math.round(Number(value) * 100) / 100;
+        return String(Number.isFinite(n) ? n : 0);
+    }
+
+    /** "1.080,5 kg" -> 1080.5 (lee las celdas de la tabla). */
+    function textToNumber(text) {
+        return parseFloat(String(text).replace(/[^\d.,-]/g, '').replace(/\./g, '').replace(',', '.')) || 0;
+    }
+
     /**
      * Escapa texto para meterlo en HTML.
      *
@@ -47,6 +89,61 @@
         });
     }
 
+    /** localStorage puede no existir (modo privado, cuota): nunca rompemos por él. */
+    function readStore(key) {
+        try {
+            return window.localStorage.getItem(key);
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function writeStore(key, value) {
+        try {
+            if (value === null) {
+                window.localStorage.removeItem(key);
+            } else {
+                window.localStorage.setItem(key, value);
+            }
+        } catch (error) {
+            /* Sin almacenamiento la preferencia dura lo que dure la página. */
+        }
+    }
+
+    /** Crea un elemento con clase y texto, sin pasar por innerHTML. */
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) {
+            node.className = className;
+        }
+        if (text != null) {
+            node.textContent = text;
+        }
+        return node;
+    }
+
+    function button(className, text, attrs) {
+        const btn = el('button', className, text);
+        btn.type = 'button';
+        Object.keys(attrs || {}).forEach(function (name) {
+            btn.setAttribute(name, attrs[name]);
+        });
+        return btn;
+    }
+
+    /** Dispara 'input' para que el resto de módulos (discos) se enteren. */
+    function setInputValue(input, value) {
+        if (!input) {
+            return;
+        }
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // -----------------------------------------------------------------
+    // Tabla de series y resumen (camino JSON)
+    // -----------------------------------------------------------------
+
     /**
      * Redibuja la tabla de series de un ejercicio.
      * @param {HTMLElement} block   contenedor .exercise-block
@@ -60,6 +157,7 @@
 
         if (!sets.length) {
             container.innerHTML = '<p class="empty-state empty-state--sm">Sin series todavía.</p>';
+            refreshRepeatButton(block);
             return;
         }
 
@@ -87,13 +185,15 @@
             '<th scope="col">RPE</th><th scope="col">1RM est.</th>' +
             '<th scope="col"><span class="sr-only">Acciones</span></th>' +
             '</tr></thead><tbody>' + rows + '</tbody></table>';
+
+        refreshRepeatButton(block);
     }
 
     /** Escribe un valor en una de las cifras del resumen. */
     function writeSummary(key, value) {
-        const el = document.querySelector('[data-summary="' + key + '"]');
-        if (el) {
-            el.textContent = value;
+        const target = document.querySelector('[data-summary="' + key + '"]');
+        if (target) {
+            target.textContent = value;
         }
     }
 
@@ -120,14 +220,9 @@
                 return;
             }
 
-            // "1.080,5 kg" -> 1080.5
-            const toNumber = function (text) {
-                return parseFloat(String(text).replace(/[^\d.,-]/g, '').replace(/\./g, '').replace(',', '.')) || 0;
-            };
-
-            const weight = toNumber(cells[1].textContent);
+            const weight = textToNumber(cells[1].textContent);
             const r = parseInt(cells[2].textContent, 10) || 0;
-            const oneRm = toNumber(cells[4].textContent);
+            const oneRm = textToNumber(cells[4].textContent);
 
             sets += 1;
             reps += r;
@@ -163,6 +258,10 @@
 
                 event.preventDefault();
 
+                // Estamos dentro de un gesto del usuario: buen momento para
+                // desbloquear el audio del aviso de fin de descanso.
+                RestTimer.primeAudio();
+
                 const block = form.closest('.exercise-block');
                 const button = form.querySelector('button[type="submit"]');
                 const data = new FormData(form);
@@ -195,6 +294,9 @@
                     if (warmup) {
                         warmup.checked = false;
                     }
+
+                    // Serie guardada: empieza el descanso.
+                    RestTimer.startFor(block);
                 }).catch(function (error) {
                     showError(form, error.message);
                 }).finally(function () {
@@ -252,8 +354,772 @@
         });
     }
 
+    // -----------------------------------------------------------------
+    // Temporizador de descanso
+    // -----------------------------------------------------------------
+
+    /**
+     * Barra fija inferior con la cuenta atrás. Guarda en localStorage la
+     * hora de fin, así sobrevive a recargas y a cambiar de pestaña: al
+     * volver se recalcula lo que queda a partir del reloj, no de un
+     * contador que el navegador haya podido pausar.
+     */
+    const RestTimer = (function () {
+        const DONE_VISIBLE_MS = 10000;
+
+        let bar = null;
+        let state = null;        // { key, sessionId, name, initial, total, endsAt }
+        let tickHandle = null;
+        let doneHandle = null;
+        let sessionId = '';
+        let audioCtx = null;
+
+        function isAuto() {
+            return readStore(STORAGE.restAuto) !== '0';
+        }
+
+        function setAuto(on) {
+            writeStore(STORAGE.restAuto, on ? '1' : '0');
+        }
+
+        function clearDoneTimeout() {
+            if (doneHandle !== null) {
+                window.clearTimeout(doneHandle);
+                doneHandle = null;
+            }
+        }
+
+        /** Construye la barra una sola vez, con nodos y no con HTML. */
+        function build() {
+            if (bar) {
+                return bar;
+            }
+
+            bar = el('div', 'rest-bar');
+            bar.setAttribute('role', 'status');
+            bar.setAttribute('aria-live', 'polite');
+            bar.hidden = true;
+
+            const progress = el('div', 'rest-bar__progress');
+            progress.setAttribute('data-rest-progress', '');
+
+            const body = el('div', 'rest-bar__body');
+
+            const info = el('div', 'rest-bar__info');
+            const label = el('span', 'rest-bar__label', 'Descanso');
+            label.setAttribute('data-rest-label', '');
+            const name = el('span', 'rest-bar__name', '');
+            name.setAttribute('data-rest-name', '');
+            info.appendChild(label);
+            info.appendChild(name);
+
+            const time = el('span', 'rest-bar__time', '0:00');
+            time.setAttribute('data-rest-time', '');
+
+            const actions = el('div', 'rest-bar__actions');
+            const add = button('btn btn--secondary btn--sm', '+30 s', { 'data-rest-add': '' });
+            const restart = button('btn btn--ghost btn--sm', 'Reiniciar', { 'data-rest-restart': '' });
+            const skip = button('btn btn--ghost btn--sm', 'Saltar', { 'data-rest-skip': '' });
+            actions.appendChild(add);
+            actions.appendChild(restart);
+            actions.appendChild(skip);
+
+            body.appendChild(info);
+            body.appendChild(time);
+            body.appendChild(actions);
+            bar.appendChild(progress);
+            bar.appendChild(body);
+            document.body.appendChild(bar);
+
+            add.addEventListener('click', function (event) {
+                event.stopPropagation();
+                extend(30);
+            });
+            restart.addEventListener('click', function (event) {
+                event.stopPropagation();
+                restartTimer();
+            });
+            skip.addEventListener('click', function (event) {
+                event.stopPropagation();
+                dismiss();
+            });
+            // Terminado, cualquier toque en la barra la cierra.
+            bar.addEventListener('click', function () {
+                if (bar.classList.contains('is-done')) {
+                    close();
+                }
+            });
+
+            return bar;
+        }
+
+        function save() {
+            writeStore(STORAGE.restTimer, state ? JSON.stringify(state) : null);
+        }
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return m + ':' + (s < 10 ? '0' : '') + s;
+        }
+
+        function show() {
+            build();
+            bar.hidden = false;
+            bar.classList.remove('is-done');
+            bar.querySelector('[data-rest-label]').textContent = 'Descanso';
+            bar.querySelector('[data-rest-name]').textContent = state ? state.name : '';
+            document.documentElement.classList.add('has-rest-bar');
+            tick();
+            if (tickHandle === null && state) {
+                tickHandle = window.setInterval(tick, 250);
+            }
+        }
+
+        function stopTicking() {
+            if (tickHandle !== null) {
+                window.clearInterval(tickHandle);
+                tickHandle = null;
+            }
+        }
+
+        function tick() {
+            if (!state || !bar) {
+                return;
+            }
+
+            const remainingMs = state.endsAt - Date.now();
+            const remaining = Math.max(0, Math.ceil(remainingMs / 1000));
+
+            bar.querySelector('[data-rest-time]').textContent = formatTime(remaining);
+
+            const pct = state.total > 0 ? Math.max(0, Math.min(100, (remainingMs / (state.total * 1000)) * 100)) : 0;
+            bar.querySelector('[data-rest-progress]').style.width = pct.toFixed(2) + '%';
+
+            if (remainingMs <= 0) {
+                finish(true);
+            }
+        }
+
+        /** Se acabó el descanso: aviso y mensaje; la barra se cierra sola. */
+        function finish(withAlert) {
+            stopTicking();
+            build();
+
+            bar.hidden = false;
+            bar.classList.add('is-done');
+            bar.querySelector('[data-rest-label]').textContent = '¡A por la siguiente!';
+            bar.querySelector('[data-rest-time]').textContent = '0:00';
+            bar.querySelector('[data-rest-progress]').style.width = '0%';
+
+            if (withAlert) {
+                if (navigator.vibrate) {
+                    try {
+                        navigator.vibrate([200, 100, 200]);
+                    } catch (error) {
+                        /* Algunos navegadores lo bloquean fuera de un gesto. */
+                    }
+                }
+                beep();
+            }
+
+            // Ya no hay nada que restaurar tras una recarga.
+            writeStore(STORAGE.restTimer, null);
+
+            clearDoneTimeout();
+            doneHandle = window.setTimeout(close, DONE_VISIBLE_MS);
+        }
+
+        /** Cierra la barra sin más. */
+        function close() {
+            stopTicking();
+            clearDoneTimeout();
+            if (bar) {
+                bar.hidden = true;
+                bar.classList.remove('is-done');
+            }
+            document.documentElement.classList.remove('has-rest-bar');
+            state = null;
+            writeStore(STORAGE.restTimer, null);
+        }
+
+        /** «Saltar»: cierra y recuerda que este descanso no debe volver tras recargar. */
+        function dismiss() {
+            if (state) {
+                writeStore(STORAGE.restDismissed, state.key);
+            }
+            close();
+        }
+
+        function extend(seconds) {
+            if (!state) {
+                return;
+            }
+            // Si ya había terminado, «+30 s» vuelve a poner la cuenta en marcha.
+            const base = Math.max(state.endsAt, Date.now());
+            state.endsAt = base + seconds * 1000;
+            state.total += seconds;
+            save();
+            clearDoneTimeout();
+            show();
+        }
+
+        function restartTimer() {
+            if (!state) {
+                return;
+            }
+            state.total = state.initial;
+            state.endsAt = Date.now() + state.initial * 1000;
+            save();
+            clearDoneTimeout();
+            show();
+        }
+
+        /**
+         * Pitido corto con WebAudio (sin archivos de audio). El contexto se
+         * crea o reanuda en primeAudio(), dentro de un gesto del usuario,
+         * porque los navegadores no dejan sonar nada sin él.
+         */
+        function beep() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) {
+                    return;
+                }
+                if (!audioCtx) {
+                    audioCtx = new Ctx();
+                }
+
+                const play = function () {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.exponentialRampToValueAtTime(0.35, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.32);
+                };
+
+                if (audioCtx.state === 'suspended' && audioCtx.resume) {
+                    audioCtx.resume().then(play, function () { /* sin permiso de audio */ });
+                } else {
+                    play();
+                }
+            } catch (error) {
+                /* Sin audio seguimos: la vibración y el mensaje ya avisan. */
+            }
+        }
+
+        function primeAudio() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) {
+                    return;
+                }
+                if (!audioCtx) {
+                    audioCtx = new Ctx();
+                }
+                if (audioCtx.state === 'suspended' && audioCtx.resume) {
+                    audioCtx.resume().catch(function () { /* se reintenta al sonar */ });
+                }
+            } catch (error) {
+                /* Nada: el pitido es un extra. */
+            }
+        }
+
+        /**
+         * Arranca el descanso de un bloque de ejercicio.
+         * @param {HTMLElement} block  .exercise-block con data-rest y data-exercise-name
+         * @param {string} [key]       identificador para no repetirlo tras recargar
+         * @param {boolean} [force]    ignora la preferencia «automático»
+         */
+        function startFor(block, key, force) {
+            if (!block || (!force && !isAuto())) {
+                return;
+            }
+
+            const seconds = parseInt(block.getAttribute('data-rest'), 10) || DEFAULT_REST_SEC;
+            const name = block.getAttribute('data-exercise-name') || '';
+
+            clearDoneTimeout();
+
+            state = {
+                key: key || (sessionId + ':' + (block.getAttribute('data-exercise-id') || '') + ':' + Date.now()),
+                sessionId: sessionId,
+                name: name,
+                initial: seconds,
+                total: seconds,
+                endsAt: Date.now() + seconds * 1000
+            };
+            save();
+            show();
+        }
+
+        /** Al cargar: recupera un descanso en marcha o arranca el de una serie recién guardada. */
+        function restore(tools) {
+            let saved = null;
+            try {
+                saved = JSON.parse(readStore(STORAGE.restTimer) || 'null');
+            } catch (error) {
+                saved = null;
+            }
+
+            if (saved && saved.sessionId === sessionId && typeof saved.endsAt === 'number') {
+                const left = saved.endsAt - Date.now();
+                if (left > 0) {
+                    state = saved;
+                    show();
+                    return;
+                }
+                if (left > -DONE_VISIBLE_MS) {
+                    // Terminó mientras no mirábamos: mostramos el aviso sin pitar.
+                    state = saved;
+                    build();
+                    bar.querySelector('[data-rest-name]').textContent = saved.name || '';
+                    document.documentElement.classList.add('has-rest-bar');
+                    finish(false);
+                    return;
+                }
+                writeStore(STORAGE.restTimer, null);
+            }
+
+            // Tras un POST normal la página vuelve con #ej-N. Si la última
+            // serie de ese bloque es de hace unos segundos, es que se acaba
+            // de guardar: arrancamos el descanso como si hubiera sido por fetch.
+            const match = /^#ej-(\d+)$/.exec(window.location.hash || '');
+            if (!match) {
+                return;
+            }
+
+            const block = document.getElementById('ej-' + match[1]);
+            const lastSetAt = block ? parseInt(block.getAttribute('data-last-set-at'), 10) : 0;
+            const serverNow = parseInt(tools.getAttribute('data-server-now'), 10) || Math.floor(Date.now() / 1000);
+
+            if (!block || !lastSetAt || serverNow - lastSetAt > 20) {
+                return;
+            }
+
+            const key = sessionId + ':' + match[1] + ':' + lastSetAt;
+            if (readStore(STORAGE.restDismissed) === key) {
+                return;
+            }
+
+            startFor(block, key);
+
+            // Lo que ya ha pasado desde que se guardó cuenta como descanso.
+            if (state) {
+                state.endsAt -= Math.max(0, serverNow - lastSetAt) * 1000;
+                save();
+                tick();
+            }
+        }
+
+        function init(tools) {
+            sessionId = tools.getAttribute('data-session-id') || '';
+
+            const auto = tools.querySelector('[data-rest-auto]');
+            if (auto) {
+                auto.checked = isAuto();
+                auto.addEventListener('change', function () {
+                    setAuto(auto.checked);
+                    if (!auto.checked) {
+                        close();
+                    }
+                });
+            }
+
+            // Al volver a la pestaña se recalcula al momento, sin esperar al intervalo.
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden && state) {
+                    tick();
+                }
+            });
+
+            restore(tools);
+        }
+
+        return { init: init, startFor: startFor, primeAudio: primeAudio };
+    })();
+
+    // -----------------------------------------------------------------
+    // Progresión sugerida: botón «Usar»
+    // -----------------------------------------------------------------
+
+    /** Añade a cada píldora de sugerencia un botón que rellena el formulario. */
+    function setupSuggestions() {
+        document.querySelectorAll('[data-suggestion]').forEach(function (pill) {
+            const block = pill.closest('.exercise-block');
+            const form = block ? block.querySelector('[data-set-form]') : null;
+            if (!form) {
+                return;
+            }
+
+            const use = button('btn-link suggestion__use', 'Usar', { 'data-use-suggestion': '' });
+            pill.appendChild(use);
+
+            use.addEventListener('click', function () {
+                RestTimer.primeAudio();
+                setInputValue(form.querySelector('input[name="weight_kg"]'), inputNumber(pill.getAttribute('data-weight')));
+                setInputValue(form.querySelector('input[name="reps"]'), pill.getAttribute('data-reps') || '');
+                const rpe = form.querySelector('input[name="rpe"]');
+                if (rpe) {
+                    rpe.value = '';
+                }
+                use.textContent = 'Puesto';
+                use.classList.add('is-used');
+                window.setTimeout(function () {
+                    use.textContent = 'Usar';
+                    use.classList.remove('is-used');
+                }, 1800);
+            });
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Modo entreno
+    // -----------------------------------------------------------------
+
+    /**
+     * Botón de la cabecera que pone la clase is-training-mode en <html>.
+     * El CSS hace el resto: controles grandes, resumen compacto, cosas
+     * secundarias ocultas y los botones ±. Se recuerda en localStorage.
+     */
+    function setupTrainingMode(tools) {
+        const toggle = tools.querySelector('[data-training-toggle]');
+        if (!toggle) {
+            return;
+        }
+
+        const root = document.documentElement;
+        const label = toggle.querySelector('[data-training-label]');
+
+        function apply(on) {
+            root.classList.toggle('is-training-mode', on);
+            toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+            toggle.classList.toggle('is-active', on);
+            if (label) {
+                label.textContent = on ? 'Salir del modo entreno' : 'Modo entreno';
+            }
+        }
+
+        apply(readStore(STORAGE.trainingMode) === '1');
+
+        toggle.addEventListener('click', function () {
+            RestTimer.primeAudio();
+            const on = !root.classList.contains('is-training-mode');
+            apply(on);
+            writeStore(STORAGE.trainingMode, on ? '1' : '0');
+        });
+    }
+
+    /**
+     * Envuelve un input numérico con botones − / +.
+     * Solo se ven en modo entreno (CSS), pero se crean siempre para no
+     * tocar el DOM al cambiar de modo.
+     */
+    function wrapWithStepper(input, step, min, labelText) {
+        if (!input || input.parentNode.classList.contains('stepper')) {
+            return;
+        }
+
+        const wrap = el('div', 'stepper');
+        const minus = button('stepper__btn', '−' + labelText, { 'aria-label': 'Restar ' + labelText });
+        const plus = button('stepper__btn', '+' + labelText, { 'aria-label': 'Sumar ' + labelText });
+
+        input.parentNode.insertBefore(wrap, input);
+        wrap.appendChild(minus);
+        wrap.appendChild(input);
+        wrap.appendChild(plus);
+
+        function bump(delta) {
+            const current = parseFloat(String(input.value).replace(',', '.')) || 0;
+            let next = Math.round((current + delta) * 100) / 100;
+            next = Math.max(min, next);
+            const max = parseFloat(input.getAttribute('max'));
+            if (Number.isFinite(max)) {
+                next = Math.min(max, next);
+            }
+            setInputValue(input, inputNumber(next));
+        }
+
+        minus.addEventListener('click', function () { bump(-step); });
+        plus.addEventListener('click', function () { bump(step); });
+    }
+
+    /** Activa o desactiva «Repetir última serie» según haya filas en la tabla. */
+    function refreshRepeatButton(block) {
+        const btn = block ? block.querySelector('[data-repeat-last]') : null;
+        if (!btn) {
+            return;
+        }
+        btn.disabled = !block.querySelector('[data-sets-container] tbody tr');
+    }
+
+    /** Copia peso, reps y RPE de la última fila de la tabla al formulario. */
+    function repeatLastSet(block, form) {
+        const rows = block.querySelectorAll('[data-sets-container] tbody tr');
+        if (!rows.length) {
+            return;
+        }
+
+        const row = rows[rows.length - 1];
+        const cells = row.querySelectorAll('td');
+        if (cells.length < 4) {
+            return;
+        }
+
+        setInputValue(form.querySelector('input[name="weight_kg"]'), inputNumber(textToNumber(cells[1].textContent)));
+        setInputValue(form.querySelector('input[name="reps"]'), String(parseInt(cells[2].textContent, 10) || 0));
+
+        const rpeText = cells[3].textContent.trim();
+        const rpe = form.querySelector('input[name="rpe"]');
+        if (rpe) {
+            rpe.value = rpeText === '—' || rpeText === '' ? '' : inputNumber(textToNumber(rpeText));
+        }
+
+        const warmup = form.querySelector('input[name="is_warmup"]');
+        if (warmup) {
+            warmup.checked = row.classList.contains('is-warmup');
+        }
+    }
+
+    /** Steppers, «Repetir última serie» y calculadora de discos en cada formulario. */
+    function setupSetFormExtras() {
+        document.querySelectorAll('[data-set-form]').forEach(function (form) {
+            const block = form.closest('.exercise-block');
+            const weight = form.querySelector('input[name="weight_kg"]');
+            const reps = form.querySelector('input[name="reps"]');
+
+            wrapWithStepper(weight, WEIGHT_STEP, 0, num(WEIGHT_STEP, 1));
+            wrapWithStepper(reps, REPS_STEP, 0, String(REPS_STEP));
+
+            const actions = form.querySelector('.field--actions');
+            if (actions && block) {
+                const repeat = button('btn btn--secondary repeat-last', 'Repetir última serie', { 'data-repeat-last': '' });
+                actions.insertBefore(repeat, actions.firstChild);
+                repeat.addEventListener('click', function () {
+                    repeatLastSet(block, form);
+                });
+                refreshRepeatButton(block);
+            }
+
+            Plates.attach(form);
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Calculadora de discos
+    // -----------------------------------------------------------------
+
+    /**
+     * Discos por lado para un peso total con barra de 20 (o 15) kg.
+     * Pura presentación: no toca el servidor. Se trabaja en gramos para
+     * que 2,5 + 1,25 no acabe en 3,7499999.
+     */
+    const Plates = (function () {
+        const panels = [];
+        let barKg = readStore(STORAGE.barKg) === '15' ? 15 : 20;
+
+        function plateLabel(grams) {
+            const decimals = grams % 1000 === 0 ? 0 : (grams % 500 === 0 ? 1 : 2);
+            return num(grams / 1000, decimals);
+        }
+
+        function plateClass(grams) {
+            return 'plate plate--' + String(grams / 1000).replace('.', '-');
+        }
+
+        /**
+         * @returns {{plates:number[], remainderG:number, perSideG:number}|null} null si el peso no llega a la barra
+         */
+        function compute(totalKg) {
+            const totalG = Math.round(totalKg * 1000);
+            const barG = barKg * 1000;
+
+            if (totalG < barG) {
+                return null;
+            }
+
+            const perSideG = Math.round((totalG - barG) / 2);
+            let left = perSideG;
+            const plates = [];
+
+            PLATE_SET_G.forEach(function (plate) {
+                while (left >= plate) {
+                    plates.push(plate);
+                    left -= plate;
+                }
+            });
+
+            return { plates: plates, remainderG: left, perSideG: perSideG };
+        }
+
+        function render(panel) {
+            const side = panel.querySelector('[data-plates-side]');
+            const note = panel.querySelector('[data-plates-note]');
+            const input = panel.platesInput;
+
+            panel.querySelectorAll('[data-bar]').forEach(function (btn) {
+                btn.setAttribute('aria-pressed', Number(btn.getAttribute('data-bar')) === barKg ? 'true' : 'false');
+            });
+
+            side.textContent = '';
+            note.classList.remove('is-warning');
+
+            const raw = String(input.value).replace(',', '.').trim();
+            const total = parseFloat(raw);
+
+            if (raw === '' || !Number.isFinite(total)) {
+                note.textContent = 'Escribe un peso para ver los discos.';
+                return;
+            }
+
+            const result = compute(total);
+
+            if (result === null) {
+                note.textContent = 'El peso (' + num(total, 1) + ' kg) es menor que la barra de ' + barKg + ' kg.';
+                note.classList.add('is-warning');
+                return;
+            }
+
+            if (!result.plates.length && result.remainderG === 0) {
+                note.textContent = 'Solo la barra: ' + barKg + ' kg.';
+                return;
+            }
+
+            result.plates.forEach(function (grams) {
+                const chip = el('span', plateClass(grams), plateLabel(grams));
+                chip.setAttribute('title', plateLabel(grams) + ' kg');
+                side.appendChild(chip);
+            });
+
+            const loadedG = result.perSideG - result.remainderG;
+            let text = 'Por lado: ' + num(loadedG / 1000, loadedG % 1000 === 0 ? 0 : 2) + ' kg';
+
+            if (result.remainderG > 0) {
+                // El resto es por lado; en total falta el doble.
+                const missingKg = (result.remainderG * 2) / 1000;
+                const reachableKg = (barKg * 1000 + loadedG * 2) / 1000;
+                text += ' · con discos llegas a ' + num(reachableKg, 1) + ' kg: faltan '
+                    + num(missingKg, missingKg % 1 === 0 ? 0 : 2) + ' kg';
+                note.classList.add('is-warning');
+            }
+
+            note.textContent = text + '.';
+        }
+
+        function renderAll() {
+            panels.forEach(render);
+        }
+
+        function setBar(kg) {
+            barKg = kg === 15 ? 15 : 20;
+            writeStore(STORAGE.barKg, String(barKg));
+            renderAll();
+        }
+
+        /**
+         * Botón «Discos» y panel plegable bajo el campo de peso de un formulario.
+         *
+         * Los dos van dentro de un envoltorio en posición absoluta (fuera del
+         * flujo normal): si colgaran directos del campo, ese campo se haría
+         * más alto que sus vecinos (reps, RPE) en la misma fila de la rejilla
+         * y el formulario se desmontaba con `align-items: end`.
+         */
+        function attach(form) {
+            const field = form.querySelector('[data-weight-field]');
+            const input = form.querySelector('input[name="weight_kg"]');
+            if (!field || !input) {
+                return;
+            }
+
+            const wrap = el('div', 'plates-wrap');
+
+            const toggle = button('btn-link plates-toggle', 'Discos', { 'aria-expanded': 'false', 'data-plates-toggle': '' });
+
+            const panel = el('div', 'plates');
+            panel.hidden = true;
+            panel.platesInput = input;
+
+            const barRow = el('div', 'plates__bar');
+            barRow.appendChild(el('span', 'plates__bar-label', 'Barra'));
+            const options = el('div', 'plates__bar-options');
+            options.setAttribute('role', 'group');
+            options.setAttribute('aria-label', 'Peso de la barra');
+            [15, 20].forEach(function (kg) {
+                const btn = button('plates__bar-btn', kg + ' kg', { 'data-bar': String(kg), 'aria-pressed': 'false' });
+                btn.addEventListener('click', function () { setBar(kg); });
+                options.appendChild(btn);
+            });
+            barRow.appendChild(options);
+
+            const side = el('div', 'plates__side');
+            side.setAttribute('data-plates-side', '');
+            side.setAttribute('aria-label', 'Discos por lado');
+
+            const note = el('p', 'plates__note');
+            note.setAttribute('data-plates-note', '');
+
+            panel.appendChild(barRow);
+            panel.appendChild(side);
+            panel.appendChild(note);
+
+            // El panel va ANTES que el botón en el DOM: el envoltorio se ancla
+            // por abajo (justo encima del campo de peso) y crece hacia arriba,
+            // así que el panel, cuando se abre, empuja hacia arriba y el botón
+            // «Discos» se queda fijo pegado al campo.
+            wrap.appendChild(panel);
+            wrap.appendChild(toggle);
+            field.appendChild(wrap);
+            panels.push(panel);
+
+            toggle.addEventListener('click', function () {
+                const open = panel.hidden;
+                panel.hidden = !open;
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                toggle.classList.toggle('is-active', open);
+                if (open) {
+                    render(panel);
+                }
+            });
+
+            input.addEventListener('input', function () {
+                if (!panel.hidden) {
+                    render(panel);
+                }
+            });
+
+            render(panel);
+        }
+
+        return { attach: attach };
+    })();
+
+    // -----------------------------------------------------------------
+    // Arranque
+    // -----------------------------------------------------------------
+
     document.addEventListener('DOMContentLoaded', function () {
         setupSetForms();
         setupSetDeletion();
+
+        // Solo en entrenos en curso: la vista pinta las herramientas ocultas.
+        const tools = document.querySelector('[data-workout-tools]');
+        if (!tools) {
+            return;
+        }
+
+        tools.hidden = false;
+        setupTrainingMode(tools);
+        setupSuggestions();
+        setupSetFormExtras();
+        RestTimer.init(tools);
     });
 })();
