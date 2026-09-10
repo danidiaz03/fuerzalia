@@ -66,9 +66,10 @@ final class MealEntry extends Model
 
     /**
      * Añade una entrada que no corresponde a ningún alimento de la base:
-     * una comida estimada a partir de una foto o tecleada a mano con sus
-     * calorías. Los macros llegan ya calculados y se guardan tal cual,
-     * acotados a lo que admiten las columnas DECIMAL.
+     * una comida estimada a partir de una foto o de una descripción en
+     * texto, o tecleada a mano con sus calorías. Los macros llegan ya
+     * calculados y se guardan tal cual, acotados a lo que admiten las
+     * columnas DECIMAL.
      *
      * @param array{kcal:float, protein_g:float, carbs_g:float, fat_g:float} $macros
      */
@@ -81,11 +82,15 @@ final class MealEntry extends Model
         array $macros,
         string $source = 'quick'
     ): int {
-        $source = in_array($source, ['ai_photo', 'quick'], true) ? $source : 'quick';
+        $source = in_array($source, ['ai_photo', 'ai_text', 'quick'], true) ? $source : 'quick';
         $label  = mb_substr(trim($label), 0, 180);
 
         if ($label === '') {
-            $label = $source === 'ai_photo' ? 'Comida estimada por foto' : 'Entrada rápida';
+            $label = match ($source) {
+                'ai_photo' => 'Comida estimada por foto',
+                'ai_text'  => 'Comida estimada por texto',
+                default    => 'Entrada rápida',
+            };
         }
 
         $bounded = static fn (mixed $value, float $max): float => round(max(0.0, min($max, (float) $value)), 2);

@@ -7,13 +7,19 @@
  * reduce la foto en el navegador antes de enviarla, muestra la vista previa
  * y recalcula los totales al editar la tabla.
  *
+ * Debajo de la foto hay una segunda vía: describir la comida con palabras.
+ * El análisis tiene la misma forma y se revisa en la misma tabla; $analysis
+ * trae kind = 'photo' | 'text' para saber de dónde vino.
+ *
  * @var string      $date
  * @var string      $meal
  * @var bool        $available
  * @var string|null $reason
- * @var array{used:int, limit:int, left:int} $quota
+ * @var array{used:int, limit:int, left:int} $quota     fotos
+ * @var array{used:int, limit:int, left:int} $textQuota comidas por texto
  * @var array<string, mixed>|null $analysis
  * @var int         $maxBytes
+ * @var int         $textMax
  */
 
 $confidenceLabels = [
@@ -22,22 +28,32 @@ $confidenceLabels = [
     'low'    => ['label' => 'Estimación poco fiable',  'class' => 'tag--danger'],
 ];
 $diaryUrl = url('/nutricion') . '?fecha=' . $date;
+$fromText = $analysis !== null && ($analysis['kind'] ?? 'photo') === 'text';
+$formUrl  = url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $meal;
 ?>
 <div class="page-head">
     <div class="page-head__main">
         <a class="back-link" href="<?= e($diaryUrl) ?>"><?= icon('arrow-left') ?> Diario</a>
-        <h1 class="page-title">Foto de una comida</h1>
-        <p class="page-lead">
-            Haz una foto al plato y la IA estima qué hay, cuánto pesa y sus calorías.
-            Tú revisas los números antes de guardarlos.
-        </p>
+        <?php if ($fromText) : ?>
+            <h1 class="page-title">Comida descrita con palabras</h1>
+            <p class="page-lead">
+                La IA ha desglosado tu descripción en alimentos, gramos y calorías.
+                Revisa los números antes de guardarlos.
+            </p>
+        <?php else : ?>
+            <h1 class="page-title">Foto de una comida</h1>
+            <p class="page-lead">
+                Haz una foto al plato, o descríbelo con palabras, y la IA estima qué hay, cuánto pesa y sus calorías.
+                Tú revisas los números antes de guardarlos.
+            </p>
+        <?php endif; ?>
     </div>
 </div>
 
 <?php if (!$available) : ?>
     <div class="alert alert--warning" role="alert">
         <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
-        <span>El análisis de fotos no está disponible. <?= e((string) $reason) ?> <a href="<?= e(url('/perfil')) ?>#ia">Ir al perfil</a></span>
+        <span>El análisis con IA no está disponible. <?= e((string) $reason) ?> <a href="<?= e(url('/perfil')) ?>#ia">Ir al perfil</a></span>
     </div>
 <?php endif; ?>
 
@@ -92,11 +108,54 @@ $diaryUrl = url('/nutricion') . '?fecha=' . $date;
         </form>
     </section>
 
+    <!-- Alternativa: describir la comida con palabras -->
+    <section class="card" id="texto">
+        <h2 class="card__title">…o descríbelo con palabras</h2>
+        <p class="field__hint">
+            Escribe qué has comido, con cantidades si las sabes. La IA lo desglosa en alimentos y
+            estima los gramos habituales de lo que no indiques.
+        </p>
+
+        <form method="post" action="<?= e(url('/nutricion/texto')) ?>"
+              class="text-meal-form mt-md" data-text-form data-submit-text="Analizando…" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+
+            <div class="field">
+                <label for="text">Qué has comido</label>
+                <textarea id="text" name="text" rows="3" maxlength="<?= e((string) $textMax) ?>" required
+                          placeholder="Dos huevos revueltos, una tostada con aceite y un café con leche"
+                          data-text-input <?= $available ? '' : 'disabled' ?>><?= e(old('text')) ?></textarea>
+            </div>
+
+            <div class="field">
+                <label for="text_meal_type">Comida</label>
+                <select id="text_meal_type" name="meal_type">
+                    <?php foreach (MealEntry::MEAL_TYPES as $key => $label) : ?>
+                        <option value="<?= e($key) ?>" <?= $key === $meal ? 'selected' : '' ?>><?= e($label) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <p class="field__error" data-text-error hidden></p>
+
+            <div class="form-footer">
+                <p class="quota">
+                    <?= e((string) $textQuota['left']) ?> de <?= e((string) $textQuota['limit']) ?> descripciones disponibles hoy.
+                </p>
+                <button type="submit" class="btn btn--primary" <?= $available ? '' : 'disabled' ?> data-text-submit>
+                    <?= icon('sparkles') ?> Analizar el texto
+                </button>
+            </div>
+        </form>
+    </section>
+
     <section class="card card--muted">
         <h2 class="card__title">Para que salga mejor</h2>
         <ul class="tips">
             <li>Foto desde arriba, con luz, y que se vea el plato entero y algo de referencia (cubiertos, la mesa).</li>
             <li>Si algo no se ve (salsa, aceite, azúcar), díselo en las pistas: la IA no puede adivinarlo.</li>
+            <li>Si lo describes con palabras, pon cantidades cuando las sepas («dos huevos», «200 ml de leche»); sin ellas la IA usa las raciones habituales.</li>
             <li>Los números son una estimación. Si has pesado algo, corrige los gramos antes de guardar.</li>
         </ul>
     </section>
@@ -110,23 +169,31 @@ $diaryUrl = url('/nutricion') . '?fecha=' . $date;
                 <h2 class="card__title"><?= e($analysis['title']) ?></h2>
                 <span class="tag <?= e($confidence['class']) ?>"><?= e($confidence['label']) ?></span>
             </div>
-            <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $meal) ?>">
-                <?= icon('camera') ?> Otra foto
-            </a>
+            <?php if ($fromText) : ?>
+                <a class="btn btn--ghost btn--sm" href="<?= e($formUrl) ?>#texto">
+                    <?= icon('text') ?> Describir otra
+                </a>
+            <?php else : ?>
+                <a class="btn btn--ghost btn--sm" href="<?= e($formUrl) ?>">
+                    <?= icon('camera') ?> Otra foto
+                </a>
+            <?php endif; ?>
         </div>
 
         <?php if ($analysis['notes'] !== '') : ?>
             <p class="analysis-notes"><?= e($analysis['notes']) ?></p>
         <?php endif; ?>
 
-        <?php if (!empty($analysis['hint'])) : ?>
+        <?php if ($fromText && !empty($analysis['text'])) : ?>
+            <p class="card__note analysis-source">Tu descripción: «<?= e($analysis['text']) ?>»</p>
+        <?php elseif (!empty($analysis['hint'])) : ?>
             <p class="card__note">Tus pistas: «<?= e($analysis['hint']) ?>»</p>
         <?php endif; ?>
 
         <form method="post" action="<?= e(url('/nutricion/comidas/estimada')) ?>" data-estimate-form>
             <?= csrf_field() ?>
             <input type="hidden" name="entry_date" value="<?= e($date) ?>">
-            <input type="hidden" name="source" value="ai_photo">
+            <input type="hidden" name="source" value="<?= $fromText ? 'ai_text' : 'ai_photo' ?>">
             <input type="hidden" name="title" value="<?= e($analysis['title']) ?>">
 
             <div class="table-scroll">
@@ -194,7 +261,7 @@ $diaryUrl = url('/nutricion') . '?fecha=' . $date;
             </div>
 
             <div class="form-footer">
-                <p class="card__note">Se guardará con la etiqueta «foto» para distinguirlo de lo que has pesado.</p>
+                <p class="card__note">Se guardará con la etiqueta «<?= $fromText ? 'texto' : 'foto' ?>» para distinguirlo de lo que has pesado.</p>
                 <button type="submit" class="btn btn--primary"><?= icon('check') ?> Añadir al diario</button>
             </div>
         </form>

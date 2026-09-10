@@ -1,14 +1,20 @@
 /* =====================================================================
-   Fuerzalia - Foto de una comida.
+   Fuerzalia - Foto de una comida, comida por texto y foto de una etiqueta.
 
-   Mejora progresiva sobre un formulario multipart que funciona solo:
+   Mejora progresiva sobre formularios que funcionan solos:
    1. Vista previa y REDUCCIÓN de la foto en el navegador (lado mayor a
       1280 px, JPEG al 82 %). Una foto de móvil pesa 3-5 MB; así viaja en
       unos 200-400 KB, cabe en cualquier límite de subida y la API la
       analiza igual de bien.
-   2. Envío por fetch como JSON con la imagen en base64 y salto a la
-      página de resultados que devuelve el servidor.
-   3. En la tabla de revisión, recálculo de los totales al editar.
+   2. Envío por fetch como JSON con la imagen en base64 (más el resto de
+      campos del formulario) y salto a la página que devuelve el servidor.
+      Lo usan tanto la foto de una comida (/nutricion/foto) como la de
+      una etiqueta nutricional (/nutricion/alimentos/etiqueta): el
+      formulario se marca con data-photo-form y pone su propio texto de
+      espera en data-submit-text.
+   3. El formulario de comida descrita en texto (data-text-form) también
+      se envía por fetch, con el botón en estado «Analizando…».
+   4. En la tabla de revisión, recálculo de los totales al editar.
 
    Si el navegador no puede decodificar la imagen (un HEIC en un navegador
    viejo, por ejemplo), se deja pasar el envío normal del formulario.
@@ -175,23 +181,26 @@
             event.stopImmediatePropagation();
             clearError();
 
-            const data = new FormData(form);
+            // La imagen reducida más el resto de campos del formulario
+            // (comida, pistas, fecha…); el archivo original y el token
+            // no viajan: el token va en la cabecera.
+            const body = { image: dataUrl };
+            new FormData(form).forEach(function (value, key) {
+                if (key !== '_token' && key !== input.name && typeof value === 'string') {
+                    body[key] = value;
+                }
+            });
 
             if (submit) {
                 submit.disabled = true;
                 submit.dataset.originalHtml = submit.innerHTML;
-                submit.textContent = 'Analizando la foto…';
+                submit.textContent = form.dataset.submitText || 'Analizando la foto…';
             }
             form.classList.add('is-busy');
 
             window.Fuerzalia.apiFetch(toPath(form.getAttribute('action')), {
                 method: 'POST',
-                body: {
-                    image: dataUrl,
-                    hint: data.get('hint') || '',
-                    meal_type: data.get('meal_type') || 'lunch',
-                    entry_date: data.get('entry_date') || ''
-                }
+                body: body
             }).then(function (response) {
                 window.location.href = response.redirect;
             }).catch(function (error) {
@@ -199,7 +208,86 @@
                 form.classList.remove('is-busy');
                 if (submit) {
                     submit.disabled = false;
-                    submit.innerHTML = submit.dataset.originalHtml || 'Analizar la foto';
+                    submit.innerHTML = submit.dataset.originalHtml || 'Analizar';
+                }
+            });
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Alternativa: describir la comida con palabras
+    // -----------------------------------------------------------------
+
+    function setupTextForm(form) {
+        const textarea = form.querySelector('[data-text-input]');
+        const errorBox = form.querySelector('[data-text-error]');
+        const submit = form.querySelector('[data-text-submit]');
+
+        if (!textarea) {
+            return;
+        }
+
+        function showError(message) {
+            if (!errorBox) {
+                window.alert(message);
+                return;
+            }
+            errorBox.textContent = message;
+            errorBox.hidden = false;
+        }
+
+        form.addEventListener('submit', function (event) {
+            if (errorBox) {
+                errorBox.hidden = true;
+                errorBox.textContent = '';
+            }
+
+            const text = textarea.value.trim();
+
+            if (text.length < 3) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                showError('Describe qué has comido con un poco más de detalle.');
+                textarea.focus();
+                return;
+            }
+
+            if (!hasApi()) {
+                // Envío normal: app.js pondrá el botón en «Analizando…».
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            const body = {};
+            new FormData(form).forEach(function (value, key) {
+                if (key !== '_token' && typeof value === 'string') {
+                    body[key] = value;
+                }
+            });
+            body.text = text;
+
+            if (submit) {
+                submit.disabled = true;
+                submit.dataset.originalHtml = submit.innerHTML;
+                submit.textContent = form.dataset.submitText || 'Analizando…';
+            }
+            form.classList.add('is-busy');
+            textarea.readOnly = true;
+
+            window.Fuerzalia.apiFetch(toPath(form.getAttribute('action')), {
+                method: 'POST',
+                body: body
+            }).then(function (response) {
+                window.location.href = response.redirect;
+            }).catch(function (error) {
+                showError(error.message);
+                form.classList.remove('is-busy');
+                textarea.readOnly = false;
+                if (submit) {
+                    submit.disabled = false;
+                    submit.innerHTML = submit.dataset.originalHtml || 'Analizar el texto';
                 }
             });
         });
@@ -250,6 +338,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-photo-form]').forEach(setupPhotoForm);
+        document.querySelectorAll('[data-text-form]').forEach(setupTextForm);
         document.querySelectorAll('[data-estimate-table]').forEach(setupEstimateTable);
     });
 })();

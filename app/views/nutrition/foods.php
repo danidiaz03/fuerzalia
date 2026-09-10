@@ -2,12 +2,50 @@
 /**
  * Buscador de alimentos y alimentos propios.
  *
+ * Con «Crear desde la etiqueta» se sube la foto de la tabla nutricional de
+ * un envase y la IA rellena el formulario de crear alimento (vía old()),
+ * que se abre solo para revisarlo y guardarlo con el POST de siempre.
+ *
  * @var string      $query
  * @var array<int, array<string, mixed>> $results
  * @var string|null $apiNotice
  * @var array<int, array<string, mixed>> $ownFoods
  * @var bool        $apiReady
+ * @var array{confidence:string, notes:string, name:string}|null $labelAnalysis
+ * @var bool        $aiAvailable
+ * @var string|null $aiReason
+ * @var array{used:int, limit:int, left:int} $labelQuota
+ * @var int         $maxBytes
  */
+
+$confidenceLabels = [
+    'high'   => ['label' => 'Lectura fiable',      'class' => 'tag--success'],
+    'medium' => ['label' => 'Lectura aproximada',  'class' => 'tag--warning'],
+    'low'    => ['label' => 'Lectura poco fiable', 'class' => 'tag--danger'],
+];
+// Campos del formulario de crear alimento, en el orden en que aparecen.
+// Se usan para dos cosas: abrir el bloque si algo falló al guardar (aunque
+// sea un campo opcional) y saber si la etiqueta trajo datos opcionales.
+$createFields   = ['name', 'brand', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g'];
+$optionalFields = ['fiber_100g', 'sugar_100g', 'saturated_100g', 'salt_100g', 'serving_g', 'serving_label'];
+
+$hasError = false;
+foreach (array_merge($createFields, $optionalFields) as $formField) {
+    if (has_error($formField)) {
+        $hasError = true;
+    }
+}
+
+// Si la etiqueta (o un intento fallido) trajo algún dato opcional, ese
+// bloque se abre también para que se vea lo que hay dentro.
+$hasOptional = false;
+foreach ($optionalFields as $optionalField) {
+    if ((string) old($optionalField) !== '') {
+        $hasOptional = true;
+    }
+}
+
+$openCreate = $labelAnalysis !== null || $hasError;
 ?>
 <div class="page-head">
     <div class="page-head__main">
@@ -100,10 +138,69 @@
     <?php endif; ?>
 </section>
 
+<!-- Crear desde la foto de la etiqueta -->
+<section class="card" id="etiqueta">
+    <h2 class="card__title">Crear desde la etiqueta</h2>
+    <p class="field__hint">
+        Haz una foto a la tabla de información nutricional del envase y la IA rellena el
+        formulario de abajo con los valores por 100 g. Tú los revisas y guardas.
+    </p>
+
+    <?php if (!$aiAvailable) : ?>
+        <div class="alert alert--warning mt-md" role="alert">
+            <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
+            <span>La lectura de etiquetas no está disponible. <?= e((string) $aiReason) ?> <a href="<?= e(url('/perfil')) ?>#ia">Ir al perfil</a></span>
+        </div>
+    <?php endif; ?>
+
+    <form method="post" action="<?= e(url('/nutricion/alimentos/etiqueta')) ?>" enctype="multipart/form-data"
+          class="photo-form mt-md" data-photo-form data-submit-text="Leyendo la etiqueta…" novalidate>
+        <?= csrf_field() ?>
+
+        <label class="dropzone dropzone--label" for="label_photo" data-dropzone>
+            <input type="file" id="label_photo" name="label_photo" accept="image/*" capture="environment"
+                   class="dropzone__input" data-photo-input <?= $aiAvailable ? '' : 'disabled' ?>>
+            <img class="dropzone__preview" alt="Vista previa de la etiqueta" hidden data-photo-preview>
+            <span class="dropzone__idle" data-dropzone-idle>
+                <span class="dropzone__icon" aria-hidden="true"><?= icon('label') ?></span>
+                <span class="dropzone__title">Foto de la tabla nutricional</span>
+                <span class="dropzone__hint">JPG, PNG o WebP · hasta <?= e((string) round($maxBytes / 1048576)) ?> MB</span>
+            </span>
+            <span class="dropzone__change" hidden data-dropzone-change>Cambiar la foto</span>
+        </label>
+
+        <p class="field__error" data-photo-error hidden></p>
+
+        <div class="form-footer">
+            <p class="quota">
+                <?= e((string) $labelQuota['left']) ?> de <?= e((string) $labelQuota['limit']) ?> etiquetas disponibles hoy.
+                <span class="quota__note">La foto se envía a la API para leerla y no se guarda en ningún sitio.</span>
+            </p>
+            <button type="submit" class="btn btn--primary" <?= $aiAvailable ? '' : 'disabled' ?> data-photo-submit>
+                <?= icon('sparkles') ?> Leer la etiqueta
+            </button>
+        </div>
+    </form>
+</section>
+
 <!-- Crear alimento propio -->
-<section class="card">
-    <details <?= has_error('name') || has_error('kcal_100g') ? 'open' : '' ?>>
+<section class="card" id="crear">
+    <details <?= $openCreate ? 'open' : '' ?>>
         <summary class="details-summary">Crear un alimento propio</summary>
+
+        <?php if ($labelAnalysis !== null) : ?>
+            <?php $confidence = $confidenceLabels[$labelAnalysis['confidence']] ?? $confidenceLabels['medium']; ?>
+            <div class="alert alert--info mt-md label-notice" role="status">
+                <span class="alert__icon" aria-hidden="true"><?= icon('sparkles') ?></span>
+                <span>
+                    <span class="tag <?= e($confidence['class']) ?>"><?= e($confidence['label']) ?></span>
+                    He rellenado el formulario con lo que he leído en la etiqueta. Compruébalo con el envase antes de guardar.
+                    <?php if ($labelAnalysis['notes'] !== '') : ?>
+                        <span class="label-notice__notes"><?= e($labelAnalysis['notes']) ?></span>
+                    <?php endif; ?>
+                </span>
+            </div>
+        <?php endif; ?>
 
         <p class="field__hint mt-md">
             Todos los valores son <strong>por 100 g de producto</strong>, como en las etiquetas.
@@ -154,7 +251,7 @@
                 </div>
             </div>
 
-            <details>
+            <details <?= $hasOptional || $hasError ? 'open' : '' ?>>
                 <summary class="details-summary details-summary--sm">Datos opcionales</summary>
 
                 <div class="field-row field-row--4 mt-md">
@@ -169,21 +266,30 @@
                                value="<?= e(old('sugar_100g')) ?>">
                     </div>
                     <div class="field">
+                        <label for="saturated_100g">Grasa saturada (g)</label>
+                        <input type="number" id="saturated_100g" name="saturated_100g" min="0" max="100" step="0.1"
+                               value="<?= e(old('saturated_100g')) ?>"
+                               class="<?= has_error('saturated_100g') ? 'has-error' : '' ?>">
+                        <?php if (has_error('saturated_100g')) : ?><p class="field__error"><?= e(error_for('saturated_100g')) ?></p><?php endif; ?>
+                    </div>
+                    <div class="field">
                         <label for="salt_100g">Sal (g)</label>
                         <input type="number" id="salt_100g" name="salt_100g" min="0" max="100" step="0.01"
                                value="<?= e(old('salt_100g')) ?>">
                     </div>
+                </div>
+
+                <div class="field-row mt-md">
                     <div class="field">
                         <label for="serving_g">Ración (g)</label>
                         <input type="number" id="serving_g" name="serving_g" min="0" max="2000" step="1"
                                value="<?= e(old('serving_g')) ?>">
                     </div>
-                </div>
-
-                <div class="field">
-                    <label for="serving_label">Cómo se llama la ración</label>
-                    <input type="text" id="serving_label" name="serving_label" maxlength="60"
-                           placeholder="1 vaso, 1 rebanada…" value="<?= e(old('serving_label')) ?>">
+                    <div class="field">
+                        <label for="serving_label">Cómo se llama la ración</label>
+                        <input type="text" id="serving_label" name="serving_label" maxlength="60"
+                               placeholder="1 vaso, 1 rebanada…" value="<?= e(old('serving_label')) ?>">
+                    </div>
                 </div>
             </details>
 
@@ -237,3 +343,5 @@
         </table>
     <?php endif; ?>
 </section>
+
+<script src="<?= e(asset('js/photo.js')) ?>" defer></script>

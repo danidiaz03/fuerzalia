@@ -128,6 +128,8 @@ $router->get('/nutricion',                          'NutritionController@index')
 $router->get('/nutricion/semana',                   'NutritionController@week');
 $router->get('/nutricion/foto',                     'NutritionController@photoForm');
 $router->post('/nutricion/foto',                    'NutritionController@analyzePhoto');
+// Comida descrita en texto: se revisa en la misma página que la foto.
+$router->post('/nutricion/texto',                   'NutritionController@analyzeText');
 $router->post('/nutricion/comidas',                 'NutritionController@addEntry');
 // Antes de /nutricion/comidas/{id}: si no, «estimada» se tomaría por un id.
 $router->post('/nutricion/comidas/estimada',        'NutritionController@addEstimated');
@@ -138,6 +140,8 @@ $router->post('/nutricion/copiar',                  'NutritionController@copyDay
 // Alimentos
 $router->get('/nutricion/alimentos',                'FoodController@index');
 $router->post('/nutricion/alimentos',               'FoodController@store');
+// Foto de la etiqueta nutricional: la IA rellena el formulario de crear.
+$router->post('/nutricion/alimentos/etiqueta',      'FoodController@analyzeLabel');
 $router->post('/nutricion/alimentos/{id}/borrar',   'FoodController@destroy');
 
 // Recetas

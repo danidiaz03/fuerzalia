@@ -13,7 +13,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Instalación en Hostinger](#instalación-en-hostinger)
 - [Configuración del correo](#configuración-del-correo)
 - [El agente de nutrición](#el-agente-de-nutrición)
-- [Foto de una comida](#foto-de-una-comida)
+- [Foto, texto y etiqueta](#foto-texto-y-etiqueta)
 - [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
@@ -35,7 +35,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 
 **Nutrición.** Diario por comidas con barras de progreso frente a tu objetivo. Buscador que mira primero en la base local y solo consulta Open Food Facts si hace falta, guardando lo que encuentra. Alimentos y recetas propias. Entrada rápida para apuntar calorías a mano. Resumen semanal.
 
-**Foto de una comida.** Le haces una foto al plato y la IA estima qué hay, cuánto pesa cada cosa y sus calorías y macros. Revisas la tabla, descartas lo que no comiste, corriges gramos y lo vuelcas al diario. Ver [Foto de una comida](#foto-de-una-comida).
+**Foto, texto y etiqueta.** Le haces una foto al plato —o lo describes con palabras, «dos huevos, una tostada con aceite y un café con leche»— y la IA estima qué hay, cuánto pesa cada cosa y sus calorías y macros. Revisas la tabla, descartas lo que no comiste, corriges gramos y lo vuelcas al diario. Y si lo que tienes delante es un envase, le haces una foto a la tabla nutricional y la IA rellena el formulario para crearlo como alimento propio. Ver [Foto, texto y etiqueta](#foto-texto-y-etiqueta).
 
 **Asistente de IA.** Chat que conoce tu perfil y lo que has comido, planes de dieta semanales que puedes volcar al diario día a día, y alternativas a una comida concreta. Cada usuario pone su propia clave de API en su perfil y elige proveedor (Anthropic u OpenAI) y modelo: el gasto va a su cuenta.
 
@@ -79,7 +79,7 @@ En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa
 
 Ninguno de los dos crea la base de datos: impórtalos **dentro** de la que ya has creado. `seeds.sql` es idempotente, puedes reimportarlo sin duplicar nada.
 
-> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema.
+> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-09-11-comida-por-texto.sql`, que añade el origen `ai_text` a las entradas del diario.
 
 ### 3. Subir los archivos por FTP
 
@@ -223,7 +223,9 @@ Todas las pantallas del agente muestran el mismo aviso: las respuestas las gener
 
 ---
 
-## Foto de una comida
+## Foto, texto y etiqueta
+
+Tres maneras de que la IA haga las cuentas por ti: **fotografiar el plato**, **describirlo con palabras** y **leer la etiqueta de un envase**. Las dos primeras acaban en la misma tabla de revisión y en el diario; la tercera, en un alimento propio.
 
 En **Nutrición → botón «Foto»** de cada comida (o en `/nutricion/foto`) puedes hacer una foto al plato y pedirle a la IA que estime qué contiene.
 
@@ -239,11 +241,40 @@ La IA también devuelve un nivel de confianza (fiable / aproximada / poco fiable
 
 ### Cuota y coste
 
-Cada foto cuenta contra `ai.daily_photo_limit` (10 al día por defecto), independiente del chat. Una imagen ocupa bastantes más tokens de entrada que un mensaje de texto, así que si te preocupa el gasto, baja el límite.
+Cada foto cuenta contra `ai.daily_photo_limit` (10 al día por defecto), independiente del chat y de las otras dos funciones (`ai.daily_text_limit` y `ai.daily_label_limit`, más abajo). Una imagen ocupa bastantes más tokens de entrada que un mensaje de texto, así que si te preocupa el gasto, baja el límite.
 
 ### Para que salga mejor
 
 Foto desde arriba, con luz, y que se vea el plato entero y algo de referencia (los cubiertos, la mesa). Si algo no se ve —salsa, aceite, azúcar—, díselo en el campo de pistas. Y si has pesado algo, corrige los gramos antes de guardar: el resto se reescala solo si luego ajustas la cantidad desde el diario.
+
+### …o descríbelo con palabras
+
+Debajo de la zona de la foto, en la misma página `/nutricion/foto`, hay un cuadro de texto: escribes lo que has comido y la IA lo desglosa igual que si lo hubiera visto.
+
+- **Separa los componentes.** «Una tostada con aceite» son pan y aceite de oliva; «un café con leche» son café y leche. Cada uno va en su fila, con sus gramos y sus macros.
+- **Pone las cantidades que no le des.** Si escribes «dos huevos» sabe que un huevo mediano son unos 55 g; si escribes «200 ml de leche», respeta tu cifra. Las raciones que usa son las habituales en España (una rebanada de pan 30 g, un yogur 125 g, una caña 250 ml…) y las cuenta en las notas cuando ha tenido que suponerlas.
+- **No inventa.** No añade aceite, salsas ni guarniciones que no hayas mencionado, y si la descripción es vaga («algo de picar») lo dice bajando la confianza a «poco fiable».
+
+El resultado tiene exactamente la misma forma que el de la foto —`AIService::analyzeMealText()` reutiliza el esquema JSON y la validación de `parsePhotoAnalysis()`—, así que se revisa en la misma tabla editable, con las mismas casillas para descartar filas y la misma opción de guardarlo como un solo plato. En la pantalla de revisión verás tu descripción original en lugar de las pistas de la foto.
+
+Las entradas se guardan con `source = 'ai_text'` y la etiqueta **«texto»** en el diario, para distinguirlas de las de foto. Sin JavaScript funciona igual: es un POST normal a `/nutricion/texto`. Con JavaScript, el botón pasa a «Analizando…» y la vuelta se hace por fetch.
+
+Cuenta contra `ai.daily_text_limit` (20 al día por defecto), su propia cuota: una descripción gasta muchos menos tokens que una imagen, por eso el límite es más alto que el de las fotos.
+
+### Crear un alimento desde la etiqueta
+
+En **Nutrición → Alimentos** (`/nutricion/alimentos`), la sección **«Crear desde la etiqueta»**: le haces una foto a la tabla de información nutricional del envase y la IA rellena por ti el formulario de «Crear un alimento propio» que ya estaba ahí.
+
+Devuelve el nombre y la marca del producto, los valores **por 100 g** (kcal, proteína, hidratos, grasa, fibra, azúcares, saturadas y sal) y, si aparece impreso, el peso de una ración y cómo la llama el envase («1 galleta», «1 vaso (200 ml)»).
+
+- **Transcribe, no estima.** Lo que no aparece en la etiqueta se queda **vacío**, no a cero: el formulario lo deja en blanco para que lo rellenes tú o lo ignores.
+- **Convierte cuando hace falta.** Si la etiqueta solo da valores por ración, hace la regla de tres a 100 g; si la energía solo viene en kJ, la pasa a kcal; si solo indica sodio, lo multiplica por 2,5 para dar la sal. Cada conversión la explica en las notas.
+- **Avisa de las incoherencias.** Si las saturadas salen mayores que la grasa total, los azúcares mayores que los hidratos o los tres macros suman más de 100 g por cada 100 g, lo dice en las notas. **No corrige los números**: los deja como los ha leído para que decidas tú.
+- **Si la foto no es una etiqueta** (un plato, otra cara del envase), lo detecta y te lo dice en vez de inventarse una tabla.
+
+Al volver, el formulario aparece ya abierto y relleno, con un aviso de la confianza de la lectura y las notas. Lo revisas contra el envase y lo guardas con el POST `/nutricion/alimentos` de siempre, el mismo que si lo hubieras tecleado. A partir de ahí es un alimento propio más: sale en el buscador y se añade al diario por gramos.
+
+Cuenta contra `ai.daily_label_limit` (10 al día por defecto). Con la foto se hace lo mismo que con la del plato: se reduce en el navegador, el servidor comprueba que es una imagen de verdad por su contenido, viaja a la API y **se descarta**. No se guarda en ningún sitio.
 
 ### Entrada rápida
 
@@ -404,8 +435,10 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/nutricion?fecha=AAAA-MM-DD` | Diario de otro día (hasta 7 días vista) |
 | `/nutricion/semana` | Media diaria y gráfica de 14 días |
 | `/nutricion/foto` | Foto de una comida: la IA estima alimentos y macros, tú revisas |
-| `/nutricion/comidas/estimada` | (POST) Vuelca al diario las filas de la foto o una entrada rápida |
+| `/nutricion/texto` | (POST) Comida descrita con palabras: se revisa en la misma tabla que la foto |
+| `/nutricion/comidas/estimada` | (POST) Vuelca al diario las filas de la foto o del texto, o una entrada rápida |
 | `/nutricion/alimentos` | Buscador y creación de alimentos propios |
+| `/nutricion/alimentos/etiqueta` | (POST) Foto de la tabla nutricional: rellena el formulario de crear alimento |
 | `/nutricion/recetas` | Listado de recetas |
 | `/nutricion/recetas/{id}` | Editor: ingredientes y macros por ración |
 
@@ -494,7 +527,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 UPDATE foods SET last_synced_at = NULL WHERE source = 'off';
 ```
 
-**Actualizar a una versión nueva.** Sube los archivos por FTP encima de los anteriores (`config/config.php` no se toca) e importa desde phpMyAdmin los archivos de `database/migrations/` que sean posteriores a tu última actualización. Si añadiste claves nuevas a `config.example.php`, cópialas a tu `config.php` (por ejemplo `ai.daily_photo_limit`; sin ella se usa el valor por defecto).
+**Actualizar a una versión nueva.** Sube los archivos por FTP encima de los anteriores (`config/config.php` no se toca) e importa desde phpMyAdmin los archivos de `database/migrations/` que sean posteriores a tu última actualización. Si añadiste claves nuevas a `config.example.php`, cópialas a tu `config.php` (por ejemplo `ai.daily_photo_limit`, `ai.daily_text_limit` o `ai.daily_label_limit`; sin ellas se usan los valores por defecto).
 
 **Cambiar de modelo de IA.** Cada usuario lo cambia en **Perfil → Asistente de IA** sin tocar nada del servidor. Para el chat, un modelo pequeño (Claude Haiku 4.5, GPT-5 mini) suele bastar y es bastante más barato; para las fotos y los planes compensa uno intermedio.
 

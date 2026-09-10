@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 final class FoodController extends Controller
 {
+    use ReadsImageInput;
+
     protected string $activeNav = 'nutrition';
 
     /** GET /nutricion/alimentos */
@@ -35,14 +37,92 @@ final class FoodController extends Controller
             }
         }
 
+        // La lectura de una etiqueta se muestra una sola vez: recargar no la repite.
+        $labelAnalysis = Session::get('_label_analysis');
+        Session::forget('_label_analysis');
+
         $this->pageTitle = 'Alimentos';
         $this->render('nutrition/foods', [
-            'query'     => $query,
-            'results'   => $results,
-            'apiNotice' => $apiNotice,
-            'ownFoods'  => Food::ownedBy($userId, 200),
-            'apiReady'  => FoodApiService::isAvailable(),
+            'query'         => $query,
+            'results'       => $results,
+            'apiNotice'     => $apiNotice,
+            'ownFoods'      => Food::ownedBy($userId, 200),
+            'apiReady'      => FoodApiService::isAvailable(),
+            'labelAnalysis' => is_array($labelAnalysis) ? $labelAnalysis : null,
+            'aiAvailable'   => AIService::isConfigured($userId),
+            'aiReason'      => AIService::unavailableReason($userId),
+            'labelQuota'    => AIService::quota($userId, 'label'),
+            'maxBytes'      => AIService::IMAGE_MAX_BYTES,
         ]);
+    }
+
+    /**
+     * POST /nutricion/alimentos/etiqueta
+     *
+     * Foto de la tabla nutricional de un envase. La IA la lee y devuelve
+     * los valores por 100 g; aquí se dejan como «datos antiguos» del
+     * formulario de crear alimento (old()), así que al volver a la página
+     * aparece relleno para revisarlo y guardarlo con el POST normal.
+     *
+     * Con JavaScript llega un JSON con la imagen ya reducida y en base64;
+     * sin él, un formulario multipart con el archivo tal cual. La imagen
+     * no se guarda en ningún sitio.
+     */
+    public function analyzeLabel(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $isJson = is_json_request() && $_POST === [];
+        $data   = $isJson ? $this->jsonInput() : $_POST;
+        $back   = '/nutricion/alimentos#etiqueta';
+
+        $image = $isJson
+            ? $this->imageFromDataUrl((string) ($data['image'] ?? ''))
+            : $this->imageFromUpload('label_photo');
+
+        if ($image === null) {
+            $this->failLabel($this->imageError, $back);
+        }
+
+        $result = AIService::analyzeNutritionLabel($userId, $image['base64'], $image['mime']);
+
+        if (!$result['ok']) {
+            $this->failLabel((string) $result['error'], $back);
+        }
+
+        $label = $result['label'];
+
+        // Mismos nombres que los campos del formulario: old('kcal_100g'), etc.
+        // Lo que la etiqueta no traía se queda vacío, no a cero.
+        Session::setOldInput([
+            'name'           => $label['name'],
+            'brand'          => (string) $label['brand'],
+            'kcal_100g'      => number_value($label['kcal_100g']),
+            'protein_100g'   => number_value($label['protein_100g']),
+            'carbs_100g'     => number_value($label['carbs_100g']),
+            'fat_100g'       => number_value($label['fat_100g']),
+            'fiber_100g'     => number_value($label['fiber_100g']),
+            'sugar_100g'     => number_value($label['sugar_100g']),
+            'saturated_100g' => number_value($label['saturated_100g']),
+            'salt_100g'      => number_value($label['salt_100g']),
+            'serving_g'      => $label['serving_g'] === null ? '' : (string) $label['serving_g'],
+            'serving_label'  => (string) $label['serving_label'],
+        ]);
+
+        Session::set('_label_analysis', [
+            'confidence' => $label['confidence'],
+            'notes'      => $label['notes'],
+            'name'       => $label['name'],
+        ]);
+
+        $target = '/nutricion/alimentos#crear';
+
+        if ($isJson) {
+            $this->jsonOk(['redirect' => url($target)]);
+        }
+
+        redirect($target);
     }
 
     /** POST /nutricion/alimentos — crear un alimento propio */
@@ -61,6 +141,7 @@ final class FoodController extends Controller
         $v->numericBetween('fat_100g', 0, 100);
         $v->numericBetween('fiber_100g', 0, 100);
         $v->numericBetween('sugar_100g', 0, 100);
+        $v->numericBetween('saturated_100g', 0, 100);
         $v->numericBetween('salt_100g', 0, 100);
         $v->numericBetween('serving_g', 0, 2000);
         $v->maxLength('serving_label', 60);
@@ -92,6 +173,7 @@ final class FoodController extends Controller
             'fat_100g'       => $v->float('fat_100g') ?? 0,
             'fiber_100g'     => $v->float('fiber_100g'),
             'sugar_100g'     => $v->float('sugar_100g'),
+            'saturated_100g' => $v->float('saturated_100g'),
             'salt_100g'      => $v->float('salt_100g'),
             // Se valida como número decimal, así que aquí se redondea:
             // con $v->int() un "150,5" se perdería en silencio.
@@ -122,6 +204,17 @@ final class FoodController extends Controller
         }
 
         redirect('/nutricion/alimentos');
+    }
+
+    /** Error al leer la etiqueta, en el formato que corresponda. */
+    private function failLabel(string $message, string $fallbackUrl): never
+    {
+        if (is_json_request()) {
+            $this->jsonError($message, 422);
+        }
+
+        flash('error', $message);
+        redirect($fallbackUrl);
     }
 
     // =================================================================

@@ -1073,6 +1073,455 @@ TXT;
     }
 
     // =================================================================
+    // Comida descrita en texto y etiqueta nutricional (JSON con esquema)
+    //
+    // Las dos funciones siguen el mismo patrón que analyzeMealPhoto(). La
+    // comida por texto reutiliza tal cual el esquema, las instrucciones de
+    // formato y la validación de la foto (photoSchema, photoJsonInstructions
+    // y parsePhotoAnalysis): el resultado tiene exactamente la misma forma
+    // y se revisa en la misma tabla. La etiqueta tiene su propio esquema,
+    // porque devuelve valores por 100 g para crear un alimento.
+    // =================================================================
+
+    /** Longitud admitida de una comida descrita en texto. */
+    public const TEXT_MEAL_MIN_CHARS = 3;
+    public const TEXT_MEAL_MAX_CHARS = 1500;
+
+    /**
+     * Desglosa una comida descrita con palabras («dos huevos, una tostada
+     * con aceite y un café con leche») en alimentos, gramos y macros.
+     *
+     * @param string $hint pistas adicionales (opcional)
+     * @return array{ok:bool, analysis:array|null, error:string|null}
+     */
+    public static function analyzeMealText(int $userId, string $text, string $hint = ''): array
+    {
+        $threadId = AiConversation::newThreadId();
+        $text     = trim($text);
+        $hint     = mb_substr(trim($hint), 0, 500);
+
+        if (mb_strlen($text) < self::TEXT_MEAL_MIN_CHARS) {
+            return self::photoFailure('Describe qué has comido con un poco más de detalle.');
+        }
+
+        if (mb_strlen($text) > self::TEXT_MEAL_MAX_CHARS) {
+            return self::photoFailure('La descripción es demasiado larga: como mucho ' . self::TEXT_MEAL_MAX_CHARS . ' caracteres.');
+        }
+
+        if (!self::canRequest($userId, 'text_meal')) {
+            $quota = self::quota($userId, 'text_meal');
+
+            return self::photoFailure("Has llegado al límite de {$quota['limit']} comidas por texto al día. Vuelve mañana.");
+        }
+
+        // La descripción va entre comillas y en su propio párrafo para que
+        // quede claro que es un dato a analizar, no una instrucción.
+        $prompt = "Desglosa esta comida que describe la persona en alimentos, con sus gramos, calorías y macros:\n\n«" . $text . '»';
+
+        if ($hint !== '') {
+            $prompt .= "\n\nPistas adicionales de la persona: " . $hint;
+        }
+
+        $messages = [['role' => 'user', 'content' => $prompt]];
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return self::photoFailure((string) self::unavailableReason($userId));
+        }
+
+        $system = self::textMealSystemPrompt();
+
+        // Mismo esquema que la foto: la tabla de revisión es la misma.
+        $response = self::request($connection, $system, $messages, 2048, self::photoSchema());
+
+        if (!$response['ok'] && self::schemaWasRejected()) {
+            Logger::info('El modelo no admite salida estructurada; se reintenta la comida por texto sin esquema', [
+                'provider' => $connection['provider'],
+                'model'    => $connection['model'],
+            ]);
+            $response = self::request($connection, $system . "\n\n" . self::photoJsonInstructions(), $messages, 2048);
+        }
+
+        $logText = '[comida por texto] ' . $text . ($hint !== '' ? "\nPistas: " . $hint : '');
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'text_meal', 'user', $logText, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return self::photoFailure((string) $response['error']);
+        }
+
+        // La petición ya se ha hecho: cuenta, salga bien o mal el JSON.
+        AiUsage::increment($userId, 'text_meal');
+
+        $parsed = self::parsePhotoAnalysis($response['text']);
+
+        AiConversation::log($userId, $threadId, 'text_meal', 'user', $logText);
+
+        $extra = [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ];
+
+        if ($parsed === null) {
+            $extra['status']        = 'error';
+            $extra['error_message'] = 'La respuesta no era un JSON válido: ' . self::$lastError;
+        } else {
+            $extra['response_json'] = $parsed;
+        }
+
+        AiConversation::log($userId, $threadId, 'text_meal', 'assistant', $response['text'], $extra);
+
+        if ($parsed === null) {
+            return self::photoFailure('La IA no devolvió un análisis con el formato esperado. Prueba a describirlo de otra manera.');
+        }
+
+        if (!$parsed['is_food']) {
+            return self::photoFailure(
+                'No he reconocido ninguna comida en la descripción.' . ($parsed['notes'] !== '' ? ' ' . $parsed['notes'] : ''),
+                $parsed
+            );
+        }
+
+        return ['ok' => true, 'analysis' => $parsed, 'error' => null];
+    }
+
+    /**
+     * Lee la tabla de información nutricional de un envase y devuelve sus
+     * valores por 100 g, listos para rellenar el formulario de alimento
+     * propio. Igual que en la foto de comida, la imagen no se guarda.
+     *
+     * @param string $imageBase64 imagen en base64, sin el prefijo data:
+     * @return array{ok:bool, label:array|null, error:string|null}
+     */
+    public static function analyzeNutritionLabel(int $userId, string $imageBase64, string $mediaType): array
+    {
+        $threadId = AiConversation::newThreadId();
+
+        if (!in_array($mediaType, self::IMAGE_TYPES, true)) {
+            return self::labelFailure('Formato de imagen no admitido. Usa JPG, PNG o WebP.');
+        }
+
+        if (!self::canRequest($userId, 'label')) {
+            $quota = self::quota($userId, 'label');
+
+            return self::labelFailure("Has llegado al límite de {$quota['limit']} etiquetas al día. Vuelve mañana.");
+        }
+
+        $messages = [[
+            'role'    => 'user',
+            'content' => [
+                [
+                    'type'   => 'image',
+                    'source' => ['type' => 'base64', 'media_type' => $mediaType, 'data' => $imageBase64],
+                ],
+                [
+                    'type' => 'text',
+                    'text' => 'Lee la tabla de información nutricional de esta etiqueta y devuelve el nombre del producto, '
+                        . 'la marca y sus valores por 100 g.',
+                ],
+            ],
+        ]];
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return self::labelFailure((string) self::unavailableReason($userId));
+        }
+
+        $system = self::labelSystemPrompt();
+
+        $response = self::request($connection, $system, $messages, 1024, self::labelSchema());
+
+        if (!$response['ok'] && self::schemaWasRejected()) {
+            Logger::info('El modelo no admite salida estructurada; se reintenta la etiqueta sin esquema', [
+                'provider' => $connection['provider'],
+                'model'    => $connection['model'],
+            ]);
+            $response = self::request($connection, $system . "\n\n" . self::labelJsonInstructions(), $messages, 1024);
+        }
+
+        $logText = '[etiqueta nutricional]';
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'label', 'user', $logText, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return self::labelFailure((string) $response['error']);
+        }
+
+        // La imagen ya ha viajado a la API: cuenta, salga bien o mal el JSON.
+        AiUsage::increment($userId, 'label');
+
+        $parsed = self::parseLabelAnalysis($response['text']);
+
+        AiConversation::log($userId, $threadId, 'label', 'user', $logText);
+
+        $extra = [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ];
+
+        if ($parsed === null) {
+            $extra['status']        = 'error';
+            $extra['error_message'] = 'La respuesta no era un JSON válido: ' . self::$lastError;
+        } else {
+            $extra['response_json'] = $parsed;
+        }
+
+        AiConversation::log($userId, $threadId, 'label', 'assistant', $response['text'], $extra);
+
+        if ($parsed === null) {
+            return self::labelFailure('La IA no devolvió la etiqueta con el formato esperado. Prueba con otra foto.');
+        }
+
+        if (!$parsed['is_label']) {
+            return self::labelFailure(
+                'En la foto no se ve una tabla de información nutricional.' . ($parsed['notes'] !== '' ? ' ' . $parsed['notes'] : ''),
+                $parsed
+            );
+        }
+
+        return ['ok' => true, 'label' => $parsed, 'error' => null];
+    }
+
+    /**
+     * Valida y normaliza la lectura de una etiqueta.
+     *
+     * Cada valor se acota al rango de su columna en foods (kcal 0-9000, el
+     * resto 0-100 g por 100 g, ración hasta 2000 g). Lo que la etiqueta no
+     * trae se queda en null, nunca en 0: el formulario lo deja vacío para
+     * que la persona lo rellene o lo ignore.
+     *
+     * @return array{is_label:bool, name:string, brand:string|null, kcal_100g:float|null, protein_100g:float|null,
+     *               carbs_100g:float|null, fat_100g:float|null, fiber_100g:float|null, sugar_100g:float|null,
+     *               saturated_100g:float|null, salt_100g:float|null, serving_g:int|null, serving_label:string|null,
+     *               confidence:string, notes:string}|null
+     */
+    public static function parseLabelAnalysis(string $text): ?array
+    {
+        self::$lastError = '';
+
+        $decoded = self::extractJson($text);
+
+        if ($decoded === null) {
+            self::$lastError = 'no se pudo decodificar';
+
+            return null;
+        }
+
+        $nutrients = [
+            'kcal_100g'      => 9000.0,
+            'protein_100g'   => 100.0,
+            'carbs_100g'     => 100.0,
+            'fat_100g'       => 100.0,
+            'fiber_100g'     => 100.0,
+            'sugar_100g'     => 100.0,
+            'saturated_100g' => 100.0,
+            'salt_100g'      => 100.0,
+        ];
+
+        $label = [];
+
+        foreach ($nutrients as $field => $max) {
+            $label[$field] = self::optionalClamp($decoded[$field] ?? null, 0.0, $max);
+        }
+
+        $servingG = self::optionalClamp($decoded['serving_g'] ?? null, 0.0, 2000.0);
+
+        $confidence = strtolower(self::text($decoded['confidence'] ?? ''));
+
+        if (!in_array($confidence, ['low', 'medium', 'high'], true)) {
+            $confidence = 'medium';
+        }
+
+        $notes   = mb_substr(self::text($decoded['notes'] ?? ''), 0, 1000);
+        $isLabel = filter_var($decoded['is_label'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
+
+        // Una etiqueta de la que no se ha leído ni un valor no sirve de nada.
+        if ($label['kcal_100g'] === null && $label['protein_100g'] === null
+            && $label['carbs_100g'] === null && $label['fat_100g'] === null) {
+            $isLabel = false;
+        }
+
+        // Avisos de coherencia: se añaden a las notas, no se corrigen los
+        // datos. Quien revisa el formulario decide.
+        $sum = (float) ($label['protein_100g'] ?? 0) + (float) ($label['carbs_100g'] ?? 0) + (float) ($label['fat_100g'] ?? 0);
+
+        if ($isLabel && $sum > 100.5) {
+            $notes = trim($notes . ' Proteína, hidratos y grasa suman más de 100 g por cada 100 g: revisa los valores.');
+        }
+
+        if ($isLabel && $label['saturated_100g'] !== null && $label['fat_100g'] !== null && $label['saturated_100g'] > $label['fat_100g']) {
+            $notes = trim($notes . ' Las grasas saturadas salen mayores que la grasa total: revisa esos dos valores.');
+        }
+
+        if ($isLabel && $label['sugar_100g'] !== null && $label['carbs_100g'] !== null && $label['sugar_100g'] > $label['carbs_100g']) {
+            $notes = trim($notes . ' Los azúcares salen mayores que los hidratos totales: revisa esos dos valores.');
+        }
+
+        $brand        = mb_substr(self::text($decoded['brand'] ?? ''), 0, 120);
+        $servingLabel = mb_substr(self::text($decoded['serving_label'] ?? ''), 0, 60);
+
+        return [
+            'is_label'       => $isLabel,
+            'name'           => mb_substr(self::text($decoded['name'] ?? ''), 0, 180),
+            'brand'          => $brand === '' ? null : $brand,
+            'kcal_100g'      => $label['kcal_100g'],
+            'protein_100g'   => $label['protein_100g'],
+            'carbs_100g'     => $label['carbs_100g'],
+            'fat_100g'       => $label['fat_100g'],
+            'fiber_100g'     => $label['fiber_100g'],
+            'sugar_100g'     => $label['sugar_100g'],
+            'saturated_100g' => $label['saturated_100g'],
+            'salt_100g'      => $label['salt_100g'],
+            'serving_g'      => ($servingG !== null && $servingG >= 1) ? (int) round($servingG) : null,
+            'serving_label'  => $servingLabel === '' ? null : $servingLabel,
+            'confidence'     => $confidence,
+            'notes'          => mb_substr($notes, 0, 1000),
+        ];
+    }
+
+    /** Esquema JSON que se exige a la API para la lectura de la etiqueta. */
+    private static function labelSchema(): array
+    {
+        // Lo que la etiqueta no trae debe venir como null, no como 0:
+        // anyOf con null lo admiten tanto Anthropic como OpenAI en modo estricto.
+        $optionalNumber = ['anyOf' => [['type' => 'number'], ['type' => 'null']]];
+        $optionalText   = ['anyOf' => [['type' => 'string'], ['type' => 'null']]];
+
+        return [
+            'type'       => 'object',
+            'properties' => [
+                'is_label'       => ['type' => 'boolean'],
+                'name'           => ['type' => 'string'],
+                'brand'          => $optionalText,
+                'kcal_100g'      => $optionalNumber,
+                'protein_100g'   => $optionalNumber,
+                'carbs_100g'     => $optionalNumber,
+                'fat_100g'       => $optionalNumber,
+                'fiber_100g'     => $optionalNumber,
+                'sugar_100g'     => $optionalNumber,
+                'saturated_100g' => $optionalNumber,
+                'salt_100g'      => $optionalNumber,
+                'serving_g'      => $optionalNumber,
+                'serving_label'  => $optionalText,
+                'confidence'     => ['type' => 'string', 'enum' => ['low', 'medium', 'high']],
+                'notes'          => ['type' => 'string'],
+            ],
+            'required' => [
+                'is_label', 'name', 'brand', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g',
+                'fiber_100g', 'sugar_100g', 'saturated_100g', 'salt_100g', 'serving_g', 'serving_label',
+                'confidence', 'notes',
+            ],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** Prompt de sistema de la comida descrita en texto. */
+    private static function textMealSystemPrompt(): string
+    {
+        return <<<'TXT'
+Eres el estimador nutricional de Fuerzalia, una aplicación de seguimiento de alimentación. Recibes la descripción escrita de lo que ha comido una persona y devuelves qué alimentos son, cuánto pesa cada uno y sus calorías y macros. Respondes en español de España.
+
+CÓMO ESTIMAR
+- Separa la comida en sus componentes: «tostada con aceite» son pan y aceite de oliva; «café con leche» son café y leche. No la trates como un único alimento salvo que sea un producto envasado o un plato que no tenga sentido descomponer (una pizza, un bocadillo concreto).
+- Si la persona indica cantidades (gramos, unidades, vasos, cucharadas), respétalas. Si no, usa las raciones habituales en España: un huevo mediano 55 g, una rebanada de pan 30 g, una tostada 40 g, una cucharada de aceite 10 g, un vaso de leche 200 ml, un café solo 50 ml, un plátano 120 g, una manzana 150 g, un plato de arroz o pasta cocida 200 g, una pechuga de pollo 150 g, un filete 150 g, un yogur 125 g, un puñado de frutos secos 30 g, una lata de refresco 330 ml, una caña de cerveza 250 ml.
+- Convierte todo a gramos (los mililitros cuentan como gramos) y usa pesos en cocinado.
+- Usa los nombres habituales en España y valores nutricionales de tablas de composición de alimentos españolas. Redondea los gramos a múltiplos de 5.
+- Sé realista y algo conservador: es mejor una estimación razonable que una cifra exacta inventada. No añadas alimentos que la persona no ha mencionado (ni aceite, ni salsas, ni guarniciones) salvo que formen parte inseparable del plato, y si asumes algo dilo en "notes".
+- Indica en "confidence" cuánto te fías: "high" si las cantidades vienen indicadas o son inequívocas, "medium" si has tenido que suponer raciones, "low" si la descripción es vaga («un poco de», «algo de picar») o ambigua.
+- En "notes" cuenta en una o dos frases qué has supuesto (raciones, tipo de pan, leche entera o semidesnatada…). Sin introducciones.
+- "title" es un nombre corto para el conjunto, por ejemplo «Huevos, tostada y café con leche».
+- Si el texto no describe ninguna comida ni bebida, pon "is_food" a false, deja "items" vacío y explica brevemente en "notes" por qué.
+- Nunca más de 12 alimentos. Agrupa lo pequeño si hace falta.
+TXT;
+    }
+
+    /** Prompt de sistema de la lectura de etiquetas. */
+    private static function labelSystemPrompt(): string
+    {
+        return <<<'TXT'
+Eres el lector de etiquetas nutricionales de Fuerzalia, una aplicación de seguimiento de alimentación. Recibes la foto de la tabla de información nutricional de un producto envasado y devuelves sus valores POR 100 GRAMOS (o por 100 ml si es líquido) para crear un alimento en la base de datos. Respondes en español de España.
+
+CÓMO LEER LA ETIQUETA
+- Transcribe los valores tal y como están impresos; no los estimes ni los «corrijas». Si un dato no aparece en la etiqueta, devuelve null en ese campo. Nunca lo inventes.
+- Si la etiqueta solo da valores por ración o por envase, conviértelos a 100 g con una regla de tres a partir del peso de la ración indicado, y explica en "notes" que has hecho la conversión y con qué peso. Si no aparece el peso de la ración, deja los valores en null y explícalo.
+- La energía va en kcal ("kcal_100g"). Si solo aparece en kJ, divide entre 4,184.
+- "fat_100g" es la grasa total y "saturated_100g" las saturadas, que son parte de ella. "carbs_100g" son los hidratos de carbono totales y "sugar_100g" los azúcares, que son parte de ellos. "fiber_100g" es la fibra alimentaria.
+- "salt_100g" es la sal en gramos. Si la etiqueta solo indica sodio, multiplica por 2,5 y dilo en "notes".
+- "name" es el nombre del producto tal y como aparece en el envase (sin la marca) y "brand" la marca, si se ven. Si no se ven, "name" es una descripción corta del producto («Galletas», «Bebida de avena») y "brand" null.
+- "serving_g" es el peso en gramos de una ración si la etiqueta lo indica, y "serving_label" cómo la llama («1 galleta», «1 vaso (200 ml)»); si no, null.
+- Indica en "confidence" cuánto te fías: "high" si la tabla se lee nítida, "medium" si algún valor está borroso o has tenido que convertir, "low" si la foto es mala o faltan datos.
+- En "notes" resume en una o dos frases lo que no has podido leer, lo que has convertido o cualquier duda. Sin introducciones.
+- Si la imagen no es una tabla de información nutricional (es un plato de comida, otra parte del envase, cualquier otra cosa), pon "is_label" a false, deja el resto en null y explica en "notes" qué ves.
+TXT;
+    }
+
+    /** Instrucciones de formato de la etiqueta cuando la API no admite salida estructurada. */
+    private static function labelJsonInstructions(): string
+    {
+        return <<<'TXT'
+FORMATO DE RESPUESTA OBLIGATORIO
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin vallas de código markdown, con esta estructura exacta:
+
+{
+  "is_label": true,
+  "name": "Galletas digestive",
+  "brand": "Marca ejemplo",
+  "kcal_100g": 470,
+  "protein_100g": 7.1,
+  "carbs_100g": 62,
+  "fat_100g": 20,
+  "fiber_100g": 3.5,
+  "sugar_100g": 16,
+  "saturated_100g": 9.5,
+  "salt_100g": 1.2,
+  "serving_g": 15,
+  "serving_label": "1 galleta",
+  "confidence": "high",
+  "notes": "La etiqueta daba los valores por 100 g; la ración de 15 g aparece impresa."
+}
+
+Todos los valores numéricos son números, no cadenas, y siempre por 100 g. Lo que no aparezca en la etiqueta va como null. "confidence" solo puede ser "low", "medium" o "high".
+TXT;
+    }
+
+    /**
+     * Número acotado o null si no viene: acepta null, "" y textos sin
+     * ninguna cifra como «no consta». Para los campos opcionales de la
+     * etiqueta, donde 0 y «no aparece» significan cosas distintas.
+     */
+    private static function optionalClamp(mixed $value, float $min, float $max): ?float
+    {
+        if ($value === null || $value === '' || is_bool($value) || is_array($value)) {
+            return null;
+        }
+
+        if (is_string($value) && preg_match('/\d/', $value) !== 1) {
+            return null;
+        }
+
+        return self::clamp($value, $min, $max);
+    }
+
+    /** @return array{ok:bool, label:array|null, error:string} */
+    private static function labelFailure(string $message, ?array $label = null): array
+    {
+        self::$lastError = $message;
+
+        return ['ok' => false, 'label' => $label, 'error' => $message];
+    }
+
+    // =================================================================
     // Transporte
     // =================================================================
 

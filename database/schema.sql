@@ -451,8 +451,9 @@ CREATE TABLE `meal_entries` (
     --   recipe_id -> una receta propia
     --   ambos NULL -> una comida que no corresponde a ningún alimento concreto:
     --                 de un plan de la IA (source = 'diet_plan'), estimada a
-    --                 partir de una foto (source = 'ai_photo') o tecleada a
-    --                 mano con sus calorías (source = 'quick')
+    --                 partir de una foto (source = 'ai_photo') o de una
+    --                 descripción en texto (source = 'ai_text'), o tecleada
+    --                 a mano con sus calorías (source = 'quick')
     -- La regla se valida en la aplicación, NO con un CHECK: MySQL 8.0.16+
     -- prohíbe las acciones ON DELETE sobre columnas usadas en un CHECK,
     -- y estas dos necesitan ON DELETE SET NULL para no perder historial.
@@ -469,7 +470,7 @@ CREATE TABLE `meal_entries` (
     `carbs_g`      DECIMAL(6,2) NOT NULL DEFAULT 0.00,
     `fat_g`        DECIMAL(6,2) NOT NULL DEFAULT 0.00,
 
-    `source`       ENUM('manual','recipe','diet_plan','ai_photo','quick') NOT NULL DEFAULT 'manual',
+    `source`       ENUM('manual','recipe','diet_plan','ai_photo','ai_text','quick') NOT NULL DEFAULT 'manual',
     `created_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),

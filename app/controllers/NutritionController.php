@@ -11,6 +11,8 @@ declare(strict_types=1);
 
 final class NutritionController extends Controller
 {
+    use ReadsImageInput;
+
     protected string $activeNav = 'nutrition';
 
     /** GET /nutricion?fecha=AAAA-MM-DD */
@@ -185,15 +187,19 @@ final class NutritionController extends Controller
         $analysis = Session::get('_photo_analysis');
         Session::forget('_photo_analysis');
 
-        $this->pageTitle = 'Foto de una comida';
+        $fromText = is_array($analysis) && ($analysis['kind'] ?? 'photo') === 'text';
+
+        $this->pageTitle = $fromText ? 'Comida descrita con palabras' : 'Foto de una comida';
         $this->render('nutrition/photo', [
             'date'      => $this->requestedDate(),
             'meal'      => $meal,
             'available' => AIService::isConfigured($userId),
             'reason'    => AIService::unavailableReason($userId),
             'quota'     => AIService::quota($userId, 'photo'),
+            'textQuota' => AIService::quota($userId, 'text_meal'),
             'analysis'  => is_array($analysis) ? $analysis : null,
             'maxBytes'  => AIService::IMAGE_MAX_BYTES,
+            'textMax'   => AIService::TEXT_MEAL_MAX_CHARS,
         ]);
     }
 
@@ -238,7 +244,7 @@ final class NutritionController extends Controller
             $this->respond(false, (string) $result['error'], $back);
         }
 
-        Session::set('_photo_analysis', $result['analysis'] + ['hint' => $hint]);
+        Session::set('_photo_analysis', $result['analysis'] + ['kind' => 'photo', 'hint' => $hint]);
 
         if ($isJson) {
             $this->jsonOk(['redirect' => url($back)]);
@@ -248,11 +254,82 @@ final class NutritionController extends Controller
     }
 
     /**
+     * POST /nutricion/texto
+     *
+     * La misma idea que la foto, pero con una descripción escrita («dos
+     * huevos, una tostada con aceite y un café con leche»). El resultado
+     * tiene la misma forma y se revisa en la misma tabla, así que se guarda
+     * bajo la misma clave de sesión, marcado con kind = 'text' y el texto
+     * original para poder mostrarlo.
+     */
+    public function analyzeText(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $isJson = is_json_request() && $_POST === [];
+        $data   = $isJson ? $this->jsonInput() : $_POST;
+        $v      = new Validator($data);
+
+        $date = $v->date('entry_date') ?? today();
+        $meal = (string) $v->value('meal_type', 'lunch');
+
+        if (!isset(MealEntry::MEAL_TYPES[$meal])) {
+            $meal = 'lunch';
+        }
+
+        // Si algo falla se vuelve al formulario de texto (por eso el ancla);
+        // con el análisis hecho la página solo muestra la tabla de revisión
+        // y ese ancla ya no existe, así que ahí se vuelve sin él.
+        $target = '/nutricion/foto?fecha=' . $date . '&comida=' . $meal;
+        $back   = $target . '#texto';
+
+        // Se admiten saltos de línea (una lista, por ejemplo); el resto de
+        // caracteres de control los quita Validator::string().
+        $text = trim((string) preg_replace('/\R{3,}/u', "\n\n", $v->string('text')));
+
+        if (mb_strlen($text) < AIService::TEXT_MEAL_MIN_CHARS) {
+            $this->failText($text, 'Describe qué has comido con un poco más de detalle (al menos ' . AIService::TEXT_MEAL_MIN_CHARS . ' caracteres).', $back);
+        }
+
+        if (mb_strlen($text) > AIService::TEXT_MEAL_MAX_CHARS) {
+            $this->failText($text, 'La descripción es demasiado larga: como mucho ' . AIService::TEXT_MEAL_MAX_CHARS . ' caracteres.', $back);
+        }
+
+        $result = AIService::analyzeMealText($userId, $text);
+
+        if (!$result['ok']) {
+            $this->failText($text, (string) $result['error'], $back);
+        }
+
+        Session::set('_photo_analysis', $result['analysis'] + ['kind' => 'text', 'text' => $text]);
+
+        if ($isJson) {
+            $this->jsonOk(['redirect' => url($target)]);
+        }
+
+        redirect($target);
+    }
+
+    /**
+     * Error al analizar una descripción escrita. Además del mensaje, se
+     * devuelve el texto tecleado como «dato antiguo» para que el formulario
+     * no aparezca vacío al volver: escribirlo otra vez sería un fastidio.
+     */
+    private function failText(string $text, string $message, string $fallbackUrl): never
+    {
+        Session::setOldInput(['text' => $text]);
+
+        $this->respond(false, $message, $fallbackUrl);
+    }
+
+    /**
      * POST /nutricion/comidas/estimada
      *
      * Entradas que no corresponden a ningún alimento de la base: las que
-     * detectó la IA en una foto (una fila por alimento, revisadas por el
-     * usuario) y la entrada rápida tecleada a mano con sus calorías.
+     * estimó la IA a partir de una foto o de una descripción en texto (una
+     * fila por alimento, revisadas por el usuario) y la entrada rápida
+     * tecleada a mano con sus calorías.
      * Las filas llegan como items[n][name|grams|kcal|protein_g|carbs_g|fat_g].
      */
     public function addEstimated(): void
@@ -269,7 +346,7 @@ final class NutritionController extends Controller
         }
 
         $source = (string) $v->value('source', 'quick');
-        $source = in_array($source, ['ai_photo', 'quick'], true) ? $source : 'quick';
+        $source = in_array($source, ['ai_photo', 'ai_text', 'quick'], true) ? $source : 'quick';
         $back   = '/nutricion?fecha=' . $date;
 
         $rows = [];
@@ -321,8 +398,9 @@ final class NutritionController extends Controller
 
         // Opción de guardar todo el plato como una sola línea del diario.
         if ($v->bool('as_single') && count($rows) > 1) {
+            $defaultTitle = $source === 'ai_text' ? 'Plato estimado por texto' : 'Plato estimado por foto';
             $merged = [
-                'name'   => mb_substr($v->string('title') ?: 'Plato estimado por foto', 0, 180),
+                'name'   => mb_substr($v->string('title') ?: $defaultTitle, 0, 180),
                 'grams'  => 0.0,
                 'macros' => ['kcal' => 0.0, 'protein_g' => 0.0, 'carbs_g' => 0.0, 'fat_g' => 0.0],
             ];
@@ -347,94 +425,6 @@ final class NutritionController extends Controller
         $count = count($rows);
         flash('success', $count === 1 ? 'Añadido al diario.' : "{$count} alimentos añadidos al diario.");
         redirect($back . '#comida-' . $meal);
-    }
-
-    // -----------------------------------------------------------------
-    // Lectura de la imagen
-    // -----------------------------------------------------------------
-
-    /** Motivo por el que se rechazó la última imagen. */
-    private string $imageError = 'No se ha recibido ninguna imagen válida.';
-
-    /**
-     * Imagen enviada por fetch como data URL: data:image/jpeg;base64,....
-     *
-     * @return array{base64:string, mime:string}|null
-     */
-    private function imageFromDataUrl(string $dataUrl): ?array
-    {
-        if (preg_match('#^data:(image/[a-z0-9.+-]+);base64,(.+)$#is', trim($dataUrl), $m) !== 1) {
-            $this->imageError = 'La imagen no llegó en un formato reconocible.';
-
-            return null;
-        }
-
-        return $this->validatedImage(base64_decode($m[2], true));
-    }
-
-    /**
-     * Imagen subida con un formulario multipart normal (sin JavaScript).
-     *
-     * @return array{base64:string, mime:string}|null
-     */
-    private function imageFromUpload(string $field): ?array
-    {
-        $file = $_FILES[$field] ?? null;
-
-        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-            $this->imageError = 'Haz o elige una foto primero.';
-
-            return null;
-        }
-
-        if ((int) $file['error'] !== UPLOAD_ERR_OK) {
-            $this->imageError = in_array((int) $file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-                ? 'La foto pesa demasiado para este servidor. Prueba con una más pequeña o activa JavaScript, que la reduce antes de subirla.'
-                : 'No se pudo subir la foto. Inténtalo de nuevo.';
-
-            return null;
-        }
-
-        if (!is_uploaded_file((string) $file['tmp_name'])) {
-            $this->imageError = 'La subida no es válida.';
-
-            return null;
-        }
-
-        return $this->validatedImage(file_get_contents((string) $file['tmp_name']));
-    }
-
-    /**
-     * Comprueba que los bytes son una imagen admitida y no demasiado grande.
-     * El tipo se deduce del contenido, no del nombre ni de lo que diga el
-     * navegador: así no se cuela nada que no sea una imagen.
-     *
-     * @return array{base64:string, mime:string}|null
-     */
-    private function validatedImage(string|false $bytes): ?array
-    {
-        if ($bytes === false || $bytes === '') {
-            $this->imageError = 'La imagen llegó vacía.';
-
-            return null;
-        }
-
-        if (strlen($bytes) > AIService::IMAGE_MAX_BYTES) {
-            $this->imageError = 'La imagen pesa más de 3 MB. Reduce su tamaño antes de subirla.';
-
-            return null;
-        }
-
-        $info = @getimagesizefromstring($bytes);
-        $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';
-
-        if (!in_array($mime, AIService::IMAGE_TYPES, true)) {
-            $this->imageError = 'Formato no admitido. Usa JPG, PNG o WebP.';
-
-            return null;
-        }
-
-        return ['base64' => base64_encode($bytes), 'mime' => $mime];
     }
 
     /** Comida que toca según la hora, para preseleccionarla. */

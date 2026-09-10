@@ -1835,3 +1835,33 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     /* Cada día del plan o de la rutina, en su propia página si hace falta. */
     section[id^="dia-"] { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* ---------------------------------------------------------------------
+   16. Comida por texto y etiqueta nutricional
+   --------------------------------------------------------------------- */
+
+/* Formulario «…o descríbelo con palabras» (nutrition/photo.php). */
+.text-meal-form textarea { min-height: 5.5rem; }
+.text-meal-form.is-busy textarea { opacity: .7; }
+.text-meal-form.is-busy { pointer-events: none; }
+
+/* La descripción original en la pantalla de revisión: puede traer saltos de línea. */
+.analysis-source { white-space: pre-wrap; }
+
+/* Zona de la etiqueta (nutrition/foods.php): la tabla nutricional es
+   pequeña, así que la caja también puede serlo. */
+.dropzone--label { min-height: 10rem; }
+.dropzone--label .dropzone__preview { max-height: 18rem; }
+
+/* Aviso con la confianza y las notas de la lectura de la etiqueta. */
+.label-notice .tag { margin-right: .35rem; vertical-align: baseline; }
+.label-notice__notes {
+    display: block;
+    margin-top: .35rem;
+    font-size: .88rem;
+    opacity: .9;
+}
+
+@media (min-width: 640px) {
+    .text-meal-form textarea { min-height: 4.5rem; }
+}

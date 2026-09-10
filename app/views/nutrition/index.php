@@ -110,6 +110,7 @@
                         'recipe'    => ['receta', 'tag--muted'],
                         'diet_plan' => ['plan', 'tag--info'],
                         'ai_photo'  => ['foto', 'tag--info'],
+                        'ai_text'   => ['texto', 'tag--info'],
                         'quick'     => ['rápida', 'tag--muted'],
                         default     => null,
                     };
@@ -304,7 +305,8 @@
             <p class="field__hint mt-md">
                 ¿No lo encuentras?
                 <a href="<?= e(url('/nutricion/alimentos')) ?>">Búscalo o créalo en la sección de alimentos</a>,
-                o <a href="<?= e(url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey) ?>">hazle una foto</a>.
+                <a href="<?= e(url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey) ?>">hazle una foto</a>
+                o <a href="<?= e(url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey) ?>#texto">descríbelo con palabras</a>.
             </p>
         </details>
     </section>
