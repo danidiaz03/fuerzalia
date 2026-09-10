@@ -151,6 +151,10 @@ final class AIService
             'diet_plan'    => (int) config('ai.daily_plan_limit', 3),
             'alternatives' => (int) config('ai.daily_alt_limit', 10),
             'photo'        => (int) config('ai.daily_photo_limit', 10),
+            'text_meal'    => (int) config('ai.daily_text_limit', 20),
+            'label'        => (int) config('ai.daily_label_limit', 10),
+            'routine'      => (int) config('ai.daily_routine_limit', 3),
+            'coach'        => (int) config('ai.daily_coach_limit', 2),
             default        => (int) config('ai.daily_chat_limit', 20),
         };
 

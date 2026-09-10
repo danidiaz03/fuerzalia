@@ -1,0 +1,12 @@
+# Archivos que varias ramas de funcionalidades amplían a la vez (cada una
+# añade sus reglas, rutas o secciones). Con «union» git conserva ambas
+# aportaciones en vez de marcar conflicto. Se revisa igual tras fusionar.
+public/assets/css/main.css      merge=union
+public/index.php                merge=union
+app/core/helpers.php            merge=union
+app/services/AIService.php      merge=union
+app/models/AiConversation.php   merge=union
+database/schema.sql             merge=union
+database/diagnostico.php        merge=union
+config/config.example.php       merge=union
+README.md                       merge=union

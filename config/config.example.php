@@ -124,6 +124,11 @@ return [
         // Fotos de comida analizadas al día. Cada una envía la imagen a la
         // API, así que cuesta bastante más que un mensaje de chat.
         'daily_photo_limit' => 10,
+        // Comidas descritas en texto, etiquetas nutricionales, rutinas generadas y coach semanal.
+        'daily_text_limit'    => 20,
+        'daily_label_limit'   => 10,
+        'daily_routine_limit' => 3,
+        'daily_coach_limit'   => 2,
     ],
 
     // ------------------------------------------------------------------

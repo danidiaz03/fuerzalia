@@ -126,7 +126,7 @@ try {
         'workout_sessions', 'workout_sets', 'body_weights',
         'foods', 'recipes', 'recipe_items', 'meal_entries',
         'ai_conversations', 'ai_usage_daily', 'diet_plans', 'diet_plan_meals',
-        'user_ai_settings',
+        'user_ai_settings', 'friendships', 'routine_shares',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);

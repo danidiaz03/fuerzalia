@@ -19,6 +19,10 @@ final class AiConversation extends Model
         'diet_plan'    => 'Plan de dieta',
         'alternatives' => 'Alternativas',
         'photo'        => 'Foto de comida',
+        'text_meal'    => 'Comida por texto',
+        'label'        => 'Etiqueta nutricional',
+        'routine'      => 'Rutina generada',
+        'coach'        => 'Coach semanal',
     ];
 
     /**
