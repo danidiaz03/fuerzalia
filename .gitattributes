@@ -10,3 +10,17 @@ database/schema.sql             merge=union
 database/diagnostico.php        merge=union
 config/config.example.php       merge=union
 README.md                       merge=union
+# Vistas y controladores a los que varias funcionalidades añaden tarjetas,
+# secciones o datos en puntos distintos.
+app/controllers/DashboardController.php   merge=union
+app/views/dashboard/index.php             merge=union
+app/controllers/ProfileController.php     merge=union
+app/views/profile/edit.php                merge=union
+app/controllers/WorkoutController.php     merge=union
+app/controllers/NutritionController.php   merge=union
+app/views/nutrition/index.php             merge=union
+app/views/nutrition/foods.php             merge=union
+app/views/ai/index.php                    merge=union
+app/controllers/AiController.php          merge=union
+app/views/gym/routines.php                merge=union
+app/views/ai/plan-show.php                merge=union
