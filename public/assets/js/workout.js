@@ -1076,8 +1076,18 @@
             // así que el panel, cuando se abre, empuja hacia arriba y el botón
             // «Discos» se queda fijo pegado al campo.
             wrap.appendChild(panel);
-            wrap.appendChild(toggle);
             field.appendChild(wrap);
+
+            // El botón va en la etiqueta «Peso (kg)», en el flujo normal: si
+            // viviera en el envoltorio absoluto se montaría sobre la tabla
+            // de series o la caja «Sin series todavía» que hay encima.
+            const label = field.querySelector('label');
+            if (label) {
+                label.classList.add('field__label--with-action');
+                label.appendChild(toggle);
+            } else {
+                wrap.appendChild(toggle);
+            }
             panels.push(panel);
 
             toggle.addEventListener('click', function () {

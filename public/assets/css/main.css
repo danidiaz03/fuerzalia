@@ -1613,6 +1613,8 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .field-row { grid-template-columns: 1fr 1fr; }
     .field-row--4 { grid-template-columns: repeat(4, 1fr); }
     .stats { grid-template-columns: repeat(4, 1fr); }
+    /* Con cinco estadísticas (peso con tendencia) caben en una sola fila. */
+    .stats:has(> :nth-child(5)) { grid-template-columns: repeat(5, 1fr); }
     .grid--cards { grid-template-columns: repeat(2, 1fr); }
     .radio-group { grid-template-columns: repeat(3, 1fr); }
     .radio-group--stacked { grid-template-columns: 1fr 1fr; }
@@ -2450,6 +2452,9 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
    falta tocar justo después de mirar los discos (más notorio en modo
    entreno, con la rejilla de dos columnas y controles más altos). */
 .field--weight { position: relative; }
+/* Etiqueta con el botón «Discos» a la derecha, sin sacarlo del flujo. */
+.field .field__label--with-action { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.field__label--with-action .plates-toggle { min-height: 1.6rem; padding: .1rem .55rem; font-size: .72rem; margin: -.2rem 0; }
 
 .plates-wrap {
     position: absolute;

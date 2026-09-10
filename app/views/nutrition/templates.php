@@ -13,9 +13,6 @@
         <h1 class="page-title">Plantillas de comidas</h1>
         <p class="page-lead">Tu desayuno de siempre, el tupper del trabajo… Guarda una comida y vuélcala al diario con un toque. Los macros se calculan al aplicarla, con los datos actuales de cada alimento.</p>
     </div>
-    <div class="page-head__actions">
-        <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion')) ?>"><?= icon('utensils') ?> Diario</a>
-    </div>
 </div>
 
 <?php if ($templates === []) : ?>
