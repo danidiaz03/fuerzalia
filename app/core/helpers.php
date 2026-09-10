@@ -410,6 +410,8 @@ if (!function_exists('icon')) {
             'utensils'    => 'M5 3v18M5 3c-2 0-2 6 0 6M8 3c2 0 2 6 0 6M5 9v12M17 3c-2 2-2 8 0 9v9M17 3c2 2 2 8 0 9',
             'text'        => 'M4 6h16M4 11h12M4 16h16M4 21h8',
             'label'       => 'M5 3h14v18H5ZM8 8h8M8 12h8M8 16h5',
+            'cart'        => 'M3 4h2l2.5 11h11L21 7H6.5M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
+            'target'      => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
         ];
 
         $d = $paths[$name] ?? $paths['info'];
@@ -447,5 +449,58 @@ if (!function_exists('view_exists')) {
     function view_exists(string $view): bool
     {
         return is_file(VIEWS_PATH . '/' . str_replace('.', '/', $view) . '.php');
+    }
+}
+
+if (!function_exists('normalize_text')) {
+    /**
+     * Clave de comparación de un nombre: minúsculas, sin acentos, sin
+     * signos y con un solo espacio entre palabras.
+     *
+     * Sirve para casar textos que vienen de la IA con lo que hay en la
+     * base («Press de Banca» = «press de banca» = «PRESS DE BANCA»), y
+     * para sumar ingredientes de la lista de la compra por nombre. No
+     * depende de intl ni de iconv, que en hosting compartido no siempre
+     * están (y iconv translitera distinto según el sistema).
+     */
+    function normalize_text(string $text): string
+    {
+        static $accents = [
+            'á' => 'a', 'à' => 'a', 'ä' => 'a', 'â' => 'a', 'ã' => 'a',
+            'é' => 'e', 'è' => 'e', 'ë' => 'e', 'ê' => 'e',
+            'í' => 'i', 'ì' => 'i', 'ï' => 'i', 'î' => 'i',
+            'ó' => 'o', 'ò' => 'o', 'ö' => 'o', 'ô' => 'o', 'õ' => 'o',
+            'ú' => 'u', 'ù' => 'u', 'ü' => 'u', 'û' => 'u',
+            'ñ' => 'n', 'ç' => 'c',
+        ];
+
+        $text = mb_strtolower(trim($text), 'UTF-8');
+        $text = strtr($text, $accents);
+        // Todo lo que no sea letra, número o espacio se convierte en espacio.
+        $text = preg_replace('/[^a-z0-9%\s]+/u', ' ', $text) ?? $text;
+        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+
+        return trim($text);
+    }
+}
+
+if (!function_exists('format_grams')) {
+    /**
+     * Cantidad legible para la lista de la compra: «250 g» o, a partir
+     * de un kilo, «1,2 kg». Sin cantidad devuelve una raya.
+     */
+    function format_grams(float $grams): string
+    {
+        $grams = round($grams);
+
+        if ($grams <= 0) {
+            return '—';
+        }
+
+        if ($grams >= 1000) {
+            return format_number($grams / 1000, 1) . ' kg';
+        }
+
+        return format_number(round($grams), 0) . ' g';
     }
 }

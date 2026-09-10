@@ -315,4 +315,91 @@ final class RoutineController extends Controller
         flash('success', 'Ejercicio quitado del día.');
         redirect('/gym/rutinas/' . $row['routine_id'] . '#dia-' . $row['routine_day_id']);
     }
+
+    // =================================================================
+    // Rutina generada por IA
+    //
+    // La IA solo propone una estructura; quien la convierte en filas de
+    // la base es RoutineService, y siempre acaba en el editor para que
+    // la persona revise y ajuste antes de entrenar con ella.
+    // =================================================================
+
+    /** GET /gym/rutinas/ia — formulario */
+    public function aiForm(): void
+    {
+        $user    = $this->requireAuth();
+        $userId  = (int) $user['id'];
+        $profile = UserProfile::forUser($userId);
+
+        $this->pageTitle = 'Generar una rutina con IA';
+        $this->render('gym/routine-ai', [
+            'available' => AIService::isConfigured($userId),
+            'reason'    => AIService::unavailableReason($userId),
+            'quota'     => AIService::quota($userId, 'routine'),
+            'goal'      => (string) ($profile['goal'] ?? 'maintain'),
+            'equipment' => Exercise::EQUIPMENT,
+            'levels'    => AIService::ROUTINE_LEVELS,
+            'minutes'   => AIService::ROUTINE_MINUTES,
+        ]);
+    }
+
+    /** POST /gym/rutinas/ia — generar y materializar */
+    public function aiGenerate(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v = new Validator($_POST);
+        $v->in('goal', UserProfile::GOALS, 'Elige un objetivo de la lista.');
+        $v->numericBetween('days_per_week', 2, 6, 'Los días por semana van de 2 a 6.');
+        $v->in('minutes', array_map('strval', AIService::ROUTINE_MINUTES), 'Elige una duración de la lista.');
+        $v->in('level', array_keys(AIService::ROUTINE_LEVELS), 'Elige un nivel de la lista.');
+        $v->maxLength('notes', 500);
+
+        if ($v->fails()) {
+            $this->backWithErrors($v->errors(), '/gym/rutinas/ia');
+        }
+
+        // Los checkboxes llegan como lista; nos quedamos solo con claves conocidas.
+        $equipment = array_values(array_intersect(
+            array_keys(Exercise::EQUIPMENT),
+            array_map('strval', is_array($_POST['equipment'] ?? null) ? $_POST['equipment'] : [])
+        ));
+
+        $result = AIService::generateRoutine($userId, [
+            'goal'          => $v->string('goal'),
+            'days_per_week' => $v->int('days_per_week') ?? 3,
+            'minutes'       => $v->int('minutes') ?? 60,
+            'level'         => $v->string('level'),
+            'equipment'     => $equipment,
+            'notes'         => $v->string('notes'),
+        ]);
+
+        if (!$result['ok']) {
+            // Se conserva lo escrito para que no haya que rellenarlo otra vez.
+            Session::setOldInput($_POST);
+            flash('error', (string) $result['error']);
+            redirect('/gym/rutinas/ia');
+        }
+
+        try {
+            $routineId = RoutineService::createFromPlan($userId, (array) $result['plan']);
+        } catch (Throwable $e) {
+            Logger::error('No se pudo crear la rutina generada por la IA', [
+                'user_id'   => $userId,
+                'excepcion' => $e->getMessage(),
+                'file'      => $e->getFile(),
+                'line'      => $e->getLine(),
+            ]);
+
+            Session::setOldInput($_POST);
+            flash('error', 'La rutina se generó, pero no se pudo guardar. Vuelve a intentarlo.');
+            redirect('/gym/rutinas/ia');
+        }
+
+        Logger::info('Rutina generada por IA', ['user_id' => $userId, 'routine_id' => $routineId]);
+
+        flash('success', 'Rutina creada: revísala y ajusta lo que quieras.');
+        redirect('/gym/rutinas/' . $routineId);
+    }
 }

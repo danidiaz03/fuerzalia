@@ -9,6 +9,8 @@
  * @var array{used:int, limit:int, left:int} $planQuota
  * @var array{used:int, limit:int, left:int} $altQuota
  * @var array{used:int, limit:int, left:int} $photoQuota
+ * @var array{used:int, limit:int, left:int} $routineQuota
+ * @var array{used:int, limit:int, left:int} $coachQuota
  * @var array<int, array<string, mixed>> $threads
  * @var array<int, array<string, mixed>> $plans
  * @var array<string, mixed>|null $activePlan
@@ -96,6 +98,32 @@
         </p>
         <a class="btn btn--secondary <?= $available ? '' : 'btn--disabled' ?>"
            href="<?= e(url('/ia/alternativas')) ?>">Pedir alternativas</a>
+    </section>
+
+    <section class="card card--compact">
+        <h2 class="card__title">Rutina a medida</h2>
+        <p class="card__note">
+            Dile tus días, el tiempo que tienes y el material del que dispones y
+            te monta una rutina de entrenamiento completa, lista para editar.
+        </p>
+        <p class="quota">
+            <?= e((string) $routineQuota['left']) ?> de <?= e((string) $routineQuota['limit']) ?> rutinas hoy
+        </p>
+        <a class="btn btn--primary <?= $available ? '' : 'btn--disabled' ?>"
+           href="<?= e(url('/gym/rutinas/ia')) ?>"><?= icon('target') ?> Generar rutina</a>
+    </section>
+
+    <section class="card card--compact">
+        <h2 class="card__title">Coach semanal</h2>
+        <p class="card__note">
+            Repasa tus entrenos, tus comidas y tu peso de los últimos siete días y te
+            dice, sin dorarte la píldora, qué ajustar la semana que viene.
+        </p>
+        <p class="quota">
+            <?= e((string) $coachQuota['left']) ?> de <?= e((string) $coachQuota['limit']) ?> análisis hoy
+        </p>
+        <a class="btn btn--secondary <?= $available ? '' : 'btn--disabled' ?>"
+           href="<?= e(url('/ia/coach')) ?>"><?= icon('chart') ?> Ver mi coach</a>
     </section>
 </div>
 

@@ -246,6 +246,67 @@ final class WorkoutSet extends Model
     }
 
     /**
+     * Totales de un periodo, para el coach semanal: sesiones, días
+     * distintos, series efectivas y volumen. Las sesiones sin series
+     * también cuentan (LEFT JOIN).
+     *
+     * @return array{sessions:int, days:int, sets:int, volume:float}
+     */
+    public static function periodTotals(int $userId, int $days = 7): array
+    {
+        $days = max(1, min(365, $days));
+
+        $row = Database::fetch(
+            'SELECT COUNT(DISTINCT s.id)                  AS sessions,
+                    COUNT(DISTINCT s.session_date)        AS days,
+                    COUNT(ws.id)                          AS sets,
+                    COALESCE(SUM(ws.weight_kg * ws.reps), 0) AS volume
+             FROM workout_sessions s
+             LEFT JOIN workout_sets ws ON ws.session_id = s.id AND ws.is_warmup = 0
+             WHERE s.user_id = ?
+               AND s.session_date >= (CURDATE() - INTERVAL ' . $days . ' DAY)',
+            [$userId]
+        );
+
+        return [
+            'sessions' => (int) ($row['sessions'] ?? 0),
+            'days'     => (int) ($row['days'] ?? 0),
+            'sets'     => (int) ($row['sets'] ?? 0),
+            'volume'   => (float) ($row['volume'] ?? 0),
+        ];
+    }
+
+    /**
+     * Días distintos y series efectivas por grupo muscular en un periodo.
+     *
+     * @return array<int, array{muscle_group:string, days:int, sets:int}>
+     */
+    public static function daysByMuscleGroup(int $userId, int $days = 7): array
+    {
+        $days = max(1, min(365, $days));
+
+        $rows = Database::fetchAll(
+            'SELECT e.muscle_group,
+                    COUNT(DISTINCT s.session_date) AS days,
+                    COUNT(*)                       AS sets
+             FROM workout_sets ws
+             INNER JOIN exercises e        ON e.id = ws.exercise_id
+             INNER JOIN workout_sessions s ON s.id = ws.session_id
+             WHERE ws.user_id = ? AND ws.is_warmup = 0
+               AND s.session_date >= (CURDATE() - INTERVAL ' . $days . ' DAY)
+             GROUP BY e.muscle_group
+             ORDER BY days DESC, sets DESC',
+            [$userId]
+        );
+
+        return array_map(static fn (array $row): array => [
+            'muscle_group' => (string) $row['muscle_group'],
+            'days'         => (int) $row['days'],
+            'sets'         => (int) $row['sets'],
+        ], $rows);
+    }
+
+    /**
      * Ejercicios que el usuario ha entrenado alguna vez.
      * Alimenta el desplegable de la pantalla de progreso.
      *

@@ -1147,6 +1147,92 @@ TXT;
 
         if (!$response['ok']) {
             AiConversation::log($userId, $threadId, 'text_meal', 'user', $logText, [
+    // Rutina de entrenamiento generada por IA y coach semanal
+    //
+    // Mismo patrón que el plan de dieta y la foto: la IA responde en JSON
+    // con esquema (o por instrucciones si el modelo no lo admite), se
+    // valida campo a campo y solo entonces toca la base de datos.
+    // =================================================================
+
+    /** Niveles de experiencia que admite el generador de rutinas. */
+    public const ROUTINE_LEVELS = [
+        'beginner'     => 'Principiante (menos de un año entrenando)',
+        'intermediate' => 'Intermedio (entre uno y tres años)',
+        'advanced'     => 'Avanzado (más de tres años)',
+    ];
+
+    /** Duraciones de sesión que se pueden pedir, en minutos. */
+    public const ROUTINE_MINUTES = [30, 45, 60, 90];
+
+    /** Límites que se aplican a lo que devuelve la IA para una rutina. */
+    public const ROUTINE_LIMITS = [
+        'days'      => [1, 7],
+        'exercises' => [1, 12],
+        'sets'      => [1, 10],
+        'reps'      => [1, 30],
+        'rest_sec'  => [30, 300],
+    ];
+
+    /**
+     * Genera una rutina de entrenamiento ajustada al perfil y a lo que pide
+     * el usuario. Devuelve la estructura ya validada; materializarla en
+     * routines/routine_days/routine_exercises es cosa de RoutineService.
+     *
+     * @param array<string, mixed> $options goal, days_per_week, minutes, level, equipment (lista), notes
+     * @return array{ok:bool, plan:array|null, conversation_id:int|null, error:string|null}
+     */
+    public static function generateRoutine(int $userId, array $options = []): array
+    {
+        $threadId = AiConversation::newThreadId();
+
+        if (!self::canRequest($userId, 'routine')) {
+            $quota = self::quota($userId, 'routine');
+
+            return self::planFailure("Has llegado al límite de {$quota['limit']} rutinas al día. Vuelve mañana.");
+        }
+
+        // Las opciones llegan ya validadas del controlador, pero aquí se
+        // vuelven a acotar: este método también se puede llamar desde otro sitio.
+        $goal    = in_array((string) ($options['goal'] ?? ''), UserProfile::GOALS, true) ? (string) $options['goal'] : 'maintain';
+        $days    = max(2, min(6, (int) ($options['days_per_week'] ?? 3)));
+        $minutes = in_array((int) ($options['minutes'] ?? 60), self::ROUTINE_MINUTES, true) ? (int) $options['minutes'] : 60;
+        $level   = isset(self::ROUTINE_LEVELS[(string) ($options['level'] ?? '')]) ? (string) $options['level'] : 'intermediate';
+        $notes   = mb_substr(trim((string) ($options['notes'] ?? '')), 0, 500);
+
+        $equipment = array_values(array_intersect(
+            array_keys(Exercise::EQUIPMENT),
+            array_map('strval', is_array($options['equipment'] ?? null) ? $options['equipment'] : [])
+        ));
+
+        if ($equipment === []) {
+            $equipment = array_keys(Exercise::EQUIPMENT);
+        }
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return self::planFailure((string) self::unavailableReason($userId));
+        }
+
+        $system   = self::trainingSystemPrompt($userId);
+        $prompt   = self::routinePrompt($goal, $days, $minutes, $level, $equipment, $notes);
+        $messages = [['role' => 'user', 'content' => $prompt]];
+
+        // Seis días con ocho ejercicios cada uno ocupan bastante: se pide holgura.
+        $maxTokens = max(6000, (int) config('ai.max_tokens', 4096));
+
+        $response = self::request($connection, $system, $messages, $maxTokens, self::routineSchema());
+
+        if (!$response['ok'] && self::schemaWasRejected()) {
+            Logger::info('El modelo no admite salida estructurada; se reintenta la rutina sin esquema', [
+                'provider' => $connection['provider'],
+                'model'    => $connection['model'],
+            ]);
+            $response = self::request($connection, $system . "\n\n" . self::routineJsonInstructions(), $messages, $maxTokens);
+        }
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'routine', 'user', $prompt, [
                 'status'        => 'error',
                 'error_message' => $response['error'],
             ]);
@@ -1160,6 +1246,28 @@ TXT;
         $parsed = self::parsePhotoAnalysis($response['text']);
 
         AiConversation::log($userId, $threadId, 'text_meal', 'user', $logText);
+            return self::planFailure((string) $response['error']);
+        }
+
+        // La llamada se ha hecho: cuenta, venga bien o mal el JSON.
+        AiUsage::increment($userId, 'routine');
+
+        try {
+            $parsed = self::parseRoutineJson($response['text'], $days);
+        } catch (Throwable $e) {
+            Logger::error('No se pudo interpretar la rutina de la IA', [
+                'user_id'   => $userId,
+                'thread_id' => $threadId,
+                'excepcion' => $e->getMessage(),
+                'file'      => $e->getFile(),
+                'line'      => $e->getLine(),
+            ]);
+
+            self::$lastError = 'forma inesperada de la respuesta';
+            $parsed          = null;
+        }
+
+        AiConversation::log($userId, $threadId, 'routine', 'user', $prompt);
 
         $extra = [
             'model'      => $response['model'],
@@ -1306,6 +1414,32 @@ TXT;
      *               confidence:string, notes:string}|null
      */
     public static function parseLabelAnalysis(string $text): ?array
+            AiConversation::log($userId, $threadId, 'routine', 'assistant', $response['text'], $extra);
+
+            return self::planFailure(
+                'La IA no ha devuelto la rutina en el formato esperado, así que no se ha creado nada. '
+                . 'Suele arreglarse volviendo a darle a «Generar rutina»; si se repite, prueba con otro modelo en tu perfil.'
+            );
+        }
+
+        $extra['response_json'] = $parsed;
+        $conversationId         = AiConversation::log($userId, $threadId, 'routine', 'assistant', $response['text'], $extra);
+
+        return ['ok' => true, 'plan' => $parsed, 'conversation_id' => $conversationId, 'error' => null];
+    }
+
+    /**
+     * Extrae y valida el JSON de la rutina.
+     *
+     * Acepta vallas de markdown y texto alrededor (extractJson), grupos y
+     * material tanto por clave («chest») como por etiqueta («Pecho»), y
+     * acota todos los números: días 1-7, ejercicios 1-12 por día, series
+     * 1-10, repeticiones 1-30 (mín ≤ máx), descanso 30-300 s. Los días sin
+     * ningún ejercicio válido se descartan; si no queda ninguno, null.
+     *
+     * @return array{name:string, description:string, days:array<int, array{name:string, exercises:array}>}|null
+     */
+    public static function parseRoutineJson(string $text, int $expectedDays = 3): ?array
     {
         self::$lastError = '';
 
@@ -1396,6 +1530,104 @@ TXT;
         // anyOf con null lo admiten tanto Anthropic como OpenAI en modo estricto.
         $optionalNumber = ['anyOf' => [['type' => 'number'], ['type' => 'null']]];
         $optionalText   = ['anyOf' => [['type' => 'string'], ['type' => 'null']]];
+        if (!isset($decoded['days']) || !is_array($decoded['days']) || $decoded['days'] === []) {
+            self::$lastError = 'falta la lista de días';
+
+            return null;
+        }
+
+        [$minDays, $maxDays]           = self::ROUTINE_LIMITS['days'];
+        [$minExercises, $maxExercises] = self::ROUTINE_LIMITS['exercises'];
+        [$minSets, $maxSets]           = self::ROUTINE_LIMITS['sets'];
+        [$minReps, $maxReps]           = self::ROUTINE_LIMITS['reps'];
+        [$minRest, $maxRest]           = self::ROUTINE_LIMITS['rest_sec'];
+
+        $plan = [
+            'name'        => mb_substr(self::text($decoded['name'] ?? '') ?: 'Rutina generada por IA', 0, 120),
+            'description' => mb_substr(self::text($decoded['description'] ?? ''), 0, 1000),
+            'days'        => [],
+        ];
+
+        $order = 0;
+
+        foreach ($decoded['days'] as $day) {
+            if (!is_array($day)) {
+                continue;
+            }
+
+            $order++;
+            $exercises = [];
+
+            foreach ((is_array($day['exercises'] ?? null) ? $day['exercises'] : []) as $exercise) {
+                if (!is_array($exercise)) {
+                    continue;
+                }
+
+                $name = self::text($exercise['name'] ?? $exercise['exercise'] ?? '');
+
+                if ($name === '') {
+                    continue; // Sin nombre no hay nada que resolver contra el catálogo.
+                }
+
+                $repsMin = self::intBetween($exercise['reps_min'] ?? null, 8, $minReps, $maxReps);
+                $repsMax = self::intBetween($exercise['reps_max'] ?? null, max($repsMin, 12), $minReps, $maxReps);
+
+                // Si vienen del revés (12-8) se les da la vuelta en vez de tirarlos.
+                if ($repsMax < $repsMin) {
+                    [$repsMin, $repsMax] = [$repsMax, $repsMin];
+                }
+
+                $exercises[] = [
+                    'name'         => mb_substr($name, 0, 120),
+                    'muscle_group' => self::enumKey($exercise['muscle_group'] ?? '', Exercise::MUSCLE_GROUPS, 'full_body'),
+                    'equipment'    => self::enumKey($exercise['equipment'] ?? '', Exercise::EQUIPMENT, 'other'),
+                    'sets'         => self::intBetween($exercise['sets'] ?? null, 3, $minSets, $maxSets),
+                    'reps_min'     => $repsMin,
+                    'reps_max'     => $repsMax,
+                    'rest_sec'     => self::intBetween($exercise['rest_sec'] ?? $exercise['rest'] ?? null, 90, $minRest, $maxRest),
+                    'notes'        => mb_substr(self::text($exercise['notes'] ?? ''), 0, 255),
+                ];
+
+                if (count($exercises) >= $maxExercises) {
+                    break;
+                }
+            }
+
+            if (count($exercises) < $minExercises) {
+                continue;
+            }
+
+            $plan['days'][] = [
+                'name'      => mb_substr(self::text($day['name'] ?? $day['day_name'] ?? '') ?: ('Día ' . $order), 0, 120),
+                'exercises' => $exercises,
+            ];
+
+            if (count($plan['days']) >= $maxDays) {
+                break;
+            }
+        }
+
+        if (count($plan['days']) < $minDays) {
+            self::$lastError = 'ningún día con ejercicios válidos';
+
+            return null;
+        }
+
+        if (count($plan['days']) !== $expectedDays) {
+            // No es un error: se avisa en el log y se guarda lo que haya venido.
+            Logger::info('La rutina generada no tiene los días pedidos', [
+                'pedidos' => $expectedDays,
+                'vienen'  => count($plan['days']),
+            ]);
+        }
+
+        return $plan;
+    }
+
+    /** Esquema JSON que se exige a la API para la rutina. */
+    private static function routineSchema(): array
+    {
+        $int = ['type' => 'integer'];
 
         return [
             'type'       => 'object',
@@ -1421,6 +1653,39 @@ TXT;
                 'fiber_100g', 'sugar_100g', 'saturated_100g', 'salt_100g', 'serving_g', 'serving_label',
                 'confidence', 'notes',
             ],
+                'name'        => ['type' => 'string'],
+                'description' => ['type' => 'string'],
+                'days'        => [
+                    'type'  => 'array',
+                    'items' => [
+                        'type'       => 'object',
+                        'properties' => [
+                            'name'      => ['type' => 'string'],
+                            'exercises' => [
+                                'type'  => 'array',
+                                'items' => [
+                                    'type'       => 'object',
+                                    'properties' => [
+                                        'name'         => ['type' => 'string'],
+                                        'muscle_group' => ['type' => 'string', 'enum' => array_keys(Exercise::MUSCLE_GROUPS)],
+                                        'equipment'    => ['type' => 'string', 'enum' => array_keys(Exercise::EQUIPMENT)],
+                                        'sets'         => $int,
+                                        'reps_min'     => $int,
+                                        'reps_max'     => $int,
+                                        'rest_sec'     => $int,
+                                        'notes'        => ['type' => 'string'],
+                                    ],
+                                    'required'             => ['name', 'muscle_group', 'equipment', 'sets', 'reps_min', 'reps_max', 'rest_sec', 'notes'],
+                                    'additionalProperties' => false,
+                                ],
+                            ],
+                        ],
+                        'required'             => ['name', 'exercises'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            'required'             => ['name', 'description', 'days'],
             'additionalProperties' => false,
         ];
     }
@@ -1467,6 +1732,8 @@ TXT;
 
     /** Instrucciones de formato de la etiqueta cuando la API no admite salida estructurada. */
     private static function labelJsonInstructions(): string
+    /** Instrucciones de formato de la rutina cuando la API no admite esquema. */
+    private static function routineJsonInstructions(): string
     {
         return <<<'TXT'
 FORMATO DE RESPUESTA OBLIGATORIO
@@ -1492,6 +1759,23 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y s
 }
 
 Todos los valores numéricos son números, no cadenas, y siempre por 100 g. Lo que no aparezca en la etiqueta va como null. "confidence" solo puede ser "low", "medium" o "high".
+  "name": "Torso-pierna 4 días",
+  "description": "Por qué está montada así y cómo progresar, en dos o tres frases.",
+  "days": [
+    {
+      "name": "Día 1 · Torso",
+      "exercises": [
+        {"name": "Press banca", "muscle_group": "chest", "equipment": "barbell", "sets": 3, "reps_min": 6, "reps_max": 8, "rest_sec": 120, "notes": "Escápulas retraídas; sube el peso cuando hagas 8 en todas las series."}
+      ]
+    }
+  ]
+}
+
+Reglas del JSON:
+- "muscle_group" solo puede ser: chest, back, shoulders, biceps, triceps, legs, glutes, hamstrings, calves, core, forearms, full_body, cardio.
+- "equipment" solo puede ser: barbell, dumbbell, machine, cable, bodyweight, kettlebell, band, other.
+- "sets" entre 1 y 10, "reps_min" y "reps_max" entre 1 y 30 (mínimo ≤ máximo), "rest_sec" entre 30 y 300.
+- Todos los valores numéricos son números, no cadenas. "notes" puede ser una cadena vacía.
 TXT;
     }
 
@@ -1519,6 +1803,571 @@ TXT;
         self::$lastError = $message;
 
         return ['ok' => false, 'label' => $label, 'error' => $message];
+     * Prompt de sistema para diseñar rutinas: quién es la IA, el perfil de
+     * la persona, el catálogo de ejercicios y las reglas de diseño.
+     */
+    public static function trainingSystemPrompt(int $userId): string
+    {
+        $lines = [];
+
+        $lines[] = 'Eres el asistente de entrenamiento de Fuerzalia, una aplicación de seguimiento de '
+            . 'entrenamiento y alimentación. Diseñas rutinas de fuerza sensatas y realistas. Hablas '
+            . 'siempre en español de España, con un tono cercano y directo, sin florituras.';
+        $lines[] = '';
+        $lines[] = 'PERFIL DE LA PERSONA';
+        $lines[] = self::profileBlock($userId);
+
+        $lines[] = '';
+        $lines[] = 'CATÁLOGO DE EJERCICIOS DISPONIBLES';
+        $lines[] = 'Usa EXACTAMENTE estos nombres cuando el ejercicio exista en el catálogo: así la '
+            . 'rutina se conecta con su historial, sus récords y las imágenes de cada ejercicio. Solo '
+            . 'si necesitas uno que no está, ponle un nombre claro y habitual en español.';
+
+        foreach (Exercise::available($userId) as $exercise) {
+            $lines[] = sprintf(
+                '- %s (%s · %s)',
+                $exercise['name'],
+                Exercise::groupLabel((string) $exercise['muscle_group']),
+                Exercise::equipmentLabel((string) $exercise['equipment'])
+            );
+        }
+
+        $lines[] = '';
+        $lines[] = 'VALORES PERMITIDOS';
+        $lines[] = '- muscle_group: ' . self::enumHelp(Exercise::MUSCLE_GROUPS);
+        $lines[] = '- equipment: ' . self::enumHelp(Exercise::EQUIPMENT);
+
+        $lines[] = '';
+        $lines[] = 'CÓMO DISEÑAR LA RUTINA';
+        $lines[] = '- Reparte los días según la frecuencia: 2-3 días, cuerpo completo; 4 días, torso/pierna; '
+            . '5-6 días, empuje/tirón/pierna o similar. Cada grupo muscular importante debe tocarse al menos '
+            . 'una vez a la semana, mejor dos.';
+        $lines[] = '- Ejercicios compuestos primero (sentadilla, press, remo, peso muerto, dominadas) y '
+            . 'accesorios después. Con 30 minutos caben 4 ejercicios; con 45, 5; con 60, 6-7; con 90, hasta 8-9.';
+        $lines[] = '- Usa SOLO el material que indique como disponible. Si no tiene barra, no propongas ejercicios con barra.';
+        $lines[] = '- Ajusta el volumen al nivel: principiante 2-3 series por ejercicio y repeticiones altas (8-15) '
+            . 'con técnica sencilla; intermedio 3-4 series; avanzado 3-5 series con más variedad de rangos.';
+        $lines[] = '- Sé conservador. Es mejor un volumen que se pueda cumplir y progresar semana a semana que uno excesivo.';
+        $lines[] = '- Respeta las lesiones, molestias y limitaciones que mencione: evita los ejercicios que las '
+            . 'carguen y elige alternativas. No hagas diagnósticos ni prescribas rehabilitación; si menciona '
+            . 'dolor o una lesión reciente, recuérdale en la descripción que lo valore un fisioterapeuta o médico.';
+        $lines[] = '- En "notes" de cada ejercicio, una indicación técnica o de progresión breve, o cadena vacía.';
+        $lines[] = '- En "description", dos o tres frases: la lógica de la rutina, cómo progresar (subir peso cuando '
+            . 'llegue al tope de repeticiones en todas las series) y que las primeras semanas empiece con cargas cómodas.';
+        $lines[] = '- Pon a cada día un nombre corto y útil («Día 1 · Torso», «Día B · Pierna y core»).';
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Petición concreta de la rutina.
+     *
+     * @param array<int, string> $equipment claves de Exercise::EQUIPMENT
+     */
+    private static function routinePrompt(string $goal, int $days, int $minutes, string $level, array $equipment, string $notes): string
+    {
+        $material = array_map(static fn (string $key): string => Exercise::EQUIPMENT[$key] ?? $key, $equipment);
+
+        $prompt = "Diseña mi rutina de entrenamiento con estas condiciones:\n"
+            . '- Objetivo: ' . (NutritionCalculator::GOAL_LABELS[$goal] ?? 'mantener') . "\n"
+            . "- Días por semana: {$days}\n"
+            . "- Duración de cada sesión: {$minutes} minutos (calentamiento incluido)\n"
+            . '- Nivel: ' . (self::ROUTINE_LEVELS[$level] ?? 'intermedio') . "\n"
+            . '- Material disponible: ' . implode(', ', $material) . "\n";
+
+        if ($notes !== '') {
+            $prompt .= '- Lesiones, preferencias y otras notas: ' . $notes . "\n";
+        }
+
+        $prompt .= "\nDevuelve exactamente {$days} días. Cada día debe tener entre 4 y 9 ejercicios, "
+            . 'los que quepan en el tiempo indicado.';
+
+        return $prompt;
+    }
+
+    // -----------------------------------------------------------------
+    // Coach semanal
+    // -----------------------------------------------------------------
+
+    /** Límites de lo que devuelve el coach. */
+    public const COACH_LIMITS = ['wins' => 3, 'actions' => 3];
+
+    /**
+     * Analiza la última semana del usuario: alimentación, entrenos y peso.
+     * La respuesta se guarda en ai_conversations (type coach) con el
+     * análisis validado en response_json; no hace falta tabla propia.
+     *
+     * @return array{ok:bool, analysis:array|null, conversation_id:int|null, error:string|null}
+     */
+    public static function weeklyCoach(int $userId): array
+    {
+        $threadId = AiConversation::newThreadId();
+
+        if (!self::canRequest($userId, 'coach')) {
+            $quota = self::quota($userId, 'coach');
+
+            return self::coachFailure("Has llegado al límite de {$quota['limit']} análisis al día. Vuelve mañana.");
+        }
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return self::coachFailure((string) self::unavailableReason($userId));
+        }
+
+        $system   = self::coachSystemPrompt();
+        $context  = self::coachContext($userId);
+        $messages = [['role' => 'user', 'content' => $context]];
+
+        $response = self::request($connection, $system, $messages, 2048, self::coachSchema());
+
+        if (!$response['ok'] && self::schemaWasRejected()) {
+            Logger::info('El modelo no admite salida estructurada; se reintenta el coach sin esquema', [
+                'provider' => $connection['provider'],
+                'model'    => $connection['model'],
+            ]);
+            $response = self::request($connection, $system . "\n\n" . self::coachJsonInstructions(), $messages, 2048);
+        }
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'coach', 'user', $context, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return self::coachFailure((string) $response['error']);
+        }
+
+        AiUsage::increment($userId, 'coach');
+
+        $parsed = self::parseCoachJson($response['text']);
+
+        AiConversation::log($userId, $threadId, 'coach', 'user', $context);
+
+        $extra = [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ];
+
+        if ($parsed === null) {
+            $extra['status']        = 'error';
+            $extra['error_message'] = 'La respuesta no era un JSON válido: ' . self::$lastError;
+            AiConversation::log($userId, $threadId, 'coach', 'assistant', $response['text'], $extra);
+
+            return self::coachFailure('El coach no ha devuelto el análisis en el formato esperado. Vuelve a intentarlo en un momento.');
+        }
+
+        $extra['response_json'] = $parsed;
+        $conversationId         = AiConversation::log($userId, $threadId, 'coach', 'assistant', $response['text'], $extra);
+
+        return ['ok' => true, 'analysis' => $parsed, 'conversation_id' => $conversationId, 'error' => null];
+    }
+
+    /**
+     * Valida el análisis del coach: resumen obligatorio, hasta 3 logros,
+     * hasta 3 acciones con título y motivo, y un aviso opcional.
+     *
+     * @return array{summary:string, wins:array<int, string>, actions:array<int, array{title:string, why:string}>, warning:string}|null
+     */
+    public static function parseCoachJson(string $text): ?array
+    {
+        self::$lastError = '';
+
+        $decoded = self::extractJson($text);
+
+        if ($decoded === null) {
+            self::$lastError = 'no se pudo decodificar';
+
+            return null;
+        }
+
+        $summary = mb_substr(self::text($decoded['summary'] ?? ''), 0, 1500);
+
+        if ($summary === '') {
+            self::$lastError = 'falta el resumen';
+
+            return null;
+        }
+
+        $wins = [];
+        foreach ((is_array($decoded['wins'] ?? null) ? $decoded['wins'] : []) as $win) {
+            $clean = self::text(is_array($win) ? ($win['title'] ?? $win['text'] ?? '') : $win);
+
+            if ($clean !== '') {
+                $wins[] = mb_substr($clean, 0, 200);
+            }
+
+            if (count($wins) >= self::COACH_LIMITS['wins']) {
+                break;
+            }
+        }
+
+        $actions = [];
+        foreach ((is_array($decoded['actions'] ?? null) ? $decoded['actions'] : []) as $action) {
+            // Puede venir como objeto {title, why} o como frase suelta.
+            $title = self::text(is_array($action) ? ($action['title'] ?? '') : $action);
+            $why   = is_array($action) ? self::text($action['why'] ?? $action['reason'] ?? '') : '';
+
+            if ($title === '') {
+                continue;
+            }
+
+            $actions[] = ['title' => mb_substr($title, 0, 160), 'why' => mb_substr($why, 0, 500)];
+
+            if (count($actions) >= self::COACH_LIMITS['actions']) {
+                break;
+            }
+        }
+
+        return [
+            'summary' => $summary,
+            'wins'    => $wins,
+            'actions' => $actions,
+            'warning' => mb_substr(self::text($decoded['warning'] ?? ''), 0, 600),
+        ];
+    }
+
+    /** Esquema JSON del análisis del coach. */
+    private static function coachSchema(): array
+    {
+        return [
+            'type'       => 'object',
+            'properties' => [
+                'summary' => ['type' => 'string'],
+                'wins'    => ['type' => 'array', 'items' => ['type' => 'string']],
+                'actions' => [
+                    'type'  => 'array',
+                    'items' => [
+                        'type'                 => 'object',
+                        'properties'           => ['title' => ['type' => 'string'], 'why' => ['type' => 'string']],
+                        'required'             => ['title', 'why'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+                'warning' => ['type' => 'string'],
+            ],
+            'required'             => ['summary', 'wins', 'actions', 'warning'],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** Instrucciones de formato del coach cuando la API no admite esquema. */
+    private static function coachJsonInstructions(): string
+    {
+        return <<<'TXT'
+FORMATO DE RESPUESTA OBLIGATORIO
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin vallas de código markdown, con esta estructura exacta:
+
+{
+  "summary": "Dos a cuatro frases, honestas y concretas, sobre cómo ha ido la semana.",
+  "wins": ["Un logro concreto", "Otro (máximo tres; lista vacía si no hay datos)"],
+  "actions": [
+    {"title": "Qué hacer la próxima semana", "why": "Por qué, con el dato que lo justifica"}
+  ],
+  "warning": "Vacío si no hay nada que advertir. Si lo hay, una o dos frases y la recomendación de consultar a un profesional."
+}
+
+Entre dos y tres acciones. Todos los campos son obligatorios ("warning" puede ser una cadena vacía).
+TXT;
+    }
+
+    /** Prompt de sistema del coach: papel y reglas. El contexto va en el mensaje. */
+    private static function coachSystemPrompt(): string
+    {
+        return <<<'TXT'
+Eres el coach semanal de Fuerzalia, una aplicación de seguimiento de entrenamiento y alimentación. Recibes los datos registrados por una persona en los últimos días y devuelves un análisis breve, honesto y útil. Hablas en español de España, de tú, con un tono cercano y directo, sin florituras ni frases hechas de motivación.
+
+CÓMO ANALIZAR
+- Apóyate solo en los datos que te dan. Si faltan (pocas comidas registradas, ningún entreno, sin peso), dilo con naturalidad y que la primera acción sea registrar más: no inventes tendencias.
+- Compara la media de calorías con su objetivo y con su metabolismo basal. Mira la frecuencia y el volumen de entrenamiento frente a las cuatro semanas anteriores, qué grupos musculares se han trabajado y cuáles no, los récords nuevos y la evolución del peso.
+- "summary": de dos a cuatro frases, concretas, con los números que importen.
+- "wins": hasta tres logros reales de la semana. Lista vacía si no los hay; no los inventes.
+- "actions": dos o tres acciones concretas y medibles para la próxima semana, cada una con su "why" apoyado en un dato.
+- "warning": normalmente vacío. Rellénalo si ves señales de alarma: media de calorías por debajo del metabolismo basal, pérdida de peso superior al 1 % semanal, subidas bruscas de volumen o entrenar a diario sin descanso, o cualquier mención a dolor, mareos o síntomas. En esos casos recomienda consultar a un médico, dietista-nutricionista o fisioterapeuta.
+
+LÍMITES
+- Nunca hagas diagnósticos ni hables de enfermedades, medicación o suplementos.
+- Nunca recomiendes comer por debajo del metabolismo basal ni déficits agresivos.
+- Si hay indicios de una relación problemática con la comida o el ejercicio, deriva a un profesional sanitario con respeto y sin juicios.
+- Sé breve: nada de introducciones ni de repetir los datos que ya te han pasado.
+TXT;
+    }
+
+    /**
+     * Todo lo que el coach necesita saber, como texto: perfil y objetivos,
+     * alimentación de 7 días, entrenos de 7 y 28 días y evolución del peso.
+     */
+    public static function coachContext(int $userId): string
+    {
+        $profile = UserProfile::forUser($userId);
+
+        $lines   = [];
+        $lines[] = 'Analiza mi última semana con estos datos. Hoy es ' . format_date_long(today()) . '.';
+
+        $lines[] = '';
+        $lines[] = 'PERFIL Y OBJETIVOS';
+        $lines[] = self::profileBlock($userId);
+
+        $lines[] = '';
+        $lines[] = 'ALIMENTACIÓN (últimos 7 días)';
+        $lines[] = MealEntry::recentSummaryText($userId, 7);
+
+        $average = MealEntry::averageLastDays($userId, 7);
+        if ($average['days'] > 0) {
+            $lines[] = sprintf(
+                'Media de los %d días con registro: %d kcal (P %dg / HC %dg / G %dg).',
+                $average['days'],
+                (int) round($average['kcal']),
+                (int) round($average['protein_g']),
+                (int) round($average['carbs_g']),
+                (int) round($average['fat_g'])
+            );
+
+            if (!empty($profile['target_kcal'])) {
+                $lines[] = sprintf('Diferencia con el objetivo: %+d kcal/día.', (int) round($average['kcal'] - (int) $profile['target_kcal']));
+            }
+        }
+
+        $lines[] = '';
+        $lines[] = 'ENTRENAMIENTO';
+        $lines[] = 'Últimos 7 días: ' . self::trainingTotalsText(WorkoutSet::periodTotals($userId, 7));
+        $lines[] = 'Últimos 28 días: ' . self::trainingTotalsText(WorkoutSet::periodTotals($userId, 28));
+        $lines[] = 'Grupos musculares en 7 días: ' . self::muscleDaysText(WorkoutSet::daysByMuscleGroup($userId, 7));
+        $lines[] = 'Grupos musculares en 28 días: ' . self::muscleDaysText(WorkoutSet::daysByMuscleGroup($userId, 28));
+
+        $records = WorkoutSet::recentRecords($userId, 7, 8);
+        if ($records === []) {
+            $lines[] = 'Récords nuevos en 7 días: ninguno.';
+        } else {
+            $lines[] = 'Récords nuevos en 7 días:';
+            foreach ($records as $record) {
+                $lines[] = sprintf(
+                    '- %s: %s kg × %d (1RM estimado %s kg, %s)',
+                    $record['exercise_name'],
+                    number_value((float) $record['weight_kg'], 1),
+                    (int) $record['reps'],
+                    number_value((float) $record['estimated_1rm'], 1),
+                    format_date((string) $record['session_date'])
+                );
+            }
+        }
+
+        $lines[] = '';
+        $lines[] = 'PESO CORPORAL (últimos 30 días)';
+        $weights = BodyWeight::history($userId, 30);
+
+        if ($weights === []) {
+            $lines[] = 'Sin registros de peso en los últimos 30 días.';
+        } else {
+            $first = $weights[0];
+            $last  = $weights[count($weights) - 1];
+            $lines[] = sprintf(
+                'Primer registro: %s kg (%s). Último: %s kg (%s). Variación: %+.1f kg en %d registros.',
+                number_value((float) $first['weight_kg'], 1),
+                format_date((string) $first['measured_on']),
+                number_value((float) $last['weight_kg'], 1),
+                format_date((string) $last['measured_on']),
+                (float) $last['weight_kg'] - (float) $first['weight_kg'],
+                count($weights)
+            );
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /** @param array{sessions:int, days:int, sets:int, volume:float} $totals */
+    private static function trainingTotalsText(array $totals): string
+    {
+        if ($totals['sessions'] === 0) {
+            return 'ningún entreno registrado.';
+        }
+
+        return sprintf(
+            '%d sesiones en %d días distintos, %d series efectivas, %s kg de volumen total.',
+            $totals['sessions'],
+            $totals['days'],
+            $totals['sets'],
+            format_number($totals['volume'], 0)
+        );
+    }
+
+    /** @param array<int, array{muscle_group:string, days:int, sets:int}> $rows */
+    private static function muscleDaysText(array $rows): string
+    {
+        if ($rows === []) {
+            return 'ninguno.';
+        }
+
+        $parts = [];
+        foreach ($rows as $row) {
+            $parts[] = sprintf(
+                '%s (%d %s, %d series)',
+                Exercise::groupLabel((string) $row['muscle_group']),
+                (int) $row['days'],
+                (int) $row['days'] === 1 ? 'día' : 'días',
+                (int) $row['sets']
+            );
+        }
+
+        return implode('; ', $parts) . '.';
+    }
+
+    // -----------------------------------------------------------------
+    // Utilidades compartidas por la rutina y el coach
+    // -----------------------------------------------------------------
+
+    /**
+     * Perfil físico y objetivos en texto, sin la parte de alimentación:
+     * lo usan el generador de rutinas y el coach. systemPrompt() sigue
+     * siendo el de nutrición y no se toca.
+     */
+    private static function profileBlock(int $userId): string
+    {
+        $user    = User::find($userId);
+        $profile = UserProfile::forUser($userId);
+        $weight  = BodyWeight::latestWeight($userId);
+        $age     = NutritionCalculator::age($profile['birth_date'] ?? null);
+
+        $lines = [];
+
+        if ($user !== null) {
+            $lines[] = '- Nombre: ' . $user['name'];
+        }
+
+        $lines[] = '- Sexo: ' . (($profile['sex'] ?? 'm') === 'f' ? 'mujer' : 'hombre');
+
+        if ($age !== null) {
+            $lines[] = '- Edad: ' . $age . ' años';
+        }
+
+        if (!empty($profile['height_cm'])) {
+            $lines[] = '- Altura: ' . $profile['height_cm'] . ' cm';
+        }
+
+        if ($weight !== null) {
+            $lines[] = '- Peso actual: ' . number_value($weight, 1) . ' kg';
+        }
+
+        $lines[] = '- Objetivo: ' . (NutritionCalculator::GOAL_LABELS[$profile['goal'] ?? 'maintain'] ?? 'mantener');
+        $lines[] = '- Nivel de actividad: '
+            . (NutritionCalculator::ACTIVITY_LABELS[$profile['activity_level'] ?? 'moderate'] ?? 'moderado');
+
+        if (!empty($profile['tmb_kcal'])) {
+            $lines[] = '- Metabolismo basal: ' . (int) $profile['tmb_kcal'] . ' kcal';
+        }
+
+        if (!empty($profile['target_kcal'])) {
+            $lines[] = sprintf(
+                '- Objetivo diario: %d kcal, %d g de proteína, %d g de hidratos, %d g de grasa',
+                (int) $profile['target_kcal'],
+                (int) ($profile['target_protein_g'] ?? 0),
+                (int) ($profile['target_carbs_g'] ?? 0),
+                (int) ($profile['target_fat_g'] ?? 0)
+            );
+        }
+
+        if (!empty($profile['notes'])) {
+            $lines[] = '- Otras notas del perfil: ' . mb_substr((string) $profile['notes'], 0, 500);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /** «chest (Pecho), back (Espalda), …» para explicar un ENUM en el prompt. */
+    private static function enumHelp(array $options): string
+    {
+        $parts = [];
+        foreach ($options as $key => $label) {
+            $parts[] = $key . ' (' . $label . ')';
+        }
+
+        return implode(', ', $parts);
+    }
+
+    /**
+     * Clave de un ENUM a partir de lo que devuelva la IA: acepta la clave
+     * («chest»), la etiqueta («Pecho») o variantes con acentos, mayúsculas
+     * y plurales («Mancuernas» por «Mancuerna»), que es lo que más se ve
+     * cuando el modelo responde sin esquema.
+     *
+     * @param array<string, string> $options clave => etiqueta
+     */
+    private static function enumKey(mixed $value, array $options, string $default): string
+    {
+        $raw = normalize_text(self::text($value));
+
+        if ($raw === '') {
+            return $default;
+        }
+
+        $singular = self::singular($raw);
+
+        foreach ($options as $key => $label) {
+            $candidates = [normalize_text((string) $key), normalize_text($label)];
+
+            foreach ($candidates as $candidate) {
+                if ($candidate === '') {
+                    continue;
+                }
+
+                if ($raw === $candidate || $singular === self::singular($candidate)) {
+                    return (string) $key;
+                }
+            }
+        }
+
+        return $default;
+    }
+
+    /**
+     * Quita el plural castellano más común de la última palabra
+     * («mancuernas» → «mancuerna», «gomas elasticas» → «gomas elastica»).
+     * No pretende ser un lematizador: solo casar etiquetas cortas.
+     */
+    private static function singular(string $text): string
+    {
+        if (str_ends_with($text, 'es') && mb_strlen($text) > 4) {
+            return mb_substr($text, 0, -2);
+        }
+
+        if (str_ends_with($text, 's') && mb_strlen($text) > 3) {
+            return mb_substr($text, 0, -1);
+        }
+
+        return $text;
+    }
+
+    /**
+     * Entero acotado. Si el valor no es numérico se usa el valor por
+     * defecto, no el mínimo: «muchas» series deben ser 3, no 1.
+     */
+    private static function intBetween(mixed $value, int $default, int $min, int $max): int
+    {
+        if (is_string($value)) {
+            $value = preg_replace('/[^0-9.\-]/', '', str_replace(',', '.', $value)) ?? '';
+        }
+
+        $number = is_numeric($value) ? (int) round((float) $value) : $default;
+
+        return max($min, min($max, $number));
+    }
+
+    /** @return array{ok:bool, plan:null, conversation_id:null, error:string} */
+    private static function planFailure(string $message): array
+    {
+        self::$lastError = $message;
+
+        return ['ok' => false, 'plan' => null, 'conversation_id' => null, 'error' => $message];
+    }
+
+    /** @return array{ok:bool, analysis:null, conversation_id:null, error:string} */
+    private static function coachFailure(string $message): array
+    {
+        self::$lastError = $message;
+
+        return ['ok' => false, 'analysis' => null, 'conversation_id' => null, 'error' => $message];
     }
 
     // =================================================================

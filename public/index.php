@@ -77,6 +77,10 @@ $router->post('/gym/ejercicios/{id}/imagen/quitar', 'ExerciseController@removeMe
 // Rutinas
 $router->get('/gym/rutinas',                    'RoutineController@index');
 $router->post('/gym/rutinas',                   'RoutineController@store');
+// Rutina generada por IA. Va ANTES de /gym/rutinas/{id}: gana la primera
+// ruta que casa, y «ia» encajaría también en el marcador {id}.
+$router->get('/gym/rutinas/ia',                 'RoutineController@aiForm');
+$router->post('/gym/rutinas/ia',                'RoutineController@aiGenerate');
 $router->get('/gym/rutinas/{id}',               'RoutineController@show');
 $router->post('/gym/rutinas/{id}',              'RoutineController@update');
 $router->post('/gym/rutinas/{id}/duplicar',     'RoutineController@duplicate');
@@ -175,10 +179,15 @@ $router->post('/ia/chat/borrar',             'AiController@deleteThread');
 $router->get('/ia/alternativas',             'AiController@alternativesForm');
 $router->post('/ia/alternativas',            'AiController@alternatives');
 
+// Coach semanal
+$router->get('/ia/coach',                    'CoachController@index');
+$router->post('/ia/coach',                   'CoachController@analyze');
+
 // Planes de dieta
 $router->get('/ia/dietas',                   'DietPlanController@index');
 $router->post('/ia/dietas',                  'DietPlanController@generate');
 $router->get('/ia/dietas/{id}',              'DietPlanController@show');
+$router->get('/ia/dietas/{id}/compra',       'DietPlanController@shoppingList');
 $router->post('/ia/dietas/{id}/aplicar',     'DietPlanController@applyDay');
 $router->post('/ia/dietas/{id}/activar',     'DietPlanController@activate');
 $router->post('/ia/dietas/{id}/borrar',      'DietPlanController@destroy');

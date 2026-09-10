@@ -25,6 +25,12 @@ $targetKcal = (int) ($plan['target_kcal'] ?? 0);
 
 <?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 
+<div class="actions-row">
+    <a class="btn btn--secondary btn--sm" href="<?= e(url('/ia/dietas/' . $plan['id'] . '/compra')) ?>">
+        <?= icon('cart') ?> Lista de la compra
+    </a>
+</div>
+
 <?php if ($plan['status'] !== 'active') : ?>
     <form method="post" action="<?= e(url('/ia/dietas/' . $plan['id'] . '/activar')) ?>" class="mb-md">
         <?= csrf_field() ?>
