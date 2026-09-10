@@ -8,7 +8,12 @@
  * @var array<string, mixed>              $session
  * @var array<int, array<string, mixed>>  $blocks
  * @var array<int, array|null>            $lastPerformance
+ * @var array<int, array|null>            $suggestions      carga sugerida por ejercicio (StrengthCalculator::suggestNextLoad)
  * @var array<string, array<int, array<string, mixed>>> $groupedExercises
+ *
+ * Todo lo que necesita workout.js (descanso objetivo, nombre del ejercicio,
+ * hora de la última serie, sugerencia) va en atributos data-* de la vista:
+ * la CSP no permite scripts en línea.
  */
 
 $isFinished = $session['finished_at'] !== null;
@@ -30,6 +35,21 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
             <?php endif; ?>
         </p>
     </div>
+
+    <?php if (!$isFinished) : ?>
+        <!-- Herramientas que solo tienen sentido con JavaScript: workout.js las muestra. -->
+        <div class="page-head__actions workout-tools" data-workout-tools
+             data-session-id="<?= e((string) $session['id']) ?>"
+             data-server-now="<?= e((string) time()) ?>" hidden>
+            <label class="switch workout-tools__switch">
+                <input type="checkbox" data-rest-auto checked>
+                <span><?= icon('clock') ?> Temporizador automático</span>
+            </label>
+            <button type="button" class="btn btn--secondary btn--sm" data-training-toggle aria-pressed="false">
+                <?= icon('bolt') ?> <span data-training-label>Modo entreno</span>
+            </button>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- Resumen -->
@@ -72,9 +92,25 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
     $exerciseId = (int) $block['exercise_id'];
     $last       = $lastPerformance[$exerciseId] ?? null;
     $target     = $block['target'];
+    $suggestion = $suggestions[$exerciseId] ?? null;
+
+    // Descanso objetivo para el temporizador: el de la rutina o 90 s.
+    $restSec = (int) ($target['target_rest_sec'] ?? 0) > 0 ? (int) $target['target_rest_sec'] : 90;
+
+    // Hora de la última serie guardada: si la página se acaba de recargar
+    // tras un POST normal, workout.js arranca el descanso a partir de ella.
+    $lastSetAt = '';
+    if ($block['sets'] !== []) {
+        $lastSetRow = end($block['sets']);
+        $lastSetTs  = strtotime((string) ($lastSetRow['created_at'] ?? ''));
+        $lastSetAt  = $lastSetTs === false ? '' : (string) $lastSetTs;
+    }
     ?>
     <section class="card exercise-block" id="ej-<?= e((string) $exerciseId) ?>"
-             data-exercise-id="<?= e((string) $exerciseId) ?>">
+             data-exercise-id="<?= e((string) $exerciseId) ?>"
+             data-exercise-name="<?= e($block['exercise_name']) ?>"
+             data-rest="<?= e((string) $restSec) ?>"
+             data-last-set-at="<?= e($lastSetAt) ?>">
 
         <div class="card__header">
             <h2 class="card__title"><?= e($block['exercise_name']) ?></h2>
@@ -107,6 +143,21 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
                     <?php endforeach; ?>
                 </span>
             </div>
+
+            <?php if (!$isFinished && $suggestion !== null) : ?>
+                <!-- Progresión sugerida (regla fija, sin IA). El botón «Usar» lo añade workout.js. -->
+                <div class="suggestion suggestion--<?= e($suggestion['action']) ?>" data-suggestion
+                     data-weight="<?= e(number_value((float) $suggestion['weight_kg'])) ?>"
+                     data-reps="<?= e((string) $suggestion['reps_min']) ?>">
+                    <?= icon($suggestion['action'] === 'increase' ? 'arrow-up' : 'sparkles') ?>
+                    <span class="suggestion__text">
+                        <span class="suggestion__label">Sugerencia:</span>
+                        <strong><?= e(format_number((float) $suggestion['weight_kg'], 1)) ?> kg
+                            × <?= e((string) $suggestion['reps_min']) ?>-<?= e((string) $suggestion['reps_max']) ?></strong>
+                        · <?= e($suggestion['reason']) ?>
+                    </span>
+                </div>
+            <?php endif; ?>
         <?php else : ?>
             <p class="card__note">Primera vez que registras este ejercicio.</p>
         <?php endif; ?>
@@ -168,14 +219,14 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
                 <?= csrf_field() ?>
                 <input type="hidden" name="exercise_id" value="<?= e((string) $exerciseId) ?>">
 
-                <div class="field">
+                <div class="field field--weight" data-weight-field>
                     <label for="w-<?= e((string) $exerciseId) ?>">Peso (kg)</label>
                     <input type="number" id="w-<?= e((string) $exerciseId) ?>" name="weight_kg"
                            min="0" max="1000" step="0.5" inputmode="decimal"
                            value="<?= e((string) $prefWeight) ?>">
                 </div>
 
-                <div class="field">
+                <div class="field field--reps" data-reps-field>
                     <label for="r-<?= e((string) $exerciseId) ?>">Reps</label>
                     <input type="number" id="r-<?= e((string) $exerciseId) ?>" name="reps"
                            min="0" max="1000" step="1" inputmode="numeric" required
@@ -207,7 +258,7 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
 
 <!-- Añadir otro ejercicio al entreno -->
 <?php if (!$isFinished) : ?>
-    <section class="card">
+    <section class="card add-exercise-card">
         <h2 class="card__title">Añadir otro ejercicio</h2>
         <p class="card__note">
             Registra una primera serie y el ejercicio aparecerá arriba con su historial.
@@ -256,7 +307,7 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
 <?php endif; ?>
 
 <!-- Cerrar el entreno -->
-<section class="card">
+<section class="card finish-card">
     <?php if ($isFinished) : ?>
         <h2 class="card__title">Entreno finalizado</h2>
 
@@ -293,7 +344,7 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
         </form>
     <?php endif; ?>
 
-    <form method="post" action="<?= e($sessionUrl . '/borrar') ?>" class="mt-md"
+    <form method="post" action="<?= e($sessionUrl . '/borrar') ?>" class="mt-md delete-session-form"
           data-confirm="Se borrará el entreno completo con todas sus series. Esta acción no se puede deshacer. ¿Continuar?">
         <?= csrf_field() ?>
         <button type="submit" class="btn-link btn-link--danger"><?= icon('trash') ?> Borrar este entreno</button>

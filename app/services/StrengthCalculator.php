@@ -17,6 +17,32 @@ final class StrengthCalculator
     private const MAX_RELIABLE_REPS = 15;
 
     /**
+     * Salto mínimo de carga al que se redondean las sugerencias: los
+     * discos más pequeños habituales son de 1,25 kg por lado (2,5 kg en
+     * total). Si tu gimnasio tiene microdiscos, basta con cambiarlo.
+     */
+    public const LOAD_STEP = 2.5;
+
+    /** Subida de peso sugerida en tren superior y en ejercicios sin grupo claro. */
+    public const UPPER_BODY_INCREMENT = 2.5;
+
+    /** Subida de peso sugerida en pierna, glúteo e isquiotibiales: mueven más carga. */
+    public const LOWER_BODY_INCREMENT = 5.0;
+
+    /** Grupos musculares a los que se aplica LOWER_BODY_INCREMENT. */
+    private const LOWER_BODY_GROUPS = ['legs', 'glutes', 'hamstrings'];
+
+    /** RPE máximo con el que una serie al tope del rango se considera «cómoda». */
+    private const RPE_COMFORTABLE = 8.0;
+
+    /** RPE a partir del cual una serie se considera «al límite», aunque llegara al tope. */
+    private const RPE_AT_LIMIT = 9.5;
+
+    /** Rango de repeticiones que se asume cuando el ejercicio no viene de una rutina. */
+    private const DEFAULT_REPS_MIN = 8;
+    private const DEFAULT_REPS_MAX = 12;
+
+    /**
      * 1RM estimado de una serie. Devuelve null si la serie no sirve
      * para estimarlo (calentamiento, cero repeticiones o peso corporal).
      */
@@ -132,5 +158,132 @@ final class StrengthCalculator
         }
 
         return $text;
+    }
+
+    /**
+     * Sugiere la carga de hoy a partir de lo que hiciste la última vez en
+     * ese ejercicio (progresión de doble factor: primero repeticiones,
+     * luego peso). No usa IA: es una regla fija y explicable.
+     *
+     * Regla, en este orden:
+     *   1. Sin sesión anterior con series de trabajo (o con peso 0, como
+     *      en ejercicios a peso corporal) -> null: no hay nada que sugerir.
+     *   2. El «peso de trabajo» es el mayor de las series de trabajo de la
+     *      última sesión (las de calentamiento no cuentan).
+     *   3. Si ALGUNA serie no llegó al mínimo del rango -> se repite el
+     *      peso («consolida»).
+     *   4. Si TODAS las series llegaron al máximo del rango:
+     *        - con algún RPE >= 9,5 -> se repite el peso (llegaste, pero al límite);
+     *        - con todos los RPE <= 8 (o sin anotar RPE) -> se SUBE el peso:
+     *          +2,5 kg en tren superior, +5 kg en pierna, glúteo e isquios;
+     *        - con RPE entre 8 y 9,5 -> se repite el peso una sesión más.
+     *   5. En cualquier otro caso (dentro del rango pero sin llegar todas al
+     *      máximo) -> se repite el peso y se busca el máximo de repeticiones.
+     *
+     * El rango de repeticiones sale del objetivo de la rutina; si el
+     * ejercicio no está en una rutina se asume 8-12. El peso resultante se
+     * redondea al múltiplo de LOAD_STEP.
+     *
+     * @param array<int, array<string, mixed>> $lastSets    series de la última sesión (weight_kg, reps, rpe, is_warmup)
+     * @param array<string, mixed>|null        $target      fila de routine_exercises con target_reps_min/max, o null
+     * @param string                           $muscleGroup clave de Exercise::MUSCLE_GROUPS
+     * @return array{weight_kg: float, reps_min: int, reps_max: int, reason: string, action: string}|null
+     *         action es 'increase', 'repeat' o 'consolidate'
+     */
+    public static function suggestNextLoad(array $lastSets, ?array $target, string $muscleGroup): ?array
+    {
+        $workSets = array_values(array_filter($lastSets, static function (array $set): bool {
+            return (int) ($set['is_warmup'] ?? 0) !== 1 && (int) ($set['reps'] ?? 0) > 0;
+        }));
+
+        if ($workSets === []) {
+            return null;
+        }
+
+        $repsMin = max(1, (int) ($target['target_reps_min'] ?? self::DEFAULT_REPS_MIN));
+        $repsMax = max($repsMin, (int) ($target['target_reps_max'] ?? self::DEFAULT_REPS_MAX));
+
+        $topWeight = 0.0;
+        foreach ($workSets as $set) {
+            $topWeight = max($topWeight, (float) ($set['weight_kg'] ?? 0));
+        }
+
+        // Sin carga externa (peso corporal) la progresión por discos no aplica.
+        if ($topWeight <= 0) {
+            return null;
+        }
+
+        $allReachedMax = true;
+        $anyBelowMin   = false;
+        $anyAtLimit    = false;
+        $allComfortable = true;
+
+        foreach ($workSets as $set) {
+            $reps = (int) $set['reps'];
+            $rpe  = $set['rpe'] === null || $set['rpe'] === '' ? null : (float) $set['rpe'];
+
+            if ($reps < $repsMin) {
+                $anyBelowMin = true;
+            }
+            if ($reps < $repsMax) {
+                $allReachedMax = false;
+            }
+            if ($rpe !== null && $rpe >= self::RPE_AT_LIMIT) {
+                $anyAtLimit = true;
+            }
+            if ($rpe !== null && $rpe > self::RPE_COMFORTABLE) {
+                $allComfortable = false;
+            }
+        }
+
+        $weight = self::roundToPlate($topWeight, self::LOAD_STEP);
+
+        if ($anyBelowMin) {
+            return self::suggestion($weight, $repsMin, $repsMax, 'consolidate',
+                'alguna serie se quedó corta: consolida este peso');
+        }
+
+        if ($allReachedMax) {
+            if ($anyAtLimit) {
+                return self::suggestion($weight, $repsMin, $repsMax, 'repeat',
+                    'llegaste al máximo pero al límite (RPE ≥ 9,5): repite');
+            }
+
+            if ($allComfortable) {
+                $increment = in_array($muscleGroup, self::LOWER_BODY_GROUPS, true)
+                    ? self::LOWER_BODY_INCREMENT
+                    : self::UPPER_BODY_INCREMENT;
+
+                return self::suggestion(
+                    self::roundToPlate($topWeight + $increment, self::LOAD_STEP),
+                    $repsMin,
+                    $repsMax,
+                    'increase',
+                    'subiste bien la última vez'
+                );
+            }
+
+            return self::suggestion($weight, $repsMin, $repsMax, 'repeat',
+                'llegaste al máximo con esfuerzo: repite y afianza');
+        }
+
+        return self::suggestion($weight, $repsMin, $repsMax, 'repeat',
+            'estás en el rango: repite el peso y busca el máximo');
+    }
+
+    /**
+     * Da forma al array de sugerencia.
+     *
+     * @return array{weight_kg: float, reps_min: int, reps_max: int, reason: string, action: string}
+     */
+    private static function suggestion(float $weight, int $repsMin, int $repsMax, string $action, string $reason): array
+    {
+        return [
+            'weight_kg' => $weight,
+            'reps_min'  => $repsMin,
+            'reps_max'  => $repsMax,
+            'reason'    => $reason,
+            'action'    => $action,
+        ];
     }
 }

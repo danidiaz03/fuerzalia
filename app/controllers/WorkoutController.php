@@ -148,11 +148,24 @@ final class WorkoutController extends Controller
             );
         }
 
+        // Carga sugerida para hoy, deducida de la última sesión (sin IA).
+        $suggestions = [];
+        foreach ($blocks as $block) {
+            $last = $lastPerformance[$block['exercise_id']];
+
+            $suggestions[$block['exercise_id']] = $last === null ? null : StrengthCalculator::suggestNextLoad(
+                $last['sets'],
+                $block['target'],
+                (string) ($block['muscle_group'] ?? '')
+            );
+        }
+
         $this->pageTitle = 'Registrar entreno';
         $this->render('gym/workout-log', [
             'session'          => $session,
             'blocks'           => $blocks,
             'lastPerformance'  => $lastPerformance,
+            'suggestions'      => $suggestions,
             'groupedExercises' => Exercise::groupedForSelect($userId),
         ]);
     }

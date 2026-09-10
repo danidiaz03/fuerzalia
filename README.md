@@ -18,6 +18,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Plantillas de comidas y registro rápido](#plantillas-de-comidas-y-registro-rápido)
 - [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
+- [En el gimnasio: temporizador, progresión, modo entreno y discos](#en-el-gimnasio-temporizador-progresión-modo-entreno-y-discos)
 - [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
 - [Primeros pasos (onboarding)](#primeros-pasos-onboarding)
 - [Exportar tus datos](#exportar-tus-datos)
@@ -457,6 +458,40 @@ Si tu hosting no tiene SSH, ejecútalo en local y sube por FTP la carpeta `publi
 En **Gym > Ejercicios**, cada ejercicio tuyo tiene un desplegable para subirle una imagen. Los del catálogo global no se pueden tocar desde la aplicación: son comunes a todos los usuarios.
 
 Se aceptan GIF, JPG, PNG y WEBP de hasta 3 MB. Antes de guardar nada se comprueba que la subida es real, el tamaño, el tipo MIME leído **del contenido** con `finfo` (no el que dice el navegador) y que `getimagesize()` la reconoce. El nombre del archivo lo genera el servidor: nunca se usa el que traía. La carpeta lleva su propio `.htaccess` con una lista blanca de extensiones, así que aunque alguien lograra colar un `.php` dentro, el servidor no lo serviría.
+
+---
+
+## En el gimnasio: temporizador, progresión, modo entreno y discos
+
+Registrar un entreno con Fuerzalia está pensado para ganarle a la libreta de papel: cuatro añadidos, todos en `workout.js`, todos mejoras progresivas (sin JavaScript la página sigue funcionando con formularios normales; con JavaScript gana esto). No usan IA ni tocan la base de datos: son JS, CSS y una regla de cálculo fija y explicable.
+
+### Temporizador de descanso
+
+Al guardar una serie (por fetch, o recargando la página tras un envío normal si acabas de volver a `#ej-N`) aparece una barra fija en la parte de abajo con la cuenta atrás del descanso objetivo del ejercicio (`target_rest_sec` de la rutina, o 90 s si no lo tiene), el nombre del ejercicio y los botones **+30 s**, **Reiniciar** y **Saltar**. En móvil se coloca justo encima de la barra de navegación.
+
+Al llegar a cero vibra el móvil si el navegador lo permite, suena un pitido corto generado con WebAudio (no hay ningún archivo de audio de por medio) y el mensaje cambia a «¡A por la siguiente!»; se cierra sola a los 10 segundos o al tocarla. La cuenta atrás se guarda en `localStorage` con la hora exacta de fin, así que sobrevive a recargar la página o cambiar de pestaña: siempre se recalcula contra el reloj, nunca contra un contador que el navegador pueda haber pausado. El interruptor «Temporizador automático» de la cabecera recuerda tu preferencia igual que en `localStorage`.
+
+### Progresión sugerida (sin IA)
+
+Debajo de «Última vez» aparece, cuando hay con qué compararla, una píldora con una carga sugerida para hoy y un botón **Usar** que rellena el formulario. La regla vive en `StrengthCalculator::suggestNextLoad()` y es fija, no un modelo: mira las series de trabajo (sin contar calentamiento) de la última vez que hiciste ese ejercicio y decide, en este orden:
+
+1. **Sin sesión anterior** (o a peso corporal, sin carga externa) → no hay sugerencia.
+2. **Alguna serie se quedó por debajo del mínimo del rango** → se repite el peso («consolida»).
+3. **Todas llegaron al máximo del rango:**
+   - con algún RPE ≥ 9,5 → se repite (llegaste, pero al límite);
+   - con todos los RPE ≤ 8, o sin RPE anotado → **sube el peso**: +2,5 kg en ejercicios de tren superior, +5 kg en pierna, glúteo e isquiotibiales (según el grupo muscular del ejercicio);
+   - con el esfuerzo entre medias → se repite una sesión más.
+4. **En cualquier otro caso** (dentro del rango pero sin llegar todas al máximo) → se repite el peso y se busca agotar las repeticiones.
+
+El rango de repeticiones sale del objetivo de la rutina (o se asume 8-12 si el ejercicio no viene de ninguna); el peso siempre se redondea a un múltiplo de 2,5 kg.
+
+### Modo entreno
+
+El botón **Modo entreno** de la cabecera (solo con JavaScript) agranda los controles de las series, añade botones **−2,5 / +2,5** junto al peso y **−1 / +1** junto a las reps, un botón **Repetir última serie** que copia peso, reps y RPE de la última fila registrada, y oculta lo secundario (añadir otro ejercicio, borrar el entreno, pie de página) para no distraer a media serie. Se recuerda en `localStorage` y se ve bien también en una pantalla de 500 px.
+
+### Calculadora de discos
+
+Bajo el peso, un botón **Discos** abre un panel con la barra (20 o 15 kg, a elegir, se recuerda) y los discos por lado necesarios con el juego estándar 25 / 20 / 15 / 10 / 5 / 2,5 / 1,25 kg, en fichas del color estándar de gimnasio (rojo, azul, amarillo, verde, blanco y negro). Se recalcula al escribir el peso, y si no es un peso alcanzable con ese juego de discos, lo dice («faltan 0,5 kg»). Es solo presentación: no cambia nada en el servidor.
 
 ---
 
