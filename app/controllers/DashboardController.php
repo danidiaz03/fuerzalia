@@ -68,7 +68,20 @@ final class DashboardController extends Controller
 
             // Constancia
             'streak'         => $this->currentStreak($userId),
+
+            // Primeros pasos
+            'checklist'      => OnboardingChecklist::forUser($userId, $profile),
         ]);
+    }
+
+    /** POST /checklist/ocultar — «Ocultar esta tarjeta» de «Empieza bien» */
+    public function hideChecklist(): void
+    {
+        $user = $this->requireAuth();
+
+        UserProfile::hideChecklist((int) $user['id']);
+
+        redirect('/');
     }
 
     /**

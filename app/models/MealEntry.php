@@ -386,6 +386,14 @@ final class MealEntry extends Model
         ];
     }
 
+    /** Cuántas entradas tiene el usuario en total (para la checklist del inicio). */
+    public static function countForUser(int $userId): int
+    {
+        $row = Database::fetch('SELECT COUNT(*) AS total FROM meal_entries WHERE user_id = ?', [$userId]);
+
+        return (int) ($row['total'] ?? 0);
+    }
+
     /**
      * Copia todas las entradas de un día a otro.
      * Útil para repetir el menú del día anterior.

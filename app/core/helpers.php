@@ -408,6 +408,11 @@ if (!function_exists('icon')) {
             'copy'        => 'M9 9h11v11H9ZM4 15V4h11',
             'list'        => 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
             'utensils'    => 'M5 3v18M5 3c-2 0-2 6 0 6M8 3c2 0 2 6 0 6M5 9v12M17 3c-2 2-2 8 0 9v9M17 3c2 2 2 8 0 9',
+            'download'    => 'M12 4v11M7 10l5 5 5-5M4 19h16',
+            'shield'      => 'M12 3l8 3v6c0 4.8-3.4 8.2-8 9-4.6-.8-8-4.2-8-9V6l8-3ZM9 12l2 2 4-4',
+            'smartphone'  => 'M7 3h10v18H7ZM11 18h2',
+            'circle'      => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
+            'check-circle' => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM8 12l3 3 5-6',
         ];
 
         $d = $paths[$name] ?? $paths['info'];

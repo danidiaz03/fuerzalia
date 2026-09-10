@@ -36,6 +36,7 @@ $router->post('/logout',        'AuthController@logout');
 // Zona privada
 // ---------------------------------------------------------------------
 $router->get('/',                 'DashboardController@index');
+$router->post('/checklist/ocultar', 'DashboardController@hideChecklist');
 
 $router->get('/perfil',           'ProfileController@show');
 $router->post('/perfil',          'ProfileController@update');
@@ -44,6 +45,20 @@ $router->post('/perfil/password', 'ProfileController@updatePassword');
 $router->post('/perfil/ia',       'ProfileController@updateAi');
 $router->post('/perfil/ia/probar', 'ProfileController@testAi');
 $router->post('/perfil/ia/quitar', 'ProfileController@removeAiKey');
+$router->get('/perfil/exportar',  'ProfileController@export');
+$router->post('/perfil/borrar',   'ProfileController@destroyAccount');
+
+// ---------------------------------------------------------------------
+// Bienvenida: primeros pasos tras registrarse
+// ---------------------------------------------------------------------
+$router->get('/bienvenida',           'OnboardingController@start');
+$router->get('/bienvenida/datos',     'OnboardingController@step1');
+$router->post('/bienvenida/datos',    'OnboardingController@saveStep1');
+$router->get('/bienvenida/objetivo',  'OnboardingController@step2');
+$router->post('/bienvenida/objetivo', 'OnboardingController@saveStep2');
+$router->get('/bienvenida/rutina',    'OnboardingController@step3');
+$router->post('/bienvenida/rutina',   'OnboardingController@saveStep3');
+$router->post('/bienvenida/saltar',   'OnboardingController@skip');
 
 // ---------------------------------------------------------------------
 // Amigos y rutinas compartidas

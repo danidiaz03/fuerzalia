@@ -49,8 +49,8 @@ final class AuthController extends Controller
 
         Auth::login($userId);
 
-        flash('success', '¡Cuenta creada! Completa tu perfil para calcular tus calorías objetivo.');
-        redirect('/perfil');
+        flash('success', '¡Cuenta creada! Vamos a configurar lo básico.');
+        redirect('/bienvenida');
     }
 
     // =================================================================

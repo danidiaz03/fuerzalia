@@ -149,22 +149,12 @@ final class ProfileController extends Controller
 
         $v = new Validator($_POST);
         $v->required('name', 'Dinos cómo te llamas.')->maxLength('name', 100);
-        $v->in('sex', UserProfile::SEXES, 'Selecciona una opción válida.');
-        $v->required('birth_date', 'La fecha de nacimiento es necesaria para calcular tu metabolismo.')
-          ->validDate('birth_date');
-        $v->required('height_cm')->numericBetween('height_cm', 100, 250, 'La altura debe estar entre 100 y 250 cm.');
-        $v->required('weight_kg')->numericBetween('weight_kg', 25, 400, 'El peso debe estar entre 25 y 400 kg.');
-        $v->in('activity_level', UserProfile::ACTIVITY, 'Selecciona un nivel de actividad válido.');
+        // Sexo, fecha de nacimiento, altura, peso y actividad: reglas
+        // compartidas con el primer paso de la bienvenida (UserProfile::validateBody).
+        $birthDate = UserProfile::validateBody($v);
         $v->in('goal', UserProfile::GOALS, 'Selecciona un objetivo válido.');
         $v->maxLength('likes', 1000)->maxLength('dislikes', 1000);
         $v->maxLength('allergies', 1000)->maxLength('intolerances', 1000);
-
-        // La fecha de nacimiento debe dar una edad razonable.
-        $birthDate = $v->date('birth_date');
-        if ($birthDate !== null) {
-            $age = NutritionCalculator::age($birthDate);
-            $v->check('birth_date', $age !== null && $age >= 14 && $age <= 100, 'La edad debe estar entre 14 y 100 años.');
-        }
 
         if ($v->fails()) {
             $this->backWithErrors($v->errors(), '/perfil');
@@ -175,10 +165,9 @@ final class ProfileController extends Controller
         // Validator::in() no rechaza los valores vacíos, así que un POST
         // manual con "sex=" pasaría el filtro y MySQL rechazaría el ENUM.
         // Aquí forzamos que sea uno de los valores permitidos.
-        $sex      = in_array($v->string('sex'), UserProfile::SEXES, true) ? $v->string('sex') : 'm';
-        $activity = in_array($v->string('activity_level'), UserProfile::ACTIVITY, true)
-            ? $v->string('activity_level') : 'moderate';
-        $goal     = in_array($v->string('goal'), UserProfile::GOALS, true) ? $v->string('goal') : 'maintain';
+        $sex      = UserProfile::enumOr($v->string('sex'), UserProfile::SEXES, 'm');
+        $activity = UserProfile::enumOr($v->string('activity_level'), UserProfile::ACTIVITY, 'moderate');
+        $goal     = UserProfile::enumOr($v->string('goal'), UserProfile::GOALS, 'maintain');
 
         Database::transaction(static function () use ($userId, $v, $birthDate, $weightKg, $sex, $activity, $goal): void {
             User::updateName($userId, $v->string('name'));
@@ -296,5 +285,140 @@ final class ProfileController extends Controller
 
         flash('success', 'Contraseña actualizada. Si habías iniciado sesión en otro dispositivo, se habrá cerrado.');
         redirect('/perfil');
+    }
+
+    // =================================================================
+    // Exportar todos tus datos
+    // =================================================================
+
+    /**
+     * GET /perfil/exportar
+     *
+     * Sin parámetros y con ZipArchive disponible: descarga el ZIP completo.
+     * Con ?tabla=... (el enlace de la página de emergencia sin ZipArchive,
+     * o un acceso directo): descarga solo ese CSV.
+     * Sin ZipArchive y sin ?tabla=: la página con un enlace por tabla.
+     */
+    public function export(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $table = (string) input('tabla', '');
+
+        if ($table !== '') {
+            $csv = DataExportService::csv($userId, $table);
+
+            if ($csv === null) {
+                flash('error', 'Esa tabla no existe.');
+                redirect('/perfil/exportar');
+            }
+
+            Logger::info('Exportación de un CSV', ['user_id' => $userId, 'tabla' => $table]);
+
+            $this->sendCsv(DataExportService::TABLES[$table]['file'], $csv);
+        }
+
+        if (!DataExportService::canZip()) {
+            $this->pageTitle = 'Exportar tus datos';
+            $this->render('profile/export', ['tables' => DataExportService::TABLES]);
+
+            return;
+        }
+
+        $path = DataExportService::zip($userId);
+
+        Logger::info('Exportación completa de datos', ['user_id' => $userId]);
+
+        $this->sendFile($path, DataExportService::fileName('zip'), 'application/zip');
+    }
+
+    /** Envía un CSV como descarga y termina la petición. */
+    private function sendCsv(string $filename, string $csv): never
+    {
+        if (!headers_sent()) {
+            header('Content-Type: text/csv; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="' . $filename . '"');
+            header('Content-Length: ' . (string) strlen($csv));
+            header('X-Content-Type-Options: nosniff');
+        }
+
+        echo $csv;
+        exit;
+    }
+
+    /**
+     * Envía un archivo temporal como descarga, lo borra y termina la petición.
+     * Pensado para el ZIP de la exportación, que se genera con tempnam().
+     */
+    private function sendFile(string $path, string $filename, string $mime): never
+    {
+        if (!headers_sent()) {
+            header('Content-Type: ' . $mime);
+            header('Content-Disposition: attachment; filename="' . $filename . '"');
+            header('Content-Length: ' . (string) filesize($path));
+            header('X-Content-Type-Options: nosniff');
+        }
+
+        readfile($path);
+        @unlink($path);
+        exit;
+    }
+
+    // =================================================================
+    // Borrar la cuenta (RGPD)
+    // =================================================================
+
+    /** POST /perfil/borrar */
+    public function destroyAccount(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v = new Validator($_POST);
+        $v->required('current_password', 'Escribe tu contraseña actual para confirmar.');
+        $v->check('confirm', $v->bool('confirm'), 'Marca la casilla para confirmar que quieres borrar tu cuenta.');
+
+        if ($v->passes() && !password_verify((string) $v->value('current_password'), (string) $user['password_hash'])) {
+            $v->check('current_password', false, 'La contraseña actual no es correcta.');
+        }
+
+        if ($v->fails()) {
+            $this->backWithErrors($v->errors(), '/perfil');
+        }
+
+        // Los archivos de las imágenes de sus ejercicios propios no se
+        // borran solos: la fila desaparece con el ON DELETE CASCADE de
+        // exercises.user_id, pero el archivo en /public/uploads seguiría
+        // ahí si no lo quitamos primero. remove() ignora las URLs externas
+        // (las de los ejercicios globales, que nunca se tocan).
+        foreach (Database::fetchAll(
+            'SELECT media_url, media_url_alt FROM exercises WHERE user_id = ?',
+            [$userId]
+        ) as $exercise) {
+            ExerciseMediaService::remove($exercise['media_url']);
+            ExerciseMediaService::remove($exercise['media_url_alt']);
+        }
+
+        // Borra al usuario: todas las tablas con user_id tienen
+        // ON DELETE CASCADE (comprobado en database/schema.sql, incluidas
+        // las de amigos y rutinas compartidas), así que esta única
+        // instrucción arrastra el resto de sus datos.
+        Database::query('DELETE FROM users WHERE id = ?', [$userId]);
+
+        Logger::info('Cuenta borrada por el propio usuario', ['user_id' => $userId]);
+
+        // No usamos Auth::logout() / Session::destroy(): destruyen la sesión
+        // (y su cookie) antes de que termine la petición, y con ella se
+        // perdería el flash de despedida que queremos enseñar en /login.
+        // Olvidar las claves de autenticación y regenerar el ID de sesión
+        // deja al usuario igual de desconectado sin perder ese mensaje.
+        Session::forget('user_id');
+        Session::forget('pwd_stamp');
+        Csrf::reset();
+        Session::regenerate();
+
+        flash('success', 'Tu cuenta y todos tus datos se han borrado.');
+        redirect('/login');
     }
 }
