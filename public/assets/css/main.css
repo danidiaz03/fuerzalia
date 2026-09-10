@@ -1864,6 +1864,8 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
 @media (min-width: 640px) {
     .text-meal-form textarea { min-height: 4.5rem; }
+}
+
 
 /* ---------------------------------------------------------------------
    16. Rutina generada por IA, coach semanal y lista de la compra

@@ -1147,92 +1147,6 @@ TXT;
 
         if (!$response['ok']) {
             AiConversation::log($userId, $threadId, 'text_meal', 'user', $logText, [
-    // Rutina de entrenamiento generada por IA y coach semanal
-    //
-    // Mismo patrón que el plan de dieta y la foto: la IA responde en JSON
-    // con esquema (o por instrucciones si el modelo no lo admite), se
-    // valida campo a campo y solo entonces toca la base de datos.
-    // =================================================================
-
-    /** Niveles de experiencia que admite el generador de rutinas. */
-    public const ROUTINE_LEVELS = [
-        'beginner'     => 'Principiante (menos de un año entrenando)',
-        'intermediate' => 'Intermedio (entre uno y tres años)',
-        'advanced'     => 'Avanzado (más de tres años)',
-    ];
-
-    /** Duraciones de sesión que se pueden pedir, en minutos. */
-    public const ROUTINE_MINUTES = [30, 45, 60, 90];
-
-    /** Límites que se aplican a lo que devuelve la IA para una rutina. */
-    public const ROUTINE_LIMITS = [
-        'days'      => [1, 7],
-        'exercises' => [1, 12],
-        'sets'      => [1, 10],
-        'reps'      => [1, 30],
-        'rest_sec'  => [30, 300],
-    ];
-
-    /**
-     * Genera una rutina de entrenamiento ajustada al perfil y a lo que pide
-     * el usuario. Devuelve la estructura ya validada; materializarla en
-     * routines/routine_days/routine_exercises es cosa de RoutineService.
-     *
-     * @param array<string, mixed> $options goal, days_per_week, minutes, level, equipment (lista), notes
-     * @return array{ok:bool, plan:array|null, conversation_id:int|null, error:string|null}
-     */
-    public static function generateRoutine(int $userId, array $options = []): array
-    {
-        $threadId = AiConversation::newThreadId();
-
-        if (!self::canRequest($userId, 'routine')) {
-            $quota = self::quota($userId, 'routine');
-
-            return self::planFailure("Has llegado al límite de {$quota['limit']} rutinas al día. Vuelve mañana.");
-        }
-
-        // Las opciones llegan ya validadas del controlador, pero aquí se
-        // vuelven a acotar: este método también se puede llamar desde otro sitio.
-        $goal    = in_array((string) ($options['goal'] ?? ''), UserProfile::GOALS, true) ? (string) $options['goal'] : 'maintain';
-        $days    = max(2, min(6, (int) ($options['days_per_week'] ?? 3)));
-        $minutes = in_array((int) ($options['minutes'] ?? 60), self::ROUTINE_MINUTES, true) ? (int) $options['minutes'] : 60;
-        $level   = isset(self::ROUTINE_LEVELS[(string) ($options['level'] ?? '')]) ? (string) $options['level'] : 'intermediate';
-        $notes   = mb_substr(trim((string) ($options['notes'] ?? '')), 0, 500);
-
-        $equipment = array_values(array_intersect(
-            array_keys(Exercise::EQUIPMENT),
-            array_map('strval', is_array($options['equipment'] ?? null) ? $options['equipment'] : [])
-        ));
-
-        if ($equipment === []) {
-            $equipment = array_keys(Exercise::EQUIPMENT);
-        }
-
-        $connection = self::connectionFor($userId);
-
-        if ($connection === null) {
-            return self::planFailure((string) self::unavailableReason($userId));
-        }
-
-        $system   = self::trainingSystemPrompt($userId);
-        $prompt   = self::routinePrompt($goal, $days, $minutes, $level, $equipment, $notes);
-        $messages = [['role' => 'user', 'content' => $prompt]];
-
-        // Seis días con ocho ejercicios cada uno ocupan bastante: se pide holgura.
-        $maxTokens = max(6000, (int) config('ai.max_tokens', 4096));
-
-        $response = self::request($connection, $system, $messages, $maxTokens, self::routineSchema());
-
-        if (!$response['ok'] && self::schemaWasRejected()) {
-            Logger::info('El modelo no admite salida estructurada; se reintenta la rutina sin esquema', [
-                'provider' => $connection['provider'],
-                'model'    => $connection['model'],
-            ]);
-            $response = self::request($connection, $system . "\n\n" . self::routineJsonInstructions(), $messages, $maxTokens);
-        }
-
-        if (!$response['ok']) {
-            AiConversation::log($userId, $threadId, 'routine', 'user', $prompt, [
                 'status'        => 'error',
                 'error_message' => $response['error'],
             ]);
@@ -1246,28 +1160,6 @@ TXT;
         $parsed = self::parsePhotoAnalysis($response['text']);
 
         AiConversation::log($userId, $threadId, 'text_meal', 'user', $logText);
-            return self::planFailure((string) $response['error']);
-        }
-
-        // La llamada se ha hecho: cuenta, venga bien o mal el JSON.
-        AiUsage::increment($userId, 'routine');
-
-        try {
-            $parsed = self::parseRoutineJson($response['text'], $days);
-        } catch (Throwable $e) {
-            Logger::error('No se pudo interpretar la rutina de la IA', [
-                'user_id'   => $userId,
-                'thread_id' => $threadId,
-                'excepcion' => $e->getMessage(),
-                'file'      => $e->getFile(),
-                'line'      => $e->getLine(),
-            ]);
-
-            self::$lastError = 'forma inesperada de la respuesta';
-            $parsed          = null;
-        }
-
-        AiConversation::log($userId, $threadId, 'routine', 'user', $prompt);
 
         $extra = [
             'model'      => $response['model'],
@@ -1414,32 +1306,6 @@ TXT;
      *               confidence:string, notes:string}|null
      */
     public static function parseLabelAnalysis(string $text): ?array
-            AiConversation::log($userId, $threadId, 'routine', 'assistant', $response['text'], $extra);
-
-            return self::planFailure(
-                'La IA no ha devuelto la rutina en el formato esperado, así que no se ha creado nada. '
-                . 'Suele arreglarse volviendo a darle a «Generar rutina»; si se repite, prueba con otro modelo en tu perfil.'
-            );
-        }
-
-        $extra['response_json'] = $parsed;
-        $conversationId         = AiConversation::log($userId, $threadId, 'routine', 'assistant', $response['text'], $extra);
-
-        return ['ok' => true, 'plan' => $parsed, 'conversation_id' => $conversationId, 'error' => null];
-    }
-
-    /**
-     * Extrae y valida el JSON de la rutina.
-     *
-     * Acepta vallas de markdown y texto alrededor (extractJson), grupos y
-     * material tanto por clave («chest») como por etiqueta («Pecho»), y
-     * acota todos los números: días 1-7, ejercicios 1-12 por día, series
-     * 1-10, repeticiones 1-30 (mín ≤ máx), descanso 30-300 s. Los días sin
-     * ningún ejercicio válido se descartan; si no queda ninguno, null.
-     *
-     * @return array{name:string, description:string, days:array<int, array{name:string, exercises:array}>}|null
-     */
-    public static function parseRoutineJson(string $text, int $expectedDays = 3): ?array
     {
         self::$lastError = '';
 
@@ -1530,6 +1396,291 @@ TXT;
         // anyOf con null lo admiten tanto Anthropic como OpenAI en modo estricto.
         $optionalNumber = ['anyOf' => [['type' => 'number'], ['type' => 'null']]];
         $optionalText   = ['anyOf' => [['type' => 'string'], ['type' => 'null']]];
+
+        return [
+            'type'       => 'object',
+            'properties' => [
+                'is_label'       => ['type' => 'boolean'],
+                'name'           => ['type' => 'string'],
+                'brand'          => $optionalText,
+                'kcal_100g'      => $optionalNumber,
+                'protein_100g'   => $optionalNumber,
+                'carbs_100g'     => $optionalNumber,
+                'fat_100g'       => $optionalNumber,
+                'fiber_100g'     => $optionalNumber,
+                'sugar_100g'     => $optionalNumber,
+                'saturated_100g' => $optionalNumber,
+                'salt_100g'      => $optionalNumber,
+                'serving_g'      => $optionalNumber,
+                'serving_label'  => $optionalText,
+                'confidence'     => ['type' => 'string', 'enum' => ['low', 'medium', 'high']],
+                'notes'          => ['type' => 'string'],
+            ],
+            'required' => [
+                'is_label', 'name', 'brand', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g',
+                'fiber_100g', 'sugar_100g', 'saturated_100g', 'salt_100g', 'serving_g', 'serving_label',
+                'confidence', 'notes',
+            ],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** Prompt de sistema de la comida descrita en texto. */
+    private static function textMealSystemPrompt(): string
+    {
+        return <<<'TXT'
+Eres el estimador nutricional de Fuerzalia, una aplicación de seguimiento de alimentación. Recibes la descripción escrita de lo que ha comido una persona y devuelves qué alimentos son, cuánto pesa cada uno y sus calorías y macros. Respondes en español de España.
+
+CÓMO ESTIMAR
+- Separa la comida en sus componentes: «tostada con aceite» son pan y aceite de oliva; «café con leche» son café y leche. No la trates como un único alimento salvo que sea un producto envasado o un plato que no tenga sentido descomponer (una pizza, un bocadillo concreto).
+- Si la persona indica cantidades (gramos, unidades, vasos, cucharadas), respétalas. Si no, usa las raciones habituales en España: un huevo mediano 55 g, una rebanada de pan 30 g, una tostada 40 g, una cucharada de aceite 10 g, un vaso de leche 200 ml, un café solo 50 ml, un plátano 120 g, una manzana 150 g, un plato de arroz o pasta cocida 200 g, una pechuga de pollo 150 g, un filete 150 g, un yogur 125 g, un puñado de frutos secos 30 g, una lata de refresco 330 ml, una caña de cerveza 250 ml.
+- Convierte todo a gramos (los mililitros cuentan como gramos) y usa pesos en cocinado.
+- Usa los nombres habituales en España y valores nutricionales de tablas de composición de alimentos españolas. Redondea los gramos a múltiplos de 5.
+- Sé realista y algo conservador: es mejor una estimación razonable que una cifra exacta inventada. No añadas alimentos que la persona no ha mencionado (ni aceite, ni salsas, ni guarniciones) salvo que formen parte inseparable del plato, y si asumes algo dilo en "notes".
+- Indica en "confidence" cuánto te fías: "high" si las cantidades vienen indicadas o son inequívocas, "medium" si has tenido que suponer raciones, "low" si la descripción es vaga («un poco de», «algo de picar») o ambigua.
+- En "notes" cuenta en una o dos frases qué has supuesto (raciones, tipo de pan, leche entera o semidesnatada…). Sin introducciones.
+- "title" es un nombre corto para el conjunto, por ejemplo «Huevos, tostada y café con leche».
+- Si el texto no describe ninguna comida ni bebida, pon "is_food" a false, deja "items" vacío y explica brevemente en "notes" por qué.
+- Nunca más de 12 alimentos. Agrupa lo pequeño si hace falta.
+TXT;
+    }
+
+    /** Prompt de sistema de la lectura de etiquetas. */
+    private static function labelSystemPrompt(): string
+    {
+        return <<<'TXT'
+Eres el lector de etiquetas nutricionales de Fuerzalia, una aplicación de seguimiento de alimentación. Recibes la foto de la tabla de información nutricional de un producto envasado y devuelves sus valores POR 100 GRAMOS (o por 100 ml si es líquido) para crear un alimento en la base de datos. Respondes en español de España.
+
+CÓMO LEER LA ETIQUETA
+- Transcribe los valores tal y como están impresos; no los estimes ni los «corrijas». Si un dato no aparece en la etiqueta, devuelve null en ese campo. Nunca lo inventes.
+- Si la etiqueta solo da valores por ración o por envase, conviértelos a 100 g con una regla de tres a partir del peso de la ración indicado, y explica en "notes" que has hecho la conversión y con qué peso. Si no aparece el peso de la ración, deja los valores en null y explícalo.
+- La energía va en kcal ("kcal_100g"). Si solo aparece en kJ, divide entre 4,184.
+- "fat_100g" es la grasa total y "saturated_100g" las saturadas, que son parte de ella. "carbs_100g" son los hidratos de carbono totales y "sugar_100g" los azúcares, que son parte de ellos. "fiber_100g" es la fibra alimentaria.
+- "salt_100g" es la sal en gramos. Si la etiqueta solo indica sodio, multiplica por 2,5 y dilo en "notes".
+- "name" es el nombre del producto tal y como aparece en el envase (sin la marca) y "brand" la marca, si se ven. Si no se ven, "name" es una descripción corta del producto («Galletas», «Bebida de avena») y "brand" null.
+- "serving_g" es el peso en gramos de una ración si la etiqueta lo indica, y "serving_label" cómo la llama («1 galleta», «1 vaso (200 ml)»); si no, null.
+- Indica en "confidence" cuánto te fías: "high" si la tabla se lee nítida, "medium" si algún valor está borroso o has tenido que convertir, "low" si la foto es mala o faltan datos.
+- En "notes" resume en una o dos frases lo que no has podido leer, lo que has convertido o cualquier duda. Sin introducciones.
+- Si la imagen no es una tabla de información nutricional (es un plato de comida, otra parte del envase, cualquier otra cosa), pon "is_label" a false, deja el resto en null y explica en "notes" qué ves.
+TXT;
+    }
+
+    /** Instrucciones de formato de la etiqueta cuando la API no admite salida estructurada. */
+    private static function labelJsonInstructions(): string
+    {
+        return <<<'TXT'
+FORMATO DE RESPUESTA OBLIGATORIO
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin vallas de código markdown, con esta estructura exacta:
+
+{
+  "is_label": true,
+  "name": "Galletas digestive",
+  "brand": "Marca ejemplo",
+  "kcal_100g": 470,
+  "protein_100g": 7.1,
+  "carbs_100g": 62,
+  "fat_100g": 20,
+  "fiber_100g": 3.5,
+  "sugar_100g": 16,
+  "saturated_100g": 9.5,
+  "salt_100g": 1.2,
+  "serving_g": 15,
+  "serving_label": "1 galleta",
+  "confidence": "high",
+  "notes": "La etiqueta daba los valores por 100 g; la ración de 15 g aparece impresa."
+}
+
+Todos los valores numéricos son números, no cadenas, y siempre por 100 g. Lo que no aparezca en la etiqueta va como null. "confidence" solo puede ser "low", "medium" o "high".
+TXT;
+    }
+
+    /**
+     * Número acotado o null si no viene: acepta null, "" y textos sin
+     * ninguna cifra como «no consta». Para los campos opcionales de la
+     * etiqueta, donde 0 y «no aparece» significan cosas distintas.
+     */
+    private static function optionalClamp(mixed $value, float $min, float $max): ?float
+    {
+        if ($value === null || $value === '' || is_bool($value) || is_array($value)) {
+            return null;
+        }
+
+        if (is_string($value) && preg_match('/\d/', $value) !== 1) {
+            return null;
+        }
+
+        return self::clamp($value, $min, $max);
+    }
+
+    /** @return array{ok:bool, label:array|null, error:string} */
+    private static function labelFailure(string $message, ?array $label = null): array
+    {
+        self::$lastError = $message;
+
+        return ['ok' => false, 'label' => $label, 'error' => $message];
+    }
+
+    // =================================================================
+    // Rutina de entrenamiento generada por IA y coach semanal
+    //
+    // Mismo patrón que el plan de dieta y la foto: la IA responde en JSON
+    // con esquema (o por instrucciones si el modelo no lo admite), se
+    // valida campo a campo y solo entonces toca la base de datos.
+    // =================================================================
+
+    /** Niveles de experiencia que admite el generador de rutinas. */
+    public const ROUTINE_LEVELS = [
+        'beginner'     => 'Principiante (menos de un año entrenando)',
+        'intermediate' => 'Intermedio (entre uno y tres años)',
+        'advanced'     => 'Avanzado (más de tres años)',
+    ];
+
+    /** Duraciones de sesión que se pueden pedir, en minutos. */
+    public const ROUTINE_MINUTES = [30, 45, 60, 90];
+
+    /** Límites que se aplican a lo que devuelve la IA para una rutina. */
+    public const ROUTINE_LIMITS = [
+        'days'      => [1, 7],
+        'exercises' => [1, 12],
+        'sets'      => [1, 10],
+        'reps'      => [1, 30],
+        'rest_sec'  => [30, 300],
+    ];
+
+    /**
+     * Genera una rutina de entrenamiento ajustada al perfil y a lo que pide
+     * el usuario. Devuelve la estructura ya validada; materializarla en
+     * routines/routine_days/routine_exercises es cosa de RoutineService.
+     *
+     * @param array<string, mixed> $options goal, days_per_week, minutes, level, equipment (lista), notes
+     * @return array{ok:bool, plan:array|null, conversation_id:int|null, error:string|null}
+     */
+    public static function generateRoutine(int $userId, array $options = []): array
+    {
+        $threadId = AiConversation::newThreadId();
+
+        if (!self::canRequest($userId, 'routine')) {
+            $quota = self::quota($userId, 'routine');
+
+            return self::planFailure("Has llegado al límite de {$quota['limit']} rutinas al día. Vuelve mañana.");
+        }
+
+        // Las opciones llegan ya validadas del controlador, pero aquí se
+        // vuelven a acotar: este método también se puede llamar desde otro sitio.
+        $goal    = in_array((string) ($options['goal'] ?? ''), UserProfile::GOALS, true) ? (string) $options['goal'] : 'maintain';
+        $days    = max(2, min(6, (int) ($options['days_per_week'] ?? 3)));
+        $minutes = in_array((int) ($options['minutes'] ?? 60), self::ROUTINE_MINUTES, true) ? (int) $options['minutes'] : 60;
+        $level   = isset(self::ROUTINE_LEVELS[(string) ($options['level'] ?? '')]) ? (string) $options['level'] : 'intermediate';
+        $notes   = mb_substr(trim((string) ($options['notes'] ?? '')), 0, 500);
+
+        $equipment = array_values(array_intersect(
+            array_keys(Exercise::EQUIPMENT),
+            array_map('strval', is_array($options['equipment'] ?? null) ? $options['equipment'] : [])
+        ));
+
+        if ($equipment === []) {
+            $equipment = array_keys(Exercise::EQUIPMENT);
+        }
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return self::planFailure((string) self::unavailableReason($userId));
+        }
+
+        $system   = self::trainingSystemPrompt($userId);
+        $prompt   = self::routinePrompt($goal, $days, $minutes, $level, $equipment, $notes);
+        $messages = [['role' => 'user', 'content' => $prompt]];
+
+        // Seis días con ocho ejercicios cada uno ocupan bastante: se pide holgura.
+        $maxTokens = max(6000, (int) config('ai.max_tokens', 4096));
+
+        $response = self::request($connection, $system, $messages, $maxTokens, self::routineSchema());
+
+        if (!$response['ok'] && self::schemaWasRejected()) {
+            Logger::info('El modelo no admite salida estructurada; se reintenta la rutina sin esquema', [
+                'provider' => $connection['provider'],
+                'model'    => $connection['model'],
+            ]);
+            $response = self::request($connection, $system . "\n\n" . self::routineJsonInstructions(), $messages, $maxTokens);
+        }
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'routine', 'user', $prompt, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return self::planFailure((string) $response['error']);
+        }
+
+        // La llamada se ha hecho: cuenta, venga bien o mal el JSON.
+        AiUsage::increment($userId, 'routine');
+
+        try {
+            $parsed = self::parseRoutineJson($response['text'], $days);
+        } catch (Throwable $e) {
+            Logger::error('No se pudo interpretar la rutina de la IA', [
+                'user_id'   => $userId,
+                'thread_id' => $threadId,
+                'excepcion' => $e->getMessage(),
+                'file'      => $e->getFile(),
+                'line'      => $e->getLine(),
+            ]);
+
+            self::$lastError = 'forma inesperada de la respuesta';
+            $parsed          = null;
+        }
+
+        AiConversation::log($userId, $threadId, 'routine', 'user', $prompt);
+
+        $extra = [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ];
+
+        if ($parsed === null) {
+            $extra['status']        = 'error';
+            $extra['error_message'] = 'La respuesta no era un JSON válido: ' . self::$lastError;
+            AiConversation::log($userId, $threadId, 'routine', 'assistant', $response['text'], $extra);
+
+            return self::planFailure(
+                'La IA no ha devuelto la rutina en el formato esperado, así que no se ha creado nada. '
+                . 'Suele arreglarse volviendo a darle a «Generar rutina»; si se repite, prueba con otro modelo en tu perfil.'
+            );
+        }
+
+        $extra['response_json'] = $parsed;
+        $conversationId         = AiConversation::log($userId, $threadId, 'routine', 'assistant', $response['text'], $extra);
+
+        return ['ok' => true, 'plan' => $parsed, 'conversation_id' => $conversationId, 'error' => null];
+    }
+
+    /**
+     * Extrae y valida el JSON de la rutina.
+     *
+     * Acepta vallas de markdown y texto alrededor (extractJson), grupos y
+     * material tanto por clave («chest») como por etiqueta («Pecho»), y
+     * acota todos los números: días 1-7, ejercicios 1-12 por día, series
+     * 1-10, repeticiones 1-30 (mín ≤ máx), descanso 30-300 s. Los días sin
+     * ningún ejercicio válido se descartan; si no queda ninguno, null.
+     *
+     * @return array{name:string, description:string, days:array<int, array{name:string, exercises:array}>}|null
+     */
+    public static function parseRoutineJson(string $text, int $expectedDays = 3): ?array
+    {
+        self::$lastError = '';
+
+        $decoded = self::extractJson($text);
+
+        if ($decoded === null) {
+            self::$lastError = 'no se pudo decodificar';
+
+            return null;
+        }
+
         if (!isset($decoded['days']) || !is_array($decoded['days']) || $decoded['days'] === []) {
             self::$lastError = 'falta la lista de días';
 
@@ -1632,27 +1783,6 @@ TXT;
         return [
             'type'       => 'object',
             'properties' => [
-                'is_label'       => ['type' => 'boolean'],
-                'name'           => ['type' => 'string'],
-                'brand'          => $optionalText,
-                'kcal_100g'      => $optionalNumber,
-                'protein_100g'   => $optionalNumber,
-                'carbs_100g'     => $optionalNumber,
-                'fat_100g'       => $optionalNumber,
-                'fiber_100g'     => $optionalNumber,
-                'sugar_100g'     => $optionalNumber,
-                'saturated_100g' => $optionalNumber,
-                'salt_100g'      => $optionalNumber,
-                'serving_g'      => $optionalNumber,
-                'serving_label'  => $optionalText,
-                'confidence'     => ['type' => 'string', 'enum' => ['low', 'medium', 'high']],
-                'notes'          => ['type' => 'string'],
-            ],
-            'required' => [
-                'is_label', 'name', 'brand', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g',
-                'fiber_100g', 'sugar_100g', 'saturated_100g', 'salt_100g', 'serving_g', 'serving_label',
-                'confidence', 'notes',
-            ],
                 'name'        => ['type' => 'string'],
                 'description' => ['type' => 'string'],
                 'days'        => [
@@ -1690,48 +1820,6 @@ TXT;
         ];
     }
 
-    /** Prompt de sistema de la comida descrita en texto. */
-    private static function textMealSystemPrompt(): string
-    {
-        return <<<'TXT'
-Eres el estimador nutricional de Fuerzalia, una aplicación de seguimiento de alimentación. Recibes la descripción escrita de lo que ha comido una persona y devuelves qué alimentos son, cuánto pesa cada uno y sus calorías y macros. Respondes en español de España.
-
-CÓMO ESTIMAR
-- Separa la comida en sus componentes: «tostada con aceite» son pan y aceite de oliva; «café con leche» son café y leche. No la trates como un único alimento salvo que sea un producto envasado o un plato que no tenga sentido descomponer (una pizza, un bocadillo concreto).
-- Si la persona indica cantidades (gramos, unidades, vasos, cucharadas), respétalas. Si no, usa las raciones habituales en España: un huevo mediano 55 g, una rebanada de pan 30 g, una tostada 40 g, una cucharada de aceite 10 g, un vaso de leche 200 ml, un café solo 50 ml, un plátano 120 g, una manzana 150 g, un plato de arroz o pasta cocida 200 g, una pechuga de pollo 150 g, un filete 150 g, un yogur 125 g, un puñado de frutos secos 30 g, una lata de refresco 330 ml, una caña de cerveza 250 ml.
-- Convierte todo a gramos (los mililitros cuentan como gramos) y usa pesos en cocinado.
-- Usa los nombres habituales en España y valores nutricionales de tablas de composición de alimentos españolas. Redondea los gramos a múltiplos de 5.
-- Sé realista y algo conservador: es mejor una estimación razonable que una cifra exacta inventada. No añadas alimentos que la persona no ha mencionado (ni aceite, ni salsas, ni guarniciones) salvo que formen parte inseparable del plato, y si asumes algo dilo en "notes".
-- Indica en "confidence" cuánto te fías: "high" si las cantidades vienen indicadas o son inequívocas, "medium" si has tenido que suponer raciones, "low" si la descripción es vaga («un poco de», «algo de picar») o ambigua.
-- En "notes" cuenta en una o dos frases qué has supuesto (raciones, tipo de pan, leche entera o semidesnatada…). Sin introducciones.
-- "title" es un nombre corto para el conjunto, por ejemplo «Huevos, tostada y café con leche».
-- Si el texto no describe ninguna comida ni bebida, pon "is_food" a false, deja "items" vacío y explica brevemente en "notes" por qué.
-- Nunca más de 12 alimentos. Agrupa lo pequeño si hace falta.
-TXT;
-    }
-
-    /** Prompt de sistema de la lectura de etiquetas. */
-    private static function labelSystemPrompt(): string
-    {
-        return <<<'TXT'
-Eres el lector de etiquetas nutricionales de Fuerzalia, una aplicación de seguimiento de alimentación. Recibes la foto de la tabla de información nutricional de un producto envasado y devuelves sus valores POR 100 GRAMOS (o por 100 ml si es líquido) para crear un alimento en la base de datos. Respondes en español de España.
-
-CÓMO LEER LA ETIQUETA
-- Transcribe los valores tal y como están impresos; no los estimes ni los «corrijas». Si un dato no aparece en la etiqueta, devuelve null en ese campo. Nunca lo inventes.
-- Si la etiqueta solo da valores por ración o por envase, conviértelos a 100 g con una regla de tres a partir del peso de la ración indicado, y explica en "notes" que has hecho la conversión y con qué peso. Si no aparece el peso de la ración, deja los valores en null y explícalo.
-- La energía va en kcal ("kcal_100g"). Si solo aparece en kJ, divide entre 4,184.
-- "fat_100g" es la grasa total y "saturated_100g" las saturadas, que son parte de ella. "carbs_100g" son los hidratos de carbono totales y "sugar_100g" los azúcares, que son parte de ellos. "fiber_100g" es la fibra alimentaria.
-- "salt_100g" es la sal en gramos. Si la etiqueta solo indica sodio, multiplica por 2,5 y dilo en "notes".
-- "name" es el nombre del producto tal y como aparece en el envase (sin la marca) y "brand" la marca, si se ven. Si no se ven, "name" es una descripción corta del producto («Galletas», «Bebida de avena») y "brand" null.
-- "serving_g" es el peso en gramos de una ración si la etiqueta lo indica, y "serving_label" cómo la llama («1 galleta», «1 vaso (200 ml)»); si no, null.
-- Indica en "confidence" cuánto te fías: "high" si la tabla se lee nítida, "medium" si algún valor está borroso o has tenido que convertir, "low" si la foto es mala o faltan datos.
-- En "notes" resume en una o dos frases lo que no has podido leer, lo que has convertido o cualquier duda. Sin introducciones.
-- Si la imagen no es una tabla de información nutricional (es un plato de comida, otra parte del envase, cualquier otra cosa), pon "is_label" a false, deja el resto en null y explica en "notes" qué ves.
-TXT;
-    }
-
-    /** Instrucciones de formato de la etiqueta cuando la API no admite salida estructurada. */
-    private static function labelJsonInstructions(): string
     /** Instrucciones de formato de la rutina cuando la API no admite esquema. */
     private static function routineJsonInstructions(): string
     {
@@ -1741,24 +1829,6 @@ FORMATO DE RESPUESTA OBLIGATORIO
 Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin vallas de código markdown, con esta estructura exacta:
 
 {
-  "is_label": true,
-  "name": "Galletas digestive",
-  "brand": "Marca ejemplo",
-  "kcal_100g": 470,
-  "protein_100g": 7.1,
-  "carbs_100g": 62,
-  "fat_100g": 20,
-  "fiber_100g": 3.5,
-  "sugar_100g": 16,
-  "saturated_100g": 9.5,
-  "salt_100g": 1.2,
-  "serving_g": 15,
-  "serving_label": "1 galleta",
-  "confidence": "high",
-  "notes": "La etiqueta daba los valores por 100 g; la ración de 15 g aparece impresa."
-}
-
-Todos los valores numéricos son números, no cadenas, y siempre por 100 g. Lo que no aparezca en la etiqueta va como null. "confidence" solo puede ser "low", "medium" o "high".
   "name": "Torso-pierna 4 días",
   "description": "Por qué está montada así y cómo progresar, en dos o tres frases.",
   "days": [
@@ -1780,29 +1850,6 @@ TXT;
     }
 
     /**
-     * Número acotado o null si no viene: acepta null, "" y textos sin
-     * ninguna cifra como «no consta». Para los campos opcionales de la
-     * etiqueta, donde 0 y «no aparece» significan cosas distintas.
-     */
-    private static function optionalClamp(mixed $value, float $min, float $max): ?float
-    {
-        if ($value === null || $value === '' || is_bool($value) || is_array($value)) {
-            return null;
-        }
-
-        if (is_string($value) && preg_match('/\d/', $value) !== 1) {
-            return null;
-        }
-
-        return self::clamp($value, $min, $max);
-    }
-
-    /** @return array{ok:bool, label:array|null, error:string} */
-    private static function labelFailure(string $message, ?array $label = null): array
-    {
-        self::$lastError = $message;
-
-        return ['ok' => false, 'label' => $label, 'error' => $message];
      * Prompt de sistema para diseñar rutinas: quién es la IA, el perfil de
      * la persona, el catálogo de ejercicios y las reglas de diseño.
      */
