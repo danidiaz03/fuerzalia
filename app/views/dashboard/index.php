@@ -15,6 +15,7 @@
  * @var float|null                $weightChange30
  * @var int                       $streak
  * @var array<string, mixed>      $user
+ * @var array{items:array<int, array<string, mixed>>, done:int, total:int, resume_onboarding:bool}|null $checklist
  */
 
 $targetKcal = (int) ($profile['target_kcal'] ?? 0);
@@ -55,6 +56,8 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
         </span>
     </div>
 <?php endif; ?>
+
+<?php require VIEWS_PATH . '/partials/dash-checklist.php'; ?>
 
 <!-- Accesos rápidos -->
 <nav class="quick-actions" aria-label="Accesos rápidos">

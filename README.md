@@ -19,6 +19,8 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
+- [Primeros pasos (onboarding)](#primeros-pasos-onboarding)
+- [Exportar tus datos](#exportar-tus-datos)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -378,7 +380,31 @@ En cuanto se lee un código, la cámara se apaga, el código se escribe en el ca
 
 ---
 
-## Amigos y rutinas compartidas
+## Primeros pasos (onboarding)
+
+Justo después de registrarte, `/bienvenida` te lleva por tres pasos cortos (con indicador 1/3, 2/3, 3/3):
+
+1. **Tus datos** — sexo, fecha de nacimiento, altura, peso actual y nivel de actividad. Son los mismos campos y las mismas reglas que `/perfil` (viven juntas en `UserProfile::validateBody()` para que no se puedan desincronizar). Al guardar se recalculan tus calorías y macros objetivo.
+2. **Tu objetivo** — perder grasa, mantener o ganar músculo, con una vista previa de las kcal y los macros que saldrían con cada uno, calculada con tus datos del paso anterior.
+3. **Tu primera rutina** — tres plantillas clásicas para elegir (Full body 3 días, Torso/Pierna 4 días, Empuje/Tirón/Pierna 6 días) con el resumen de ejercicios de cada día. Al elegir una se crea entera, con sus días y ejercicios buscados por nombre exacto en el catálogo global; si tu instalación no tuviera alguno (unos seeds recortados), simplemente se salta. También puedes no crear ninguna con «Ahora no».
+
+Puedes saltarte cualquier paso con «Lo hago después»: se marca `user_profiles.onboarded_at` y no se te vuelve a mostrar. Si entras en `/bienvenida` habiéndola ya completado (o saltado), vas directo al inicio. A quien ya tenía cuenta antes de esta función se le marca como completada al aplicar la migración: no le aparece la bienvenida, pero sí la checklist de abajo.
+
+**Checklist «Empieza bien» en el inicio.** Mientras te falte algo básico, el dashboard enseña una tarjeta con lo pendiente: perfil completo, primer peso anotado, primer entreno registrado, primera comida registrada, clave de IA guardada, e instrucciones para instalar la app en el móvil (este último paso no se puede comprobar desde el servidor, así que no cuenta para dar la lista por terminada). La tarjeta desaparece sola cuando ya está todo, o si pulsas «Ocultar esta tarjeta» (columna `user_profiles.hide_checklist`, así la decisión vale en todos tus dispositivos).
+
+---
+
+## Exportar tus datos
+
+Desde **Perfil → Tus datos → Descargar mis datos** (`GET /perfil/exportar`) obtienes un ZIP (`fuerzalia-export-AAAA-MM-DD.zip`) con un CSV por bloque de datos —perfil, pesos, entrenos (una fila por serie, con 1RM estimado), rutinas, diario de comidas, alimentos propios, recetas, planes de dieta y conversaciones con la IA— más un `LEEME.txt` que explica cada columna.
+
+Los CSV van en **UTF-8 con BOM** y separador `;` (con coma decimal), pensados para que Excel, LibreOffice o Numbers en español los abran a doble clic sin líos de acentos ni columnas mal separadas.
+
+Si el servidor no tiene la extensión `ZipArchive`, `/perfil/exportar` muestra en su lugar una página con un enlace de descarga por archivo (`/perfil/exportar?tabla=pesos`, etc.), así que la exportación funciona igual en cualquier hosting.
+
+---
+
+## Estructura del proyecto
 
 ### Añadir a alguien
 
@@ -457,6 +483,7 @@ fuerzalia/
 │   ├── services/        MailService, NutritionCalculator, StrengthCalculator,
 │   │                    FoodApiService, AIService, ExerciseMediaService,
 │   │                    RoutineService, ShoppingListService
+│   │                    DataExportService, OnboardingChecklist, RoutineTemplateService
 │   └── views/           Plantillas PHP con layout común
 ├── config/
 │   ├── config.example.php   Plantilla de configuración
@@ -490,8 +517,11 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 |---|---|
 | `/login`, `/registro` | Acceso y alta |
 | `/recuperar`, `/restablecer` | Recuperación de contraseña |
-| `/perfil` | Datos, objetivo, macros, clave y modelo de IA, y cambio de contraseña |
-| `/` | Inicio: entreno de hoy, calorías restantes, peso y récords |
+| `/perfil` | Datos, objetivo, macros, clave y modelo de IA, cambio de contraseña, exportar tus datos y borrar la cuenta |
+| `/perfil/exportar` | Descarga el ZIP (o el CSV de `?tabla=...`) con todos tus datos |
+| `/perfil/borrar` | (POST) Borra tu cuenta y todos tus datos, para siempre |
+| `/bienvenida` | Los tres pasos de la bienvenida tras registrarte (o saltarlos) |
+| `/` | Inicio: entreno de hoy, calorías restantes, peso, récords y la checklist «Empieza bien» |
 
 ### Gimnasio
 
@@ -605,6 +635,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 - Las claves de API de los usuarios se guardan cifradas con AES-256-GCM; en la interfaz solo se ven sus últimos cuatro caracteres, y no se envían nunca al navegador.
 - Las fotos de comida se validan por contenido (`getimagesizefromstring()`), se limitan a 3 MB y no se guardan en ningún sitio: viajan a la API dentro de la petición y se descartan.
 - El `return_to` del formulario de crear ejercicio pasa por `is_safe_internal_path()`: un valor como `//otro-dominio.com` acaba en el catálogo, no fuera de la aplicación.
+- **Borrar la cuenta** (`/perfil/borrar`, RGPD) exige la contraseña actual y una casilla de confirmación. Borra primero los archivos de las imágenes de tus ejercicios propios y después la fila de `users`: todas las tablas con `user_id` (incluidas las de amigos y rutinas compartidas) tienen `ON DELETE CASCADE`, así que una única sentencia arrastra el resto. El registro del borrado en `/logs` guarda el ID, nunca el email.
 
 **Limitación conocida:** el formulario de registro sí dice si un email ya está en uso. Es un compromiso deliberado — la alternativa (registrar en silencio y avisar por correo) complica bastante el alta para lo que aporta en una aplicación personal. Si vas a abrirla a mucha gente, conviene reconsiderarlo.
 
@@ -625,6 +656,8 @@ UPDATE foods SET last_synced_at = NULL WHERE source = 'off';
 ```
 
 **Actualizar a una versión nueva.** Sube los archivos por FTP encima de los anteriores (`config/config.php` no se toca) e importa desde phpMyAdmin los archivos de `database/migrations/` que sean posteriores a tu última actualización. Si añadiste claves nuevas a `config.example.php`, cópialas a tu `config.php` (por ejemplo `ai.daily_photo_limit`, `ai.daily_text_limit` o `ai.daily_label_limit`; sin ellas se usan los valores por defecto).
+
+**Migración `2026-09-11-bienvenida-y-checklist.sql`.** Añade a `user_profiles` las columnas `onboarded_at` (cuándo terminaste o saltaste la bienvenida) y `hide_checklist` (si ocultaste la tarjeta «Empieza bien»). Se puede ejecutar más de una vez sin problema: cada `ALTER TABLE` se prepara solo si la columna todavía no existe (consulta a `information_schema`, no hay procedimientos almacenados). A quien ya tuviera cuenta se le marca `onboarded_at` con su fecha de alta la primera vez que se aplica, así no le aparece la bienvenida.
 
 **Cambiar de modelo de IA.** Cada usuario lo cambia en **Perfil → Asistente de IA** sin tocar nada del servidor. Para el chat, un modelo pequeño (Claude Haiku 4.5, GPT-5 mini) suele bastar y es bastante más barato; para las fotos y los planes compensa uno intermedio.
 

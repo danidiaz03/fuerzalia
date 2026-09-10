@@ -2160,3 +2160,140 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .scanner,
     [data-barcode-scan] { display: none !important; }
 }
+
+/* ---------------------------------------------------------------------
+   16. Confianza: exportar datos, borrar cuenta, bienvenida y checklist
+   --------------------------------------------------------------------- */
+
+/* Zona de peligro del perfil (borrar la cuenta). */
+.card--danger {
+    border-color: color-mix(in srgb, var(--color-error) 35%, var(--color-border));
+    background: color-mix(in srgb, var(--color-error) 4%, var(--color-surface));
+}
+
+.btn--danger {
+    background: var(--color-error-bg);
+    color: var(--color-error);
+    border-color: color-mix(in srgb, var(--color-error) 45%, transparent);
+}
+.btn--danger:hover { background: var(--color-error); color: #fff; }
+
+/* Indicador de pasos de la bienvenida (1/3, 2/3, 3/3). */
+.onboard-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    list-style: none;
+    margin: 0 0 var(--space-lg);
+    padding: 0;
+}
+.onboard-steps__item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .4rem .8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text-muted);
+    font-size: .85rem;
+    background: var(--color-surface);
+}
+.onboard-steps__item--current {
+    border-color: var(--color-primary);
+    color: var(--color-text);
+    font-weight: 600;
+    background: var(--color-primary-light);
+}
+.onboard-steps__item--done { color: var(--color-success); border-color: color-mix(in srgb, var(--color-success) 40%, var(--color-border)); }
+.onboard-steps__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 50%;
+    background: var(--color-surface-2);
+    font-size: .75rem;
+    flex-shrink: 0;
+}
+.onboard-steps__item--current .onboard-steps__num { background: var(--color-primary); color: var(--color-primary-text); }
+.onboard-steps__item--done .onboard-steps__num { background: var(--color-success-bg); color: var(--color-success); }
+.onboard-steps__num .icon { width: .85em; height: .85em; }
+.onboard-steps__of { color: var(--color-text-muted); font-weight: 400; }
+
+.onboard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
+}
+.onboard-skip {
+    text-align: center;
+    margin: var(--space-md) 0;
+}
+
+/* Paso 2: vista previa de kcal y macros bajo cada tarjeta de objetivo. */
+.onboard-goal-preview {
+    display: block;
+    margin-top: var(--space-xs);
+    padding-top: var(--space-xs);
+    border-top: 1px dashed var(--color-border);
+    font-size: .85rem;
+}
+.onboard-goal-preview strong { color: var(--color-primary); }
+.onboard-goal-preview__macros { display: block; color: var(--color-text-muted); font-size: .8rem; }
+
+/* Paso 3: plantillas de rutina con el resumen de cada día. */
+.onboard-templates {
+    display: grid;
+    gap: var(--space-md);
+}
+.onboard-template__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-bottom: .2rem;
+}
+.onboard-template__details { margin-top: var(--space-sm); }
+.onboard-template__details summary {
+    cursor: pointer;
+    color: var(--color-primary);
+    font-size: .85rem;
+    font-weight: 600;
+}
+.onboard-template__details .list { margin-top: var(--space-xs); }
+
+/* Tarjeta «Empieza bien» del inicio. */
+.checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+.checklist__item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.checklist__item:last-child { border-bottom: none; }
+.checklist__icon {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+    margin-top: .1rem;
+}
+.checklist__icon--done,
+.checklist__item--done .checklist__icon { color: var(--color-success); }
+.checklist__item--done .checklist__label { color: var(--color-text-muted); text-decoration: line-through; }
+.checklist__body { flex: 1; min-width: 0; }
+.checklist__label { margin: 0; font-weight: 600; }
+.checklist__hint { margin: .15rem 0 0; color: var(--color-text-muted); font-size: .85rem; }
+.checklist__install { margin-top: var(--space-xs); font-size: .85rem; }
+.checklist__install summary { cursor: pointer; color: var(--color-primary); font-weight: 600; }
+.checklist__install p { margin: .35rem 0 0; color: var(--color-text-soft); }
+.checklist__install .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+.checklist__hide { text-align: right; margin-top: var(--space-sm); }

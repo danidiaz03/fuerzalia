@@ -89,6 +89,14 @@ foreach (['pdo_mysql', 'mbstring', 'json', 'openssl', 'curl'] as $extension) {
     );
 }
 
+// zip es opcional: sin ella, «Exportar tus datos» funciona igual, pero
+// da un CSV por archivo en vez de un único ZIP.
+check(
+    'Extensión zip',
+    class_exists('ZipArchive'),
+    class_exists('ZipArchive') ? '' : 'sin ella, exportar los datos da un CSV por archivo en vez de un ZIP'
+);
+
 // ---------------------------------------------------------------------
 // 2. Configuración
 // ---------------------------------------------------------------------

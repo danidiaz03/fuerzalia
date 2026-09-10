@@ -116,6 +116,14 @@ CREATE TABLE `user_profiles` (
     `intolerances`      TEXT NULL,
     `notes`             TEXT NULL,
 
+    -- Primeros pasos: la bienvenida de tres pasos tras registrarse y la
+    -- tarjeta «Empieza bien» del inicio. Van en el perfil (y no en la
+    -- sesión o en localStorage) para que sea coherente entre dispositivos.
+    `onboarded_at`      DATETIME NULL DEFAULT NULL
+                        COMMENT 'Cuándo terminó o saltó la bienvenida; NULL = pendiente',
+    `hide_checklist`    TINYINT(1) NOT NULL DEFAULT 0
+                        COMMENT '1 = el usuario ocultó la tarjeta «Empieza bien» del inicio',
+
     `created_at`        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),

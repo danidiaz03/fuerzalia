@@ -415,6 +415,11 @@ if (!function_exists('icon')) {
             'barcode'     => 'M4 8V5h3M17 5h3v3M4 16v3h3M17 19h3v-3M8 9v6M11.5 9v6M14 9v6M16 9v6',
             'bookmark'    => 'M6 3h12v18l-6-4-6 4Z',
             'bolt'        => 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
+            'download'    => 'M12 4v11M7 10l5 5 5-5M4 19h16',
+            'shield'      => 'M12 3l8 3v6c0 4.8-3.4 8.2-8 9-4.6-.8-8-4.2-8-9V6l8-3ZM9 12l2 2 4-4',
+            'smartphone'  => 'M7 3h10v18H7ZM11 18h2',
+            'circle'      => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
+            'check-circle' => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM8 12l3 3 5-6',
         ];
 
         $d = $paths[$name] ?? $paths['info'];
