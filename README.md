@@ -40,6 +40,10 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Tu gasto real](#tu-gasto-real)
 - [Mapa de calor anual](#mapa-de-calor-anual)
 - [Importar datos de otras aplicaciones](#importar-datos-de-otras-aplicaciones)
+- [Planes de progresión por ejercicio](#planes-de-progresión-por-ejercicio)
+- [Historial y récords dentro del entreno](#historial-y-récords-dentro-del-entreno)
+- [Test de fuerza inicial](#test-de-fuerza-inicial)
+- [Movilidad y estiramientos](#movilidad-y-estiramientos)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -966,6 +970,135 @@ sube también `upload_max_filesize` y `post_max_size` en hPanel.
 
 ---
 
+## Planes de progresión por ejercicio
+
+Decidir con cuánto peso entrar hoy es la parte que más gente falla: se
+queda corta durante meses o se pasa y acaba fallando series. En el editor
+de la rutina (`/gym/rutinas/{id}`, dentro de «Editar objetivos») cada
+ejercicio elige su **plan de progresión**, y a partir de ahí la pantalla
+del entreno te dice qué toca y **por qué**, con una frase en castellano.
+
+| Plan | Qué hace |
+|------|----------|
+| **Sin plan** | La sugerencia de siempre: mira la última sesión y propone repetir o subir. |
+| **Progresión lineal** | Cuando completas todas las series dentro del rango, subes 2,5 kg (5 kg en pierna, glúteo e isquiotibiales). Si alguna se quedó corta, repites peso. |
+| **Doble progresión** | Primero subes repeticiones hasta el máximo del rango; cuando las sacas todas, subes el peso y vuelves al mínimo. |
+| **Ciclo 5/3/1** | Cuatro semanas sobre un «máximo de trabajo» que es el 90 % de tu 1RM: 65/75/85 % a 5 reps, 70/80/90 % a 3, 75/85/95 % a 5-3-1 y una cuarta semana de descarga (40/50/60 %). La última serie de las tres primeras semanas va **a tope**. Al cerrar el ciclo, el máximo de trabajo sube un escalón. |
+
+Ejemplo de lo que se lee en el entreno:
+
+> **Ciclo 5/3/1 · semana 2 de 4** — Semana 2 de 5/3/1: 3 series de 3
+> (70 %, 80 %, 90 %), la última a 82,5 kg y a tope (haz todas las
+> repeticiones que puedas). Máximo de trabajo: 92,5 kg.
+
+**Descarga automática.** Si fallas **dos sesiones seguidas** el mismo
+ejercicio (alguna serie por debajo del mínimo del rango), el plan deja de
+insistir: propone bajar un 10 % y lo explica. En el 5/3/1 lo que baja un
+10 % es el máximo de trabajo.
+
+Todo esto es aritmética, no IA: la regla está escrita en
+`app/services/ProgressionService.php`, se explica sola y se puede probar
+(`php tests/run.php Progression`). El esquema se guarda en
+`routine_exercises.progression` y lo que hay que recordar entre sesiones
+(semana del ciclo, máximo de trabajo, peso de arranque) en
+`routine_exercises.progression_state`, en JSON. Al cerrar el entreno,
+`ProgressionService::advanceSession()` avanza el estado de los ejercicios
+que se hayan entrenado de verdad.
+
+---
+
+## Historial y récords dentro del entreno
+
+Debajo de cada ejercicio, mientras entrenas, aparecen dos cosas que antes
+había que ir a buscar a la pantalla de progreso:
+
+**Mini-gráfica de las últimas 8 sesiones.** Un punto por sesión con la
+mejor serie del día, medida en 1RM estimado. Es un **SVG generado en PHP**
+(`app/services/SparklineService.php`): se ve aunque el JavaScript falle,
+no carga ninguna librería y no hace ninguna petición más.
+
+**Récords por rango de repeticiones.** 1RM, 3RM, 5RM y 10RM **reales**: el
+mejor peso que has levantado de verdad a ese número de repeticiones **o
+más**. Si hiciste 100 kg × 6, eso cuenta para tu 5RM, tu 3RM y tu 1RM,
+pero no para tu 10RM. No hay fórmula de por medio, y por eso es la marca
+que se entiende sin explicaciones («mi cinco de press banca son 90 kg»).
+
+Se calculan desde `workout_sets` y se guardan en `personal_records` con
+`kind` ampliado a `rm1`, `rm3`, `rm5` y `rm10`. Al cerrar el entreno, el
+resumen los detecta y los celebra junto a los demás récords, y en el
+catálogo de ejercicios (`/gym/ejercicios`) cada ejercicio entrenado tiene
+su **ficha de récords** desplegable.
+
+---
+
+## Test de fuerza inicial
+
+El primer día nadie sabe con cuánto peso empezar. El test lo resuelve con
+una pregunta que cualquiera sabe contestar: **«¿cuánto peso puedes
+levantar y cuántas veces?»**.
+
+Está en dos sitios, con la misma pantalla:
+
+- `/bienvenida/fuerza` — paso **opcional** de la bienvenida, entre el
+  objetivo y la primera rutina (se puede saltar);
+- `/gym/maximos` — «Calcular mis máximos», desde el gimnasio, para
+  repetirlo cuando quieras.
+
+Eliges de 3 a 5 ejercicios básicos (sentadilla, press banca, peso muerto,
+press militar, remo, hip thrust…), pones un peso cómodo y las
+repeticiones que puedes hacer con él, y la app:
+
+1. estima tu 1RM con la fórmula de Epley y lo guarda en
+   `personal_records` con `kind = 'e1rm'` y `source = 'test'`;
+2. calcula el **peso de arranque** de cada ejercicio (el 70 % del 1RM, que
+   son unas 10-12 repeticiones cómodas, redondeado al disco de 2,5 kg);
+3. **rellena la rutina activa** con esos pesos, y también la rutina que
+   genere la IA a partir de ese momento (`RoutineService::createFromPlan()`
+   acepta `startingLoads`).
+
+No pide una prueba de máximos ni anima a arriesgarse: con un peso que
+puedas mover entre 3 y 12 veces basta, y por encima de 15 repeticiones el
+cálculo deja de ser fiable y no se usa. Los pesos de arranque se guardan
+en `progression_state` y **no pisan** lo que ya venías levantando.
+
+---
+
+## Movilidad y estiramientos
+
+Cuatro rutinas guiadas, en `/gym/movilidad`:
+
+| Rutina | Cuándo | Duración |
+|--------|--------|----------|
+| Calentamiento general | Antes de entrenar | ~8 min, 9 posturas |
+| Movilidad de cadera | Cuando quieras | ~9 min, 8 posturas |
+| Hombros y columna | Cuando quieras | ~10 min, 9 posturas |
+| Estiramientos post-entreno | Al terminar | ~11 min, 9 posturas |
+
+Cada postura trae su duración (por lado cuando toca) y una explicación
+clara de cómo se hace, sin jerga. **Sin JavaScript** la página ya es útil:
+es la lista completa, para hacerla con un reloj al lado. **Con
+JavaScript** (`public/assets/js/mobility.js`) esa misma lista se convierte
+en un **temporizador guiado**: cuenta atrás por postura y por lado, aviso
+al cambiar con un pitido corto (Web Audio, sin archivos de sonido) y una
+vibración (`navigator.vibrate`), y botones de siguiente, anterior y pausa.
+Si el ejercicio existe en el catálogo con imagen o GIF, se enseña; si no,
+un icono.
+
+Al terminar se registra como una sesión con `title` «Movilidad: …» y
+`workout_sessions.kind = 'mobility'`. **Las cifras de fuerza la ignoran**
+(entrenos de la semana, total de sesiones y la comparación con el entreno
+anterior cuentan solo las de tipo `strength`), así que hacer movilidad no
+te descuadra las estadísticas ni las gráficas de volumen.
+
+Desde el entreno se ofrecen las dos que tienen momento: **«Calentar
+antes»** arriba de la pantalla de registro y **«Estirar»** al cerrarlo y en
+el resumen. Al terminar la rutina de movilidad vuelves al entreno.
+
+El catálogo vive en las tablas `mobility_routines` y `mobility_poses` y es
+global (sin `user_id`): las mismas cuatro rutinas para todo el mundo.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -1000,7 +1133,7 @@ fuerzalia/
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       38 tablas con claves foráneas e índices
+│   ├── schema.sql       40 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
 │   ├── cron/            Tareas programadas por SSH (resumen-semanal.php, avisos.php)
@@ -1058,6 +1191,12 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/historial` | Todas las sesiones, paginadas |
 | `/gym/progreso` | Gráficas de 1RM, volumen semanal y PRs |
 | `/gym/peso` | Registro y evolución del peso corporal |
+| `/gym/maximos` | Test de fuerza: estima tu 1RM y rellena los pesos de arranque |
+| `/bienvenida/fuerza` | El mismo test como paso opcional de la bienvenida |
+| `/gym/rutina-ejercicios/{id}/progresion` | (POST) Plan de progresión del ejercicio (sin plan, lineal, doble o 5/3/1) |
+| `/gym/movilidad` | Las cuatro rutinas de movilidad y estiramientos |
+| `/gym/movilidad/{id}` | Una rutina con su temporizador guiado |
+| `/gym/movilidad/{id}/terminar` | (POST) Registrarla como sesión de movilidad |
 | `/gym/progreso` | Además de las gráficas, el mapa de calor anual con la racha actual y la mejor |
 | `/cuerpo` | Medidas con cinta métrica, grasa estimada y acceso a las fotos |
 | `/cuerpo/medidas` | (POST) Guardar las medidas de un día |

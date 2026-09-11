@@ -3934,3 +3934,309 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 }
 .jump-nav a:hover, .jump-nav a:focus-visible { color: var(--color-primary); border-color: var(--color-primary); }
 [id] { scroll-margin-top: 5rem; }
+
+/* =====================================================================
+   20. entrenar-mejor
+
+   Plan de progresión en el entreno, mini-gráfica e historial por
+   ejercicio, récords por rango de repeticiones, test de fuerza y
+   temporizador guiado de movilidad.
+
+   Todos los colores salen de las variables del tema: nada fijo, para que
+   el modo oscuro funcione solo.
+   ===================================================================== */
+
+/* --- Plan de progresión dentro del entreno --- */
+.progression {
+    margin: var(--space-md) 0 0;
+    padding: var(--space-sm) var(--space-md);
+    border: 1.5px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+    background: var(--color-primary-light);
+}
+.progression--deload {
+    border-color: var(--color-warning);
+    background: var(--color-warning-bg);
+}
+.progression__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    margin: 0 0 .35rem;
+    font-weight: 700;
+    font-size: .95rem;
+    color: var(--color-text);
+}
+.progression__head .icon { width: 1.1rem; height: 1.1rem; color: var(--color-primary); }
+.progression--deload .progression__head .icon { color: var(--color-warning); }
+.progression__scheme { margin-right: .15rem; }
+.progression__text {
+    margin: 0;
+    font-size: .9rem;
+    line-height: 1.45;
+    color: var(--color-text-soft);
+}
+.progression__sets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin: .6rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.progression__set {
+    display: flex;
+    align-items: baseline;
+    gap: .3rem;
+    padding: .35rem .6rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    background: var(--color-surface);
+    font-size: .85rem;
+    color: var(--color-text);
+}
+.progression__set--amrap { border-color: var(--color-primary); font-weight: 600; }
+.progression__set-n { color: var(--color-text-muted); font-size: .8rem; }
+.progression__set small { color: var(--color-text-muted); font-size: .75rem; }
+
+/* --- Plan de progresión en el editor de la rutina --- */
+.progression-form {
+    display: grid;
+    gap: var(--space-xs);
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+.progression-form__title {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    margin: 0;
+    font-weight: 700;
+    font-size: .95rem;
+    color: var(--color-text);
+}
+.progression-form__title .icon { width: 1.1rem; height: 1.1rem; color: var(--color-primary); }
+.radio-card--sm { padding: .6rem .75rem; font-size: .9rem; }
+/* Con el selector de hijo para ganar a `.radio-card > span { display: block }`. */
+.radio-card > .radio-card__body { display: grid; gap: .15rem; }
+.radio-card__title { font-weight: 700; }
+.radio-card__text {
+    font-weight: 400;
+    font-size: .82rem;
+    line-height: 1.4;
+    color: var(--color-text-muted);
+}
+
+/* --- Mini-gráfica y récords bajo cada ejercicio --- */
+.exercise-history {
+    display: grid;
+    gap: var(--space-md);
+    margin: var(--space-md) 0 0;
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+@media (min-width: 40rem) {
+    .exercise-history { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+}
+.exercise-history__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .35rem;
+    margin: 0 0 .4rem;
+    font-weight: 600;
+    font-size: .85rem;
+    color: var(--color-text-soft);
+}
+.exercise-history__title .icon { width: 1rem; height: 1rem; }
+.exercise-history__title small { font-weight: 400; color: var(--color-text-muted); }
+
+.sparkline { display: block; width: 100%; height: 3.5rem; overflow: visible; }
+.sparkline__line { stroke: var(--color-primary); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sparkline__area { fill: var(--color-primary); opacity: .12; }
+.sparkline__dot { fill: var(--color-surface); stroke: var(--color-primary); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sparkline__dot--last { fill: var(--color-primary); }
+
+/* --- Récords por rango de repeticiones --- */
+.rm-list { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.rm-list__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .4rem;
+    font-size: .85rem;
+    color: var(--color-text);
+}
+.rm-list__label {
+    min-width: 4.5rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+}
+.rm-list__item small { color: var(--color-text-muted); font-size: .78rem; }
+.rm-card { margin: .35rem 0; }
+.rm-card .rm-list { margin-top: .4rem; }
+
+/* --- Test de fuerza --- */
+.strength-test__row {
+    display: grid;
+    /* En móvil: el nombre arriba y los dos números debajo, uno al lado
+       del otro; así cada ejercicio ocupa dos líneas y no cinco. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.strength-test__row:last-child { border-bottom: 0; }
+.strength-test__name { grid-column: 1 / -1; }
+.strength-test__name .list__meta { margin: .15rem 0 0; }
+.strength-test__row .field { margin: 0; }
+@media (min-width: 38rem) {
+    .strength-test__row {
+        grid-template-columns: minmax(0, 1fr) 7rem 7rem;
+        align-items: end;
+    }
+    .strength-test__name { grid-column: auto; }
+}
+
+/* --- Movilidad: lista de rutinas --- */
+.mobility-card__meta {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin: 0 0 .4rem;
+    font-size: .85rem;
+    color: var(--color-text-muted);
+}
+.mobility-card__meta .icon { width: 1rem; height: 1rem; }
+
+.mobility-nudge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+.mobility-nudge__text {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    margin: 0;
+    font-size: .9rem;
+    line-height: 1.45;
+    color: var(--color-text-soft);
+}
+.mobility-nudge__text .icon { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; color: var(--color-primary); }
+
+/* --- Movilidad: las posturas, una a una --- */
+.mobility-poses { display: grid; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; counter-reset: postura; }
+.mobility-pose {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: var(--space-sm);
+    align-items: start;
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.mobility-pose:last-child { border-bottom: 0; }
+.mobility-pose__media { display: flex; align-items: center; justify-content: center; }
+.mobility-pose__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+}
+.mobility-pose__name {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0;
+    font-weight: 700;
+    color: var(--color-text);
+}
+.mobility-pose__n {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+    font-size: .8rem;
+    font-weight: 700;
+}
+.mobility-pose__time {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    margin: .2rem 0;
+    font-size: .82rem;
+    color: var(--color-text-muted);
+}
+.mobility-pose__time .icon { width: .95rem; height: .95rem; }
+.mobility-pose__desc { margin: 0; font-size: .88rem; line-height: 1.5; color: var(--color-text-soft); }
+
+/* --- Movilidad: el temporizador guiado --- */
+.mobility-start { display: grid; gap: var(--space-sm); margin-top: var(--space-md); justify-items: start; }
+.mobility-start .card__note { margin: 0; }
+
+.mobility-player {
+    display: grid;
+    gap: var(--space-sm);
+    justify-items: center;
+    text-align: center;
+    padding: var(--space-lg) var(--space-md);
+    margin-bottom: var(--space-md);
+    border: 1.5px solid var(--color-primary);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+.mobility-player__step { margin: 0; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-muted); }
+.mobility-player__name { margin: 0; font-size: 1.35rem; line-height: 1.25; color: var(--color-text); }
+.mobility-player__side { margin: 0; font-weight: 700; color: var(--color-primary); }
+.mobility-player__media { min-height: 0; }
+.mobility-player__media img { max-width: 12rem; border-radius: var(--radius-sm); }
+.mobility-player__time {
+    margin: 0;
+    font-size: 3.5rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+}
+.mobility-player__bar {
+    width: 100%;
+    max-width: 22rem;
+    height: .4rem;
+    border-radius: 999px;
+    background: var(--color-track);
+    overflow: hidden;
+}
+.mobility-player__bar-fill {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-primary);
+    transition: width .95s linear;
+}
+.mobility-player__desc {
+    max-width: 30rem;
+    margin: 0;
+    font-size: .92rem;
+    line-height: 1.55;
+    color: var(--color-text-soft);
+}
+.mobility-player__controls { display: flex; flex-wrap: wrap; gap: var(--space-xs); justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+    .mobility-player__bar-fill { transition: none; }
+}
