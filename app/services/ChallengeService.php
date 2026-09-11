@@ -326,4 +326,72 @@ final class ChallengeService
 
         return $best;
     }
+
+    // =================================================================
+    // entrenador-y-grupos: retos de grupo
+    //
+    // Es el reto de siempre, con `group_id`. La diferencia es que no hay
+    // invitaciones que aceptar: entran todos los miembros del grupo de
+    // una vez, porque para eso se han metido en el grupo.
+    // =================================================================
+
+    /**
+     * Crea un reto para todo un grupo. Quien lo crea tiene que ser
+     * miembro (lo comprueba el controlador).
+     *
+     * @return int ID del reto creado
+     */
+    public static function createForGroup(
+        int $groupId,
+        int $ownerId,
+        string $title,
+        string $kind,
+        int $goal,
+        string $startsOn,
+        string $endsOn
+    ): int {
+        return Database::transaction(static function () use ($groupId, $ownerId, $title, $kind, $goal, $startsOn, $endsOn): int {
+            $challengeId = Database::insert('challenges', [
+                'owner_id'  => $ownerId,
+                'group_id'  => $groupId,
+                'title'     => mb_substr(trim($title), 0, 150),
+                'kind'      => $kind,
+                'goal'      => max(1, $goal),
+                'starts_on' => $startsOn,
+                'ends_on'   => $endsOn,
+            ]);
+
+            foreach (GroupMember::idsOf($groupId) as $memberId) {
+                Database::query(
+                    "INSERT INTO challenge_participants (challenge_id, user_id, status, joined_at)
+                     VALUES (?, ?, 'accepted', NOW())
+                     ON DUPLICATE KEY UPDATE status = 'accepted'",
+                    [$challengeId, $memberId]
+                );
+            }
+
+            return $challengeId;
+        });
+    }
+
+    /**
+     * Mete en los retos de grupo en marcha a alguien que acaba de
+     * entrar en el grupo, para que no se quede fuera a medias.
+     */
+    public static function addMemberToGroupChallenges(int $groupId, int $userId): void
+    {
+        $retos = Database::fetchAll(
+            'SELECT id FROM challenges WHERE group_id = ? AND ends_on >= CURDATE()',
+            [$groupId]
+        );
+
+        foreach ($retos as $reto) {
+            Database::query(
+                "INSERT INTO challenge_participants (challenge_id, user_id, status, joined_at)
+                 VALUES (?, ?, 'accepted', NOW())
+                 ON DUPLICATE KEY UPDATE id = id",
+                [(int) $reto['id'], $userId]
+            );
+        }
+    }
 }

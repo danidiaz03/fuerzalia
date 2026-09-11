@@ -66,6 +66,9 @@ final class RoutesTest extends DbTestCase
             '/cuerpo/fotos/{id}/ver'   => [404],
             '/u/{slug}'                => [404],
             '/u/{slug}/tarjeta.png'    => [404],
+            // entrenador-y-grupos: el sondeo del chat responde en JSON, y
+            // una conversación que no es tuya es un 403 correcto.
+            '/api/chat/{relacion}/desde/{id}' => [403],
         ];
 
         $failures = [];

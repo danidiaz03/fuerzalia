@@ -43,6 +43,9 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Experiencia de uso: ejemplo, buscador, gestos y apariencia](#experiencia-de-uso-ejemplo-buscador-gestos-y-apariencia)
 - [Metas](#metas)
 - [Informes mensuales](#informes-mensuales)
+- [Chat con tu entrenador](#chat-con-tu-entrenador)
+- [Programas de varias semanas y check-in](#programas-de-varias-semanas-y-check-in)
+- [Grupos](#grupos)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -1069,6 +1072,96 @@ apunta el informe en `shared_reports`; el entrenador lo ve en la ficha
 del cliente (`/entrenador/clientes/{id}`) y puede abrirlo desde ahí. El
 resumen semanal por correo enlaza al informe del mes cuando la semana
 que resume es también la última del mes.
+## Chat con tu entrenador
+
+El entrenador y su cliente hablan en la misma página, cada uno desde su
+lado: el entrenador en `/entrenador/clientes/{id}/chat` y el cliente en
+`/mi-entrenador`. Es una conversación normal, con burbujas, la fecha
+separando los días y un aviso de «leído».
+
+**Solo hablan los dos de una relación activa.** Todo pasa por
+`ChatService::relationFor()`, que devuelve la conversación únicamente si
+quien pregunta es el entrenador o el cliente de esa relación. Un tercero
+recibe un 403 tanto en la página como en el endpoint JSON, y si
+cualquiera de los dos corta la relación el chat se cierra al instante
+para ambos.
+
+**Funciona sin JavaScript**: el formulario hace POST y recarga. Con
+JavaScript, `chat.js` envía por `fetch` y pregunta por mensajes nuevos
+cada 15 segundos con `GET /api/chat/{relacion}/desde/{id}`, **solo
+mientras la pestaña está a la vista** (nada de sondear una pestaña de
+fondo). Al volver a la pestaña se actualiza sin esperar al siguiente
+turno.
+
+**Tarjetas adjuntas.** Puedes adjuntar una foto de progreso tuya o un
+entreno tuyo; no se copia nada, se guarda el id y se pinta una tarjeta.
+Las fotos de progreso siguen siendo privadas: la del chat se sirve por
+`/chat/{relacion}/foto/{id}`, que comprueba que esa foto se adjuntó de
+verdad en esa conversación. Ver una foto del chat no da acceso a
+ninguna otra.
+
+**Avisos.** Cada mensaje avisa al otro por push, pero **como mucho uno
+cada 10 minutos por conversación** (`coach_clients.last_push_at`):
+escribir cinco frases seguidas no debe convertirse en cinco vibraciones.
+Los mensajes sin leer se ven en el menú y en la pantalla de inicio.
+
+---
+
+## Programas de varias semanas y check-in
+
+Un **programa** es un bloque de 4 a 12 semanas del entrenador
+(`/entrenador/programas`) en el que decide qué rutina suya toca cada
+semana. Puede repetir la misma rutina varias semanas y cambiar solo la
+**nota de progresión** («+2,5 kg en básicos»), y marcar en qué semanas
+quiere check-in.
+
+Se asigna a un cliente **de golpe**: al asignarlo se le copia ya la
+rutina de la semana 1 a su cuenta, marcada como activa. A partir de ahí
+manda el calendario: **cada lunes** el cron `database/cron/avisos.php`
+llama a `ProgramService::advance()`, que sube la semana, copia la rutina
+que toca y le avisa por push con la nota de progresión. Al pasarse de la
+última semana el programa se da por terminado; si la relación con el
+entrenador se corta, se cancela solo.
+
+Como todo lo del modo entrenador, **lo que llega al cliente son copias
+suyas**: puede editarlas y borrarlas, y el entrenador no las toca.
+
+El **check-in semanal** es un formulario de un minuto que el cliente
+rellena desde su inicio cuando le toca (`/mi-programa/checkin`): su peso
+y cuatro escalas del 1 al 5 (energía, sueño, hambre y adherencia), unas
+notas y, si quiere, fotos de progreso que ya tenga. El entrenador los ve
+todos en la ficha del cliente, con la tendencia entre el primero y el
+último, y contesta por el chat.
+
+`advance()` es **idempotente por fecha** (`last_advanced_on`): da igual
+que el cron pase cada hora, solo la primera pasada del lunes hace algo.
+
+---
+
+## Grupos
+
+Un sitio privado para los tuyos: «Los del gym de las 7».
+
+- **Tablón** (`/grupos/{slug}`): publicas un texto y, si quieres, una
+  tarjeta con tu último entreno, un récord tuyo o el resumen de tu
+  semana. Hay «me gusta».
+- **Retos de grupo**: los retos de siempre (`ChallengeService`) con
+  `group_id`. Entran todos los miembros automáticamente, sin
+  invitaciones que aceptar, y quien llega después se apunta a los que
+  estén en marcha.
+- **Ranking privado del mes**: entrenos de este mes y racha de días
+  seguidos. **Cada uno puede quitarse** con un botón; quien se quita no
+  aparece ni con un hueco.
+- **Invitación por enlace**: `/grupos/unirse/{code}`. El dueño puede
+  generar un código nuevo (el enlace anterior deja de valer) y sacar a
+  quien haga falta. Un grupo «privado» no admite entrar por enlace ni
+  aunque lo tengas.
+- **Moderación mínima**: cada cual borra lo suyo; el dueño y los
+  administradores, lo de cualquiera.
+
+**Nada de un grupo se ve sin sesión y sin ser miembro.** No hay ninguna
+ruta pública: `GroupController::requireMember()` responde 403 sin
+confirmar siquiera que el grupo exista.
 
 ---
 
@@ -1248,6 +1341,33 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/entrenador/clientes/{id}/terminar` | (POST) Cerrar la relación desde el lado del entrenador |
 | `/perfil/entrenador` | (POST) El interruptor «Soy entrenador» |
 | `/perfil/entrenadores/{id}/revocar` | (POST) El cliente corta el acceso a sus datos |
+| `/entrenador/clientes/{id}/chat` | Chat con ese cliente (burbujas, adjuntos y sondeo cada 15 s) |
+| `/mi-entrenador` | El chat visto por el cliente (y sus programas) |
+| `/mi-entrenador/{relacion}` | Un entrenador concreto, si tienes más de uno |
+| `/chat/{relacion}/enviar` | (POST) Enviar un mensaje (formulario o JSON) |
+| `/chat/{relacion}/foto/{id}` | Foto de progreso adjunta en esa conversación |
+| `/api/chat/{relacion}/desde/{id}` | (JSON) Mensajes posteriores a uno dado |
+| `/entrenador/programas` | Tus programas de 4 a 12 semanas |
+| `/entrenador/programas/{id}` | Editor: qué rutina y qué nota toca cada semana |
+| `/entrenador/programas/{id}/semana` | (POST) Guardar una semana del programa |
+| `/entrenador/programas/{id}/asignar` | (POST) Asignar el programa entero a un cliente |
+| `/entrenador/programas/{id}/borrar` | (POST) Borrar el programa |
+| `/entrenador/asignaciones/{id}/parar` | (POST) Parar un programa en marcha |
+| `/entrenador/checkins/{id}/foto/{fotoId}` | Foto adjunta a un check-in de tu cliente |
+| `/mi-programa/checkin` | Check-in semanal del cliente (un minuto) |
+| `/grupos` | Tus grupos y el formulario para crear uno |
+| `/grupos/unirse/{code}` | Entrar en un grupo con el enlace de invitación |
+| `/grupos/{slug}` | El grupo: tablón, ranking del mes, retos y gente |
+| `/grupos/{slug}/publicar` | (POST) Publicar en el tablón |
+| `/grupos/{slug}/reto` | (POST) Crear un reto para todo el grupo |
+| `/grupos/{slug}/ranking` | (POST) Salir del ranking del grupo, o volver |
+| `/grupos/{slug}/ajustes` | (POST) Nombre, descripción y visibilidad (solo el dueño) |
+| `/grupos/{slug}/codigo` | (POST) Enlace de invitación nuevo (solo el dueño) |
+| `/grupos/{slug}/expulsar` | (POST) Sacar a alguien del grupo (solo el dueño) |
+| `/grupos/{slug}/salir` | (POST) Salir del grupo |
+| `/grupos/{slug}/borrar` | (POST) Borrar el grupo entero (solo el dueño) |
+| `/grupos/publicaciones/{id}/gusta` | (POST) Poner o quitar el «me gusta» |
+| `/grupos/publicaciones/{id}/borrar` | (POST) Borrar una publicación |
 | `/admin` | Panel: uso, altas por semana, IA, instalación y errores recientes |
 | `/admin/usuarios` | Lista de usuarios paginada, con buscador |
 | `/admin/usuarios/{id}/rol` | (POST) Cambiar el rol de una cuenta |

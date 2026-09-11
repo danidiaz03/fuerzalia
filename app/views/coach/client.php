@@ -152,7 +152,7 @@ $ultimos = array_slice($pesos, -8);
             <?php if (has_error('body')) : ?>
                 <p class="field__error"><?= e(error_for('body')) ?></p>
             <?php endif; ?>
-            <p class="field__hint">La verá en su pantalla de inicio. No es un chat: no te puede contestar aquí.</p>
+            <p class="field__hint">La verá en su pantalla de inicio y en el chat, donde puede contestarte.</p>
         </div>
 
         <button type="submit" class="btn btn--primary"><?= icon('share') ?> Enviar nota</button>
@@ -349,5 +349,94 @@ $ultimos = array_slice($pesos, -8);
                 </li>
             <?php endforeach; ?>
         </ul>
+    <?php endif; ?>
+</section>
+
+<!-- ===================================================================
+     entrenador-y-grupos: chat, programas y check-ins
+     =================================================================== -->
+<section class="card">
+    <div class="card__header">
+        <h2 class="card__title"><?= icon('text') ?> Chat con <?= e($client['name']) ?></h2>
+        <a class="btn btn--primary btn--sm"
+           href="<?= e(url('/entrenador/clientes/' . $client['client_id'] . '/chat')) ?>">
+            <?= icon('arrow-right') ?> Abrir el chat
+        </a>
+    </div>
+    <p class="card__note" style="margin:0">
+        <?php $sinLeer = CoachMessage::unreadInConversation((int) $user['id'], (int) $client['client_id'], (int) $user['id']); ?>
+        <?= $sinLeer > 0
+            ? e(plural($sinLeer, 'mensaje suyo sin leer', 'mensajes suyos sin leer'))
+            : 'Podéis hablar aquí y adjuntar fotos de progreso o entrenos.' ?>
+    </p>
+</section>
+
+<section class="card">
+    <div class="card__header">
+        <h2 class="card__title"><?= icon('calendar') ?> Programas y check-ins</h2>
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/entrenador/programas')) ?>">
+            <?= icon('list') ?> Mis programas
+        </a>
+    </div>
+
+    <?php $bloques = ProgramService::checkinsFor((int) $user['id'], (int) $client['client_id']); ?>
+
+    <?php if ($bloques === []) : ?>
+        <p class="empty-state">
+            Todavía no le has asignado ningún programa. Monta uno en Programas y asígnaselo de golpe.
+        </p>
+    <?php else : ?>
+        <?php foreach ($bloques as $bloque) : ?>
+            <h3 class="card__subtitle">
+                <?= e($bloque['assignment']['program_name']) ?> ·
+                semana <?= e((string) $bloque['assignment']['current_week']) ?>
+                de <?= e((string) $bloque['assignment']['weeks']) ?>
+                <span class="tag"><?= e((string) $bloque['assignment']['status'] === 'active' ? 'en marcha' : $bloque['assignment']['status']) ?></span>
+            </h3>
+
+            <?php if ($bloque['checkins'] === []) : ?>
+                <p class="empty-state empty-state--sm">Aún no ha mandado ningún check-in.</p>
+            <?php else : ?>
+                <?php if ($bloque['trend']['weight_kg'] !== null) : ?>
+                    <p class="card__note">
+                        Tendencia desde el primer check-in:
+                        <?= $bloque['trend']['weight_kg'] > 0 ? '+' : '' ?><?= e(format_number((float) $bloque['trend']['weight_kg'], 1)) ?> kg
+                        · energía <?= $bloque['trend']['energy'] > 0 ? '+' : '' ?><?= e(format_number((float) $bloque['trend']['energy'], 0)) ?>
+                        · adherencia <?= $bloque['trend']['adherence'] > 0 ? '+' : '' ?><?= e(format_number((float) $bloque['trend']['adherence'], 0)) ?>
+                    </p>
+                <?php endif; ?>
+
+                <ul class="list list--compact">
+                    <?php foreach ($bloque['checkins'] as $checkin) : ?>
+                        <li class="list__item list__item--stacked">
+                            <div>
+                                <span class="list__title">Semana <?= e((string) $checkin['week_number']) ?></span>
+                                <p class="list__meta">
+                                    <?= $checkin['weight_kg'] === null ? 'sin peso' : e(format_number((float) $checkin['weight_kg'], 1)) . ' kg' ?>
+                                    · energía <?= e((string) ($checkin['energy'] ?? '—')) ?>/5
+                                    · sueño <?= e((string) ($checkin['sleep'] ?? '—')) ?>/5
+                                    · hambre <?= e((string) ($checkin['hunger'] ?? '—')) ?>/5
+                                    · adherencia <?= e((string) ($checkin['adherence'] ?? '—')) ?>/5
+                                </p>
+                                <?php if (trim((string) ($checkin['notes'] ?? '')) !== '') : ?>
+                                    <p class="list__meta"><?= e($checkin['notes']) ?></p>
+                                <?php endif; ?>
+                                <?php $fotos = Checkin::photoIds($checkin); ?>
+                                <?php if ($fotos !== []) : ?>
+                                    <div class="checkin-thumbs">
+                                        <?php foreach ($fotos as $fotoId) : ?>
+                                            <img class="checkin-thumb"
+                                                 src="<?= e(url('/entrenador/checkins/' . $checkin['id'] . '/foto/' . $fotoId)) ?>"
+                                                 alt="Foto del check-in de la semana <?= e((string) $checkin['week_number']) ?>"
+                                                 loading="lazy">
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        <?php endforeach; ?>
     <?php endif; ?>
 </section>

@@ -377,6 +377,8 @@ $widgetHtml['gasto-real'] = trim((string) ob_get_clean());
 
 <!-- metas-e-informes -->
 <?php require VIEWS_PATH . '/partials/dash-metas.php'; ?>
+<?php // entrenador-y-grupos: chat, check-in semanal, programa y grupos ?>
+<?php require VIEWS_PATH . '/partials/dash-chat-programa.php'; ?>
 
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>
 <script src="<?= e(asset('js/inicio.js')) ?>" defer></script>
