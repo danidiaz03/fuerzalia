@@ -90,9 +90,10 @@ final class WorkoutController extends Controller
             redirect('/gym/historial');
         }
 
-        // Ejercicios previstos por la rutina (si el entreno viene de una).
+        // Ejercicios previstos por la rutina (si el entreno viene de una),
+        // ya marcados con la superserie a la que pertenece cada uno.
         $planned = $session['routine_day_id'] !== null
-            ? RoutineExercise::forDay((int) $session['routine_day_id'])
+            ? RoutineExercise::withSupersetInfo(RoutineExercise::forDay((int) $session['routine_day_id']))
             : [];
 
         // Unimos previstos y ya registrados, sin repetir.
@@ -104,11 +105,16 @@ final class WorkoutController extends Controller
             $seen[$exerciseId] = true;
 
             $blocks[] = [
-                'exercise_id'   => $exerciseId,
-                'exercise_name' => $item['name'],
-                'muscle_group'  => $item['muscle_group'],
-                'target'        => $item,
-                'sets'          => [],
+                'exercise_id'    => $exerciseId,
+                'exercise_name'  => $item['name'],
+                'muscle_group'   => $item['muscle_group'],
+                'target'         => $item,
+                'sets'           => [],
+                'superset_group' => $item['superset_group'],
+                'superset_index' => (int) $item['superset_index'],
+                'superset_size'  => (int) $item['superset_size'],
+                'superset_first' => (bool) $item['superset_first'],
+                'superset_last'  => (bool) $item['superset_last'],
             ];
         }
 
@@ -128,11 +134,16 @@ final class WorkoutController extends Controller
 
             if (!$found) {
                 $blocks[] = [
-                    'exercise_id'   => $exerciseId,
-                    'exercise_name' => $logged['exercise_name'],
-                    'muscle_group'  => $logged['muscle_group'],
-                    'target'        => null,
-                    'sets'          => $logged['sets'],
+                    'exercise_id'    => $exerciseId,
+                    'exercise_name'  => $logged['exercise_name'],
+                    'muscle_group'   => $logged['muscle_group'],
+                    'target'         => null,
+                    'sets'           => $logged['sets'],
+                    'superset_group' => null,
+                    'superset_index' => 0,
+                    'superset_size'  => 0,
+                    'superset_first' => false,
+                    'superset_last'  => false,
                 ];
                 $seen[$exerciseId] = true;
             }
@@ -167,6 +178,8 @@ final class WorkoutController extends Controller
             'lastPerformance'  => $lastPerformance,
             'suggestions'      => $suggestions,
             'groupedExercises' => Exercise::groupedForSelect($userId),
+            // Las chuletas del usuario («agarre estrecho, banco en 2»).
+            'exerciseNotes'    => ExerciseNote::mapForUser($userId),
         ]);
     }
 
@@ -234,7 +247,42 @@ final class WorkoutController extends Controller
             ]);
         }
 
-        redirect('/gym/entrenos/' . $sessionId . '#ej-' . $exerciseId);
+        // En una superserie, tras anotar una serie toca el ejercicio
+        // siguiente del grupo, no descansar: llevamos ahí el ancla.
+        $next = $this->nextInSuperset($session, $exerciseId);
+
+        redirect('/gym/entrenos/' . $sessionId . '#ej-' . ($next ?? $exerciseId));
+    }
+
+    /**
+     * Ejercicio que toca después de este dentro de su superserie, o null
+     * si va suelto o si es el último del grupo (ahí sí toca descansar).
+     *
+     * @param array<string, mixed> $session
+     */
+    private function nextInSuperset(array $session, int $exerciseId): ?int
+    {
+        if ($session['routine_day_id'] === null) {
+            return null;
+        }
+
+        $planned = RoutineExercise::withSupersetInfo(
+            RoutineExercise::forDay((int) $session['routine_day_id'])
+        );
+
+        foreach ($planned as $index => $item) {
+            if ((int) $item['exercise_id'] !== $exerciseId) {
+                continue;
+            }
+
+            if ((int) $item['superset_size'] < 2 || $item['superset_last']) {
+                return null;
+            }
+
+            return isset($planned[$index + 1]) ? (int) $planned[$index + 1]['exercise_id'] : null;
+        }
+
+        return null;
     }
 
     /** POST /gym/series/{id}/borrar */
@@ -277,17 +325,50 @@ final class WorkoutController extends Controller
     /** POST /gym/entrenos/{id}/finalizar */
     public function finish(string $id): void
     {
-        $user = $this->requireAuth();
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
 
         $notes = mb_substr((string) input('notes', ''), 0, 2000);
-        WorkoutSession::finish((int) $id, (int) $user['id'], $notes !== '' ? $notes : null);
+        WorkoutSession::finish((int) $id, $userId, $notes !== '' ? $notes : null);
 
-        foreach (AchievementService::check((int) $user['id'], 'workout_finish') as $achievement) {
+        foreach (AchievementService::check($userId, 'workout_finish') as $achievement) {
             flash('success', 'Logro conseguido: ' . $achievement['title'] . '.');
         }
 
-        flash('success', '¡Entreno guardado!');
-        redirect('/gym/entrenos/' . (int) $id);
+        // Récords del día: se anotan al cerrar, comparando con todo el
+        // historial anterior del usuario en cada ejercicio.
+        WorkoutSummaryService::detectRecords($userId, (int) $id);
+
+        redirect('/gym/entrenos/' . (int) $id . '/resumen');
+    }
+
+    /**
+     * GET /gym/entrenos/{id}/resumen
+     *
+     * Lo que se ve al cerrar el entreno: cifras del día, comparación con
+     * el anterior de la misma rutina y récords conseguidos.
+     */
+    public function summary(string $id): void
+    {
+        $user    = $this->requireAuth();
+        $userId  = (int) $user['id'];
+        $session = WorkoutSession::withSets((int) $id, $userId);
+
+        if ($session === null) {
+            flash('error', 'Ese entrenamiento no existe.');
+            redirect('/gym/historial');
+        }
+
+        // Un entreno que sigue abierto no tiene resumen que enseñar.
+        if ($session['finished_at'] === null) {
+            redirect('/gym/entrenos/' . (int) $id);
+        }
+
+        $this->pageTitle = 'Resumen del entreno';
+        $this->render('gym/workout-summary', [
+            'session' => $session,
+            'summary' => WorkoutSummaryService::build($userId, $session),
+        ]);
     }
 
     /** POST /gym/entrenos/{id}/reabrir */

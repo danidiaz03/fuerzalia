@@ -2819,3 +2819,228 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .offline-bar,
     .conn-indicator { display: none !important; }
 }
+
+
+/* =====================================================================
+   18. gym-avanzado: superseries, calentamiento, notas y resumen
+
+   Cuatro mejoras del módulo de gimnasio. Como el resto de la hoja, todo
+   sale de las variables de color de la sección 1 (nada de colores fijos,
+   para que el modo oscuro funcione solo) y los componentes reutilizan
+   .card, .btn, .list y .tag.
+   ===================================================================== */
+
+/* --- Superseries ------------------------------------------------------
+   Los ejercicios encadenados se pintan unidos con una línea vertical a la
+   izquierda: el grupo se lee de un vistazo sin cambiar el orden ni la
+   estructura de la lista. */
+.superset-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-transform: uppercase;
+    letter-spacing: .02em;
+}
+
+.superset-tag .icon { width: 1em; height: 1em; vertical-align: -.1em; }
+
+.superset-tag--block {
+    margin: 0 0 var(--space-xs);
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: .82rem;
+}
+
+.superset-item {
+    border-left: 3px solid var(--color-primary);
+    padding-left: var(--space-sm);
+    background: var(--color-primary-light);
+}
+
+.superset-item--first { border-top-left-radius: var(--radius-sm); }
+.superset-item--last { border-bottom-left-radius: var(--radius-sm); }
+
+/* Las tarjetas del grupo se pegan entre sí (sin margen ni esquinas
+   redondeadas entre medias) para que se lean como un bloque único. */
+.superset-block {
+    border-left: 3px solid var(--color-primary);
+}
+
+.superset-block:not(.superset-block--last) {
+    margin-bottom: var(--space-xs);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.superset-block:not(.superset-block--first) {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+/* El ejercicio al que se salta tras anotar una serie del anterior. */
+.exercise-block.is-next-up {
+    box-shadow: var(--focus-ring);
+}
+
+/* --- Nota propia del ejercicio ---------------------------------------- */
+.exercise-note {
+    margin: var(--space-xs) 0 var(--space-sm);
+    padding: var(--space-xs) var(--space-sm);
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+}
+
+.exercise-note__text {
+    margin: 0;
+    font-size: .88rem;
+    color: var(--color-text-soft);
+}
+
+.exercise-note__text.is-empty {
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+.exercise-note__editor { margin-top: var(--space-xs); }
+.exercise-note__form { margin-top: var(--space-xs); }
+.exercise-note__form .field { margin-bottom: var(--space-xs); }
+
+.exercise-note__saved {
+    margin-left: var(--space-xs);
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--color-success);
+}
+
+/* Nota en el catálogo de ejercicios. */
+.exercise-note-chip {
+    display: block;
+    margin-top: .2rem;
+    font-size: .85rem;
+    color: var(--color-text-soft);
+}
+
+.exercise-note-chip .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+
+/* --- Calentamiento propuesto ------------------------------------------ */
+.warmup {
+    grid-column: 1 / -1;
+    margin-top: var(--space-sm);
+    padding: var(--space-sm);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+
+.warmup__title {
+    margin: 0 0 var(--space-xs);
+    font-size: .95rem;
+}
+
+.warmup__list {
+    margin: 0 0 var(--space-xs);
+    padding: 0;
+    list-style: none;
+}
+
+.warmup__row {
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: .15rem var(--space-xs);
+    padding: .35rem 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.warmup__row:last-child { border-bottom: 0; }
+
+.warmup__percent {
+    grid-row: span 2;
+    align-self: center;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.warmup__load { font-weight: 600; }
+
+.warmup__plates {
+    font-size: .82rem;
+    color: var(--color-text-muted);
+}
+
+.warmup__note {
+    margin: 0 0 var(--space-xs);
+    font-size: .82rem;
+    color: var(--color-text-muted);
+}
+
+/* --- Resumen del entreno ---------------------------------------------- */
+.summary-card { position: relative; overflow: hidden; }
+
+.trend {
+    display: block;
+    margin-top: .15rem;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.trend--up { color: var(--color-success); }
+.trend--down { color: var(--color-error); }
+.trend--flat { color: var(--color-text-muted); }
+
+.record-item__value {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-primary);
+    white-space: nowrap;
+}
+
+.record-item__value small {
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.record-item .list__title .icon {
+    width: 1em;
+    height: 1em;
+    vertical-align: -.15em;
+    color: var(--color-warning);
+}
+
+/* --- Confeti ----------------------------------------------------------
+   Papelitos que caen sobre la tarjeta del resumen cuando hay algún
+   récord. Los crea workout-summary.js y cada uno trae su retraso, su
+   duración, su desvío lateral (--confetti-drift) y su giro
+   (--confetti-turn) en atributos de estilo. */
+.confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.confetti__piece {
+    position: absolute;
+    top: -12px;
+    width: 8px;
+    height: 14px;
+    border-radius: 2px;
+    opacity: 0;
+    animation-name: confetti-fall;
+    animation-timing-function: cubic-bezier(.25, .6, .4, 1);
+    animation-fill-mode: forwards;
+}
+
+@keyframes confetti-fall {
+    0%   { opacity: 0; transform: translate3d(0, -20px, 0) rotate(0); }
+    10%  { opacity: 1; }
+    100% { opacity: 0; transform: translate3d(var(--confetti-drift, 0), 320px, 0) rotate(var(--confetti-turn, 180deg)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* Cinturón y tirantes: el script tampoco los crea. */
+    .confetti { display: none; }
+}

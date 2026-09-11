@@ -133,6 +133,7 @@ final class Routine extends Model
                         'routine_day_id'  => $newDayId,
                         'exercise_id'     => $exercise['exercise_id'],
                         'position'        => $exercise['position'],
+                        'superset_group'  => $exercise['superset_group'],
                         'target_sets'     => $exercise['target_sets'],
                         'target_reps_min' => $exercise['target_reps_min'],
                         'target_reps_max' => $exercise['target_reps_max'],

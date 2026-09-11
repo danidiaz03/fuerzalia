@@ -138,6 +138,7 @@ try {
         'meal_templates', 'meal_template_items',
         'weekly_reports', 'achievements',
         'push_subscriptions', 'push_prefs',
+        'exercise_notes', 'personal_records',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);

@@ -21,6 +21,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [En el gimnasio: temporizador, progresión, modo entreno y discos](#en-el-gimnasio-temporizador-progresión-modo-entreno-y-discos)
+- [Superseries, calentamiento, notas y resumen del entreno](#superseries-calentamiento-notas-y-resumen-del-entreno)
 - [Resumen semanal por email](#resumen-semanal-por-email)
 - [Logros](#logros)
 - [Tendencia de peso](#tendencia-de-peso)
@@ -591,6 +592,36 @@ En **iPhone** las notificaciones web requieren iOS 16.4 o superior y tener la ap
 
 ---
 
+## Superseries, calentamiento, notas y resumen del entreno
+
+Cuatro cosas que se echaban de menos con la libreta en la mano.
+
+### Superseries y circuitos
+
+En el editor de la rutina, cada ejercicio tiene un campo **Superserie** con una letra (A, B, C, D). Los ejercicios **seguidos** con la misma letra forman un grupo: se ven unidos, con una línea naranja a la izquierda y la etiqueta «Superserie A · ejercicio 1 de 2». Una letra suelta, sin pareja, no hace nada.
+
+Al entrenar, en cuanto anotas una serie del primer ejercicio del grupo la pantalla se va sola al siguiente (con JavaScript, desplazándose y poniendo el foco en el peso; sin JavaScript, el formulario vuelve directamente al ancla de ese ejercicio). El **descanso solo se propone al cerrar la vuelta**, es decir, tras la serie del último ejercicio del grupo. La letra viaja con la rutina cuando la duplicas o se la pasas a un amigo.
+
+### Calentamiento en un toque
+
+Junto a «Añadir serie» hay un botón **Calentamiento**. A partir del peso objetivo —el que tengas escrito en el campo de peso o, si está vacío, el que sugiere la progresión— propone la escalera de siempre: **40 % × 10, 60 % × 6 y 80 % × 3**, redondeado a 2,5 kg y con los discos por lado que hay que poner (la misma calculadora de discos del registro). Con «Registrar las 3 series» se guardan de golpe marcadas como calentamiento, así que no suman volumen ni cuentan para los récords. La regla también vive en el servidor (`WorkoutSummaryService::warmupSets()`).
+
+### Notas por ejercicio
+
+«Agarre estrecho, banco en 2». Cada ejercicio tiene una nota tuya que se escribe una vez y **acompaña a todos los entrenos**: se edita en línea desde la tarjeta del ejercicio (botón con icono, textarea, se guarda por `fetch` sin recargar) y se ve también en el catálogo de ejercicios. Guardarla vacía es la forma de borrarla. Tabla `exercise_notes`, una nota por usuario y ejercicio.
+
+### Resumen al cerrar el entreno
+
+Al pulsar «Finalizar entreno» ya no te quedas en la misma pantalla: vas a `/gym/entrenos/{id}/resumen`, con duración, series, volumen y **la comparación con el entreno anterior del mismo día de rutina** (flechas ↑↓ con el porcentaje). Si el entreno fue libre, se compara con el anterior que tampoco tuviera día.
+
+Debajo salen los **récords del día**. Se detectan comparando lo de hoy con todo tu historial en ese ejercicio, y son de tres tipos: peso máximo de una serie (`weight`), mejor 1RM estimado (`e1rm`) y mayor volumen del ejercicio en una sesión (`volume`). La primera vez que haces un ejercicio no cuenta como récord. Se guardan en `personal_records` para que el catálogo de ejercicios y la pantalla de progreso los muestren sin recalcular nada, y se recalculan si reabres y vuelves a cerrar la sesión.
+
+Si ha caído algún récord, la tarjeta del resumen suelta una lluvia de confeti hecha con CSS y JavaScript propios (sin librerías) que **no se pinta si el sistema pide menos movimiento** (`prefers-reduced-motion`). Y dos botones: «Compartir» (lleva a la tarjeta de la semana) y «Volver al gimnasio».
+
+> En instalaciones que ya existían, importa `database/migrations/2026-09-12-gym-avanzado.sql`: añade la columna `superset_group` y las tablas `exercise_notes` y `personal_records`.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -678,6 +709,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/rutinas/{id}` | Editor: días, ejercicios y objetivos |
 | `/gym/entrenar` | Elegir día de rutina o entreno libre |
 | `/gym/entrenos/{id}` | Registrar series con peso, reps y RPE |
+| `/gym/entrenos/{id}/resumen` | Resumen al cerrar: cifras, comparación con el anterior y récords |
 | `/gym/historial` | Todas las sesiones, paginadas |
 | `/gym/progreso` | Gráficas de 1RM, volumen semanal y PRs |
 | `/gym/peso` | Registro y evolución del peso corporal |

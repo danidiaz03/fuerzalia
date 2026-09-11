@@ -26,6 +26,9 @@ final class ExerciseController extends Controller
             'group'       => $group,
             'search'      => $search,
             'customCount' => Exercise::customCount($userId),
+            // Chuletas y récords del usuario, para verlos junto al ejercicio.
+            'notes'       => ExerciseNote::mapForUser($userId),
+            'records'     => PersonalRecord::latestByExercise($userId),
         ]);
     }
 
@@ -126,6 +129,48 @@ final class ExerciseController extends Controller
         }
 
         redirect('/gym/ejercicios');
+    }
+
+    // =================================================================
+    // Notas propias del ejercicio (gym-avanzado)
+    // =================================================================
+
+    /**
+     * POST /gym/ejercicios/{id}/nota
+     *
+     * La chuleta que uno se apunta para no tener que recordarla («agarre
+     * estrecho, banco en 2»). Se edita desde la tarjeta del ejercicio
+     * dentro del entreno, así que llega por fetch y responde JSON; sin
+     * JavaScript el formulario se envía normal y se vuelve a la página
+     * de origen. Guardar la nota vacía es la forma de quitarla.
+     */
+    public function saveNote(string $id): void
+    {
+        $user       = $this->requireAuth();
+        $userId     = (int) $user['id'];
+        $exerciseId = (int) $id;
+
+        $data = is_json_request() && $_POST === [] ? $this->jsonInput() : $_POST;
+        $v    = new Validator($data);
+
+        if ($exerciseId <= 0 || Exercise::findAvailable($exerciseId, $userId) === null) {
+            if (is_json_request()) {
+                $this->jsonError('Ese ejercicio no está disponible.', 404);
+            }
+
+            flash('error', 'Ese ejercicio no está disponible.');
+            redirect('/gym/ejercicios');
+        }
+
+        $note = ExerciseNote::save($userId, $exerciseId, $v->string('note'));
+
+        if (is_json_request()) {
+            $this->jsonOk(['note' => $note]);
+        }
+
+        $returnTo = (string) input('return_to', '/gym/ejercicios');
+        flash('success', $note === '' ? 'Nota borrada.' : 'Nota guardada.');
+        redirect(is_safe_internal_path($returnTo) ? $returnTo : '/gym/ejercicios');
     }
 
     // =================================================================

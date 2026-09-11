@@ -141,6 +141,11 @@ $router->post('/gym/entrenos/{id}/reabrir',     'WorkoutController@reopen');
 $router->post('/gym/entrenos/{id}/borrar',      'WorkoutController@destroy');
 $router->post('/gym/series/{id}/borrar',        'WorkoutController@deleteSet');
 
+// gym-avanzado: superseries, calentamiento, notas por ejercicio y
+// resumen del entreno con récords.
+$router->get('/gym/entrenos/{id}/resumen',      'WorkoutController@summary');
+$router->post('/gym/ejercicios/{id}/nota',      'ExerciseController@saveNote');
+
 // Progreso y peso corporal
 $router->get('/gym/progreso',                   'StatsController@index');
 $router->get('/gym/peso',                       'BodyWeightController@index');

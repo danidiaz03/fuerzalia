@@ -6,6 +6,8 @@
  * @var string|null                      $group
  * @var string                           $search
  * @var int                              $customCount
+ * @var array<int, string>               $notes    chuleta del usuario por ejercicio
+ * @var array<int, array<string, mixed>> $records  último récord por ejercicio
  */
 ?>
 <div class="page-head">
@@ -112,6 +114,8 @@
                 $esPropio  = (int) $exercise['is_custom'] === 1;
                 $tieneFoto = Exercise::hasMedia($exercise);
                 $campoId   = (string) $exercise['id'];
+                $nota      = $notes[(int) $exercise['id']] ?? '';
+                $record    = $records[(int) $exercise['id']] ?? null;
                 ?>
                 <li class="list__item list__item--media">
                     <?php
@@ -130,6 +134,20 @@
                                 <span class="tag tag--muted">unilateral</span>
                             <?php endif; ?>
                         </span>
+
+                        <?php if ($record !== null) : ?>
+                            <span class="tag tag--success">
+                                Récord: <?= e(PersonalRecord::kindLabel((string) $record['kind'])) ?>
+                                <?= e(format_number((float) $record['value'], 1)) ?> kg
+                                · <?= e(format_date(substr((string) $record['achieved_at'], 0, 10))) ?>
+                            </span>
+                        <?php endif; ?>
+
+                        <?php if ($nota !== '') : ?>
+                            <span class="exercise-note-chip">
+                                <?= icon('edit') ?> <?= e($nota) ?>
+                            </span>
+                        <?php endif; ?>
 
                         <span class="list__meta">
                             <?= e(Exercise::groupLabel($exercise['muscle_group'])) ?>

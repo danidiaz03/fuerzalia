@@ -6,6 +6,7 @@
  * @var array<int, array<string, mixed>> $trained
  * @var int   $selectedId
  * @var array<int, array<string, mixed>> $records
+ * @var array<int, array<string, mixed>> $recentRecords récords anotados al cerrar cada entreno
  * @var array<int, array<string, mixed>> $muscleVolume
  * @var int   $sessionsWeek
  * @var int   $sessionsMonth
@@ -123,6 +124,37 @@
             </ul>
         <?php endif; ?>
     </section>
+
+    <!-- Récords conseguidos al cerrar un entreno -->
+    <?php if ($recentRecords !== []) : ?>
+        <section class="card">
+            <h2 class="card__title"><?= icon('trophy') ?> Últimos récords conseguidos</h2>
+            <p class="card__note">
+                Se anotan solos al finalizar un entreno, cuando superas tu marca anterior
+                en ese ejercicio.
+            </p>
+
+            <ul class="list list--compact record-list">
+                <?php foreach ($recentRecords as $record) : ?>
+                    <li class="list__item record-item">
+                        <div>
+                            <span class="list__title">
+                                <?= icon('trophy') ?> <?= e($record['exercise_name']) ?>
+                            </span>
+                            <p class="list__meta">
+                                <?= e(PersonalRecord::kindLabel((string) $record['kind'])) ?>
+                                · <?= e(format_date(substr((string) $record['achieved_at'], 0, 10))) ?>
+                            </p>
+                        </div>
+                        <span class="record-item__value">
+                            <?= e(format_number((float) $record['value'], 1)) ?>
+                            <small><?= e(PersonalRecord::kindUnit((string) $record['kind'])) ?></small>
+                        </span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
 
     <!-- Récords -->
     <section class="card">

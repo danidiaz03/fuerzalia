@@ -254,6 +254,7 @@ CREATE TABLE `routine_exercises` (
     `routine_day_id`   INT UNSIGNED NOT NULL,
     `exercise_id`      INT UNSIGNED NOT NULL,
     `position`         TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `superset_group`   CHAR(1)      NULL DEFAULT NULL COMMENT 'Letra de superserie (A, B, C…); NULL = ejercicio suelto',
     `target_sets`      TINYINT UNSIGNED NOT NULL DEFAULT 3,
     `target_reps_min`  TINYINT UNSIGNED NOT NULL DEFAULT 8,
     `target_reps_max`  TINYINT UNSIGNED NOT NULL DEFAULT 12,
@@ -817,6 +818,58 @@ CREATE TABLE `push_prefs` (
     UNIQUE KEY `uq_push_prefs_user` (`user_id`),
     CONSTRAINT `fk_push_prefs_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+
+-- ---------------------------------------------------------------------
+-- exercise_notes: la chuleta de cada ejercicio, por usuario.
+-- «Agarre estrecho, banco en 2». Se escribe una vez y acompaña al
+-- ejercicio en todos los entrenos: una nota por usuario y ejercicio.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `exercise_notes`;
+CREATE TABLE `exercise_notes` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`     INT UNSIGNED NOT NULL,
+    `exercise_id` INT UNSIGNED NOT NULL,
+    `note`        VARCHAR(500) NOT NULL,
+    `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uniq_exercise_notes_user_exercise` (`user_id`, `exercise_id`),
+    KEY `idx_exercise_notes_exercise` (`exercise_id`),
+    CONSTRAINT `fk_exercise_notes_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_exercise_notes_exercise`
+        FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- personal_records: los récords detectados al cerrar un entreno.
+-- kind: weight (peso máximo de una serie), e1rm (mejor 1RM estimado) o
+-- volume (mayor volumen del ejercicio en una sesión). Se guardan para no
+-- recalcular el historial cada vez que hay que mostrarlos.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `personal_records`;
+CREATE TABLE `personal_records` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`     INT UNSIGNED NOT NULL,
+    `exercise_id` INT UNSIGNED NOT NULL,
+    `kind`        ENUM('weight','e1rm','volume') NOT NULL,
+    `value`       DECIMAL(10,2) NOT NULL,
+    `session_id`  INT UNSIGNED NULL DEFAULT NULL,
+    `achieved_at` DATETIME NOT NULL,
+    `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_personal_records_user_exercise` (`user_id`, `exercise_id`, `kind`, `achieved_at`),
+    KEY `idx_personal_records_session` (`session_id`),
+    CONSTRAINT `fk_personal_records_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_personal_records_exercise`
+        FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_personal_records_session`
+        FOREIGN KEY (`session_id`) REFERENCES `workout_sessions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

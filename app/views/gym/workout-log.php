@@ -10,6 +10,7 @@
  * @var array<int, array|null>            $lastPerformance
  * @var array<int, array|null>            $suggestions      carga sugerida por ejercicio (StrengthCalculator::suggestNextLoad)
  * @var array<string, array<int, array<string, mixed>>> $groupedExercises
+ * @var array<int, string>                $exerciseNotes    chuleta del usuario por ejercicio
  *
  * Todo lo que necesita workout.js (descanso objetivo, nombre del ejercicio,
  * hora de la última serie, sugerencia) va en atributos data-* de la vista:
@@ -105,16 +106,84 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
         $lastSetTs  = strtotime((string) ($lastSetRow['created_at'] ?? ''));
         $lastSetAt  = $lastSetTs === false ? '' : (string) $lastSetTs;
     }
+
+    // Superserie: los ejercicios del mismo grupo se pintan unidos y, al
+    // entrenar, se encadenan (workout.js salta al siguiente en vez de
+    // proponer descanso hasta que se cierra la vuelta).
+    $enSuperserie = (int) $block['superset_size'] > 1;
+    $clasesBloque = 'card exercise-block';
+    if ($enSuperserie) {
+        $clasesBloque .= ' superset-block'
+            . ($block['superset_first'] ? ' superset-block--first' : '')
+            . ($block['superset_last'] ? ' superset-block--last' : '');
+    }
+
+    $nota = $exerciseNotes[$exerciseId] ?? '';
     ?>
-    <section class="card exercise-block" id="ej-<?= e((string) $exerciseId) ?>"
+    <section class="<?= e($clasesBloque) ?>" id="ej-<?= e((string) $exerciseId) ?>"
              data-exercise-id="<?= e((string) $exerciseId) ?>"
              data-exercise-name="<?= e($block['exercise_name']) ?>"
              data-rest="<?= e((string) $restSec) ?>"
-             data-last-set-at="<?= e($lastSetAt) ?>">
+             data-last-set-at="<?= e($lastSetAt) ?>"
+             <?php if ($enSuperserie) : ?>
+                 data-superset-group="<?= e((string) $block['superset_group']) ?>"
+                 data-superset-index="<?= e((string) $block['superset_index']) ?>"
+                 data-superset-size="<?= e((string) $block['superset_size']) ?>"
+                 <?= $block['superset_last'] ? 'data-superset-last' : '' ?>
+             <?php endif; ?>>
+
+        <?php if ($enSuperserie) : ?>
+            <p class="superset-tag superset-tag--block">
+                <?= icon('repeat') ?>
+                Superserie <?= e((string) $block['superset_group']) ?>
+                · ejercicio <?= e((string) $block['superset_index']) ?> de <?= e((string) $block['superset_size']) ?>
+                <?php if ($block['superset_last']) : ?>
+                    · descansa al terminar
+                <?php else : ?>
+                    · sigue sin descanso
+                <?php endif; ?>
+            </p>
+        <?php endif; ?>
 
         <div class="card__header">
             <h2 class="card__title"><?= e($block['exercise_name']) ?></h2>
             <span class="tag tag--muted"><?= e(Exercise::groupLabel($block['muscle_group'])) ?></span>
+        </div>
+
+        <!-- Chuleta del ejercicio: se guarda y acompaña a todos los entrenos -->
+        <div class="exercise-note" data-exercise-note>
+            <p class="exercise-note__text<?= $nota === '' ? ' is-empty' : '' ?>" data-note-text>
+                <?= $nota === '' ? 'Sin nota. Apunta aquí lo que no quieras volver a recordar.' : nl2br(e($nota)) ?>
+            </p>
+
+            <?php if (!$isFinished) : ?>
+                <details class="exercise-note__editor">
+                    <summary class="details-summary details-summary--sm">
+                        <?= icon('edit') ?> <?= $nota === '' ? 'Añadir nota' : 'Editar nota' ?>
+                    </summary>
+
+                    <form method="post" action="<?= e(url('/gym/ejercicios/' . $exerciseId . '/nota')) ?>"
+                          class="exercise-note__form" data-note-form>
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="return_to" value="/gym/entrenos/<?= e((string) $session['id']) ?>#ej-<?= e((string) $exerciseId) ?>">
+
+                        <div class="field">
+                            <label for="nota-<?= e((string) $exerciseId) ?>">
+                                Tu nota para <?= e($block['exercise_name']) ?>
+                            </label>
+                            <textarea id="nota-<?= e((string) $exerciseId) ?>" name="note" rows="2"
+                                      maxlength="500"
+                                      placeholder="Agarre estrecho, banco en 2…"><?= e($nota) ?></textarea>
+                            <p class="field__hint">Si la dejas vacía, se borra.</p>
+                        </div>
+
+                        <button type="submit" class="btn btn--secondary btn--sm">
+                            <?= icon('check') ?> Guardar nota
+                        </button>
+                        <span class="exercise-note__saved" data-note-saved hidden>Guardada</span>
+                    </form>
+                </details>
+            <?php endif; ?>
         </div>
 
         <?php if ($target !== null) : ?>

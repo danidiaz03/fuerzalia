@@ -188,10 +188,31 @@ $disponibles  = array_values(array_filter(
             <p class="empty-state">Sin ejercicios. Añade el primero abajo.</p>
         <?php else : ?>
             <ul class="list">
-                <?php $lastEx = count($day['exercises']) - 1; ?>
-                <?php foreach ($day['exercises'] as $position => $item) : ?>
-                    <li class="list__item list__item--stacked">
+                <?php
+                // Marcamos qué ejercicios van encadenados en una superserie
+                // (letras iguales y seguidas) para pintarlos unidos.
+                $exercises = RoutineExercise::withSupersetInfo($day['exercises']);
+                $lastEx    = count($exercises) - 1;
+                ?>
+                <?php foreach ($exercises as $position => $item) : ?>
+                    <?php
+                    $enSuperserie = (int) $item['superset_size'] > 1;
+                    $clasesItem   = 'list__item list__item--stacked';
+                    if ($enSuperserie) {
+                        $clasesItem .= ' superset-item'
+                            . ($item['superset_first'] ? ' superset-item--first' : '')
+                            . ($item['superset_last'] ? ' superset-item--last' : '');
+                    }
+                    ?>
+                    <li class="<?= e($clasesItem) ?>">
                         <div>
+                            <?php if ($enSuperserie) : ?>
+                                <span class="superset-tag">
+                                    <?= icon('repeat') ?>
+                                    Superserie <?= e((string) $item['superset_group']) ?>
+                                    · <?= e((string) $item['superset_index']) ?> de <?= e((string) $item['superset_size']) ?>
+                                </span>
+                            <?php endif; ?>
                             <span class="list__title"><?= e($item['name']) ?></span>
                             <p class="list__meta">
                                 <?= e(Exercise::groupLabel($item['muscle_group'])) ?>
@@ -249,6 +270,22 @@ $disponibles  = array_values(array_filter(
                                     <label>Descanso (s)</label>
                                     <input type="number" name="target_rest_sec" min="0" max="600" step="15" value="<?= e((string) $item['target_rest_sec']) ?>">
                                 </div>
+                                <div class="field">
+                                    <label for="ss-<?= e((string) $item['id']) ?>">Superserie</label>
+                                    <select id="ss-<?= e((string) $item['id']) ?>" name="superset_group">
+                                        <option value="">Sin superserie</option>
+                                        <?php foreach (['A', 'B', 'C', 'D'] as $letra) : ?>
+                                            <option value="<?= e($letra) ?>"
+                                                <?= ($item['superset_group'] ?? '') === $letra ? 'selected' : '' ?>>
+                                                Grupo <?= e($letra) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <p class="field__hint">
+                                        Pon la misma letra a dos o más ejercicios seguidos y se harán
+                                        encadenados, descansando solo al terminar la vuelta.
+                                    </p>
+                                </div>
                                 <div class="field field--wide">
                                     <label>Notas</label>
                                     <input type="text" name="notes" maxlength="255" value="<?= e($item['notes'] ?? '') ?>">
@@ -300,6 +337,15 @@ $disponibles  = array_values(array_filter(
                 <div class="field">
                     <label>Descanso (s)</label>
                     <input type="number" name="target_rest_sec" min="0" max="600" step="15" value="90">
+                </div>
+                <div class="field">
+                    <label for="ss-nuevo-<?= e((string) $day['id']) ?>">Superserie</label>
+                    <select id="ss-nuevo-<?= e((string) $day['id']) ?>" name="superset_group">
+                        <option value="">Sin superserie</option>
+                        <?php foreach (['A', 'B', 'C', 'D'] as $letra) : ?>
+                            <option value="<?= e($letra) ?>">Grupo <?= e($letra) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
                 <div class="field field--actions">
                     <button type="submit" class="btn btn--primary btn--sm">Añadir</button>
