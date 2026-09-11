@@ -15,6 +15,11 @@
  * @var array<string, string> $environment
  * @var array<int, array{fecha:string, mensaje:string, ref:string}> $errors
  * @var string $logWarning
+ * @var array{local:int, network:int, total:int, percent:float} $foodSearch
+ * @var array<int, array{queue:string, pendientes:int}> $jobsPending
+ * @var int $jobsDoneDay
+ * @var array<int, array<string, mixed>> $jobsFailed
+ * @var array<int, array{name:string, size:int, created_at:string}> $backups
  */
 
 $tiposIa = [
@@ -206,4 +211,119 @@ $totalIa  = array_sum(array_map(static fn (array $r): int => (int) $r['peticione
         aplicación (carpeta <code>logs/</code>, un archivo por día). Las escribe el manejador global
         de errores cada vez que algo revienta.
     </p>
+</section>
+
+<!-- =================================================================== -->
+<!-- === 20. infraestructura: búsqueda de alimentos, cola y copias  === -->
+<!-- =================================================================== -->
+
+<!-- Buscador de alimentos: % resuelto sin red -->
+<section class="card">
+    <h2 class="card__title"><?= icon('search') ?> Buscador de alimentos</h2>
+
+    <div class="stats">
+        <div class="stat stat--highlight">
+            <span class="stat__value"><?= e(format_number($foodSearch['percent'], 1)) ?>%</span>
+            <span class="stat__label">resueltas sin salir a internet</span>
+        </div>
+        <div class="stat">
+            <span class="stat__value"><?= e((string) $foodSearch['local']) ?></span>
+            <span class="stat__label">con la base local o la caché de 24h</span>
+        </div>
+        <div class="stat">
+            <span class="stat__value"><?= e((string) $foodSearch['network']) ?></span>
+            <span class="stat__label">llamaron a Open Food Facts</span>
+        </div>
+    </div>
+
+    <p class="card__note">
+        Búsquedas de texto de los últimos 30 días. Con 5 o más resultados en la base local (o si la
+        misma consulta ya está en la caché de 24 horas) no se sale a internet; si no, se consulta
+        Open Food Facts con un límite de 3 segundos.
+    </p>
+</section>
+
+<!-- Cola de trabajos en segundo plano -->
+<section class="card">
+    <div class="card__header">
+        <h2 class="card__title"><?= icon('clock') ?> Cola de trabajos</h2>
+        <?php if ($jobsFailed !== []) : ?>
+            <span class="tag tag--danger"><?= e((string) count($jobsFailed)) ?> fallidos</span>
+        <?php endif; ?>
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <span class="stat__value"><?= e((string) $jobsDoneDay) ?></span>
+            <span class="stat__label">completados en 24 horas</span>
+        </div>
+        <?php foreach ($jobsPending as $cola) : ?>
+            <div class="stat">
+                <span class="stat__value"><?= e((string) $cola['pendientes']) ?></span>
+                <span class="stat__label">pendientes · <?= e((string) $cola['queue']) ?></span>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if ($jobsFailed === []) : ?>
+        <p class="empty-state">Ningún trabajo ha fallado definitivamente (3 intentos agotados).</p>
+    <?php else : ?>
+        <ul class="admin-errors">
+            <?php foreach ($jobsFailed as $trabajo) : ?>
+                <li class="admin-error">
+                    <span class="admin-error__time">
+                        <?= e((string) $trabajo['failed_at']) ?> · <?= e((string) $trabajo['queue']) ?>
+                        · <?= e((string) $trabajo['attempts']) ?> intentos
+                    </span>
+                    <span class="admin-error__text"><?= e(mb_substr((string) $trabajo['error'], 0, 200)) ?></span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+
+    <p class="card__note">
+        Genera la tarjeta de compartir cuando no está cacheada, la exportación ZIP grande, el resumen
+        semanal por correo y la copia de seguridad diaria. Hasta 3 intentos con espera exponencial
+        antes de darse por vencida. La procesa <code>database/cron/trabajos.php</code>.
+    </p>
+</section>
+
+<!-- Copias de seguridad de la base de datos -->
+<section class="card">
+    <h2 class="card__title"><?= icon('download') ?> Copias de seguridad</h2>
+
+    <?php if ($backups === []) : ?>
+        <p class="empty-state">
+            Todavía no hay ninguna copia. Se genera una vez al día con
+            <code>database/cron/copia-seguridad.php</code> y se conservan 7 días.
+        </p>
+    <?php else : ?>
+        <ul class="list list--compact">
+            <?php foreach ($backups as $copia) : ?>
+                <li class="list__item">
+                    <span>
+                        <?= e($copia['name']) ?>
+                        <span class="list__meta"><?= e($copia['created_at']) ?> · <?= e(AdminService::formatBytes($copia['size'])) ?></span>
+                    </span>
+                    <a class="btn btn--ghost btn--sm" href="<?= e(url('/admin/copias/' . $copia['name'])) ?>">
+                        <?= icon('download') ?> Descargar
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+
+    <p class="card__note">Se conservan 7 días; las más antiguas se borran solas.</p>
+</section>
+
+<!-- Enlace a la auditoría -->
+<section class="card">
+    <h2 class="card__title"><?= icon('shield') ?> Auditoría</h2>
+    <p class="card__note mb-md">
+        Quién hizo qué: inicios de sesión, cambios de contraseña y de rol, exportaciones,
+        claves de IA y todo lo relacionado con el modo entrenador.
+    </p>
+    <a class="btn btn--secondary" href="<?= e(url('/admin/auditoria')) ?>">
+        <?= icon('shield') ?> Ver el registro de auditoría
+    </a>
 </section>

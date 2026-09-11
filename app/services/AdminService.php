@@ -414,4 +414,38 @@ final class AdminService
             . mb_substr($nombre, -1)
             . $dominio;
     }
+
+    // =================================================================
+    // Infraestructura: % de búsquedas de alimentos sin red
+    // =================================================================
+
+    /**
+     * De las búsquedas de alimentos de los últimos N días, qué porcentaje
+     * se resolvió sin salir a internet (base local con 5+ resultados, o
+     * la caché de 24h) frente a las que tuvieron que llamar a Open Food
+     * Facts. Ver FoodApiService::recordSearchResolution().
+     *
+     * @return array{local: int, network: int, total: int, percent: float}
+     */
+    public static function foodSearchStats(int $days = 30): array
+    {
+        $days = max(1, min(365, $days));
+
+        $row = Database::fetch(
+            'SELECT COALESCE(SUM(local_count), 0) AS local_count, COALESCE(SUM(network_count), 0) AS network_count
+             FROM food_search_stats
+             WHERE stat_date >= (CURDATE() - INTERVAL ' . $days . ' DAY)'
+        ) ?? ['local_count' => 0, 'network_count' => 0];
+
+        $local   = (int) $row['local_count'];
+        $network = (int) $row['network_count'];
+        $total   = $local + $network;
+
+        return [
+            'local'   => $local,
+            'network' => $network,
+            'total'   => $total,
+            'percent' => $total > 0 ? round(($local / $total) * 100, 1) : 0.0,
+        ];
+    }
 }

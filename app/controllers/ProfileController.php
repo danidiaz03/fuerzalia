@@ -67,6 +67,8 @@ final class ProfileController extends Controller
 
             // experiencia: apariencia (acento, tamaño de letra, contraste)
             'appearance'      => AppearanceService::forProfile($profile),
+            // Seguridad: tus últimos eventos (sección "infraestructura").
+            'securityEvents'  => Audit::recentForUser($userId, 20),
         ]);
     }
 
@@ -334,6 +336,10 @@ final class ProfileController extends Controller
 
         Logger::info('Configuración de IA guardada', ['user_id' => $userId, 'provider' => $provider, 'key_changed' => $apiKey !== '']);
 
+        if ($apiKey !== '') {
+            Audit::log($userId, $userId, 'ai_key_created', 'user_ai_settings', $userId, ['provider' => $provider]);
+        }
+
         flash('success', $apiKey !== ''
             ? 'Clave guardada. Pulsa «Probar la conexión» para comprobar que funciona.'
             : 'Proveedor y modelo actualizados.');
@@ -380,6 +386,7 @@ final class ProfileController extends Controller
 
         UserAiSettings::removeKey($userId);
         Logger::info('Clave de IA eliminada', ['user_id' => $userId]);
+        Audit::log($userId, $userId, 'ai_key_revoked', 'user_ai_settings', $userId);
 
         flash('success', 'Clave eliminada. El asistente queda desactivado para tu cuenta hasta que guardes otra.');
         redirect('/perfil#ia');
@@ -575,6 +582,7 @@ final class ProfileController extends Controller
         Auth::refreshPasswordStamp((int) $user['id']);
 
         Logger::info('Contraseña cambiada desde el perfil', ['user_id' => $user['id']]);
+        Audit::log((int) $user['id'], (int) $user['id'], 'password_changed', 'user', (int) $user['id']);
 
         flash('success', 'Contraseña actualizada. Si habías iniciado sesión en otro dispositivo, se habrá cerrado.');
         redirect('/perfil');
@@ -619,11 +627,52 @@ final class ProfileController extends Controller
             return;
         }
 
-        $path = DataExportService::zip($userId);
+        // El ZIP completo (con las fotos de progreso) puede tardar unos
+        // segundos de más: en vez de hacer esperar la petición web, se
+        // genera en segundo plano (cola de trabajos) y se avisa por
+        // correo -y por aviso en el móvil, si los tiene activados- con un
+        // enlace de descarga temporal. Ver database/cron/trabajos.php.
+        JobQueue::push('data_export_zip', ['user_id' => $userId]);
+        Audit::log($userId, $userId, 'data_exported', 'user', $userId);
+        Logger::info('Exportación completa de datos encolada', ['user_id' => $userId]);
 
-        Logger::info('Exportación completa de datos', ['user_id' => $userId]);
+        flash(
+            'success',
+            'Estamos preparando tu exportación completa. En cuanto esté lista (suele tardar solo unos minutos) '
+            . 'te avisamos por correo, y por aviso en el móvil si los tienes activados, con un enlace de descarga '
+            . 'válido durante 48 horas.'
+        );
+        redirect('/perfil#exportar');
+    }
 
-        $this->sendFile($path, DataExportService::fileName('zip'), 'application/zip');
+    /**
+     * GET /perfil/exportar/descargar?token=...
+     *
+     * El enlace temporal que llega por correo (o por aviso push) cuando
+     * termina una exportación completa encolada desde export(). Caduca a
+     * las 48 horas y solo sirve para el usuario que la pidió.
+     */
+    public function downloadExport(): void
+    {
+        $user  = $this->requireAuth();
+        $token = (string) input('token', '');
+
+        $resolved = DataExportService::resolveQueuedToken($token);
+
+        if ($resolved === null || $resolved['user_id'] !== (int) $user['id']) {
+            flash('error', 'Ese enlace de descarga no es válido o ha caducado. Pide una nueva exportación.');
+            redirect('/perfil#exportar');
+        }
+
+        if (!headers_sent()) {
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="' . DataExportService::fileName('zip') . '"');
+            header('Content-Length: ' . (string) filesize($resolved['path']));
+            header('X-Content-Type-Options: nosniff');
+        }
+
+        readfile($resolved['path']);
+        exit;
     }
 
     /** Envía un CSV como descarga y termina la petición. */
@@ -637,24 +686,6 @@ final class ProfileController extends Controller
         }
 
         echo $csv;
-        exit;
-    }
-
-    /**
-     * Envía un archivo temporal como descarga, lo borra y termina la petición.
-     * Pensado para el ZIP de la exportación, que se genera con tempnam().
-     */
-    private function sendFile(string $path, string $filename, string $mime): never
-    {
-        if (!headers_sent()) {
-            header('Content-Type: ' . $mime);
-            header('Content-Disposition: attachment; filename="' . $filename . '"');
-            header('Content-Length: ' . (string) filesize($path));
-            header('X-Content-Type-Options: nosniff');
-        }
-
-        readfile($path);
-        @unlink($path);
         exit;
     }
 
@@ -697,6 +728,11 @@ final class ProfileController extends Controller
         // el ON DELETE CASCADE, pero el archivo seguiría en el disco. Esto
         // vacía la carpeta del usuario y la quita.
         ProgressPhotoService::removeAllFor($userId);
+
+        // El registro de auditoría va ANTES de borrar: audit_log.user_id
+        // tiene ON DELETE SET NULL, así que la fila sobrevive (el email va
+        // en meta, porque el user_id ya no servirá para identificar a nadie).
+        Audit::log($userId, $userId, 'account_deleted', 'user', $userId, ['email' => $user['email']]);
 
         // Borra al usuario: todas las tablas con user_id tienen
         // ON DELETE CASCADE (comprobado en database/schema.sql, incluidas

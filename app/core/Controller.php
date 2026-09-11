@@ -248,4 +248,41 @@ abstract class Controller
 
         return is_array($decoded) ? $decoded : [];
     }
+
+    // =================================================================
+    // Límite de peticiones (sección "infraestructura")
+    // =================================================================
+
+    /**
+     * Aplica un límite de peticiones por IP para una acción concreta
+     * (login, registro, recuperar contraseña...). Si se supera, responde
+     * 429 con `Retry-After` (JSON o página amable, según la petición) y
+     * TERMINA la petición; si no, registra el intento y deja continuar.
+     *
+     * No sustituye a Auth::isLockedOut() (que sigue frenando la fuerza
+     * bruta contra el login por email+IP): esto es un freno más genérico,
+     * pensado para rutas que no dependen de que exista una cuenta.
+     */
+    protected function enforceRateLimit(string $action, int $max, int $windowSeconds): void
+    {
+        $bucket = RateLimiter::ipBucket($action);
+
+        if (RateLimiter::attempt($bucket, $max, $windowSeconds)) {
+            return;
+        }
+
+        $retryAfter = RateLimiter::retryAfterSeconds($bucket, $windowSeconds);
+
+        if (!headers_sent()) {
+            http_response_code(429);
+            header('Retry-After: ' . $retryAfter);
+        }
+
+        if (is_json_request()) {
+            $this->jsonError('Demasiadas peticiones. Vuelve a intentarlo en ' . $retryAfter . ' segundos.', 429);
+        }
+
+        $this->render('errors/429', ['retryAfter' => $retryAfter], false);
+        exit;
+    }
 }

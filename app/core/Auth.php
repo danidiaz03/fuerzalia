@@ -107,6 +107,7 @@ final class Auth
         //    Rechazándolas aquí, la respuesta es idéntica en todos los casos.
         if (str_contains($password, "\0")) {
             self::recordAttempt($email, false);
+            Audit::log(null, null, 'login_failed', 'user', null, ['email' => $email]);
 
             return 'El email o la contraseña no son correctos.';
         }
@@ -128,12 +129,14 @@ final class Auth
 
         if ($user === null || !$valid) {
             self::recordAttempt($email, false);
+            Audit::log($user === null ? null : (int) $user['id'], null, 'login_failed', 'user', null, ['email' => $email]);
 
             return 'El email o la contraseña no son correctos.';
         }
 
         if ((int) $user['is_active'] !== 1) {
             self::recordAttempt($email, false);
+            Audit::log((int) $user['id'], null, 'login_failed', 'user', (int) $user['id'], ['motivo' => 'cuenta desactivada']);
 
             return 'Esta cuenta está desactivada.';
         }
@@ -148,6 +151,7 @@ final class Auth
 
         self::login((int) $user['id']);
         self::recordAttempt($email, true);
+        Audit::log((int) $user['id'], (int) $user['id'], 'login_success', 'user', (int) $user['id']);
 
         return null;
     }

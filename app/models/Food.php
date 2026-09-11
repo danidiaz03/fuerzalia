@@ -230,7 +230,7 @@ final class Food extends Model
             return true;
         }
 
-        $days = (int) config('food_api.cache_days', 90);
+        $days = (int) config('food_api.cache_days', 30);
         $age  = time() - (int) strtotime((string) $food['last_synced_at']);
 
         return $age > ($days * 86400);

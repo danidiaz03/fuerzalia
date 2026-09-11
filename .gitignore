@@ -21,6 +21,14 @@ Thumbs.db
 # la carpeta de cada usuario (y el suyo propio) la crea la aplicación.
 /public/uploads/progreso/*/
 
+# storage/: copias de seguridad, exportaciones en cola y tarjetas de
+# compartir generadas por la aplicación (infraestructura). El .htaccess y
+# las carpetas sí se versionan; su contenido generado, no.
+/storage/backups/*.sql.gz
+/storage/exports/*.zip
+/storage/exports/*.json
+/storage/share-cards/*.png
+
 # Archivos de sesión de scripts de prueba
 mi-cookies.txt
 mi-tok.txt

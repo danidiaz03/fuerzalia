@@ -57,6 +57,24 @@ final class FoodApiService
             return $id === null ? [] : [$id];
         }
 
+        // Caché de 24 horas para la búsqueda de texto exacta: repetir la
+        // misma consulta (por ejemplo, dos personas buscando "yogur griego"
+        // el mismo día) no vuelve a salir a internet.
+        $hash   = self::queryHash($query);
+        $cached = Database::fetch(
+            'SELECT results_json FROM food_search_cache
+             WHERE query_hash = ? AND created_at > (NOW() - INTERVAL 24 HOUR)',
+            [$hash]
+        );
+
+        if ($cached !== null) {
+            self::recordSearchResolution(false);
+
+            $ids = json_decode((string) $cached['results_json'], true);
+
+            return is_array($ids) ? array_map('intval', $ids) : [];
+        }
+
         $limit = max(1, min((int) config('food_api.max_results', 20), $limit));
 
         $url = (string) config('food_api.search_url', 'https://world.openfoodfacts.org/cgi/search.pl')
@@ -70,12 +88,18 @@ final class FoodApiService
                 'fields'        => self::fields(),
             ]);
 
-        $payload = self::request($url);
+        // Al buscador de texto le damos como mucho unos segundos: los
+        // resultados locales ya se han mostrado, así que si Open Food
+        // Facts tarda no merece la pena hacer esperar más a quien busca.
+        $searchTimeout = max(1, min(30, (int) config('food_api.search_timeout', 3)));
+        $payload       = self::request($url, $searchTimeout);
 
         if ($payload === null || !isset($payload['products']) || !is_array($payload['products'])) {
             if (self::$lastError === '') {
                 self::$lastError = 'Open Food Facts no ha devuelto resultados.';
             }
+
+            self::recordSearchResolution(true);
 
             return [];
         }
@@ -105,7 +129,61 @@ final class FoodApiService
             }
         }
 
+        self::cacheSearchResults($hash, $query, $ids);
+        self::recordSearchResolution(true);
+
         return $ids;
+    }
+
+    /** sha1 del texto de búsqueda normalizado: minúsculas y sin espacios de sobra. */
+    private static function queryHash(string $query): string
+    {
+        return sha1(mb_strtolower(trim(preg_replace('/\s+/u', ' ', $query) ?? $query)));
+    }
+
+    /** Guarda el resultado de una búsqueda de texto en la caché de 24 horas. */
+    private static function cacheSearchResults(string $hash, string $query, array $ids): void
+    {
+        try {
+            Database::query(
+                'INSERT INTO food_search_cache (query_hash, query_text, results_json, created_at)
+                 VALUES (?, ?, ?, NOW())
+                 ON DUPLICATE KEY UPDATE
+                    query_text = VALUES(query_text),
+                    results_json = VALUES(results_json),
+                    created_at = NOW()',
+                [$hash, mb_substr($query, 0, 160), json_encode(array_values($ids))]
+            );
+        } catch (Throwable $e) {
+            Logger::warning('No se pudo guardar la caché de búsqueda de alimentos', ['error' => $e->getMessage()]);
+        }
+
+        // Limpieza periódica de entradas caducadas (1 de cada 40 búsquedas).
+        if (random_int(1, 40) === 1) {
+            Database::query('DELETE FROM food_search_cache WHERE created_at < (NOW() - INTERVAL 2 DAY)');
+        }
+    }
+
+    /**
+     * Anota si una búsqueda de alimentos se resolvió sin salir a internet
+     * (base local con al menos 5 resultados, o caché de 24h) o si hizo
+     * falta llamar a Open Food Facts. Se agrega por día en
+     * food_search_stats, que es lo que /admin usa para el % sin red.
+     */
+    public static function recordSearchResolution(bool $usedNetwork): void
+    {
+        try {
+            Database::query(
+                'INSERT INTO food_search_stats (stat_date, local_count, network_count)
+                 VALUES (CURDATE(), ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                    local_count = local_count + VALUES(local_count),
+                    network_count = network_count + VALUES(network_count)',
+                [$usedNetwork ? 0 : 1, $usedNetwork ? 1 : 0]
+            );
+        } catch (Throwable $e) {
+            Logger::warning('No se pudo registrar la estadística de búsqueda de alimentos', ['error' => $e->getMessage()]);
+        }
     }
 
     /**
@@ -359,7 +437,7 @@ final class FoodApiService
      *
      * @return array<string, mixed>|null
      */
-    private static function request(string $url): ?array
+    private static function request(string $url, ?int $timeoutOverride = null): ?array
     {
         if (!self::isAvailable()) {
             self::$lastError = 'Este servidor no tiene cURL habilitado.';
@@ -368,7 +446,9 @@ final class FoodApiService
             return null;
         }
 
-        $timeout = max(3, min(30, (int) config('food_api.timeout', 10)));
+        $timeout = $timeoutOverride !== null
+            ? max(1, min(30, $timeoutOverride))
+            : max(3, min(30, (int) config('food_api.timeout', 10)));
 
         $ch = curl_init();
 

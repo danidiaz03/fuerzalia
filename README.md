@@ -55,6 +55,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Test de fuerza inicial](#test-de-fuerza-inicial)
 - [Movilidad y estiramientos](#movilidad-y-estiramientos)
 - [Comer mejor sin pensar tanto](#comer-mejor-sin-pensar-tanto)
+- [Infraestructura](#infraestructura)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -394,11 +395,11 @@ Tablas: `meal_templates` (una fila por plantilla) y `meal_template_items` (sus f
 ## Cómo funciona el buscador de alimentos
 
 1. **Base local primero.** Se busca en `foods` con un índice `FULLTEXT` sobre nombre y marca. Si las palabras son demasiado cortas para el motor de texto completo, cae automáticamente en una búsqueda `LIKE`.
-2. **Open Food Facts solo si hace falta.** Si no hay ningún resultado local, se consulta la API. Cada producto que llega se guarda en `foods` como alimento global (`user_id = NULL`, `source = 'off'`), así que la siguiente vez no se sale a internet.
+2. **Open Food Facts solo si hace falta.** Con menos de 5 resultados locales se consulta también la API (límite de 3 segundos: `food_api.search_timeout`); con 5 o más, aparece el botón «Buscar más en Open Food Facts» para pedirlo a propósito. Cada producto que llega se guarda en `foods` como alimento global (`user_id = NULL`, `source = 'off'`), así que la siguiente vez no se sale a internet. La misma consulta de texto repetida en menos de 24 horas tampoco vuelve a salir a la red (`food_search_cache`).
 3. **Códigos de barras.** Si escribes de 8 a 14 dígitos, se consulta el producto por código en lugar de buscar por texto.
-4. **Refresco.** Un producto cacheado se vuelve a pedir a la API pasados `food_api.cache_days` días (90 por defecto).
+4. **Refresco.** Un producto cacheado se vuelve a pedir a la API pasados `food_api.cache_days` días (30 por defecto).
 
-Si el hosting bloquea las conexiones salientes o falta cURL, el servicio devuelve una lista vacía, lo registra en `/logs` y la aplicación sigue funcionando con la base local y tus alimentos propios.
+Si el hosting bloquea las conexiones salientes o falta cURL, el servicio devuelve una lista vacía, lo registra en `/logs` y la aplicación sigue funcionando con la base local y tus alimentos propios. Ver [Infraestructura](#infraestructura) para el detalle completo (y el % de búsquedas resueltas sin red que se ve en `/admin`).
 
 ### Escanear el código de barras con la cámara
 
@@ -433,11 +434,13 @@ Puedes saltarte cualquier paso con «Lo hago después»: se marca `user_profiles
 
 ## Exportar tus datos
 
-Desde **Perfil → Tus datos → Descargar mis datos** (`GET /perfil/exportar`) obtienes un ZIP (`fuerzalia-export-AAAA-MM-DD.zip`) con un CSV por bloque de datos —perfil, pesos, entrenos (una fila por serie, con 1RM estimado), rutinas, diario de comidas, alimentos propios, recetas, planes de dieta y conversaciones con la IA— más un `LEEME.txt` que explica cada columna.
+Desde **Perfil → Tus datos → Descargar mis datos** (`GET /perfil/exportar`) se prepara un ZIP (`fuerzalia-export-AAAA-MM-DD.zip`) con un CSV por bloque de datos —perfil, pesos, entrenos (una fila por serie, con 1RM estimado), rutinas, diario de comidas, alimentos propios, recetas, planes de dieta y conversaciones con la IA— más un `LEEME.txt` que explica cada columna.
+
+El ZIP completo (con las fotos de progreso) ya **no se genera dentro de la petición**: se encola (`JobQueue`, cola `data_export_zip`) y en cuanto está listo se avisa por correo —y por aviso en el móvil, si los tiene activados— con un enlace de descarga temporal, válido **48 horas** (`/perfil/exportar/descargar?token=...`, en `storage/exports/`, fuera de `/public`). Suele tardar solo unos minutos; lo procesa `database/cron/trabajos.php`.
 
 Los CSV van en **UTF-8 con BOM** y separador `;` (con coma decimal), pensados para que Excel, LibreOffice o Numbers en español los abran a doble clic sin líos de acentos ni columnas mal separadas.
 
-Si el servidor no tiene la extensión `ZipArchive`, `/perfil/exportar` muestra en su lugar una página con un enlace de descarga por archivo (`/perfil/exportar?tabla=pesos`, etc.), así que la exportación funciona igual en cualquier hosting.
+Si el servidor no tiene la extensión `ZipArchive`, `/perfil/exportar` muestra en su lugar una página con un enlace de descarga por archivo (`/perfil/exportar?tabla=pesos`, etc.) —esa descarga por tabla sigue siendo instantánea, sin pasar por la cola—, así que la exportación funciona igual en cualquier hosting.
 
 ---
 
@@ -613,7 +616,7 @@ La estadística **«Tendencia 7 días»** compara la media móvil de hoy con la 
 
 ## Compartir tu semana
 
-En **/compartir** puedes descargar (o compartir, si el navegador lo permite) una tarjeta en PNG con tu semana: kg levantados, entrenos, tu récord destacado y las kcal medias frente al objetivo. Se genera al vuelo con GD (`GET /compartir/semana.png`), sin guardar nada en el servidor.
+En **/compartir** puedes descargar (o compartir, si el navegador lo permite) una tarjeta en PNG con tu semana: kg levantados, entrenos, tu récord destacado y las kcal medias frente al objetivo (`GET /compartir/semana.png`). Se cachea en `storage/share-cards/` durante una hora; si no está o ha caducado se genera a través de la cola de trabajos (ver [Infraestructura](#infraestructura)) en el momento, sin hacer esperar a quien la pidió.
 
 El botón «Compartir» usa `navigator.share()` con el archivo generado; en los navegadores que no lo admiten (sobre todo de escritorio) se queda oculto y solo se ve «Descargar», que es un enlace normal y funciona siempre.
 
@@ -853,6 +856,15 @@ Qué encontrarás:
   de `config/bootstrap.php` cada vez que algo falla.
 - La lista de usuarios, paginada y con buscador (`/admin/usuarios`), con el email enmascarado
   (`an•••••z@gmail.com`): rol, fecha de alta y último acceso.
+- **Buscador de alimentos**: qué porcentaje de las búsquedas se resuelve sin salir a
+  internet (base local o caché de 24h) frente a las que llaman a Open Food Facts.
+- **Cola de trabajos**: pendientes por tipo, completados en 24 horas y los fallos
+  definitivos (3 intentos agotados), con su mensaje de error.
+- **Copias de seguridad**: la lista de las últimas copias de la base de datos, con enlace
+  de descarga.
+- **Auditoría** (`/admin/auditoria`): quién hizo qué —inicios de sesión, cambios de
+  contraseña y de rol, exportaciones, claves de IA, modo entrenador—, con filtros por
+  usuario, acción y fecha. Ver [Infraestructura](#infraestructura).
 
 Sobre cada cuenta se puede **cambiar el rol** y **desactivarla** (deja de poder iniciar sesión;
 `is_active = 0`). **No se puede borrar**: eso lo hace cada uno desde su propio perfil. Todas las
@@ -1730,6 +1742,99 @@ Los avisos son informativos, con su fuente y sin moralizar:
 
 El resumen semanal (`/nutricion/semana`) añade una tabla con la cafeína y
 el alcohol de cada día.
+## Infraestructura
+
+Cuatro mejoras internas, pensadas para que la aplicación aguante más
+usuarios sin depender de nada que no venga de serie en un hosting
+compartido: ni colas externas (Redis, RabbitMQ...), ni `mysqldump`, ni
+ningún servicio que tenga que estar siempre encendido.
+
+### Buscador de alimentos: caché y menos llamadas a Open Food Facts
+
+El buscador (`/nutricion/alimentos` y `GET /api/nutricion/alimentos`)
+consulta **siempre primero la base local**, con el índice `FULLTEXT` de
+`foods(name, brand)` (`MATCH … AGAINST … IN BOOLEAN MODE`, y si el motor
+no encuentra nada por ser palabras muy cortas, cae a `LIKE`). Con **5 o
+más resultados locales** no se sale a internet; con menos, se consulta
+también Open Food Facts (límite de **3 segundos**: `food_api.search_timeout`
+en `config.php`) y cada producto que llega se guarda en `foods` con
+`source = 'off'`, cachéado **30 días** (`food_api.cache_days`). Con 5 o
+más resultados aparece el botón **«Buscar más en Open Food Facts»** para
+pedirlo a propósito.
+
+La misma consulta de texto repetida en menos de 24 horas no vuelve a
+salir a la red: se guarda en `food_search_cache` (`query_hash` = sha1 del
+texto normalizado). `/admin` muestra el **% de búsquedas resueltas sin
+red** de los últimos 30 días (tabla `food_search_stats`, agregada por
+día).
+
+### Cola de trabajos en segundo plano
+
+La tabla `jobs` (`JobQueue::push()`/`reserve()`/`work()`) hace de cola
+sencilla, con bloqueo optimista (`UPDATE ... WHERE reserved_at IS NULL`)
+y hasta 3 intentos con espera exponencial (2, 8 y 32 minutos) antes de
+darse por vencida. `database/cron/trabajos.php` (o su versión web
+`public/cron-trabajos.php?token=...`) procesa lo pendiente de cuatro
+tipos de trabajo:
+
+- **`share_card`**: la tarjeta PNG de «Compartir tu semana», cacheada una
+  hora en `storage/share-cards/`. Si no está o ha caducado, se encola y
+  se procesa en el momento para no hacer esperar a quien la pidió.
+- **`data_export_zip`**: la exportación completa de datos (con las fotos
+  de progreso). Ya no se genera dentro de la petición: se encola, y en
+  cuanto está lista se avisa por correo (y por aviso push, si los tiene
+  activados) con un enlace de descarga en `storage/exports/` válido
+  **48 horas** (`/perfil/exportar/descargar?token=...`).
+- **`weekly_email`**: el resumen semanal por correo. `resumen-semanal.php`
+  encola un trabajo por usuario pendiente y los procesa en la misma
+  pasada; lo que no se complete (un fallo puntual de SMTP) lo recoge la
+  siguiente pasada de `trabajos.php`, con sus reintentos.
+- **`db_backup`**: la copia de seguridad diaria (ver debajo).
+
+Los fallos definitivos (3 intentos agotados) quedan visibles en `/admin`.
+
+### Copia de seguridad diaria de la base de datos
+
+`BackupService` vuelca cada tabla en **PHP puro** (`SHOW CREATE TABLE` +
+`SELECT` fila a fila → `INSERT`, sin `mysqldump`) y lo comprime con la
+extensión zlib en `storage/backups/`, **fuera de `/public`** y con su
+propio `.htaccess` (`Require all denied`). Se conservan **7 días**; las
+más antiguas se borran solas. Se descargan desde `/admin` (solo
+administradores). La genera `database/cron/copia-seguridad.php` (o
+`public/cron-copia-seguridad.php?token=...`), una vez al día.
+
+### Registro de auditoría
+
+La tabla `audit_log` (`Audit::log()`) anota quién hizo qué: inicios de
+sesión (correctos y fallidos, enlazados con `login_attempts`), cambios de
+contraseña, cambios de rol, borrado de cuenta, exportaciones, altas y
+bajas de claves de IA, y todo lo del modo entrenador (asignaciones,
+aceptar/revocar). `/admin/auditoria` lo lista con filtros por usuario,
+acción y fecha; en **Perfil → Seguridad** cada usuario ve sus propios
+últimos 20 eventos («Sesiones e inicios recientes») con un dispositivo
+aproximado a partir del user-agent (SO + navegador, sin librerías).
+
+### Límites de peticiones y cabeceras
+
+`RateLimiter` (tabla `rate_limits`, una fila por intento) frena por IP:
+**10 peticiones cada 15 minutos** en `/login` y `/registro`, **5 por
+hora** en `/recuperar`, y **120 por hora** en toda la API JSON (`/api/*`)
+y los perfiles públicos (`/u/{slug}`) — esto último se aplica de forma
+centralizada en `Router::dispatch()`, antes de llegar a ningún
+controlador. Al superarse responde **429** con `Retry-After` y una
+página amable (`errors/429.php`); complementa (no sustituye) al freno de
+fuerza bruta que ya tenía `Auth::isLockedOut()` contra el login por
+email+IP.
+
+`public/.htaccess` añade `Cross-Origin-Opener-Policy: same-origin` a las
+cabeceras que ya había (HSTS —sin `preload`, documentado por qué—,
+`X-Content-Type-Options`, `Referrer-Policy`, CSP compatible con
+cdn.jsdelivr.net para el escáner de códigos de barras y con `blob:`/`data:`
+para las vistas previas de imágenes). `database/diagnostico.php` puede
+comprobar estas cabeceras contra una URL real: `--url=https://...` por
+SSH, o `&url=https://...` por la versión web (el servidor de desarrollo
+de PHP no aplica `.htaccess`, así que esto solo tiene sentido contra un
+Apache de verdad).
 
 ---
 
@@ -2005,6 +2110,13 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/api/buscar?q=` | Buscador global: pantallas, ejercicios, alimentos, recetas, rutinas, plantillas y amigos |
 | `/inicio/tarjetas` | (POST) Guarda el orden y las tarjetas ocultas del inicio |
 | `/perfil/apariencia` | (POST) Guarda el acento, el tamaño de letra y el alto contraste |
+| `/admin` | Panel: uso, altas por semana, IA, instalación, buscador de alimentos, cola de trabajos, copias de seguridad y errores recientes |
+| `/admin/usuarios` | Lista de usuarios paginada, con buscador |
+| `/admin/usuarios/{id}/rol` | (POST) Cambiar el rol de una cuenta |
+| `/admin/usuarios/{id}/estado` | (POST) Activar o desactivar una cuenta |
+| `/admin/auditoria` | Registro de auditoría, con filtros por usuario, acción y fecha |
+| `/admin/copias/{archivo}` | Descarga una copia de seguridad de la base de datos |
+| `/perfil/exportar/descargar` | El enlace temporal (48 h) de una exportación completa encolada |
 
 ### Endpoints JSON
 
@@ -2068,7 +2180,10 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 - Las claves de API de los usuarios se guardan cifradas con AES-256-GCM; en la interfaz solo se ven sus últimos cuatro caracteres, y no se envían nunca al navegador.
 - Las fotos de comida se validan por contenido (`getimagesizefromstring()`), se limitan a 3 MB y no se guardan en ningún sitio: viajan a la API dentro de la petición y se descartan.
 - El `return_to` del formulario de crear ejercicio pasa por `is_safe_internal_path()`: un valor como `//otro-dominio.com` acaba en el catálogo, no fuera de la aplicación.
-- **Borrar la cuenta** (`/perfil/borrar`, RGPD) exige la contraseña actual y una casilla de confirmación. Borra primero los archivos de las imágenes de tus ejercicios propios y después la fila de `users`: todas las tablas con `user_id` (incluidas las de amigos y rutinas compartidas) tienen `ON DELETE CASCADE`, así que una única sentencia arrastra el resto. El registro del borrado en `/logs` guarda el ID, nunca el email.
+- **Borrar la cuenta** (`/perfil/borrar`, RGPD) exige la contraseña actual y una casilla de confirmación. Borra primero los archivos de las imágenes de tus ejercicios propios y después la fila de `users`: todas las tablas con `user_id` (incluidas las de amigos y rutinas compartidas) tienen `ON DELETE CASCADE`, así que una única sentencia arrastra el resto. El registro del borrado en `/logs` guarda el ID, nunca el email. El registro de auditoría (`audit_log`) también anota el borrado, pero ANTES de ejecutarlo: su `user_id` pasa a NULL (`ON DELETE SET NULL`), así que el hecho sobrevive a la cuenta.
+- **Límite de peticiones** (`RateLimiter`) por IP: 10/15 min en login y registro, 5/hora en recuperar contraseña, 120/hora en toda la API JSON y en los perfiles públicos (`/u/{slug}`). Responde 429 con `Retry-After`. Complementa, no sustituye, al bloqueo por email+IP de más arriba.
+- **Registro de auditoría** (`audit_log`, sección [Infraestructura](#infraestructura)): inicios de sesión, cambios de contraseña y de rol, exportaciones, claves de IA y modo entrenador, visible en `/admin/auditoria` y, para cada usuario, en Perfil → Seguridad.
+- Cabecera `Cross-Origin-Opener-Policy: same-origin`, además de las que ya había.
 
 **Limitación conocida:** el formulario de registro sí dice si un email ya está en uso. Es un compromiso deliberado — la alternativa (registrar en silencio y avisar por correo) complica bastante el alta para lo que aporta en una aplicación personal. Si vas a abrirla a mucha gente, conviene reconsiderarlo.
 
@@ -2076,7 +2191,19 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 
 ## Mantenimiento
 
-**Copias de seguridad.** Exporta la base de datos desde phpMyAdmin cada cierto tiempo (**Exportar → Rápido → SQL**). Los archivos del proyecto no cambian; lo único irreemplazable son tus datos.
+**Copias de seguridad.** Desde esta versión ya no hace falta hacerlo a mano: `database/cron/copia-seguridad.php` genera una copia diaria (SQL comprimido en `storage/backups/`, 7 días de retención) y se descarga desde `/admin`. Sigue siendo buena idea exportar también desde phpMyAdmin de vez en cuando (**Exportar → Rápido → SQL**) como copia adicional fuera del propio hosting.
+
+**Tres crons nuevos para hPanel (sección "infraestructura").** En **hPanel → Avanzado → Cron Jobs**, además de los que ya hubiera (avisos y resumen semanal):
+
+| Tarea | Frecuencia | Comando (con SSH) | Sin SSH (por URL) |
+|---|---|---|---|
+| Cola de trabajos | cada 10 minutos | `php /ruta/al/proyecto/database/cron/trabajos.php` | `https://tudominio.com/cron-trabajos.php?token=...` |
+| Copia de seguridad | 1 vez al día (madrugada) | `php /ruta/al/proyecto/database/cron/copia-seguridad.php` | `https://tudominio.com/cron-copia-seguridad.php?token=...` |
+| Resumen semanal *(ya existía, cambia por dentro)* | domingos 18:00 | `php /ruta/al/proyecto/database/cron/resumen-semanal.php` | `https://tudominio.com/cron.php?tarea=resumen-semanal&token=...` |
+
+El resumen semanal sigue programándose igual que antes; por dentro ahora encola un trabajo por usuario en vez de mandar los correos uno detrás de otro, así que si SMTP falla a mitad, se reintenta solo (hasta 3 veces) sin repetir todo el envío. El token (`security.cron_token` en `config.php`) es el mismo que ya usan `cron.php` y `cron-avisos.php`.
+
+**Límites de PHP en hPanel.** Ninguno de los cuatro puntos de esta versión necesita subir `max_execution_time` ni `memory_limit` para una instalación normal: la copia de seguridad va tabla a tabla con un cursor (sin cargar nada entero en memoria) y la exportación ZIP y el resumen semanal ya se procesaban así. Si tu base de datos es muy grande (varios GB) y `copia-seguridad.php` se queda corto de tiempo, sube `max_execution_time` en **hPanel → PHP → Configuración de PHP** solo para ese cron.
 
 **Logs.** `/logs` acumula un archivo por día. Bórralos de vez en cuando o añade una tarea programada. No crecen mucho: solo se registran avisos y errores.
 
