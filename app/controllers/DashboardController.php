@@ -45,6 +45,15 @@ final class DashboardController extends Controller
             }
         }
 
+        // Notas del entrenador. Se leen antes de marcarlas como leídas
+        // para que el propio usuario las vea ahora y su entrenador sepa
+        // que han llegado.
+        $coachNotes = CoachMessage::forClient($userId, 3);
+
+        if ($coachNotes !== []) {
+            CoachMessage::markRead($userId);
+        }
+
         $this->pageTitle = 'Inicio';
         $this->render('dashboard/index', [
             // Perfil y objetivos
@@ -80,6 +89,10 @@ final class DashboardController extends Controller
 
             // Primeros pasos
             'checklist'      => OnboardingChecklist::forUser($userId, $profile),
+
+            // Entrenador: invitaciones por contestar y notas que te ha dejado
+            'coachInvites'   => CoachClient::pendingInvitesFor($userId),
+            'coachNotes'     => $coachNotes,
         ]);
     }
 

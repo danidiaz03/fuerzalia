@@ -141,6 +141,96 @@ abstract class Controller
         back($fallback);
     }
 
+    // =================================================================
+    // Permisos de entrenador y administración
+    // =================================================================
+
+    /**
+     * Exige que el usuario sea entrenador (rol 'coach' o 'admin').
+     *
+     * El rol solo abre la puerta del apartado Clientes; para ver los
+     * datos de una persona concreta hace falta además requireCoachOf().
+     *
+     * @return array<string, mixed> el usuario autenticado
+     */
+    protected function requireCoach(): array
+    {
+        $user = $this->requireAuth();
+
+        if (in_array((string) ($user['role'] ?? 'user'), ['coach', 'admin'], true)) {
+            return $user;
+        }
+
+        $this->denyAccess('Activa «Soy entrenador» en tu perfil para usar esta parte.');
+    }
+
+    /**
+     * Exige que el usuario sea administrador de la instalación.
+     *
+     * El rol 'admin' no se puede pedir desde la aplicación: se pone a
+     * mano en la base de datos (ver README).
+     *
+     * @return array<string, mixed> el usuario autenticado
+     */
+    protected function requireAdmin(): array
+    {
+        $user = $this->requireAuth();
+
+        if ((string) ($user['role'] ?? 'user') === 'admin') {
+            return $user;
+        }
+
+        $this->denyAccess('Esta parte es solo para administradores.');
+    }
+
+    /**
+     * Exige que el usuario sea el entrenador ACTIVO de ese cliente.
+     *
+     * Es la comprobación de verdad: el rol no basta, tiene que existir la
+     * relación aceptada. Se llama al principio de cada acción que lee o
+     * asigna algo de un cliente, para que revocar corte el acceso al
+     * instante aunque el entrenador tuviera la página abierta.
+     *
+     * Ojo: un administrador NO pasa por aquí. Administrar la instalación
+     * no da derecho a mirar los datos de nadie.
+     *
+     * @return array<string, mixed> la ficha del cliente (id, nombre y estado)
+     */
+    protected function requireCoachOf(int $clientId): array
+    {
+        $user  = $this->requireAuth();
+        $ficha = CoachClient::clientOf((int) $user['id'], $clientId);
+
+        if ($ficha !== null) {
+            return $ficha;
+        }
+
+        $this->denyAccess('Esa persona no es cliente tuyo.');
+    }
+
+    /**
+     * Corta el paso a quien no tiene permiso: 403 y a la portada.
+     * En JSON responde con el mismo código y un mensaje corto.
+     */
+    protected function denyAccess(string $message): never
+    {
+        Logger::warning('Acceso denegado', [
+            'path'    => (string) ($_SERVER['REQUEST_URI'] ?? ''),
+            'user_id' => (int) (Session::get('user_id') ?? 0),
+        ]);
+
+        if (is_json_request()) {
+            $this->jsonError($message, 403);
+        }
+
+        if (!headers_sent()) {
+            http_response_code(403);
+        }
+
+        flash('error', $message);
+        redirect('/');
+    }
+
     /**
      * Lee el cuerpo JSON de una petición fetch().
      *

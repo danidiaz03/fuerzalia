@@ -2819,3 +2819,276 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .offline-bar,
     .conn-indicator { display: none !important; }
 }
+
+/* =====================================================================
+   18. entrenador-y-admin
+
+   Tres pantallas nuevas: la lista de clientes con su semáforo, la ficha
+   de un cliente y el panel de administración. Todo con las variables de
+   color de la sección 1 (nada de colores fijos, para que el modo oscuro
+   siga funcionando solo) y los componentes de siempre: .card, .list,
+   .stats, .btn. Lo único de verdad nuevo son el semáforo de adherencia,
+   la gráfica de barras del panel y la tabla de errores.
+   ===================================================================== */
+
+/* --- Semáforo de adherencia ------------------------------------------
+   Nunca va el color solo: siempre lleva su texto («Al día», «Flojeando»,
+   «Sin actividad») al lado, para quien no distingue verde de rojo. */
+.coach-light {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.coach-light__dot {
+    width: .65rem;
+    height: .65rem;
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+.coach-light--bien    { color: var(--color-success); }
+.coach-light--regular { color: var(--color-warning); }
+.coach-light--mal     { color: var(--color-error); }
+.coach-light--bien    .coach-light__dot { background: var(--color-success); }
+.coach-light--regular .coach-light__dot { background: var(--color-warning); }
+.coach-light--mal     .coach-light__dot { background: var(--color-error); }
+
+/* --- Lista de clientes ----------------------------------------------- */
+.coach-clients { list-style: none; margin: 0; padding: 0; }
+.coach-client + .coach-client { border-top: 1px solid var(--color-border); }
+
+.coach-client__link {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+        "head go"
+        "bar  go"
+        "facts go";
+    gap: .45rem var(--space-sm);
+    align-items: center;
+    padding: var(--space-sm) 0;
+    text-decoration: none;
+    color: inherit;
+}
+.coach-client__link:hover .coach-client__name { color: var(--color-primary); }
+
+.coach-client__head {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+}
+.coach-client__name { font-weight: 600; color: var(--color-text); }
+
+.coach-client__bar {
+    grid-area: bar;
+    display: block;
+    height: .4rem;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    overflow: hidden;
+}
+.coach-client__fill { display: block; height: 100%; border-radius: 999px; }
+.coach-client__fill--bien    { background: var(--color-success); }
+.coach-client__fill--regular { background: var(--color-warning); }
+.coach-client__fill--mal     { background: var(--color-error); }
+
+.coach-client__facts {
+    grid-area: facts;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem var(--space-sm);
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+.coach-fact { display: inline-flex; align-items: center; gap: .3rem; }
+.coach-fact .icon { width: 1em; height: 1em; vertical-align: -.1em; }
+
+.coach-client__go { grid-area: go; color: var(--color-text-muted); display: flex; }
+.coach-client__go .icon { width: 1.1rem; height: 1.1rem; }
+
+/* --- Ficha del cliente: los dos formularios de asignar --------------- */
+.coach-assign { margin-top: var(--space-md); }
+.coach-assign + .coach-assign {
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+
+/* --- Notas del entrenador (las ve el cliente en su inicio) ----------- */
+.coach-notes { list-style: none; margin: var(--space-md) 0 0; padding: 0; }
+.coach-note + .coach-note { margin-top: var(--space-sm); }
+.coach-note__body {
+    margin: 0;
+    font-weight: 600;
+    color: var(--color-text);
+    line-height: 1.5;
+}
+.coach-note__meta {
+    margin: .2rem 0 0;
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+
+/* --- Invitación de entrenador en el inicio --------------------------- */
+.coach-invite { border-left: 3px solid var(--color-primary); }
+.coach-invite__lead { margin: 0 0 var(--space-xs); color: var(--color-text-soft); }
+.coach-invite__list {
+    list-style: none;
+    margin: 0 0 var(--space-md);
+    padding: 0;
+    display: grid;
+    gap: .35rem;
+    font-size: .9rem;
+}
+.coach-invite__list li { display: flex; align-items: center; gap: .5rem; }
+.coach-invite__list .icon { width: 1.1em; height: 1.1em; color: var(--color-primary); flex: 0 0 auto; }
+.coach-invite__note {
+    margin: 0 0 var(--space-md);
+    font-size: .85rem;
+    color: var(--color-text-muted);
+    line-height: 1.6;
+}
+.coach-invite__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+
+/* --- Panel de administración: gráfica de altas ----------------------- */
+.admin-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: .25rem;
+    height: 9rem;
+    margin-top: var(--space-sm);
+    overflow-x: auto;
+}
+.admin-chart__col {
+    flex: 1 1 0;
+    min-width: 1.6rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: .2rem;
+}
+.admin-chart__value { font-size: .7rem; color: var(--color-text-muted); }
+.admin-chart__bar {
+    display: block;
+    width: 100%;
+    max-width: 2rem;
+    background: var(--color-primary);
+    border-radius: 3px 3px 0 0;
+    min-height: 3px;
+}
+.admin-chart__label {
+    font-size: .65rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+}
+
+/* --- Panel de administración: tablas --------------------------------- */
+.admin-subtitle {
+    margin: var(--space-lg) 0 var(--space-xs);
+    font-size: .95rem;
+    font-weight: 600;
+}
+.table-wrap { overflow-x: auto; }
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .875rem;
+}
+.admin-table th,
+.admin-table td {
+    text-align: left;
+    padding: .45rem .5rem;
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+}
+.admin-table th { color: var(--color-text-muted); font-weight: 600; }
+.admin-table tr:last-child td { border-bottom: none; }
+
+/* --- Panel de administración: errores recientes ---------------------- */
+.admin-errors {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 22rem;
+    overflow-y: auto;
+}
+.admin-error {
+    display: grid;
+    gap: .1rem;
+    padding: .4rem 0;
+    border-bottom: 1px solid var(--color-border);
+    font-size: .8rem;
+}
+.admin-error:last-child { border-bottom: none; }
+.admin-error__time { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.admin-error__text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--color-error);
+    word-break: break-word;
+}
+
+/* --- Panel de administración: lista de usuarios ---------------------- */
+.admin-search { display: grid; gap: var(--space-sm); }
+.admin-search .field { margin: 0; }
+
+.admin-user__actions { flex-wrap: wrap; gap: var(--space-xs); }
+.admin-role { display: flex; align-items: center; gap: var(--space-xs); flex-wrap: wrap; }
+.admin-role select { width: auto; min-width: 9rem; }
+
+.admin-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+    flex-wrap: wrap;
+}
+.admin-pager__info { font-size: .85rem; color: var(--color-text-muted); }
+
+@media (min-width: 700px) {
+    .admin-search {
+        grid-template-columns: 1fr auto;
+        align-items: end;
+    }
+
+    .coach-client__link {
+        grid-template-columns: 1fr 10rem auto;
+        grid-template-areas:
+            "head bar go"
+            "facts bar go";
+        gap: .3rem var(--space-md);
+    }
+}
+
+/* --- Barra de navegación con 7 u 8 apartados --------------------------
+   Los roles de entrenador y administración añaden hasta dos apartados
+   más. Con siete u ocho, las etiquetas («Nutrición» es la más larga) ya
+   no caben en un móvil de 390 px y empujaban la página a lo ancho. En
+   ese caso, y solo en ese, se aprieta la barra: los enlaces pueden
+   encogerse por debajo de su texto, el icono deja de tener ancho fijo y
+   la etiqueta se corta con puntos suspensivos antes que desbordar. */
+.mainnav--dense .mainnav__link {
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+}
+.mainnav--dense .mainnav__icon { width: 2.25rem; }
+.mainnav--dense .mainnav__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .65rem;
+}
+
+@media (min-width: 420px) {
+    .mainnav--dense .mainnav__icon { width: 2.75rem; }
+    .mainnav--dense .mainnav__label { font-size: .7rem; }
+}

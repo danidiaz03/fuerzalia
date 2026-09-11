@@ -59,6 +59,8 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
 
 <?php require VIEWS_PATH . '/partials/dash-checklist.php'; ?>
 
+<?php require VIEWS_PATH . '/partials/dash-entrenador.php'; ?>
+
 <!-- Accesos rápidos -->
 <nav class="quick-actions" aria-label="Accesos rápidos">
     <a class="quick-action quick-action--primary" href="<?= e(url('/gym/entrenar')) ?>">

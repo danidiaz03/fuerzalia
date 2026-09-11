@@ -45,6 +45,12 @@ final class ProfileController extends Controller
             'pushDevices'     => PushSubscription::countFor($userId),
             'pushReady'       => PushService::isConfigured(),
             'pushProblem'     => PushService::unavailableReason(),
+
+            // Modo entrenador y privacidad (quién ve tus datos)
+            'isCoach'         => in_array((string) ($user['role'] ?? 'user'), ['coach', 'admin'], true),
+            'isAdmin'         => (string) ($user['role'] ?? 'user') === 'admin',
+            'coachClients'    => CoachClient::countFor($userId),
+            'myCoaches'       => CoachClient::coachesOf($userId),
         ]);
     }
 
@@ -316,6 +322,35 @@ final class ProfileController extends Controller
             ? 'Recibirás el resumen semanal por correo.'
             : 'No recibirás más el resumen semanal por correo.');
         redirect('/perfil#avisos');
+    }
+
+    /**
+     * POST /perfil/entrenador — el interruptor «Soy entrenador».
+     *
+     * Es una declaración del propio usuario, no un permiso que conceda
+     * nadie: solo abre el apartado Clientes, donde tendrá que invitar a
+     * gente que además tendrá que aceptar. Desactivarlo esconde el
+     * apartado pero NO corta las relaciones que ya estén activas: eso lo
+     * decide cada cliente desde su Perfil > Privacidad.
+     */
+    public function updateCoachMode(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        if ((string) ($user['role'] ?? 'user') === 'admin') {
+            flash('info', 'Como administrador ya tienes acceso al apartado Clientes.');
+            redirect('/perfil#entrenador');
+        }
+
+        $quiere = (new Validator($_POST))->bool('is_coach');
+
+        User::setCoachMode($userId, $quiere);
+
+        flash('success', $quiere
+            ? 'Listo. Tienes el apartado Clientes en el menú: invita a tu primera persona por su email.'
+            : 'Ya no aparece el apartado Clientes. Si tenías clientes, siguen siéndolo hasta que ellos lo corten.');
+        redirect('/perfil#entrenador');
     }
 
     /** POST /perfil/password — cambio de contraseña desde dentro */
