@@ -40,6 +40,10 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Tu gasto real](#tu-gasto-real)
 - [Mapa de calor anual](#mapa-de-calor-anual)
 - [Importar datos de otras aplicaciones](#importar-datos-de-otras-aplicaciones)
+- [Cardio y actividades](#cardio-y-actividades)
+- [Sueño y recuperación](#sueño-y-recuperación)
+- [Ciclo menstrual (opcional)](#ciclo-menstrual-opcional)
+- [Conectar con Salud de iOS](#conectar-con-salud-de-ios)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -944,7 +948,7 @@ arranca por los días recientes.
 
 | Origen | Qué se lee |
 | --- | --- |
-| **Apple Salud** (`export.xml` o `export.zip`) | Peso (`HKQuantityTypeIdentifierBodyMass`, con kg, libras, stones o gramos) y entrenos (`HKWorkout`), que entran **sin series** y con el tipo de actividad como título |
+| **Apple Salud** (`export.xml` o `export.zip`) | Peso (`HKQuantityTypeIdentifierBodyMass`, con kg, libras, stones o gramos), entrenos de fuerza (`HKWorkout`), que entran **sin series** y con el tipo de actividad como título, **cardio** (los `HKWorkout` de correr, bici, nadar, caminar, remo o HIIT entran en `activities` con distancia y calorías) y **sueño** (`HKCategoryTypeIdentifierSleepAnalysis`, agrupado por noche) |
 | **Google Fit** (CSV de Takeout) | La columna de peso medio de cada día |
 | **CSV de peso** | Dos columnas: fecha y kilos. Fecha como `2026-03-14` o `14/03/2026`, kilos con coma o con punto |
 
@@ -963,6 +967,325 @@ archivo espera en `logs/importaciones/` (carpeta privada, fuera de
 El tamaño máximo se configura con `import.max_mb` en `config.php` (60 MB
 por defecto) y **no puede saltarse el límite de PHP**: si necesitas más,
 sube también `upload_max_filesize` y `post_max_size` en hPanel.
+
+---
+
+## Cardio y actividades
+
+`/gym/cardio` es para lo que se mide en minutos y kilómetros, no en
+series: correr, bici, nadar, caminar, remo y HIIT. Va en una tabla
+propia (`activities`) a propósito: meter eso en `workout_sessions`
+dejaba media tabla vacía en cada fila.
+
+El registro rápido pide lo mínimo (tipo, duración) y admite lo demás
+como opcional: distancia, pulso medio, calorías y notas. Con la
+distancia se calcula el **ritmo** (min/km) y se afina la estimación de
+calorías.
+
+### Cómo se estiman las calorías (tabla de MET)
+
+Si no anotas las calorías, se estiman con la fórmula clásica del
+compendio de actividad física:
+
+```
+kcal = MET × 3,5 × peso(kg) / 200 × minutos
+```
+
+(3,5 ml de oxígeno por kilo y minuto es 1 MET; cada litro de oxígeno son
+unas 5 kcal, y 3,5/1000 × 5 = 1/200.) El peso es el último que tengas
+anotado; si no hay ninguno, se usan 70 kg y se te avisa en la propia
+página.
+
+Los valores salen del **Compendium of Physical Activities** (Ainsworth y
+otros, 2011), simplificado a tramos de ritmo. Cuando hay distancia se usa
+el tramo que toque; cuando no la hay, el valor medio de la actividad
+(`MetCalculator::DEFAULT_MET`).
+
+| Actividad | Ritmo | MET |
+| --- | --- | --- |
+| **Correr** | < 8 km/h | 8,0 |
+| | 8 – 9,7 km/h | 9,8 |
+| | 9,7 – 11,3 km/h | 11,0 |
+| | 11,3 – 12,9 km/h | 11,8 |
+| | 12,9 – 14,5 km/h | 12,8 |
+| | > 14,5 km/h | 14,5 |
+| **Bici** | < 16 km/h | 4,0 |
+| | 16 – 19,3 km/h | 6,8 |
+| | 19,3 – 22,5 km/h | 8,0 |
+| | 22,5 – 25,7 km/h | 10,0 |
+| | > 25,7 km/h | 12,0 |
+| **Caminar** | < 4 km/h | 2,8 |
+| | 4 – 5,5 km/h | 3,5 |
+| | 5,5 – 6,5 km/h | 5,0 |
+| | > 6,5 km/h | 7,0 |
+| **Nadar** | < 2 km/h | 5,8 |
+| | 2 – 3 km/h | 8,3 |
+| | > 3 km/h | 10,0 |
+| **Remo** | < 9 km/h | 4,8 |
+| | 9 – 12 km/h | 7,0 |
+| | > 12 km/h | 8,5 |
+| **HIIT** | (sin ritmo) | 8,0 |
+| **Otra** | (sin ritmo) | 5,0 |
+
+Valores medios cuando no hay distancia: correr 9,8 · bici 8,0 · nadar
+8,3 · caminar 3,5 · remo 7,0 · HIIT 8,0 · otra 5,0.
+
+Es una **estimación**: dos personas del mismo peso corriendo lo mismo no
+gastan exactamente igual. Si tu reloj te da una cifra, anótala: la tuya
+manda sobre la estimada.
+
+### La recomendación de la OMS
+
+La tarjeta del inicio y el resumen de `/gym/cardio` comparan los minutos
+de **esta semana** (de lunes a hoy) con los **150 minutos** semanales de
+actividad moderada que recomienda la OMS. No es una nota ni un castigo:
+el texto lo dice así, y andar deprisa cuenta.
+
+### Deduplicación
+
+`activities.external_id` es único por usuario. Ahí va el identificador
+del registro en el origen: el UUID de Health Auto Export, o —cuando el
+`export.xml` de Apple no lo trae, que es lo normal— un identificador
+estable calculado a partir del tipo y las fechas de inicio y fin. Importar
+dos veces el mismo archivo, o que un Atajo se dispare dos veces, no
+duplica nada.
+
+---
+
+## Sueño y recuperación
+
+`/salud/sueno` guarda **una fila por noche** (`sleep_logs`). La fecha es
+el día en que **termina** la noche: si te acuestas el lunes y te levantas
+el martes, la fila es del martes. Es el criterio de Apple Salud y el que
+espera cualquiera al mirar «cuánto dormí anoche».
+
+Anotarlo es rápido: la hora a la que te acostaste, la hora a la que te
+levantaste y cómo te has levantado (de 1 a 5). De ahí salen los minutos
+en la cama, y los minutos dormidos se estiman descontando un 8 % (lo que
+se tarda en caer y lo que se pasa despierto sin enterarse). Si tienes un
+reloj que lo mide, hay un desplegable para poner los minutos exactos,
+el sueño profundo y el REM, y entonces mandan esos.
+
+La **tarjeta de recuperación del inicio** enseña el formulario por la
+mañana si esa noche aún no está anotada, y en cuanto lo está, la nota.
+
+### Cómo se calcula la nota de recuperación
+
+`RecoveryService::score()` devuelve un 0-100 con etiqueta y consejo. La
+regla es fija y explicable, sin IA:
+
+1. **Nota de sueño**: 0 puntos con 4 horas o menos, 100 con 8 o más,
+   lineal en medio.
+2. **Nota de sensación**: 1 → 0 puntos, 5 → 100.
+3. Si hay las dos, se mezclan **60 % horas y 40 % sensación**: se pueden
+   notar bien cinco horas y aun así rendir peor.
+4. **Castigo por la carga de ayer**: hasta 20 puntos por las series de
+   trabajo (tope en 25 series) y hasta 10 por los minutos de cardio
+   (tope en 90 min).
+
+| Nota | Etiqueta |
+| --- | --- |
+| 75-100 | Buena |
+| 50-74 | Normal |
+| 25-49 | Justa |
+| 0-24 | Baja |
+
+Sin nada anotado **no se inventa una nota**: se dice que falta el dato.
+
+### Qué cambia cuando la recuperación es baja
+
+Por debajo de 50, `StrengthCalculator::applyRecovery()` coge la
+sugerencia de carga del entreno y:
+
+- convierte una subida en «repite el peso»;
+- recorta un **5 %** la carga sugerida, redondeando al disco de 2,5 kg
+  (nunca por debajo de un disco);
+- y reescribe el motivo para que se lea por qué:
+  «**Has dormido 5,0 h: hoy repite el peso**».
+
+El mismo aviso aparece arriba de la pantalla de entreno. Sin sueño
+anotado no se toca nada: no se penaliza a nadie por no rellenar un
+formulario.
+
+### Sueño y volumen en Progreso
+
+`/gym/progreso` compara el volumen medio de las semanas en que duermes
+**más de 7 h** con el de las semanas en que duermes menos, y lo dice en
+una frase: «las semanas que duermes más de 7 h levantas un X % más».
+
+Es una comparación de medias, no una regresión: con diez o quince
+semanas de datos, una correlación estadística sería darle una precisión
+que no tiene. Hacen falta al menos **dos semanas de cada tipo** para que
+aparezca.
+
+---
+
+## Ciclo menstrual (opcional)
+
+Viene **apagado**. Se enciende en **Perfil → Salud**, y solo entonces
+aparece `/salud/ciclo` y se guarda algo. Lo único que se guarda son las
+fechas de inicio y fin de cada regla (`cycle_logs`).
+
+La fase se estima por calendario, no por análisis: se calcula la
+duración media de los últimos ciclos (los días entre el inicio de una
+regla y el de la siguiente, descartando los intervalos imposibles y
+usando 28 días mientras no haya dos reglas anotadas) y se cuenta desde el
+último inicio. La fase lútea son los últimos 14 días, que es la parte
+estable de cualquier ciclo; la ovulación, la ventana de ±2 días
+alrededor.
+
+| Fase | Cuándo | Qué se dice |
+| --- | --- | --- |
+| Menstrual | los días de la regla | puedes notar menos energía; moverte suave también cuenta |
+| Folicular | hasta unos días antes de ovular | suele ser cuando mejor responde la fuerza |
+| Ovulatoria | ±2 días de la ovulación | fuerza en su punto alto, ojo con la técnica |
+| Lútea | hasta la siguiente regla | es normal notar menos fuerza y más retención de agua: **la báscula puede subir 1-2 kg y no es grasa** |
+
+Se enseña **discretamente**: una línea en el inicio y otra arriba del
+entreno, sin alarmas ni colores de emergencia. En fase lútea, el aviso de
+tendencia de peso de `/gym/peso` añade una coletilla explicando que parte
+de la subida es agua y que conviene comparar con el mismo momento del
+ciclo anterior.
+
+Si hace más de un ciclo y medio de la última regla anotada, **no se
+adivina** nada: se pide anotar la siguiente.
+
+Esto no lo ve nadie más: ni tu entrenador, ni el perfil público, ni las
+tarjetas que se comparten. Apagar el interruptor no borra lo anotado
+(para eso están los botones de borrar de la propia página).
+
+---
+
+## Conectar con Salud de iOS
+
+`Perfil → Conexiones` (`/perfil/conexiones`) crea **tokens personales**
+con los que el iPhone manda datos a Fuerzalia sin abrir la aplicación:
+desde un **Atajo de iOS** o desde **Health Auto Export**.
+
+### Tokens
+
+- Del token solo se guarda el **SHA-256** (tabla `api_tokens`). El valor
+  completo se enseña **una sola vez**, al crearlo. No se usa
+  `password_hash()` porque el secreto lo generamos nosotros con 32 bytes
+  aleatorios y hace falta poder buscarlo por un índice único; con bcrypt
+  habría que probar fila a fila en cada petición.
+- Un token solo puede **escribir** estos datos en tu cuenta: no lee nada
+  ni toca tu perfil.
+- Máximo **10 tokens activos** por persona. Revocar uno corta ese
+  dispositivo al instante.
+- **«Probar conexión»** comprueba un token pegado: si vale, de quién es,
+  cuándo se usó y cuántas peticiones le quedan. Se hace en el propio
+  servidor, sin salir a la red (un hosting compartido no se puede llamar
+  a sí mismo de forma fiable).
+- Límite: **120 peticiones por hora y token**. La ventana se abre con la
+  primera petición y se reinicia sola; un 429 trae `Retry-After`.
+
+`/perfil/conexiones/atajos` es una **guía paso a paso** con las capturas
+dibujadas en HTML y CSS (no son imágenes: así no pesan, no se quedan
+antiguas cuando Apple cambie un color, funcionan en modo oscuro y las
+puede leer un lector de pantalla) para montar las dos automatizaciones
+típicas, con el JSON exacto y un botón de copiar.
+
+### Endpoints
+
+Todos exigen `Authorization: Bearer <token>`, **sin sesión ni CSRF**.
+
+| Endpoint | Qué guarda |
+| --- | --- |
+| `POST /api/v1/salud/actividades` | Cardio (`activities`) |
+| `POST /api/v1/salud/entrenos` | Entrenos de fuerza (`workout_sessions`, sin series); lo que sea cardio se guarda como actividad |
+| `POST /api/v1/salud/sueno` | Una noche (`sleep_logs`) |
+| `POST /api/v1/salud/peso` | Pesajes (`body_weights`) |
+| `GET\|POST /api/v1/salud/ping` | Solo comprueba que el token vale |
+
+La respuesta es siempre corta:
+
+```json
+{"ok": true, "creados": 1, "omitidos": 0, "restantes": 118}
+```
+
+`omitidos` son los registros que ya tenías: mandar dos veces lo mismo no
+duplica nada. Los errores vienen como
+`{"ok": false, "error": "..."}` con 400 (JSON inválido), 401 (token que
+falta, no existe o está revocado), 403 (cuenta desactivada) o 429
+(límite).
+
+### El JSON sencillo
+
+Cada endpoint acepta **un objeto suelto** (lo típico de un Atajo) o una
+lista bajo la clave del recurso (`actividades`, `entrenos`, `suenos`,
+`pesos`). Las claves van en español, pero también se entienden las
+inglesas (`date`, `kind`, `minutes`, `distance_km`…).
+
+**Actividad** (`/api/v1/salud/actividades`):
+
+```json
+{
+  "tipo": "run",
+  "fecha": "2026-09-11",
+  "minutos": 32,
+  "km": 5.4,
+  "fc_media": 148,
+  "kcal": 410,
+  "id": "identificador-del-reloj",
+  "notas": "Serie de cuestas"
+}
+```
+
+`tipo` admite `run`, `bike`, `swim`, `walk`, `row`, `hiit` y `other`. Lo
+único obligatorio es la duración; sin `fecha` se usa hoy y sin `kcal` se
+estiman por MET. Con `id` no se duplica aunque el Atajo se dispare dos
+veces.
+
+**Sueño** (`/api/v1/salud/sueno`):
+
+```json
+{
+  "fecha": "2026-09-11",
+  "acostado": "23:30",
+  "levantado": "07:00",
+  "sensacion": 4
+}
+```
+
+También admite `dormido_min`, `en_cama_min`, `profundo_min` y `rem_min`
+si los tienes medidos. `fecha` es la noche que **termina** ese día.
+
+**Peso** (`/api/v1/salud/peso`):
+
+```json
+{"fecha": "2026-09-11", "kg": 80.4}
+```
+
+**Entreno de gimnasio** (`/api/v1/salud/entrenos`):
+
+```json
+{"fecha": "2026-09-11", "titulo": "Pesas", "minutos": 60}
+```
+
+### El formato de Health Auto Export
+
+Si el cuerpo trae `data.workouts` o `data.metrics`, se entiende como un
+envío de **Health Auto Export** y lo lee `HealthAutoExportParser` tal
+cual, sin tocar nada. En la app: **Automations → REST API**, URL
+`https://tu-dominio/api/v1/salud/actividades`, método POST, formato
+**JSON** (no CSV) y cabecera `Authorization: Bearer TU_TOKEN`.
+
+El lector es deliberadamente tolerante, porque esa app ha cambiado de
+formato varias veces: los números pueden venir sueltos o dentro de
+`{qty, units}`, las distancias en km, metros o millas, la energía en
+kcal o kJ, el sueño en horas decimales o en minutos, y el identificador
+como `id`, `uuid` o `workoutId`. Lo que no se entiende se descarta en
+vez de reventar la petición.
+
+### Hostinger: la cabecera Authorization
+
+En Apache con CGI/FastCGI (el caso de Hostinger) la cabecera
+`Authorization` **no llega a PHP** por defecto: se pierde por el camino y
+la API respondería 401 a todo. El `.htaccess` de `public/` la copia a
+`HTTP_AUTHORIZATION` con una regla de `mod_rewrite`. Si tu hosting no
+tiene `mod_rewrite`, el trait `ApiTokenAuth` prueba también
+`REDIRECT_HTTP_AUTHORIZATION` y `apache_request_headers()`.
 
 ---
 
@@ -1072,6 +1395,26 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/perfil/importar` | Importar peso y entrenos de Apple Salud, Google Fit o un CSV |
 | `/perfil/importar/confirmar` | (POST) Guardar de verdad lo previsualizado |
 | `/perfil/importar/cancelar` | (POST) Descartar el archivo subido |
+| `/gym/cardio` | Cardio: registro rápido, minutos de la semana frente a la OMS, ritmo, gráfica e historial |
+| `/gym/cardio/{id}/borrar` | (POST) Borrar una actividad |
+| `/api/gym/cardio/semanas` | JSON de minutos de cardio por semana para la gráfica |
+| `/salud/sueno` | Sueño: registro rápido, gráfica de 30 días, media y nota de recuperación |
+| `/salud/sueno/{id}/borrar` | (POST) Borrar una noche |
+| `/api/salud/sueno` | JSON de horas dormidas para la gráfica |
+| `/salud/ciclo` | Ciclo menstrual: inicio y fin de la regla y fase estimada (solo si está activado) |
+| `/salud/ciclo/empezar`, `/salud/ciclo/terminar` | (POST) Anotar el inicio o el final de una regla |
+| `/salud/ciclo/{id}/borrar` | (POST) Borrar un registro del ciclo |
+| `/perfil/salud` | (POST) El interruptor del seguimiento del ciclo |
+| `/perfil/conexiones` | Tokens personales para Atajos de iOS y Health Auto Export: crear, revocar y probar |
+| `/perfil/conexiones/atajos` | Guía paso a paso para montar las dos automatizaciones de Atajos |
+| `/perfil/conexiones/tokens` | (POST) Crear un token (se enseña una sola vez) |
+| `/perfil/conexiones/tokens/{id}/revocar` | (POST) Revocar un token |
+| `/perfil/conexiones/probar` | (POST) Comprobar que un token sigue valiendo |
+| `/api/v1/salud/actividades` | (POST) Cardio desde el iPhone, con token Bearer |
+| `/api/v1/salud/entrenos` | (POST) Entrenos desde el iPhone, con token Bearer |
+| `/api/v1/salud/sueno` | (POST) El sueño de una noche, con token Bearer |
+| `/api/v1/salud/peso` | (POST) Pesajes, con token Bearer |
+| `/api/v1/salud/ping` | Comprueba que un token vale (no guarda nada) |
 
 ### Amigos
 
@@ -1152,6 +1495,8 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 `GET /api/nutricion/sugerencias?tipo=` devuelve lo que sueles tomar en esa comida (6 como mucho) con la cantidad habitual.
 
 `/api/gym/...` y `/api/nutricion/...` devuelven solo datos del usuario con sesión iniciada. Se consumen con `fetch` desde el JavaScript propio. Todos exigen sesión; los POST, además, token CSRF por cabecera.
+
+`/api/v1/salud/...` es la excepción y va aparte: no usa sesión ni CSRF, sino un **token personal** en la cabecera `Authorization: Bearer ...`, porque al otro lado hay un Atajo de iOS, no un navegador. Ver «Conectar con Salud de iOS».
 
 ---
 
@@ -1300,10 +1645,16 @@ descubre los archivos `*Test.php` y ejecuta sus métodos `test*()`.
 
 - **Unitarios** (`tests/Unit`): `StrengthCalculator`, `NutritionCalculator`, `Validator`,
   `Crypto`, `PushService` (validado contra el vector del RFC 8291), `Router`, los helpers y
-  el parser de JSON de `AIService`. No tocan MySQL.
+  el parser de JSON de `AIService`; y de cardio-y-salud, la estimación de calorías por MET
+  (`MetCalculator`), el lector del JSON de Health Auto Export, la nota de recuperación
+  (`RecoveryService::evaluate`) y la estimación de fase del ciclo (`CycleService`). No tocan MySQL.
 - **Integración** (`tests/Integration`): `User`, `Routine`, `WorkoutSet`, `MealEntry`,
-  `UserAiSettings`, `Friendship`, contra una base de datos de test (`fuerzalia_test` por
-  defecto; cambiable con `FUERZALIA_TEST_DB`) que se trunca entera antes de cada test.
+  `UserAiSettings`, `Friendship` y `ApiToken` (autenticación por token de la API de salud:
+  válido, revocado, inexistente, ausente y límite de peticiones por hora), contra una base
+  de datos de test (`fuerzalia_test` por defecto; cambiable con `FUERZALIA_TEST_DB`) que se
+  trunca entera antes de cada test. Si hay varias copias del proyecto ejecutando la suite a
+  la vez, dale a cada una su propia base (`FUERZALIA_TEST_DB=fuerzalia_test_loquesea`): si no,
+  se pisan los `TRUNCATE` unas a otras y salen fallos que no son del código.
 - **HTTP** (`tests/Http`): levanta su propio `php -S` en un puerto libre y recorre todas
   las rutas GET de `public/index.php` comprobando que no hay errores de PHP colados en el
   HTML, más una comprobación de que un token CSRF inválido responde 419.
