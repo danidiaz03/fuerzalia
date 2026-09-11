@@ -66,6 +66,10 @@ final class RoutesTest extends DbTestCase
             '/cuerpo/fotos/{id}/ver'   => [404],
             '/u/{slug}'                => [404],
             '/u/{slug}/tarjeta.png'    => [404],
+            // cardio-y-salud: la API de salud no usa sesión, sino un token
+            // personal en la cabecera Authorization. Sin ella, 401 es la
+            // respuesta correcta.
+            '/api/v1/salud/ping'       => [401],
         ];
 
         $failures = [];
