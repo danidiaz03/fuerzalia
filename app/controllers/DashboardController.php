@@ -103,6 +103,11 @@ final class DashboardController extends Controller
             // Entrenador: invitaciones por contestar y notas que te ha dejado
             'coachInvites'   => CoachClient::pendingInvitesFor($userId),
             'coachNotes'     => $coachNotes,
+
+            // experiencia: orden y visibilidad de las tarjetas, y si la
+            // cuenta tiene cargada la semana de ejemplo.
+            'widgetLayout'   => DashboardWidgets::forProfile($profile),
+            'hasDemoData'    => DemoDataService::hasDemoData($userId),
         ]);
     }
 
@@ -114,6 +119,65 @@ final class DashboardController extends Controller
         UserProfile::hideChecklist((int) $user['id']);
 
         redirect('/');
+    }
+
+    // =================================================================
+    // experiencia: tarjetas configurables del inicio
+    // =================================================================
+
+    /**
+     * POST /inicio/tarjetas
+     *
+     * Guarda el orden y las tarjetas ocultas de «Personalizar inicio».
+     * Llega por fetch desde inicio.js (respuesta JSON) y también admite
+     * un envío normal de formulario, por si el JavaScript falla.
+     */
+    public function saveLayout(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $body = is_json_request() ? $this->jsonInput() : $_POST;
+
+        // Del formulario sin JavaScript llegan como texto separado por comas.
+        $order  = $this->keyList($body['order'] ?? []);
+        $hidden = $this->keyList($body['hidden'] ?? []);
+
+        if (!empty($body['reset'])) {
+            DashboardWidgets::resetFor($userId);
+            $layout = DashboardWidgets::normalize(null);
+        } else {
+            $layout = DashboardWidgets::saveFor($userId, $order, $hidden);
+        }
+
+        if (is_json_request()) {
+            $this->jsonOk(['layout' => $layout]);
+        }
+
+        flash('success', 'Hemos guardado cómo quieres ver tu inicio.');
+        redirect('/');
+    }
+
+    /**
+     * Normaliza una lista de claves que puede llegar como array (JSON) o
+     * como texto separado por comas (formulario).
+     *
+     * @return string[]
+     */
+    private function keyList(mixed $value): array
+    {
+        if (is_string($value)) {
+            $value = explode(',', $value);
+        }
+
+        if (!is_array($value)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map(static fn (mixed $key): string => is_string($key) ? trim($key) : '', $value),
+            static fn (string $key): bool => $key !== ''
+        ));
     }
 
     /**

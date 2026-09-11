@@ -253,28 +253,28 @@ final class ChallengeService
 
         return match ($kind) {
             'workouts'     => (float) Database::value(
-                'SELECT COUNT(*) FROM workout_sessions WHERE user_id = ? AND session_date BETWEEN ? AND ?',
+                'SELECT COUNT(*) FROM workout_sessions WHERE user_id = ? AND is_demo = 0 AND session_date BETWEEN ? AND ?',
                 [$userId, $from, $to]
             ),
             'sets' => (float) Database::value(
                 'SELECT COUNT(*) FROM workout_sets ws
-                 INNER JOIN workout_sessions s ON s.id = ws.session_id
+                 INNER JOIN workout_sessions s ON s.id = ws.session_id AND s.is_demo = 0
                  WHERE ws.user_id = ? AND ws.is_warmup = 0 AND s.session_date BETWEEN ? AND ?',
                 [$userId, $from, $to]
             ),
             'volume_kg' => (float) Database::value(
                 'SELECT COALESCE(SUM(ws.weight_kg * ws.reps), 0) FROM workout_sets ws
-                 INNER JOIN workout_sessions s ON s.id = ws.session_id
+                 INNER JOIN workout_sessions s ON s.id = ws.session_id AND s.is_demo = 0
                  WHERE ws.user_id = ? AND ws.is_warmup = 0 AND s.session_date BETWEEN ? AND ?',
                 [$userId, $from, $to]
             ),
             'meals_logged' => (float) Database::value(
                 'SELECT COUNT(DISTINCT entry_date) FROM meal_entries
-                 WHERE user_id = ? AND entry_date BETWEEN ? AND ?',
+                 WHERE user_id = ? AND is_demo = 0 AND entry_date BETWEEN ? AND ?',
                 [$userId, $from, $to]
             ),
             'weight_logs' => (float) Database::value(
-                'SELECT COUNT(*) FROM body_weights WHERE user_id = ? AND measured_on BETWEEN ? AND ?',
+                'SELECT COUNT(*) FROM body_weights WHERE user_id = ? AND is_demo = 0 AND measured_on BETWEEN ? AND ?',
                 [$userId, $from, $to]
             ),
             'streak_days' => (float) self::longestStreak($userId, $from, $to),
@@ -290,10 +290,10 @@ final class ChallengeService
     {
         $rows = Database::fetchAll(
             'SELECT DISTINCT session_date AS day FROM workout_sessions
-              WHERE user_id = ? AND session_date BETWEEN ? AND ?
+              WHERE user_id = ? AND is_demo = 0 AND session_date BETWEEN ? AND ?
              UNION
              SELECT DISTINCT entry_date AS day FROM meal_entries
-              WHERE user_id = ? AND entry_date BETWEEN ? AND ?',
+              WHERE user_id = ? AND is_demo = 0 AND entry_date BETWEEN ? AND ?',
             [$userId, $from, $to, $userId, $from, $to]
         );
 

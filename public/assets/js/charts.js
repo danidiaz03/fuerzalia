@@ -396,3 +396,64 @@
         init();
     }
 })();
+
+/* =====================================================================
+   experiencia: esqueletos mientras llegan los datos de las gráficas.
+
+   Bloque independiente y al final del archivo a propósito, para no
+   entrelazarse con el resto. Marca cada .chart-wrap con la clase
+   .skeleton al cargar la página y se la quita en cuanto hay una gráfica
+   dibujada dentro (o en cuanto se sustituye el canvas por el mensaje de
+   «sin datos»). Si algo saliera mal, un temporizador la quita
+   igualmente: más vale un hueco vacío que un bloque gris eterno.
+   ===================================================================== */
+(function () {
+    'use strict';
+
+    const ESPERA_MAXIMA = 8000;
+    const INTERVALO = 200;
+
+    function quitar(caja) {
+        if (caja) {
+            caja.classList.remove('skeleton');
+        }
+    }
+
+    /** ¿Ya hay una gráfica pintada en esta caja? */
+    function lista(caja) {
+        const canvas = caja.querySelector('canvas');
+
+        if (!canvas) {
+            // showEmpty() ha sustituido el canvas por un mensaje.
+            return true;
+        }
+
+        return !!(window.Chart && typeof window.Chart.getChart === 'function'
+            && window.Chart.getChart(canvas));
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const cajas = Array.prototype.slice.call(document.querySelectorAll('.chart-wrap'));
+
+        if (cajas.length === 0) {
+            return;
+        }
+
+        cajas.forEach(function (caja) { caja.classList.add('skeleton'); });
+
+        const desde = Date.now();
+
+        const reloj = window.setInterval(function () {
+            cajas.forEach(function (caja) {
+                if (lista(caja)) {
+                    quitar(caja);
+                }
+            });
+
+            if (Date.now() - desde > ESPERA_MAXIMA) {
+                cajas.forEach(quitar);
+                window.clearInterval(reloj);
+            }
+        }, INTERVALO);
+    });
+})();

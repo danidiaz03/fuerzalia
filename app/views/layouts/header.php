@@ -6,13 +6,27 @@
  * @var string $activeNav
  * @var array<string, mixed>|null $user
  */
+
+// experiencia: apariencia elegida en Perfil > Apariencia. Se resuelve
+// aquí, ANTES de imprimir <html>, para que el navegador pinte ya con el
+// acento y el tamaño de letra correctos y no haya un parpadeo.
+$appearance      = !empty($user)
+    ? AppearanceService::forProfile(UserProfile::forUser((int) $user['id']))
+    : AppearanceService::normalize(null);
+$appearanceAttrs = AppearanceService::htmlAttributes($appearance);
 ?>
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es"<?= $appearanceAttrs ?><?= !empty($user) ? ' data-appearance="perfil"' : '' ?>>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
+    <!-- experiencia: con un acento distinto del de serie, la barra del
+         navegador lo sigue. Va la primera porque gana la primera que
+         casa; sin personalizar, mandan las dos de siempre. -->
+<?php if ($appearance['accent'] !== AppearanceService::DEFAULT_ACCENT) : ?>
+    <meta name="theme-color" content="<?= e(AppearanceService::themeColor($appearance)) ?>">
+<?php endif; ?>
     <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)">
     <meta name="description" content="Fuerzalia: seguimiento de entrenamiento y nutrición.">
@@ -53,6 +67,12 @@
          que todos hablen ya con la versión con cola. -->
     <script src="<?= e(asset('js/offline.js')) ?>" defer></script>
     <script src="<?= e(asset('js/push.js')) ?>" defer></script>
+
+    <!-- experiencia: buscador global (lupa de la cabecera y atajo Ctrl+K).
+         Solo con sesión iniciada: es lo único que puede buscar. -->
+<?php if (!empty($user)) : ?>
+    <script src="<?= e(asset('js/buscador.js')) ?>" defer></script>
+<?php endif; ?>
 </head>
 <body>
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -70,3 +90,4 @@
 
 <main id="contenido" class="container">
     <?php require VIEWS_PATH . '/partials/flash.php'; ?>
+    <?php require VIEWS_PATH . '/partials/demo-aviso.php'; ?>

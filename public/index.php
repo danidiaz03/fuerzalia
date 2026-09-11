@@ -344,4 +344,16 @@ $router->get('/admin/usuarios',                            'AdminController@user
 $router->post('/admin/usuarios/{id}/rol',                  'AdminController@changeRole');
 $router->post('/admin/usuarios/{id}/estado',               'AdminController@toggleActive');
 
+// ---------------------------------------------------------------------
+// experiencia: datos de ejemplo, buscador global, tarjetas del inicio
+// y apariencia
+// ---------------------------------------------------------------------
+$router->post('/demo/cargar',        'DemoController@store');
+$router->post('/demo/borrar',        'DemoController@destroy');
+
+$router->get('/api/buscar',          'SearchController@search');
+
+$router->post('/inicio/tarjetas',    'DashboardController@saveLayout');
+$router->post('/perfil/apariencia',  'ProfileController@updateAppearance');
+
 $router->dispatch();

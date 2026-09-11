@@ -45,6 +45,13 @@ $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
     </a>
 
     <div class="topbar__actions">
+        <!-- experiencia: buscador global. Sin JavaScript es un enlace al
+             buscador de alimentos, que es la búsqueda más usada. -->
+        <a class="icon-btn" href="<?= e(url('/nutricion/alimentos')) ?>"
+           data-search-open title="Buscar (Ctrl+K)" aria-label="Buscar en Fuerzalia">
+            <?= icon('search') ?>
+        </a>
+
         <button type="button" class="icon-btn" data-theme-toggle
                 aria-label="Cambiar entre tema claro y oscuro" title="Tema claro / oscuro">
             <span class="theme-toggle__moon"><?= icon('moon') ?></span>
@@ -83,3 +90,5 @@ $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
         </a>
     <?php endforeach; ?>
 </nav>
+
+<?php require VIEWS_PATH . '/partials/buscador.php'; ?>

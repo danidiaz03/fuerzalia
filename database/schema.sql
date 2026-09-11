@@ -154,6 +154,13 @@ CREATE TABLE `user_profiles` (
 
     `created_at`        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    -- experiencia: preferencias de la interfaz. Van en JSON porque son
+    -- listas y ajustes sueltos que crecerán, no cifras que se consulten.
+    `dashboard_layout`  JSON NULL DEFAULT NULL
+                        COMMENT 'Orden y tarjetas ocultas del inicio',
+    `appearance`        JSON NULL DEFAULT NULL
+                        COMMENT 'Acento, tamaño de letra y alto contraste',
+
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_user_profiles_user` (`user_id`),
     CONSTRAINT `fk_user_profiles_user`
@@ -246,6 +253,7 @@ CREATE TABLE `routines` (
     `assigned_by`  INT UNSIGNED NULL DEFAULT NULL COMMENT 'Entrenador que asignó esta copia; NULL = propia',
     `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `is_demo`      TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = datos de ejemplo (experiencia)',
     PRIMARY KEY (`id`),
     KEY `idx_routines_user` (`user_id`, `is_active`),
     CONSTRAINT `fk_routines_user`
@@ -317,6 +325,7 @@ CREATE TABLE `workout_sessions` (
     `notes`           TEXT NULL,
     `created_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `is_demo`         TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = datos de ejemplo (experiencia)',
     PRIMARY KEY (`id`),
     KEY `idx_workout_sessions_user_date` (`user_id`, `session_date`),
     KEY `idx_workout_sessions_day` (`routine_day_id`),
@@ -373,6 +382,7 @@ CREATE TABLE `body_weights` (
     `notes`          VARCHAR(255) NULL,
     `created_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `is_demo`        TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = datos de ejemplo (experiencia)',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_body_weights_user_date` (`user_id`, `measured_on`),
     CONSTRAINT `fk_body_weights_user`
@@ -576,6 +586,7 @@ CREATE TABLE `meal_entries` (
     `source`       ENUM('manual','recipe','diet_plan','ai_photo','ai_text','quick') NOT NULL DEFAULT 'manual',
     `created_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    `is_demo`      TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = datos de ejemplo (experiencia)',
     PRIMARY KEY (`id`),
     KEY `idx_meal_entries_user_date` (`user_id`, `entry_date`, `meal_type`),
     KEY `idx_meal_entries_food` (`food_id`),
@@ -1024,6 +1035,7 @@ CREATE TABLE `water_logs` (
     `log_date`   DATE         NOT NULL,
     `ml`         SMALLINT UNSIGNED NOT NULL,
     `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `is_demo`    TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = datos de ejemplo (experiencia)',
     PRIMARY KEY (`id`),
     KEY `idx_water_logs_user_date` (`user_id`, `log_date`),
     CONSTRAINT `fk_water_logs_user`
@@ -1076,6 +1088,7 @@ CREATE TABLE `fasting_windows` (
     `target_hours` DECIMAL(4,1) NOT NULL,
     `notified_at`  DATETIME     NULL DEFAULT NULL COMMENT 'Cuándo se avisó de que se cumplió el objetivo',
     `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `is_demo`      TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = datos de ejemplo (experiencia)',
     PRIMARY KEY (`id`),
     KEY `idx_fasting_windows_user` (`user_id`, `started_at`),
     CONSTRAINT `fk_fasting_windows_user`

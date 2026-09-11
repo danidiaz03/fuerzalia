@@ -60,6 +60,9 @@ final class ProfileController extends Controller
             'isAdmin'         => (string) ($user['role'] ?? 'user') === 'admin',
             'coachClients'    => CoachClient::countFor($userId),
             'myCoaches'       => CoachClient::coachesOf($userId),
+
+            // experiencia: apariencia (acento, tamaño de letra, contraste)
+            'appearance'      => AppearanceService::forProfile($profile),
         ]);
     }
 
@@ -711,5 +714,37 @@ final class ProfileController extends Controller
 
         flash('success', 'Tu cuenta y todos tus datos se han borrado.');
         redirect('/login');
+    }
+
+    // =================================================================
+    // experiencia: apariencia (acento, tamaño de letra y contraste)
+    // =================================================================
+
+    /**
+     * POST /perfil/apariencia
+     *
+     * Los tres ajustes se guardan juntos en user_profiles.appearance. El
+     * layout los aplica como atributos de <html> en la siguiente página,
+     * así que el cambio se ve sin parpadeos ni recargas raras.
+     */
+    public function updateAppearance(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v = new Validator($_POST);
+
+        $settings = AppearanceService::saveFor(
+            $userId,
+            $v->string('accent'),
+            $v->string('font_size'),
+            $v->bool('contrast')
+        );
+
+        flash('success', 'Apariencia guardada: acento ' . mb_strtolower(
+            AppearanceService::ACCENTS[$settings['accent']]['label']
+        ) . '.');
+
+        redirect('/perfil#apariencia');
     }
 }

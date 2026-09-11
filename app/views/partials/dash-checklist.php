@@ -54,6 +54,17 @@
             <?php endforeach; ?>
         </ul>
 
+        <?php /* experiencia: ver la app llena sin haber registrado nada todavía. */ ?>
+        <?php if (!DemoDataService::hasDemoData((int) $user['id'])) : ?>
+            <form method="post" action="<?= e(url('/demo/cargar')) ?>" class="demo-load">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn--secondary btn--sm">
+                    <?= icon('sparkles') ?> Cargar una semana de ejemplo
+                </button>
+                <span class="card__note">Entrenos, comidas y pesos de mentira para curiosear. Se borran de un botón.</span>
+            </form>
+        <?php endif; ?>
+
         <form method="post" action="<?= e(url('/checklist/ocultar')) ?>" class="checklist__hide">
             <?= csrf_field() ?>
             <button type="submit" class="btn-link">Ocultar esta tarjeta</button>

@@ -40,6 +40,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Tu gasto real](#tu-gasto-real)
 - [Mapa de calor anual](#mapa-de-calor-anual)
 - [Importar datos de otras aplicaciones](#importar-datos-de-otras-aplicaciones)
+- [Experiencia de uso: ejemplo, buscador, gestos y apariencia](#experiencia-de-uso-ejemplo-buscador-gestos-y-apariencia)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -966,6 +967,59 @@ sube también `upload_max_filesize` y `post_max_size` en hPanel.
 
 ---
 
+## Experiencia de uso: ejemplo, buscador, gestos y apariencia
+
+Cinco detalles que no añaden datos nuevos que registrar, sino que hacen más cómodo lo que ya hay.
+
+### Una semana de datos de ejemplo
+
+Una cuenta recién creada está vacía, y una app de seguimiento vacía no se entiende. Desde la bienvenida (`/bienvenida/datos`) y desde la tarjeta «Empieza bien» del inicio hay un botón **«Cargar una semana de ejemplo»** que rellena la cuenta con una rutina de tres días, cinco entrenos con sus series, siete días de comidas con alimentos reales del catálogo, cuatro pesajes, agua y un ayuno terminado (`DemoDataService`).
+
+Todo lo que crea lleva la columna `is_demo = 1`, y eso significa tres cosas:
+
+- Mientras haya datos de ejemplo, **sale un aviso en todas las páginas** («Estás viendo datos de ejemplo») con el botón **«Borrar los datos de ejemplo»** (`POST /demo/borrar`), que se lleva solo lo suyo y no toca nada de lo que hayas registrado tú.
+- **No cuentan para los logros ni para los retos**: `AchievementService` y `ChallengeService` filtran por `is_demo = 0`. Nadie desbloquea «50 entrenos» por pulsar un botón.
+- Volver a pulsar «Cargar» no duplica nada: si ya hay ejemplo cargado, no hace nada.
+
+Si un día del ejemplo coincide con un peso que ya habías anotado, se respeta el tuyo (`body_weights` solo admite un peso por día).
+
+### Buscador global (⌘K / Ctrl+K)
+
+La lupa de la barra superior —o el atajo **⌘K** en Mac y **Ctrl+K** en el resto— abre un cuadro de búsqueda que busca en vivo con `GET /api/buscar?q=`:
+
+- **Pantallas de la app**: un índice estático con título y sinónimos, así que «báscula» o «kilos» llevan a `/gym/peso`, «macros» al reparto de macros del perfil y «acento» a Perfil › Apariencia.
+- **Ejercicios** (catálogo y propios), **alimentos** (catálogo y propios), **recetas**, **rutinas**, **plantillas de comida** y **amigos**.
+
+Los resultados salen agrupados por tipo, con un máximo de 6 por grupo, y la comparación pasa por `normalize_text()` (sin tildes ni mayúsculas). Es un `<dialog>` nativo: el navegador atrapa el foco y cierra con Escape; las flechas ↑ ↓ mueven la selección e Intro abre. Sin JavaScript la lupa es un enlace normal al buscador de alimentos.
+
+### Estados de carga y gestos
+
+- **Esqueletos** (`.skeleton`): las partes que se rellenan por `fetch` —los resultados del buscador, la tarjeta «Lo que sueles tomar» del inicio y las gráficas de progreso— enseñan bloques grises animados mientras llegan los datos, en vez de un hueco vacío que da la sensación de que algo ha fallado.
+- **Transiciones entre páginas**: `@view-transition { navigation: auto }`. Los navegadores que no lo entienden navegan como siempre, sin error ni aviso.
+- **Deslizar para borrar**: en móvil, arrastrar una fila hacia la izquierda descubre un botón rojo «Borrar». Vale para las series del entreno y para las entradas del diario. Es una utilidad genérica (`public/assets/js/gestos.js`): cualquier elemento con `data-swipe-delete="<selector del formulario de borrado>"` la hereda, y el gesto envía ese mismo formulario, con su confirmación y su token CSRF. Solo se activa en pantallas táctiles; con ratón sigue estando el botón de siempre.
+
+### Tarjetas del inicio configurables
+
+El inicio tiene una docena larga de tarjetas y no todo el mundo quiere las mismas arriba. El botón **«Personalizar inicio»** enciende un modo edición: cada tarjeta gana flechas para subirla o bajarla y un ojo para ocultarla, y en escritorio se pueden arrastrar (drag & drop nativo). Se guarda solo, sin botón de guardar, en `user_profiles.dashboard_layout` (JSON con `order` y `hidden`).
+
+Cada tarjeta va envuelta en un `data-widget="<clave>"` y se registra en `DashboardWidgets::WIDGETS`; el interior de cada una lo sigue pintando su propio parcial. Una clave nueva aparece sola al final del orden guardado, así que añadir tarjetas no obliga a nadie a reconfigurar nada. Sin JavaScript, el botón ni se enseña y el inicio sale en su orden por defecto.
+
+### Apariencia personalizable
+
+En **Perfil › Apariencia** se eligen tres cosas, que se guardan en `user_profiles.appearance` (JSON):
+
+| Ajuste | Valores |
+|---|---|
+| Color de acento | naranja (el de siempre), verde, azul, morado, rosa |
+| Tamaño de letra | normal, grande, muy grande |
+| Alto contraste | sí / no |
+
+El layout los escribe como `data-accent`, `data-font-size` y `data-contrast` en `<html>` **antes de pintar**, así que no hay parpadeo. Cada acento solo redefine `--color-primary` y sus derivadas (sección 20 de `main.css`), con su versión clara y su versión oscura: botones, enlaces, anillos y gráficas lo siguen solos, porque `charts.js` lee el color primario del tema activo. Con un acento distinto del de serie, el `theme-color` de la barra del navegador también lo sigue.
+
+`theme.js` guarda una copia en `localStorage` para las pantallas sin sesión (login, registro): ahí no hay perfil que consultar y, sin esa copia, la pantalla de entrada se vería con los colores de serie.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -1147,7 +1201,19 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/admin/usuarios/{id}/rol` | (POST) Cambiar el rol de una cuenta |
 | `/admin/usuarios/{id}/estado` | (POST) Activar o desactivar una cuenta |
 
+### Experiencia de uso
+
+| Ruta | Qué hace |
+|---|---|
+| `/demo/cargar` | (POST) Carga una semana de datos de ejemplo (`is_demo = 1`) |
+| `/demo/borrar` | (POST) Borra todos los datos de ejemplo y nada más |
+| `/api/buscar?q=` | Buscador global: pantallas, ejercicios, alimentos, recetas, rutinas, plantillas y amigos |
+| `/inicio/tarjetas` | (POST) Guarda el orden y las tarjetas ocultas del inicio |
+| `/perfil/apariencia` | (POST) Guarda el acento, el tamaño de letra y el alto contraste |
+
 ### Endpoints JSON
+
+`GET /api/buscar?q=` devuelve los resultados del buscador global agrupados por tipo (6 como mucho por grupo).
 
 `GET /api/nutricion/sugerencias?tipo=` devuelve lo que sueles tomar en esa comida (6 como mucho) con la cantidad habitual.
 

@@ -80,6 +80,25 @@ require VIEWS_PATH . '/partials/onboarding-steps.php';
     </form>
 </section>
 
+<?php /* experiencia: probar la app llena antes de registrar nada. */ ?>
+<?php if (!DemoDataService::hasDemoData((int) $user['id'])) : ?>
+    <section class="card card--muted">
+        <h2 class="card__title"><?= icon('sparkles') ?> ¿Prefieres verlo con datos?</h2>
+        <p class="card__note mb-md">
+            Te cargamos una semana de ejemplo (una rutina, cinco entrenos, siete días de
+            comidas, pesos, agua y un ayuno) para que veas cómo queda todo funcionando.
+            Sale un aviso arriba mientras la tengas puesta y la borras con un botón cuando
+            quieras. No cuenta para tus logros ni para tus retos.
+        </p>
+        <form method="post" action="<?= e(url('/demo/cargar')) ?>">
+            <?= csrf_field() ?>
+            <button type="submit" class="btn btn--secondary">
+                <?= icon('sparkles') ?> Cargar una semana de ejemplo
+            </button>
+        </form>
+    </section>
+<?php endif; ?>
+
 <form method="post" action="<?= e(url('/bienvenida/saltar')) ?>" class="onboard-skip">
     <?= csrf_field() ?>
     <button type="submit" class="btn-link">Lo hago después</button>

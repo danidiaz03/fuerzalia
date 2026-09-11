@@ -215,7 +215,9 @@
                         default     => null,
                     };
                     ?>
-                    <li class="list__item list__item--stacked">
+                    <?php /* experiencia: deslizar para borrar en el móvil. */ ?>
+                    <li class="list__item list__item--stacked"
+                        data-swipe-delete="form[action$='/borrar']">
                         <div>
                             <span class="list__title"><?= e($entry['label']) ?></span>
                             <?php if ($sourceTag !== null) : ?>
@@ -512,3 +514,4 @@
 <script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>
 <script src="<?= e(asset('js/barcode-scanner.js')) ?>" defer></script>
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>
+<script src="<?= e(asset('js/gestos.js')) ?>" defer></script>
