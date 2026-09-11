@@ -839,8 +839,11 @@ CREATE TABLE `challenges` (
     `starts_on`  DATE NOT NULL,
     `ends_on`    DATE NOT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- entrenador-y-grupos: reto de grupo (participan todos sus miembros).
+    `group_id`   INT UNSIGNED NULL DEFAULT NULL COMMENT 'Reto de grupo: participan todos sus miembros',
     PRIMARY KEY (`id`),
     KEY `idx_challenges_owner` (`owner_id`),
+    KEY `idx_challenges_group` (`group_id`),
     KEY `idx_challenges_ends` (`ends_on`),
     CONSTRAINT `chk_challenges_fechas` CHECK (`ends_on` >= `starts_on`),
     CONSTRAINT `fk_challenges_owner`
@@ -1105,6 +1108,8 @@ CREATE TABLE `coach_clients` (
     `invited_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `accepted_at` DATETIME     NULL DEFAULT NULL,
     `notes`       TEXT         NULL DEFAULT NULL COMMENT 'Notas privadas del entrenador; el cliente no las ve',
+    -- entrenador-y-grupos: freno de los avisos push del chat.
+    `last_push_at` DATETIME    NULL DEFAULT NULL COMMENT 'Último aviso push del chat; como mucho uno cada 10 minutos',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_coach_clients_pair` (`coach_id`, `client_id`),
     KEY `idx_coach_clients_client` (`client_id`, `status`),
@@ -1125,9 +1130,13 @@ CREATE TABLE `coach_messages` (
     `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `coach_id`   INT UNSIGNED NOT NULL,
     `client_id`  INT UNSIGNED NOT NULL,
-    `body`       VARCHAR(500) NOT NULL,
+    `body`       VARCHAR(1000) NOT NULL DEFAULT '',
     `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `read_at`    DATETIME     NULL DEFAULT NULL,
+    -- entrenador-y-grupos: la nota pasa a ser una conversación de dos.
+    `sender_id`     INT UNSIGNED NULL DEFAULT NULL COMMENT 'Quién escribió; NULL = notas antiguas del entrenador',
+    `attached_kind` ENUM('none','photo','workout') NOT NULL DEFAULT 'none' COMMENT 'Tarjeta adjunta al mensaje',
+    `attached_id`   INT UNSIGNED NULL DEFAULT NULL COMMENT 'Id de la foto de progreso o del entreno adjunto',
     PRIMARY KEY (`id`),
     KEY `idx_coach_messages_client` (`client_id`, `created_at`),
     KEY `idx_coach_messages_coach` (`coach_id`, `client_id`, `created_at`),
@@ -1136,6 +1145,180 @@ CREATE TABLE `coach_messages` (
     CONSTRAINT `fk_coach_messages_client`
         FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+
+-- =====================================================================
+-- 9. ENTRENADOR AVANZADO Y GRUPOS (entrenador-y-grupos)
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- coach_programs: un bloque de 4 a 12 semanas del entrenador. No es de
+-- nadie más: se «asigna» copiando a la cuenta del cliente la rutina que
+-- toque cada semana, igual que hace CoachService::assignRoutine.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `coach_programs`;
+CREATE TABLE `coach_programs` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `coach_id`    INT UNSIGNED NOT NULL,
+    `name`        VARCHAR(120) NOT NULL,
+    `weeks`       TINYINT UNSIGNED NOT NULL DEFAULT 4 COMMENT 'Entre 4 y 12',
+    `description` TEXT NULL DEFAULT NULL,
+    `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_coach_programs_coach` (`coach_id`),
+    CONSTRAINT `fk_coach_programs_coach`
+        FOREIGN KEY (`coach_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- coach_program_weeks: qué toca cada semana. La misma rutina puede
+-- repetirse varias semanas con distinta nota de progresión.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `coach_program_weeks`;
+CREATE TABLE `coach_program_weeks` (
+    `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `program_id`       INT UNSIGNED NOT NULL,
+    `week_number`      TINYINT UNSIGNED NOT NULL,
+    `routine_id`       INT UNSIGNED NULL DEFAULT NULL COMMENT 'Plantilla del entrenador que se copiará esa semana',
+    `diet_plan_id`     INT UNSIGNED NULL DEFAULT NULL,
+    `progression_note` VARCHAR(255) NULL DEFAULT NULL COMMENT 'Ej.: +2,5 kg en básicos',
+    `checkin_required` TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_coach_program_weeks` (`program_id`, `week_number`),
+    CONSTRAINT `fk_coach_program_weeks_program`
+        FOREIGN KEY (`program_id`) REFERENCES `coach_programs` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_coach_program_weeks_routine`
+        FOREIGN KEY (`routine_id`) REFERENCES `routines` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_coach_program_weeks_plan`
+        FOREIGN KEY (`diet_plan_id`) REFERENCES `diet_plans` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- program_assignments: el programa en marcha de un cliente. Cada lunes
+-- el cron (database/cron/avisos.php) sube current_week y copia la rutina
+-- de esa semana. last_advanced_on hace la operación idempotente.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `program_assignments`;
+CREATE TABLE `program_assignments` (
+    `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `program_id`       INT UNSIGNED NOT NULL,
+    `client_id`        INT UNSIGNED NOT NULL,
+    `started_on`       DATE NOT NULL,
+    `current_week`     TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `status`           ENUM('active','finished','cancelled') NOT NULL DEFAULT 'active',
+    `last_advanced_on` DATE NULL DEFAULT NULL COMMENT 'Última vez que el cron avanzó de semana',
+    `created_at`       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_program_assignments_client` (`client_id`, `status`),
+    KEY `idx_program_assignments_program` (`program_id`),
+    CONSTRAINT `fk_program_assignments_program`
+        FOREIGN KEY (`program_id`) REFERENCES `coach_programs` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_program_assignments_client`
+        FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- checkins: el parte semanal del cliente. Un minuto de formulario:
+-- peso, cuatro caritas del 1 al 5 y lo que quiera contar.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `checkins`;
+CREATE TABLE `checkins` (
+    `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `assignment_id` INT UNSIGNED NOT NULL,
+    `week_number`   TINYINT UNSIGNED NOT NULL,
+    `weight_kg`     DECIMAL(5,2) NULL DEFAULT NULL,
+    `energy`        TINYINT UNSIGNED NULL DEFAULT NULL COMMENT '1 a 5',
+    `sleep`         TINYINT UNSIGNED NULL DEFAULT NULL COMMENT '1 a 5',
+    `hunger`        TINYINT UNSIGNED NULL DEFAULT NULL COMMENT '1 a 5',
+    `adherence`     TINYINT UNSIGNED NULL DEFAULT NULL COMMENT '1 a 5',
+    `notes`         TEXT NULL DEFAULT NULL,
+    `photo_ids`     JSON NULL DEFAULT NULL COMMENT 'Ids de progress_photos que el cliente adjunta',
+    `submitted_at`  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_checkins_week` (`assignment_id`, `week_number`),
+    CONSTRAINT `fk_checkins_assignment`
+        FOREIGN KEY (`assignment_id`) REFERENCES `program_assignments` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- groups: grupos privados («Los del gym de las 7»). Nada de un grupo es
+-- visible sin sesión: no hay ninguna ruta pública. `groups` es palabra
+-- reservada en MySQL 8, así que va SIEMPRE entre acentos graves.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `groups`;
+CREATE TABLE `groups` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `owner_id`    INT UNSIGNED NOT NULL,
+    `name`        VARCHAR(80) NOT NULL,
+    `slug`        VARCHAR(60) NOT NULL,
+    `description` VARCHAR(300) NULL DEFAULT NULL,
+    `visibility`  ENUM('private','link') NOT NULL DEFAULT 'private'
+                  COMMENT 'private = solo por invitación; link = cualquiera con el enlace puede entrar',
+    `invite_code` VARCHAR(20) NOT NULL,
+    `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_groups_slug` (`slug`),
+    UNIQUE KEY `uq_groups_invite_code` (`invite_code`),
+    KEY `idx_groups_owner` (`owner_id`),
+    CONSTRAINT `fk_groups_owner`
+        FOREIGN KEY (`owner_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `group_members`;
+CREATE TABLE `group_members` (
+    `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `group_id`        INT UNSIGNED NOT NULL,
+    `user_id`         INT UNSIGNED NOT NULL,
+    `role`            ENUM('owner','admin','member') NOT NULL DEFAULT 'member',
+    `show_in_ranking` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '0 = no quiero salir en el ranking del grupo',
+    `joined_at`       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_group_members` (`group_id`, `user_id`),
+    KEY `idx_group_members_user` (`user_id`),
+    CONSTRAINT `fk_group_members_group`
+        FOREIGN KEY (`group_id`) REFERENCES `groups` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_group_members_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `group_posts`;
+CREATE TABLE `group_posts` (
+    `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `group_id`      INT UNSIGNED NOT NULL,
+    `user_id`       INT UNSIGNED NOT NULL,
+    `body`          VARCHAR(1000) NOT NULL DEFAULT '',
+    `attached_kind` ENUM('none','workout','pr','share_card') NOT NULL DEFAULT 'none',
+    `attached_id`   INT UNSIGNED NULL DEFAULT NULL,
+    `created_at`    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_group_posts_group` (`group_id`, `created_at`),
+    CONSTRAINT `fk_group_posts_group`
+        FOREIGN KEY (`group_id`) REFERENCES `groups` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_group_posts_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `group_post_likes`;
+CREATE TABLE `group_post_likes` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `post_id`    INT UNSIGNED NOT NULL,
+    `user_id`    INT UNSIGNED NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_group_post_likes` (`post_id`, `user_id`),
+    CONSTRAINT `fk_group_post_likes_post`
+        FOREIGN KEY (`post_id`) REFERENCES `group_posts` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_group_post_likes_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- La clave foránea de challenges.group_id se añade aquí, cuando `groups`
+-- ya existe (la columna se declara arriba, con el resto de challenges).
+ALTER TABLE `challenges`
+    ADD CONSTRAINT `fk_challenges_group`
+        FOREIGN KEY (`group_id`) REFERENCES `groups` (`id`) ON DELETE CASCADE;
 
 
 SET FOREIGN_KEY_CHECKS = 1;
