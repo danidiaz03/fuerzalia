@@ -17,6 +17,22 @@ $items = [
     ['key' => 'profile',   'url' => '/perfil',    'label' => 'Perfil',    'icon' => 'user'],
 ];
 
+// entrenador-y-admin: apartados que solo ven quienes los necesitan.
+// Se insertan antes de Perfil para que este siga siendo el último.
+$rol = (string) ($user['role'] ?? 'user');
+
+if (in_array($rol, ['coach', 'admin'], true)) {
+    array_splice($items, -1, 0, [
+        ['key' => 'coach', 'url' => '/entrenador', 'label' => 'Clientes', 'icon' => 'friends'],
+    ]);
+}
+
+if ($rol === 'admin') {
+    array_splice($items, -1, 0, [
+        ['key' => 'admin', 'url' => '/admin', 'label' => 'Admin', 'icon' => 'shield'],
+    ]);
+}
+
 // Solicitudes de amistad sin contestar, para el aviso del menú.
 $pendingFriends = Friendship::pendingCount((int) $user['id']);
 
@@ -47,7 +63,7 @@ $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
     </div>
 </header>
 
-<nav class="mainnav" aria-label="Navegación principal">
+<nav class="mainnav<?= count($items) > 6 ? ' mainnav--dense' : '' ?>" aria-label="Navegación principal">
     <?php foreach ($items as $item) : ?>
         <?php $isActive = ($activeNav ?? '') === $item['key']; ?>
         <?php $badge = ($item['key'] === 'friends') ? $pendingFriends : 0; ?>

@@ -27,6 +27,9 @@ CREATE TABLE `users` (
     `password_hash`  VARCHAR(255)    NOT NULL COMMENT 'Generado con password_hash()',
     `name`           VARCHAR(100)    NOT NULL,
     `is_active`      TINYINT(1)      NOT NULL DEFAULT 1,
+    -- 'user' = cuenta normal; 'coach' ve además el apartado Clientes;
+    -- 'admin' ve además /admin. Se cambia a mano en phpMyAdmin (ver README).
+    `role`           ENUM('user','coach','admin') NOT NULL DEFAULT 'user',
     `last_login_at`  DATETIME        NULL DEFAULT NULL,
     -- Cambia al cambiar la contraseña. Las sesiones abiertas guardan este
     -- valor: si deja de coincidir, se cierran solas. Así, cambiar la
@@ -231,12 +234,15 @@ CREATE TABLE `routines` (
     `name`         VARCHAR(120) NOT NULL,
     `description`  TEXT NULL,
     `is_active`    TINYINT(1)   NOT NULL DEFAULT 1,
+    `assigned_by`  INT UNSIGNED NULL DEFAULT NULL COMMENT 'Entrenador que asignó esta copia; NULL = propia',
     `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     KEY `idx_routines_user` (`user_id`, `is_active`),
     CONSTRAINT `fk_routines_user`
-        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_routines_assigned_by`
+        FOREIGN KEY (`assigned_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -645,6 +651,7 @@ CREATE TABLE `diet_plans` (
     `target_carbs_g`       SMALLINT UNSIGNED NULL DEFAULT NULL,
     `target_fat_g`         SMALLINT UNSIGNED NULL DEFAULT NULL,
     `status`               ENUM('draft','active','archived') NOT NULL DEFAULT 'draft',
+    `assigned_by`          INT UNSIGNED NULL DEFAULT NULL COMMENT 'Entrenador que asignó esta copia; NULL = propio',
     `raw_json`             LONGTEXT NULL COMMENT 'Respuesta original de la IA, por si acaso',
     `created_at`           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -653,7 +660,9 @@ CREATE TABLE `diet_plans` (
     CONSTRAINT `fk_diet_plans_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_diet_plans_conversation`
-        FOREIGN KEY (`ai_conversation_id`) REFERENCES `ai_conversations` (`id`) ON DELETE SET NULL
+        FOREIGN KEY (`ai_conversation_id`) REFERENCES `ai_conversations` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_diet_plans_assigned_by`
+        FOREIGN KEY (`assigned_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -1001,6 +1010,58 @@ CREATE TABLE `fasting_windows` (
     KEY `idx_fasting_windows_user` (`user_id`, `started_at`),
     CONSTRAINT `fk_fasting_windows_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+-- =====================================================================
+-- 8. ENTRENADOR
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- coach_clients: la relación entrenador -> cliente.
+--
+-- Nace en 'pending' cuando el entrenador invita por email; el cliente la
+-- acepta desde su pantalla de inicio ('active') o la corta cuando quiera
+-- desde Perfil > Privacidad ('ended'). Al cortar NO se borra la fila: el
+-- cliente sigue viendo que hubo una relación, y el UNIQUE de la pareja
+-- impide que el entrenador reinvite una y otra vez sin que se note.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `coach_clients`;
+CREATE TABLE `coach_clients` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `coach_id`    INT UNSIGNED NOT NULL,
+    `client_id`   INT UNSIGNED NOT NULL,
+    `status`      ENUM('pending','active','ended') NOT NULL DEFAULT 'pending',
+    `invited_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `accepted_at` DATETIME     NULL DEFAULT NULL,
+    `notes`       TEXT         NULL DEFAULT NULL COMMENT 'Notas privadas del entrenador; el cliente no las ve',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_coach_clients_pair` (`coach_id`, `client_id`),
+    KEY `idx_coach_clients_client` (`client_id`, `status`),
+    CONSTRAINT `fk_coach_clients_coach`
+        FOREIGN KEY (`coach_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_coach_clients_client`
+        FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- coach_messages: la nota que el entrenador deja al cliente y que este
+-- ve en su pantalla de inicio. Separada de coach_clients.notes porque
+-- aquella es privada del entrenador y esta la lee el cliente.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `coach_messages`;
+CREATE TABLE `coach_messages` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `coach_id`   INT UNSIGNED NOT NULL,
+    `client_id`  INT UNSIGNED NOT NULL,
+    `body`       VARCHAR(500) NOT NULL,
+    `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `read_at`    DATETIME     NULL DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    KEY `idx_coach_messages_client` (`client_id`, `created_at`),
+    KEY `idx_coach_messages_coach` (`coach_id`, `client_id`, `created_at`),
+    CONSTRAINT `fk_coach_messages_coach`
+        FOREIGN KEY (`coach_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_coach_messages_client`
+        FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

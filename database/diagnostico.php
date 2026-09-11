@@ -141,6 +141,7 @@ try {
         'exercise_notes', 'personal_records',
         'water_logs', 'fasting_windows',
         'challenges', 'challenge_participants',
+        'coach_clients', 'coach_messages',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);

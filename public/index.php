@@ -285,4 +285,34 @@ $router->post('/ia/dietas/{id}/aplicar',     'DietPlanController@applyDay');
 $router->post('/ia/dietas/{id}/activar',     'DietPlanController@activate');
 $router->post('/ia/dietas/{id}/borrar',      'DietPlanController@destroy');
 
+// ---------------------------------------------------------------------
+// entrenador-y-admin: modo entrenador (apartado «Clientes»)
+//
+// Las rutas literales van ANTES de las que llevan {id}, y las acciones
+// del cliente cuelgan de /entrenador/invitaciones para que «invitaciones»
+// no pueda confundirse con el id de un cliente.
+// ---------------------------------------------------------------------
+$router->get('/entrenador',                                'TrainerController@index');
+$router->post('/entrenador/invitar',                       'TrainerController@invite');
+$router->post('/entrenador/invitaciones/{id}/aceptar',     'TrainerController@acceptInvite');
+$router->post('/entrenador/invitaciones/{id}/rechazar',    'TrainerController@declineInvite');
+$router->get('/entrenador/clientes/{id}',                  'TrainerController@show');
+$router->post('/entrenador/clientes/{id}/rutina',          'TrainerController@assignRoutine');
+$router->post('/entrenador/clientes/{id}/dieta',           'TrainerController@assignDietPlan');
+$router->post('/entrenador/clientes/{id}/nota',            'TrainerController@sendMessage');
+$router->post('/entrenador/clientes/{id}/apuntes',         'TrainerController@saveNotes');
+$router->post('/entrenador/clientes/{id}/terminar',        'TrainerController@endRelation');
+
+// El interruptor «Soy entrenador» y la revocación viven en el perfil.
+$router->post('/perfil/entrenador',                        'ProfileController@updateCoachMode');
+$router->post('/perfil/entrenadores/{id}/revocar',         'TrainerController@revoke');
+
+// ---------------------------------------------------------------------
+// entrenador-y-admin: panel de administración (solo rol 'admin')
+// ---------------------------------------------------------------------
+$router->get('/admin',                                     'AdminController@index');
+$router->get('/admin/usuarios',                            'AdminController@users');
+$router->post('/admin/usuarios/{id}/rol',                  'AdminController@changeRole');
+$router->post('/admin/usuarios/{id}/estado',               'AdminController@toggleActive');
+
 $router->dispatch();

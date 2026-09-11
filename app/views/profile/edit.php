@@ -699,6 +699,89 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
 </section>
 
 <!-- ============================================================ -->
+<!-- Modo entrenador (entrenador-y-admin)                         -->
+<!-- ============================================================ -->
+<section class="card" id="entrenador">
+    <h2 class="card__title"><?= icon('friends') ?> Soy entrenador</h2>
+
+    <form method="post" action="<?= e(url('/perfil/entrenador')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <label class="switch">
+            <input type="checkbox" name="is_coach" value="1" id="is_coach"
+                   <?= !empty($isCoach) ? 'checked' : '' ?>
+                   <?= !empty($isAdmin) ? 'disabled' : '' ?>>
+            <span>Entreno a otras personas</span>
+        </label>
+        <p class="field__hint">
+            Te aparece el apartado <strong>Clientes</strong> en el menú, desde donde invitas a quien
+            entrenas por su email. No ves nada de nadie hasta que esa persona acepta, y puede cortarlo
+            cuando quiera.
+        </p>
+
+        <?php if (!empty($isAdmin)) : ?>
+            <p class="field__hint">Como administrador ya tienes el apartado Clientes disponible.</p>
+        <?php else : ?>
+            <button type="submit" class="btn btn--primary"><?= icon('check') ?> Guardar</button>
+        <?php endif; ?>
+    </form>
+
+    <?php if (!empty($isCoach)) : ?>
+        <p class="card__note">
+            Ahora mismo tienes <?= e(plural((int) ($coachClients ?? 0), 'relación', 'relaciones')) ?>
+            abiertas.
+        </p>
+        <a class="btn btn--ghost btn--sm" href="<?= e(url('/entrenador')) ?>">
+            <?= icon('friends') ?> Ir a Clientes
+        </a>
+    <?php endif; ?>
+</section>
+
+<!-- ============================================================ -->
+<!-- Privacidad: quién ve tus datos (entrenador-y-admin)          -->
+<!-- ============================================================ -->
+<section class="card" id="privacidad">
+    <h2 class="card__title"><?= icon('shield') ?> Privacidad: quién ve tus datos</h2>
+
+    <?php if (($myCoaches ?? []) === []) : ?>
+        <p class="empty-state">
+            Nadie más ve tus entrenos, tus comidas ni tu peso. Si algún entrenador te invita,
+            te lo preguntaremos en tu pantalla de inicio antes de compartir nada.
+        </p>
+    <?php else : ?>
+        <p class="card__note mb-md">
+            Estas personas ven tus entrenos, tus comidas, tu peso y tu adherencia. No pueden cambiar
+            nada tuyo ni ver tu contraseña, tu email o tu clave de IA.
+        </p>
+
+        <ul class="list">
+            <?php foreach ($myCoaches as $coach) : ?>
+                <li class="list__item list__item--stacked">
+                    <div>
+                        <span class="list__title"><?= e($coach['coach_name']) ?></span>
+                        <p class="list__meta">
+                            Tu entrenador desde el
+                            <?= e(format_date(substr((string) ($coach['accepted_at'] ?? ''), 0, 10))) ?>
+                        </p>
+                    </div>
+
+                    <div class="list__actions">
+                        <form method="post" action="<?= e(url('/perfil/entrenadores/' . $coach['id'] . '/revocar')) ?>"
+                              class="inline-form"
+                              data-confirm="Dejará de ver tus entrenos, tus comidas y tu peso al momento. ¿Seguro?">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn--danger btn--sm">
+                                <?= icon('x') ?> Dejar de compartir
+                            </button>
+                        </form>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+</section>
+
+<!-- ============================================================ -->
 <!-- Tus datos: exportación                                       -->
 <!-- ============================================================ -->
 <section class="card">

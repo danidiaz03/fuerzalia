@@ -34,6 +34,8 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Registro de series por voz](#registro-de-series-por-voz)
 - [Agua](#agua)
 - [Ayuno intermitente](#ayuno-intermitente)
+- [Modo entrenador](#modo-entrenador)
+- [Panel de administración](#panel-de-administración)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -769,6 +771,86 @@ Aviso opcional «¿Has bebido agua?» (**Perfil → Avisos en el móvil**): si a
 Elige tu protocolo en **Perfil → Ayuno intermitente**: ninguno, 16:8, 18:6, 20:4 o personalizado (con las horas que quieras, de 6 a 48). En `/nutricion/ayuno` hay un botón grande **Empezar ayuno** / **Terminar ayuno** con un temporizador circular (JS propio, sin librerías) que muestra las horas transcurridas frente al objetivo, y el historial de tus últimos 14 ayunos con la duración y si llegaste al objetivo. Si tu protocolo no es «ninguno», el inicio enseña una tarjeta compacta con el estado.
 
 Aviso push opcional al cumplir el objetivo de horas (activado por defecto, se apaga en **Perfil → Avisos en el móvil**): el cron comprueba los ayunos abiertos que ya superaron `target_hours` y que no se hayan avisado todavía (columna `notified_at` en `fasting_windows`), para no repetir el aviso cada hora.
+## Modo entrenador
+
+Si entrenas a otras personas, activa **Soy entrenador** en Perfil. Te aparece el apartado
+**Clientes** en el menú, y desde ahí invitas a quien entrenas escribiendo su email.
+
+Lo importante es que **nadie comparte nada sin decir que sí**:
+
+1. Tú invitas por email. La persona tiene que tener ya una cuenta en Fuerzalia.
+2. A ella le sale un aviso en su pantalla de inicio que le dice, con todas las letras, qué
+   vas a ver: sus entrenos, sus comidas, su peso y su adherencia. Puede aceptar o decir que no.
+3. Mientras no acepte, no ves absolutamente nada suyo.
+4. Puede cortarlo cuando quiera desde **Perfil › Privacidad › Dejar de compartir**, y dejas
+   de verlo al instante.
+
+### Qué ves de cada cliente
+
+En la lista, un **semáforo de adherencia** de los últimos 7 días: verde si va al día (75 % o
+más), ámbar si flojea (40 % o más) y rojo si no hay actividad. El porcentaje mezcla a partes
+iguales dos cosas: los entrenos hechos frente a los días que tiene su rutina, y cuántos días
+ha apuntado algo de comer. Al lado, su último peso y cuánto ha variado en 30 días.
+
+En la ficha de cada uno (`/entrenador/clientes/{id}`) tienes sus últimos entrenos con series y
+volumen, la media de calorías y macros de la semana día a día, y su histórico de peso.
+
+### Qué puedes hacer
+
+- **Asignar rutina**: copia una rutina tuya a su cuenta. Es una copia de verdad: a partir de
+  ahí es suya, la edita y la borra él, y tú no la tocas. Queda anotado en `routines.assigned_by`
+  quién se la dio.
+- **Asignar plan de dieta**: lo mismo con un plan tuyo (`diet_plans.assigned_by`). Le llega como
+  borrador: activarlo lo decide él, que es quien come.
+- **Nota para el cliente**: un mensaje corto que verá en su pantalla de inicio. No es un chat.
+- **Tus apuntes**: notas privadas tuyas sobre esa persona. El cliente no las ve nunca.
+
+Al asignar algo le llega un aviso push, si los tiene activados.
+
+### Qué NO puedes hacer
+
+No puedes editar ni un solo dato del cliente: ni sus entrenos, ni sus comidas, ni su peso. No
+ves su contraseña, ni su clave de IA, ni su email (solo el que ya conocías, porque lo
+escribiste tú al invitarle). Lo único que escribes en su cuenta son copias nuevas y notas.
+
+---
+
+## Panel de administración
+
+En `/admin`, solo para cuentas con el rol `admin`. Se ve el **conjunto** de la instalación,
+nunca los datos de una persona: no hay ninguna pantalla que muestre comidas, pesos o entrenos
+de nadie en concreto.
+
+Qué encontrarás:
+
+- Usuarios totales y activos a 7 y 30 días (activo = ha registrado un entreno o una comida).
+- Altas por semana, en una gráfica de barras de las últimas doce (SVG sencillo, sin librerías).
+- Uso de IA de los últimos 30 días por tipo y por proveedor (Anthropic u OpenAI, según la clave
+  que cada usuario tenga guardada en su perfil).
+- Dispositivos con avisos push, tamaño y número de archivos de `public/uploads`, versión de PHP
+  y de MySQL, y si el push está configurado.
+- **Errores recientes**: las últimas 50 líneas de error del registro de la aplicación
+  (`logs/app-AAAA-MM-DD.log`, un archivo por día). Las escribe el manejador global de errores
+  de `config/bootstrap.php` cada vez que algo falla.
+- La lista de usuarios, paginada y con buscador (`/admin/usuarios`), con el email enmascarado
+  (`an•••••z@gmail.com`): rol, fecha de alta y último acceso.
+
+Sobre cada cuenta se puede **cambiar el rol** y **desactivarla** (deja de poder iniciar sesión;
+`is_active = 0`). **No se puede borrar**: eso lo hace cada uno desde su propio perfil. Todas las
+acciones llevan token CSRF y una confirmación, y no puedes tocarte a ti mismo ni dejar la
+instalación sin ningún administrador.
+
+### Cómo hacerte administrador
+
+El rol `admin` no se puede pedir desde la aplicación a propósito. Se pone a mano en la base de
+datos. En Hostinger: **phpMyAdmin › tu base de datos › pestaña SQL**, y ejecuta:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'tu@email.com';
+```
+
+Cierra sesión y vuelve a entrar: te aparecerá **Admin** en el menú. Para quitárselo a alguien,
+lo mismo con `'user'` (o desde el propio panel, que es más cómodo).
 
 ---
 
@@ -917,6 +999,27 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/ia/dietas` | Generar un plan y listado de los guardados |
 | `/ia/dietas/{id}` | Plan día a día, con botón de volcarlo al diario |
 | `/ia/dietas/{id}/compra` | Lista de la compra del plan, agrupada por categorías |
+
+### Entrenador y administración
+
+| Ruta | Qué hace |
+|---|---|
+| `/entrenador` | Lista de clientes con el semáforo de adherencia, y formulario para invitar |
+| `/entrenador/invitar` | (POST) Invitar a un cliente por su email |
+| `/entrenador/invitaciones/{id}/aceptar` | (POST) El cliente acepta: a partir de aquí se comparte |
+| `/entrenador/invitaciones/{id}/rechazar` | (POST) El cliente dice que no; no se comparte nada |
+| `/entrenador/clientes/{id}` | Ficha del cliente: entrenos, nutrición de la semana y peso |
+| `/entrenador/clientes/{id}/rutina` | (POST) Copiar una rutina tuya a su cuenta |
+| `/entrenador/clientes/{id}/dieta` | (POST) Copiar un plan de dieta tuyo a su cuenta |
+| `/entrenador/clientes/{id}/nota` | (POST) Dejarle una nota que verá en su inicio |
+| `/entrenador/clientes/{id}/apuntes` | (POST) Guardar tus notas privadas sobre esa persona |
+| `/entrenador/clientes/{id}/terminar` | (POST) Cerrar la relación desde el lado del entrenador |
+| `/perfil/entrenador` | (POST) El interruptor «Soy entrenador» |
+| `/perfil/entrenadores/{id}/revocar` | (POST) El cliente corta el acceso a sus datos |
+| `/admin` | Panel: uso, altas por semana, IA, instalación y errores recientes |
+| `/admin/usuarios` | Lista de usuarios paginada, con buscador |
+| `/admin/usuarios/{id}/rol` | (POST) Cambiar el rol de una cuenta |
+| `/admin/usuarios/{id}/estado` | (POST) Activar o desactivar una cuenta |
 
 ### Endpoints JSON
 
