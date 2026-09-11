@@ -137,8 +137,28 @@ final class RecipeBatch extends Model
         $servings = (float) $batch['servings_left'];
         $decimals = $servings == floor($servings) ? 0 : 2;
 
+        // «el lunes» si fue esta semana; si no, el día y el mes, que es lo
+        // que hace falta para saber si todavía se puede comer.
+        $cookedOn = (string) $batch['cooked_on'];
+        $when     = (int) $batch['days'] < 7
+            ? self::weekdayName($cookedOn)
+            : 'el ' . format_date($cookedOn, 'd/m');
+
         return 'Quedan ' . plural($servings, 'ración', 'raciones', $decimals)
-            . ' (cocinada el ' . format_date_long((string) $batch['cooked_on'], true) . ')';
+            . ' (cocinada ' . $when . ')';
+    }
+
+    /** «el lunes», «el martes»… a partir de una fecha. */
+    public static function weekdayName(string $date): string
+    {
+        $names = ['el lunes', 'el martes', 'el miércoles', 'el jueves', 'el viernes', 'el sábado', 'el domingo'];
+        $time  = strtotime($date);
+
+        if ($time === false) {
+            return 'hace poco';
+        }
+
+        return $names[((int) date('N', $time)) - 1] ?? 'hace poco';
     }
 
     // -----------------------------------------------------------------
