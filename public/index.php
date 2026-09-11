@@ -345,6 +345,45 @@ $router->post('/admin/usuarios/{id}/rol',                  'AdminController@chan
 $router->post('/admin/usuarios/{id}/estado',               'AdminController@toggleActive');
 
 // ---------------------------------------------------------------------
+// cardio-y-salud: cardio, sueño, recuperación, ciclo y API de salud
+// ---------------------------------------------------------------------
+
+// Cardio y actividades (dentro del módulo de gimnasio)
+$router->get('/gym/cardio',                 'CardioController@index');
+$router->post('/gym/cardio',                'CardioController@store');
+$router->post('/gym/cardio/{id}/borrar',    'CardioController@destroy');
+$router->get('/api/gym/cardio/semanas',     'CardioController@weeklySeries');
+
+// Sueño y recuperación
+$router->get('/salud/sueno',                'HealthController@sleep');
+$router->post('/salud/sueno',               'HealthController@storeSleep');
+$router->post('/salud/sueno/{id}/borrar',   'HealthController@destroySleep');
+$router->get('/api/salud/sueno',            'HealthController@sleepSeries');
+
+// Ciclo menstrual (opcional: hay que activarlo en Perfil > Salud)
+$router->get('/salud/ciclo',                'HealthController@cycle');
+$router->post('/salud/ciclo/empezar',       'HealthController@startPeriod');
+$router->post('/salud/ciclo/terminar',      'HealthController@finishPeriod');
+$router->post('/salud/ciclo/{id}/borrar',   'HealthController@destroyPeriod');
+$router->post('/perfil/salud',              'ProfileController@updateHealth');
+
+// Conexiones: tokens personales para Atajos de iOS y Health Auto Export.
+// Las rutas literales van ANTES de las de {id}.
+$router->get('/perfil/conexiones',          'ConnectionController@index');
+$router->get('/perfil/conexiones/atajos',   'ConnectionController@shortcuts');
+$router->post('/perfil/conexiones/tokens',  'ConnectionController@store');
+$router->post('/perfil/conexiones/tokens/{id}/revocar', 'ConnectionController@revoke');
+$router->post('/perfil/conexiones/probar',  'ConnectionController@test');
+
+// API de salud con token personal (Authorization: Bearer ...). Sin sesión
+// ni CSRF: al otro lado hay un Atajo, no un navegador.
+$router->any('/api/v1/salud/ping',          'HealthApiController@ping');
+$router->post('/api/v1/salud/actividades',  'HealthApiController@activities');
+$router->post('/api/v1/salud/entrenos',     'HealthApiController@workouts');
+$router->post('/api/v1/salud/sueno',        'HealthApiController@sleep');
+$router->post('/api/v1/salud/peso',         'HealthApiController@weight');
+
+// ---------------------------------------------------------------------
 // entrenador-y-grupos: chat entrenador–cliente, programas y grupos
 //
 // Las rutas literales van ANTES de las que llevan {slug}, y las acciones

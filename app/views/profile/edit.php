@@ -36,6 +36,8 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
     <a href="#entrenador">Entrenador</a>
     <a href="#contrasena">Contraseña</a>
     <a href="#exportar">Tus datos</a>
+    <a href="#salud">Salud</a>
+    <a href="#conexiones">Conexiones</a>
 </nav>
 
 <?php if (!UserProfile::isComplete($profile)) : ?>
@@ -874,6 +876,68 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
         </a>
         <a class="btn btn--secondary" href="<?= e(url('/cuerpo')) ?>">
             <?= icon('user') ?> Medidas y fotos
+        </a>
+    </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- Salud: seguimiento del ciclo menstrual (cardio-y-salud)      -->
+<!-- ============================================================ -->
+<section class="card" id="salud">
+    <h2 class="card__title"><?= icon('calendar') ?> Salud</h2>
+    <p class="card__note mb-md">
+        Un seguimiento opcional del ciclo menstrual. Viene apagado: solo se guarda algo si lo
+        enciendes. Sirve para estimar en qué fase estás y ajustar lo que esperas de un entreno o
+        de la báscula, sin dramatizar y sin que lo vea nadie más.
+    </p>
+
+    <form method="post" action="<?= e(url('/perfil/salud')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <label class="switch">
+            <input type="checkbox" name="cycle_enabled" value="1"
+                   <?= (int) ($user['cycle_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
+            <span>Seguir mi ciclo menstrual</span>
+        </label>
+
+        <p class="field__hint">
+            Lo único que se guarda son las fechas de inicio y fin de cada regla. No se comparte con
+            tu entrenador, no sale en el perfil público ni en las tarjetas que se comparten.
+            Apagarlo no borra lo anotado: para eso están los botones de borrar de la propia página.
+        </p>
+
+        <div class="actions-row mt-md">
+            <button type="submit" class="btn btn--primary"><?= icon('check') ?> Guardar</button>
+            <?php if ((int) ($user['cycle_enabled'] ?? 0) === 1) : ?>
+                <a class="btn btn--secondary" href="<?= e(url('/salud/ciclo')) ?>">
+                    <?= icon('calendar') ?> Anotar la regla
+                </a>
+            <?php endif; ?>
+        </div>
+    </form>
+
+    <div class="actions-row mt-md">
+        <a class="btn btn--secondary" href="<?= e(url('/salud/sueno')) ?>"><?= icon('moon') ?> Sueño y recuperación</a>
+        <a class="btn btn--secondary" href="<?= e(url('/gym/cardio')) ?>"><?= icon('flame') ?> Cardio</a>
+    </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- Conexiones: tokens de la API de salud (cardio-y-salud)       -->
+<!-- ============================================================ -->
+<section class="card" id="conexiones">
+    <h2 class="card__title"><?= icon('smartphone') ?> Conexiones</h2>
+    <p class="card__note mb-md">
+        Crea un token personal para que tu iPhone mande entrenos, sueño, peso y actividades a
+        Fuerzalia sin abrir la aplicación: con un Atajo de iOS o con Health Auto Export.
+    </p>
+
+    <div class="actions-row">
+        <a class="btn btn--primary" href="<?= e(url('/perfil/conexiones')) ?>">
+            <?= icon('smartphone') ?> Tokens y conexiones
+        </a>
+        <a class="btn btn--secondary" href="<?= e(url('/perfil/conexiones/atajos')) ?>">
+            <?= icon('list') ?> Guía para Atajos
         </a>
     </div>
 </section>

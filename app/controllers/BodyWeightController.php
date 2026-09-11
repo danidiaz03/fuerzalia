@@ -35,6 +35,13 @@ final class BodyWeightController extends Controller
             // peso puntual (que puede saltar de un día para otro).
             'trendChange7' => BodyWeight::trendChange($userId, 7),
             'goal'         => (string) ($profile['goal'] ?? 'maintain'),
+
+            // cardio-y-salud: en fase lútea una subida de 1-2 kg suele ser
+            // agua. Si la persona tiene el seguimiento del ciclo activado,
+            // el aviso de tendencia lo tiene en cuenta.
+            'cycle'        => CycleLog::isEnabledFor($user)
+                ? CycleService::estimate(today(), CycleLog::listFor($userId, 12))
+                : null,
         ]);
     }
 

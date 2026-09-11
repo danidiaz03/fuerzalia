@@ -76,3 +76,17 @@ AddDefaultCharset UTF-8
 <FilesMatch "^\.|\.(bak|config|dist|fla|inc|ini|log|psd|sh|sql|swp)$">
     Require all denied
 </FilesMatch>
+
+# ---------------------------------------------------------------------
+# cardio-y-salud: la cabecera Authorization hasta PHP.
+#
+# En Apache con CGI/FastCGI (el caso de Hostinger) la cabecera
+# Authorization NO llega a PHP por defecto: se pierde por el camino y la
+# API de salud respondería 401 a todo. Esto la copia a una variable de
+# entorno que PHP sí ve (HTTP_AUTHORIZATION).
+# ---------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>

@@ -69,6 +69,10 @@ final class RoutesTest extends DbTestCase
             // entrenador-y-grupos: el sondeo del chat responde en JSON, y
             // una conversación que no es tuya es un 403 correcto.
             '/api/chat/{relacion}/desde/{id}' => [403],
+            // cardio-y-salud: la API de salud no usa sesión, sino un token
+            // personal en la cabecera Authorization. Sin ella, 401 es la
+            // respuesta correcta.
+            '/api/v1/salud/ping'       => [401],
         ];
 
         $failures = [];

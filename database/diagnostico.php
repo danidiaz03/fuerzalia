@@ -146,6 +146,8 @@ try {
         'goals', 'goal_checkins', 'shared_reports',
         'coach_programs', 'coach_program_weeks', 'program_assignments', 'checkins',
         'groups', 'group_members', 'group_posts', 'group_post_likes',
+        // cardio-y-salud
+        'activities', 'sleep_logs', 'cycle_logs', 'api_tokens',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);

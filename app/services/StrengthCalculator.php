@@ -286,4 +286,56 @@ final class StrengthCalculator
             'action'    => $action,
         ];
     }
+
+    // =================================================================
+    // cardio-y-salud: la recuperación manda sobre la progresión
+    // =================================================================
+
+    /**
+     * Ajusta una sugerencia de carga según cómo has llegado hoy
+     * (RecoveryService). Si la recuperación es baja:
+     *
+     *   - una subida se convierte en repetir el peso de la última vez;
+     *   - y en cualquier caso se recorta un 5 % la carga sugerida,
+     *     redondeando al disco de siempre.
+     *
+     * El motivo se reescribe para que se lea POR QUÉ («Has dormido 5 h:
+     * hoy repite el peso»). Sin sueño anotado no se toca nada: no se
+     * penaliza a nadie por no haber rellenado un formulario.
+     *
+     * @param array{weight_kg: float, reps_min: int, reps_max: int, reason: string, action: string}|null $suggestion
+     * @param array<string, mixed> $recovery lo que devuelve RecoveryService::score()
+     * @return array{weight_kg: float, reps_min: int, reps_max: int, reason: string, action: string}|null
+     */
+    public static function applyRecovery(?array $suggestion, array $recovery): ?array
+    {
+        if ($suggestion === null || empty($recovery['has_data']) || empty($recovery['lower_load'])) {
+            return $suggestion;
+        }
+
+        $reduced = self::roundToPlate(
+            $suggestion['weight_kg'] * (1 - RecoveryService::LOAD_REDUCTION),
+            self::LOAD_STEP
+        );
+
+        // Nunca por debajo de un disco: si el peso ya era mínimo, se deja.
+        $suggestion['weight_kg'] = max(self::LOAD_STEP, $reduced);
+        $suggestion['action']    = $suggestion['action'] === 'increase' ? 'repeat' : $suggestion['action'];
+        $suggestion['reason']    = self::recoveryReason($recovery);
+        $suggestion['recovery']  = true;
+
+        return $suggestion;
+    }
+
+    /** El «por qué» de un recorte por recuperación, en una frase. */
+    private static function recoveryReason(array $recovery): string
+    {
+        $hours = $recovery['sleep_hours'] ?? null;
+
+        if ($hours !== null) {
+            return 'has dormido ' . format_number((float) $hours, 1) . ' h: hoy repite el peso';
+        }
+
+        return 'hoy llegas justo de recuperación: repite el peso';
+    }
 }

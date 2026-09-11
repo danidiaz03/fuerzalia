@@ -163,6 +163,9 @@ final class HealthImportService
             'format_label' => '',
             'weights'      => [],
             'workouts'     => [],
+            // cardio-y-salud: el export de Apple trae además cardio y sueño.
+            'activities'   => [],
+            'sleep'        => [],
             'skipped'      => 0,
         ];
 
@@ -311,7 +314,15 @@ final class HealthImportService
 
         ksort($weights);
 
-        return ['ok' => true, 'error' => null, 'weights' => $weights, 'workouts' => [], 'skipped' => $skipped];
+        return [
+            'ok'         => true,
+            'error'      => null,
+            'weights'    => $weights,
+            'workouts'   => [],
+            'activities' => [],
+            'sleep'      => [],
+            'skipped'    => $skipped,
+        ];
     }
 
     /**
@@ -479,10 +490,12 @@ final class HealthImportService
             return null;
         }
 
-        $weights  = [];
-        $workouts = [];
-        $skipped  = 0;
-        $seen     = [];
+        $weights    = [];
+        $workouts   = [];
+        $activities = [];
+        $nights     = [];
+        $skipped    = 0;
+        $seen       = [];
 
         while (@$reader->read()) {
             if ($reader->nodeType !== XMLReader::ELEMENT) {
@@ -490,7 +503,22 @@ final class HealthImportService
             }
 
             if ($reader->name === 'Record') {
-                if ($reader->getAttribute('type') !== 'HKQuantityTypeIdentifierBodyMass') {
+                $type = (string) $reader->getAttribute('type');
+
+                // cardio-y-salud: el sueño viene como registros de
+                // categoría, uno por tramo (en la cama, sueño profundo...).
+                if ($type === 'HKCategoryTypeIdentifierSleepAnalysis') {
+                    self::collectSleepSegment(
+                        $nights,
+                        (string) $reader->getAttribute('value'),
+                        (string) $reader->getAttribute('startDate'),
+                        (string) $reader->getAttribute('endDate')
+                    );
+
+                    continue;
+                }
+
+                if ($type !== 'HKQuantityTypeIdentifierBodyMass') {
                     continue;
                 }
 
@@ -519,7 +547,47 @@ final class HealthImportService
                     continue;
                 }
 
-                $title = self::appleActivity((string) $reader->getAttribute('workoutActivityType'));
+                $rawType = (string) $reader->getAttribute('workoutActivityType');
+                $minutes = self::appleMinutes(
+                    (string) $reader->getAttribute('duration'),
+                    (string) $reader->getAttribute('durationUnit')
+                );
+
+                // cardio-y-salud: lo que es cardio entra como ACTIVIDAD
+                // (minutos, kilómetros y pulsaciones); lo que es fuerza,
+                // como entreno sin series, igual que antes.
+                $kind = self::appleKind($rawType);
+
+                if ($kind !== null) {
+                    $externalId = self::appleWorkoutId($reader, $rawType);
+
+                    if (isset($seen[$externalId])) {
+                        continue;
+                    }
+
+                    $seen[$externalId] = true;
+
+                    $activities[] = [
+                        'activity_date' => $date,
+                        'kind'          => $kind,
+                        'duration_sec'  => ($minutes ?? 0) * 60,
+                        'distance_m'    => self::appleDistance(
+                            (string) $reader->getAttribute('totalDistance'),
+                            (string) $reader->getAttribute('totalDistanceUnit')
+                        ),
+                        'avg_hr'        => null,
+                        'kcal'          => self::appleEnergy(
+                            (string) $reader->getAttribute('totalEnergyBurned'),
+                            (string) $reader->getAttribute('totalEnergyBurnedUnit')
+                        ),
+                        'external_id'   => $externalId,
+                        'notes'         => self::appleActivity($rawType),
+                    ];
+
+                    continue;
+                }
+
+                $title = self::appleActivity($rawType);
                 $key   = $date . '|' . $title;
 
                 if (isset($seen[$key])) {
@@ -531,14 +599,11 @@ final class HealthImportService
                 $workouts[] = [
                     'date'    => $date,
                     'title'   => $title,
-                    'minutes' => self::appleMinutes(
-                        (string) $reader->getAttribute('duration'),
-                        (string) $reader->getAttribute('durationUnit')
-                    ),
+                    'minutes' => $minutes,
                 ];
             }
 
-            if (count($weights) + count($workouts) >= self::MAX_ROWS) {
+            if (count($weights) + count($workouts) + count($activities) >= self::MAX_ROWS) {
                 break;
             }
         }
@@ -547,8 +612,23 @@ final class HealthImportService
 
         ksort($weights);
         usort($workouts, static fn (array $a, array $b): int => strcmp($a['date'], $b['date']));
+        usort($activities, static fn (array $a, array $b): int => strcmp($a['activity_date'], $b['activity_date']));
 
-        return ['ok' => true, 'error' => null, 'weights' => $weights, 'workouts' => $workouts, 'skipped' => $skipped];
+        // Las actividades sin duración no sirven de nada: se descartan.
+        $activities = array_values(array_filter(
+            $activities,
+            static fn (array $a): bool => (int) $a['duration_sec'] > 0
+        ));
+
+        return [
+            'ok'         => true,
+            'error'      => null,
+            'weights'    => $weights,
+            'workouts'   => $workouts,
+            'activities' => $activities,
+            'sleep'      => self::finishNights($nights),
+            'skipped'    => $skipped,
+        ];
     }
 
     /** Peso de Apple pasado a kilos (puede venir en libras o en stones). */
@@ -833,5 +913,328 @@ final class HealthImportService
         }
 
         return ['weights' => $added, 'workouts' => $addedWorkouts, 'skipped' => $skipped];
+    }
+
+    // =================================================================
+    // cardio-y-salud: cardio y sueño del export de Apple
+    // =================================================================
+
+    /**
+     * Tipos de actividad de Apple que son CARDIO, y su equivalente en
+     * Fuerzalia. Lo que no esté aquí (pesas, yoga, movilidad...) sigue
+     * entrando como entreno sin series, como hasta ahora.
+     */
+    private const APPLE_CARDIO_KINDS = [
+        'Running'                       => 'run',
+        'TrailRunning'                  => 'run',
+        'Walking'                       => 'walk',
+        'Hiking'                        => 'walk',
+        'Cycling'                       => 'bike',
+        'IndoorCycling'                 => 'bike',
+        'Swimming'                      => 'swim',
+        'SwimBikeRun'                   => 'other',
+        'Rowing'                        => 'row',
+        'HighIntensityIntervalTraining' => 'hiit',
+        'Elliptical'                    => 'other',
+        'StairClimbing'                 => 'other',
+        'MixedCardio'                   => 'other',
+    ];
+
+    /**
+     * Valores de HKCategoryTypeIdentifierSleepAnalysis que nos importan.
+     * «InBed» es el tiempo en la cama; el resto son tramos dormido.
+     */
+    private const APPLE_SLEEP_VALUES = [
+        'HKCategoryValueSleepAnalysisInBed'              => 'in_bed',
+        'HKCategoryValueSleepAnalysisAsleep'             => 'asleep',
+        'HKCategoryValueSleepAnalysisAsleepUnspecified'  => 'asleep',
+        'HKCategoryValueSleepAnalysisAsleepCore'         => 'asleep',
+        'HKCategoryValueSleepAnalysisAsleepDeep'         => 'deep',
+        'HKCategoryValueSleepAnalysisAsleepREM'          => 'rem',
+    ];
+
+    /** Hora a partir de la cual un tramo de sueño se cuenta en la noche SIGUIENTE. */
+    private const NIGHT_CUTOFF_HOUR = 18;
+
+    /** ¿Es cardio este tipo de entreno de Apple? Devuelve su equivalente o null. */
+    private static function appleKind(string $type): ?string
+    {
+        $key = str_replace('HKWorkoutActivityType', '', trim($type));
+
+        return self::APPLE_CARDIO_KINDS[$key] ?? null;
+    }
+
+    /**
+     * Identificador estable de un entreno de Apple, para no duplicarlo si
+     * se importa el export dos veces.
+     *
+     * El export.xml normalmente NO trae el UUID del registro como
+     * atributo (está en los <MetadataEntry> hijos, y recorrerlos con
+     * XMLReader obligaría a bajar un nivel por cada entreno). Si viene,
+     * se usa; si no, se fabrica uno a partir de lo que identifica a ese
+     * entreno de forma única: tipo, inicio y fin. El resultado es el
+     * mismo cada vez que se lee el mismo archivo, que es justo lo que
+     * hace falta para deduplicar.
+     */
+    private static function appleWorkoutId(XMLReader $reader, string $type): string
+    {
+        foreach (['HKExternalUUID', 'UUID', 'uuid'] as $attribute) {
+            $value = $reader->getAttribute($attribute);
+
+            if (is_string($value) && trim($value) !== '') {
+                return mb_substr(trim($value), 0, 64);
+            }
+        }
+
+        $seed = $type . '|' . (string) $reader->getAttribute('startDate')
+            . '|' . (string) $reader->getAttribute('endDate');
+
+        return 'apple-' . substr(sha1($seed), 0, 40);
+    }
+
+    /** Distancia de un entreno de Apple en metros. */
+    private static function appleDistance(string $value, string $unit): ?int
+    {
+        if (!is_numeric($value) || (float) $value <= 0) {
+            return null;
+        }
+
+        $meters = match (strtolower(trim($unit))) {
+            'm'     => (float) $value,
+            'mi'    => (float) $value * 1609.344,
+            'yd'    => (float) $value * 0.9144,
+            default => (float) $value * 1000, // km
+        };
+
+        return ($meters > 0 && $meters < 1000000) ? (int) round($meters) : null;
+    }
+
+    /** Calorías de un entreno de Apple. */
+    private static function appleEnergy(string $value, string $unit): ?int
+    {
+        if (!is_numeric($value) || (float) $value <= 0) {
+            return null;
+        }
+
+        $kcal = in_array(strtolower(trim($unit)), ['kj', 'kilojoules'], true)
+            ? (float) $value / 4.184
+            : (float) $value;
+
+        return ($kcal > 0 && $kcal <= 20000) ? (int) round($kcal) : null;
+    }
+
+    /**
+     * Suma un tramo de sueño a la noche que le toca.
+     *
+     * La noche es la del día en que TERMINA: un tramo que acaba a las
+     * 7:00 del martes es de la noche del martes. Los tramos que terminan
+     * después de las seis de la tarde (una siesta larga, o alguien que
+     * duerme de día) se cuentan en la noche siguiente, que es donde los
+     * pone también la propia app Salud.
+     *
+     * @param array<string, array<string, int>> $nights se modifica en sitio
+     */
+    private static function collectSleepSegment(array &$nights, string $value, string $start, string $end): void
+    {
+        $category = self::APPLE_SLEEP_VALUES[trim($value)] ?? null;
+
+        if ($category === null) {
+            return; // «Awake» y lo que no conocemos no suma.
+        }
+
+        $from = strtotime($start);
+        $to   = strtotime($end);
+
+        if ($from === false || $to === false || $to <= $from) {
+            return;
+        }
+
+        $minutes = (int) round(($to - $from) / 60);
+
+        if ($minutes <= 0 || $minutes > 1440) {
+            return;
+        }
+
+        $night = (int) date('G', $to) >= self::NIGHT_CUTOFF_HOUR
+            ? date('Y-m-d', strtotime('+1 day', $to))
+            : date('Y-m-d', $to);
+
+        if ($night > today()) {
+            return;
+        }
+
+        $nights[$night] ??= ['in_bed' => 0, 'asleep' => 0, 'deep' => 0, 'rem' => 0];
+        $nights[$night][$category] += $minutes;
+    }
+
+    /**
+     * Cierra las noches acumuladas y las deja listas para guardar.
+     *
+     * El sueño profundo y el REM son tramos DENTRO del sueño, así que
+     * suman al total de «dormido»: Apple los manda como categorías
+     * distintas, no como un desglose aparte.
+     *
+     * @param array<string, array<string, int>> $nights
+     * @return array<int, array<string, mixed>>
+     */
+    private static function finishNights(array $nights): array
+    {
+        ksort($nights);
+
+        $rows = [];
+
+        foreach ($nights as $date => $parts) {
+            $asleep = min(1440, $parts['asleep'] + $parts['deep'] + $parts['rem']);
+            $inBed  = min(1440, max($parts['in_bed'], $asleep));
+
+            if ($asleep <= 0 && $inBed <= 0) {
+                continue;
+            }
+
+            $rows[] = [
+                'sleep_date' => (string) $date,
+                'in_bed_min' => $inBed,
+                'asleep_min' => $asleep,
+                'deep_min'   => $parts['deep'] > 0 ? min(1440, $parts['deep']) : null,
+                'rem_min'    => $parts['rem'] > 0 ? min(1440, $parts['rem']) : null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Cuántas de esas actividades son nuevas (por su external_id).
+     *
+     * @param array<int, array<string, mixed>> $activities
+     * @return array<string, true>
+     */
+    public static function existingActivityIds(int $userId, array $activities): array
+    {
+        return Activity::existingExternalIds(
+            $userId,
+            array_map(static fn (array $a): string => (string) ($a['external_id'] ?? ''), $activities)
+        );
+    }
+
+    /**
+     * Cuántas de esas noches ya están anotadas.
+     *
+     * @param array<int, array<string, mixed>> $sleep
+     * @return array<string, true>
+     */
+    public static function existingSleepDates(int $userId, array $sleep): array
+    {
+        $dates = array_values(array_unique(array_map(
+            static fn (array $n): string => (string) $n['sleep_date'],
+            $sleep
+        )));
+
+        if ($dates === []) {
+            return [];
+        }
+
+        $existing = [];
+
+        foreach (array_chunk($dates, 500) as $chunk) {
+            $marks = implode(',', array_fill(0, count($chunk), '?'));
+            $rows  = Database::fetchAll(
+                'SELECT sleep_date FROM sleep_logs WHERE user_id = ? AND sleep_date IN (' . $marks . ')',
+                array_merge([$userId], $chunk)
+            );
+
+            foreach ($rows as $row) {
+                $existing[(string) $row['sleep_date']] = true;
+            }
+        }
+
+        return $existing;
+    }
+
+    /**
+     * Guarda el cardio y el sueño leídos del export. Va aparte de
+     * import() para no cambiarle la firma a lo que ya funcionaba.
+     *
+     * @param array<int, array<string, mixed>> $activities
+     * @param array<int, array<string, mixed>> $sleep
+     * @return array{activities:int, sleep:int, skipped:int}
+     */
+    public static function importHealth(
+        int $userId,
+        array $activities,
+        array $sleep,
+        bool $withActivities = true,
+        bool $withSleep = true
+    ): array {
+        $addedActivities = 0;
+        $addedSleep      = 0;
+        $skipped         = 0;
+
+        if ($withActivities && $activities !== []) {
+            $weightKg = BodyWeight::latestWeight($userId);
+            $existing = self::existingActivityIds($userId, $activities);
+
+            Database::transaction(static function () use (
+                $userId,
+                $activities,
+                $existing,
+                $weightKg,
+                &$addedActivities,
+                &$skipped
+            ): void {
+                foreach ($activities as $activity) {
+                    $externalId = (string) ($activity['external_id'] ?? '');
+
+                    if ($externalId !== '' && isset($existing[$externalId])) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    // Si Apple no manda las calorías, se estiman por MET.
+                    if (($activity['kcal'] ?? null) === null) {
+                        $activity['kcal'] = MetCalculator::kcal(
+                            (string) $activity['kind'],
+                            (int) $activity['duration_sec'],
+                            $activity['distance_m'] ?? null,
+                            $weightKg
+                        );
+                    }
+
+                    $activity['source'] = 'apple_health';
+
+                    if (Activity::record($userId, $activity) === null) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    $addedActivities++;
+                }
+            });
+        }
+
+        if ($withSleep && $sleep !== []) {
+            $existing = self::existingSleepDates($userId, $sleep);
+
+            Database::transaction(static function () use (
+                $userId,
+                $sleep,
+                $existing,
+                &$addedSleep,
+                &$skipped
+            ): void {
+                foreach ($sleep as $night) {
+                    // Lo que ya tenías NO se toca, igual que con el peso.
+                    if (isset($existing[(string) $night['sleep_date']])) {
+                        $skipped++;
+                        continue;
+                    }
+
+                    SleepLog::record($userId, (string) $night['sleep_date'], $night + ['source' => 'apple_health']);
+                    $addedSleep++;
+                }
+            });
+        }
+
+        return ['activities' => $addedActivities, 'sleep' => $addedSleep, 'skipped' => $skipped];
     }
 }

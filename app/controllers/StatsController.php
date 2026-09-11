@@ -42,6 +42,10 @@ final class StatsController extends Controller
 
             // Mapa de calor anual de días entrenados, con sus rachas.
             'heatmap'         => TrainingHeatmapService::build($userId),
+
+            // cardio-y-salud: ¿levantas más las semanas que duermes bien?
+            'sleepVsVolume'   => RecoveryService::sleepVsVolume($userId),
+            'cardioWeeks'     => Activity::summaryLastDays($userId, 28),
         ]);
     }
 

@@ -108,6 +108,15 @@ final class DashboardController extends Controller
             // cuenta tiene cargada la semana de ejemplo.
             'widgetLayout'   => DashboardWidgets::forProfile($profile),
             'hasDemoData'    => DemoDataService::hasDemoData($userId),
+            // cardio-y-salud: minutos de cardio de la semana, recuperación
+            // de hoy (con el registro rápido de sueño de la mañana) y,
+            // si está activado, la fase del ciclo.
+            'cardioWeekMinutes' => Activity::minutesThisWeek($userId),
+            'recovery'          => RecoveryService::score($userId),
+            'lastNight'         => SleepLog::lastNight($userId),
+            'cycle'             => CycleLog::isEnabledFor($user)
+                ? CycleService::estimate(today(), CycleLog::listFor($userId, 12))
+                : null,
         ]);
     }
 

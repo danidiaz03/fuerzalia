@@ -90,6 +90,24 @@ final class ImportController extends Controller
 
         $dates = array_keys($result['weights']);
 
+        // cardio-y-salud: el export de Apple trae además cardio y sueño.
+        $existingActivities = HealthImportService::existingActivityIds($userId, $result['activities']);
+        $existingSleep      = HealthImportService::existingSleepDates($userId, $result['sleep']);
+
+        $newActivities = 0;
+        foreach ($result['activities'] as $activity) {
+            if (!isset($existingActivities[(string) ($activity['external_id'] ?? '')])) {
+                $newActivities++;
+            }
+        }
+
+        $newSleep = 0;
+        foreach ($result['sleep'] as $night) {
+            if (!isset($existingSleep[(string) $night['sleep_date']])) {
+                $newSleep++;
+            }
+        }
+
         $this->pageTitle = 'Importar datos';
         $this->render('profile/import', [
             'sources'  => HealthImportService::SOURCES,
@@ -104,6 +122,10 @@ final class ImportController extends Controller
                 'weights_last'    => $dates === [] ? null : $dates[count($dates) - 1],
                 'workouts_total'  => count($result['workouts']),
                 'workouts_new'    => $newWorkouts,
+                'activities_total' => count($result['activities']),
+                'activities_new'   => $newActivities,
+                'sleep_total'      => count($result['sleep']),
+                'sleep_new'        => $newSleep,
                 'skipped'         => $result['skipped'],
                 'sample'          => array_slice($result['weights'], 0, 5, true),
             ],
@@ -145,6 +167,16 @@ final class ImportController extends Controller
 
         $saved = HealthImportService::import($userId, $result['weights'], $result['workouts'], $withWorkouts);
 
+        // cardio-y-salud: cardio y sueño del mismo archivo.
+        $v            = new Validator($_POST);
+        $savedHealth  = HealthImportService::importHealth(
+            $userId,
+            $result['activities'],
+            $result['sleep'],
+            $v->bool('with_activities'),
+            $v->bool('with_sleep')
+        );
+
         $this->forgetParked();
 
         Logger::info('Importación de datos', [
@@ -164,10 +196,22 @@ final class ImportController extends Controller
             $parts[] = plural($saved['workouts'], 'entreno nuevo', 'entrenos nuevos');
         }
 
+        if ($savedHealth['activities'] > 0) {
+            $parts[] = plural($savedHealth['activities'], 'actividad de cardio', 'actividades de cardio');
+        }
+
+        if ($savedHealth['sleep'] > 0) {
+            $parts[] = plural($savedHealth['sleep'], 'noche de sueño', 'noches de sueño');
+        }
+
         if ($parts === []) {
             flash('info', 'No había nada nuevo que importar: ya lo tenías todo.');
         } else {
-            flash('success', 'Importado: ' . implode(' y ', $parts) . '.');
+            // Con más de dos cosas, «a, b y c» se lee mejor que «a y b y c».
+            $last = array_pop($parts);
+            $text = $parts === [] ? $last : implode(', ', $parts) . ' y ' . $last;
+
+            flash('success', 'Importado: ' . $text . '.');
         }
 
         redirect('/perfil/importar');
