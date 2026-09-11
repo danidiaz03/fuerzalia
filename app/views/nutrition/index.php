@@ -173,6 +173,7 @@
         </div>
     </section>
 <?php endif; ?>
+
 <?php require VIEWS_PATH . '/partials/water-card.php'; ?>
 
 <!-- Comidas -->

@@ -22,7 +22,6 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Retos con amigos](#retos-con-amigos)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [En el gimnasio: temporizador, progresión, modo entreno y discos](#en-el-gimnasio-temporizador-progresión-modo-entreno-y-discos)
-- [Superseries, calentamiento, notas y resumen del entreno](#superseries-calentamiento-notas-y-resumen-del-entreno)
 - [Resumen semanal por email](#resumen-semanal-por-email)
 - [Logros](#logros)
 - [Perfil público](#perfil-público)
@@ -30,6 +29,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Compartir tu semana](#compartir-tu-semana)
 - [Sin conexión](#sin-conexión)
 - [Avisos en el móvil (push)](#avisos-en-el-móvil-push)
+- [Superseries, calentamiento, notas y resumen del entreno](#superseries-calentamiento-notas-y-resumen-del-entreno)
 - [Nutrición avanzada: micronutrientes, nevera y sugerencias](#nutrición-avanzada-micronutrientes-nevera-y-sugerencias)
 - [Registro de series por voz](#registro-de-series-por-voz)
 - [Agua](#agua)
@@ -1000,7 +1000,7 @@ fuerzalia/
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       30 tablas con claves foráneas e índices
+│   ├── schema.sql       38 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
 │   ├── cron/            Tareas programadas por SSH (resumen-semanal.php, avisos.php)

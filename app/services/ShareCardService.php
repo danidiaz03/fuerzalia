@@ -147,7 +147,7 @@ final class ShareCardService
         ob_start();
         imagepng($img);
         $bytes = (string) ob_get_clean();
-        imagedestroy($img);
+        unset($img);
 
         return $bytes;
     }
@@ -217,7 +217,7 @@ final class ShareCardService
         ob_start();
         imagepng($img);
         $bytes = (string) ob_get_clean();
-        imagedestroy($img);
+        unset($img);
 
         return $bytes;
     }

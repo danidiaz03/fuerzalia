@@ -109,8 +109,8 @@ final class PushServiceTest extends TestCase
         $a = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
         $b = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
 
-        $secretA = openssl_pkey_derive(PushService::pemFromRawPublicKey(PushService::rawPublicKeyOf($b)), $a, 32);
-        $secretB = openssl_pkey_derive(PushService::pemFromRawPublicKey(PushService::rawPublicKeyOf($a)), $b, 32);
+        $secretA = openssl_pkey_derive(PushService::pemFromRawPublicKey(PushService::rawPublicKeyOf($b)), $a);
+        $secretB = openssl_pkey_derive(PushService::pemFromRawPublicKey(PushService::rawPublicKeyOf($a)), $b);
 
         $this->assertSame($secretA, $secretB);
         $this->assertSame(32, strlen((string) $secretA));

@@ -36,7 +36,6 @@ abstract class DbTestCase extends TestCase
         $_SESSION = [];
 
         $property = new ReflectionProperty(Auth::class, 'cachedUser');
-        $property->setAccessible(true);
         $property->setValue(null, null);
     }
 

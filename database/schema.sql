@@ -1008,6 +1008,9 @@ CREATE TABLE `exercise_notes` (
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_exercise_notes_exercise`
         FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
 -- ---------------------------------------------------------------------
 -- water_logs: registros de agua bebida (tarjeta «Agua» en inicio y diario).
 -- Una fila por cada «+250 ml» / «+500 ml»: el botón «deshacer último»
@@ -1053,6 +1056,9 @@ CREATE TABLE `personal_records` (
         FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_personal_records_session`
         FOREIGN KEY (`session_id`) REFERENCES `workout_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
 -- fasting_windows: ventanas de ayuno intermitente.
 --
 -- Como mucho una fila con ended_at NULL por usuario (el ayuno «abierto»
@@ -1074,6 +1080,9 @@ CREATE TABLE `fasting_windows` (
     KEY `idx_fasting_windows_user` (`user_id`, `started_at`),
     CONSTRAINT `fk_fasting_windows_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
 -- =====================================================================
 -- 8. ENTRENADOR
 -- =====================================================================

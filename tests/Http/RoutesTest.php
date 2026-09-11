@@ -61,6 +61,11 @@ final class RoutesTest extends DbTestCase
             '/api/gym/stats/ejercicio' => [404],
             '/api/gym/ultima-vez'      => [404],
             '/api/nutricion/codigo'    => [422],
+            // Recursos que no existen para un usuario recién creado: una foto
+            // de progreso ajena o inexistente y un perfil público con slug «1».
+            '/cuerpo/fotos/{id}/ver'   => [404],
+            '/u/{slug}'                => [404],
+            '/u/{slug}/tarjeta.png'    => [404],
         ];
 
         $failures = [];
