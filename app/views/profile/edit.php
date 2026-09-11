@@ -32,13 +32,13 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
     <a href="#ia">Asistente de IA</a>
     <a href="#avisos">Avisos</a>
     <a href="#ayuno">Ayuno</a>
+    <a href="#salud">Salud</a>
     <a href="#apariencia">Apariencia</a>
     <a href="#privacidad">Privacidad</a>
     <a href="#entrenador">Entrenador</a>
+    <a href="#conexiones">Conexiones</a>
     <a href="#contrasena">Contraseña</a>
     <a href="#exportar">Tus datos</a>
-    <a href="#salud">Salud</a>
-    <a href="#conexiones">Conexiones</a>
 </nav>
 
 <?php if (!UserProfile::isComplete($profile)) : ?>
