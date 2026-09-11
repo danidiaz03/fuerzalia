@@ -21,6 +21,17 @@ final class MealEntry extends Model
         'snack'     => 'Snacks',
     ];
 
+    /**
+     * Micronutrientes que se congelan en cada entrada, con su etiqueta.
+     * Son opcionales: valen NULL cuando el alimento no trae el dato.
+     */
+    public const MICRONUTRIENTS = [
+        'fiber_g'         => 'Fibra',
+        'sugar_g'         => 'Azúcares',
+        'salt_g'          => 'Sal',
+        'saturated_fat_g' => 'Grasa saturada',
+    ];
+
     /** Etiqueta legible de un tipo de comida. */
     public static function mealLabel(?string $key): string
     {
@@ -46,6 +57,7 @@ final class MealEntry extends Model
     ): int {
         $grams  = max(0.1, min(20000, $grams));
         $macros = Food::macrosFor($food, $grams);
+        $micros = Food::microsFor($food, $grams);
 
         return Database::insert('meal_entries', [
             'user_id'    => $userId,
@@ -60,6 +72,10 @@ final class MealEntry extends Model
             'protein_g'  => $macros['protein_g'],
             'carbs_g'    => $macros['carbs_g'],
             'fat_g'      => $macros['fat_g'],
+            'fiber_g'         => $micros['fiber_g'],
+            'sugar_g'         => $micros['sugar_g'],
+            'salt_g'          => $micros['salt_g'],
+            'saturated_fat_g' => $micros['saturated_fat_g'],
             'source'     => $source,
         ]);
     }
@@ -133,6 +149,10 @@ final class MealEntry extends Model
         $total = max(0.25, (float) $recipe['servings']);
         $share = $servings / $total;
 
+        // Los micronutrientes no están cacheados en la tabla recipes: se
+        // suman desde los ingredientes en el momento de registrar.
+        $micros = Recipe::microTotals((int) $recipe['id'], $share);
+
         return Database::insert('meal_entries', [
             'user_id'    => $userId,
             'entry_date' => $date,
@@ -146,6 +166,10 @@ final class MealEntry extends Model
             'protein_g'  => round(((float) $recipe['total_protein_g']) * $share, 2),
             'carbs_g'    => round(((float) $recipe['total_carbs_g']) * $share, 2),
             'fat_g'      => round(((float) $recipe['total_fat_g']) * $share, 2),
+            'fiber_g'         => $micros['fiber_g'],
+            'sugar_g'         => $micros['sugar_g'],
+            'salt_g'          => $micros['salt_g'],
+            'saturated_fat_g' => $micros['saturated_fat_g'],
             'source'     => $source,
         ]);
     }
@@ -175,6 +199,8 @@ final class MealEntry extends Model
             $total    = max(0.25, (float) $recipe['servings']);
             $share    = $servings / $total;
 
+            $micros = Recipe::microTotals((int) $recipe['id'], $share);
+
             Database::update('meal_entries', [
                 'servings'   => $servings,
                 'quantity_g' => round(((float) $recipe['total_weight_g']) * $share, 2),
@@ -182,6 +208,10 @@ final class MealEntry extends Model
                 'protein_g'  => round(((float) $recipe['total_protein_g']) * $share, 2),
                 'carbs_g'    => round(((float) $recipe['total_carbs_g']) * $share, 2),
                 'fat_g'      => round(((float) $recipe['total_fat_g']) * $share, 2),
+                'fiber_g'         => $micros['fiber_g'],
+                'sugar_g'         => $micros['sugar_g'],
+                'salt_g'          => $micros['salt_g'],
+                'saturated_fat_g' => $micros['saturated_fat_g'],
             ], ['id' => $id, 'user_id' => $userId]);
 
             return true;
@@ -191,8 +221,11 @@ final class MealEntry extends Model
         $grams = max(0.1, min(20000, $quantity));
         $food  = $entry['food_id'] === null ? null : Food::findAvailable((int) $entry['food_id'], $userId);
 
+        $micros = ['fiber_g' => null, 'sugar_g' => null, 'salt_g' => null, 'saturated_fat_g' => null];
+
         if ($food !== null) {
             $macros = Food::macrosFor($food, $grams);
+            $micros = Food::microsFor($food, $grams);
         } elseif ($entry['quantity_g'] === null) {
             // Entrada rápida sin gramos: no hay nada con lo que escalar, así
             // que se anota la cantidad y los macros se dejan como están.
@@ -214,6 +247,13 @@ final class MealEntry extends Model
                 'carbs_g'   => round(((float) $entry['carbs_g']) * $factor, 2),
                 'fat_g'     => round(((float) $entry['fat_g']) * $factor, 2),
             ];
+
+            // Los micronutrientes se escalan igual, si los había.
+            foreach (array_keys($micros) as $field) {
+                $micros[$field] = $entry[$field] === null
+                    ? null
+                    : round(((float) $entry[$field]) * $factor, 2);
+            }
         }
 
         Database::update('meal_entries', [
@@ -222,6 +262,10 @@ final class MealEntry extends Model
             'protein_g'  => $macros['protein_g'],
             'carbs_g'    => $macros['carbs_g'],
             'fat_g'      => $macros['fat_g'],
+            'fiber_g'         => $micros['fiber_g'],
+            'sugar_g'         => $micros['sugar_g'],
+            'salt_g'          => $micros['salt_g'],
+            'saturated_fat_g' => $micros['saturated_fat_g'],
         ], ['id' => $id, 'user_id' => $userId]);
 
         return true;
@@ -282,7 +326,11 @@ final class MealEntry extends Model
     /**
      * Totales de un día.
      *
-     * @return array{kcal:float, protein_g:float, carbs_g:float, fat_g:float, entries:int}
+     * Además de los macros devuelve los micronutrientes y, para cada uno,
+     * cuántas entradas del día NO traían ese dato (`*_missing`): sumar
+     * solo lo conocido y callarlo daría una cifra engañosamente baja.
+     *
+     * @return array<string, float|int>
      */
     public static function dayTotals(int $userId, string $date): array
     {
@@ -291,19 +339,159 @@ final class MealEntry extends Model
                     COALESCE(SUM(protein_g), 0) AS protein_g,
                     COALESCE(SUM(carbs_g), 0)   AS carbs_g,
                     COALESCE(SUM(fat_g), 0)     AS fat_g,
-                    COUNT(*)                    AS entries
+                    COUNT(*)                    AS entries,
+                    COALESCE(SUM(fiber_g), 0)         AS fiber_g,
+                    COALESCE(SUM(sugar_g), 0)         AS sugar_g,
+                    COALESCE(SUM(salt_g), 0)          AS salt_g,
+                    COALESCE(SUM(saturated_fat_g), 0) AS saturated_fat_g,
+                    SUM(fiber_g IS NULL)         AS fiber_g_missing,
+                    SUM(sugar_g IS NULL)         AS sugar_g_missing,
+                    SUM(salt_g IS NULL)          AS salt_g_missing,
+                    SUM(saturated_fat_g IS NULL) AS saturated_fat_g_missing
              FROM meal_entries
              WHERE user_id = ? AND entry_date = ?',
             [$userId, $date]
         );
 
-        return [
+        $totals = [
             'kcal'      => round((float) ($row['kcal'] ?? 0), 1),
             'protein_g' => round((float) ($row['protein_g'] ?? 0), 1),
             'carbs_g'   => round((float) ($row['carbs_g'] ?? 0), 1),
             'fat_g'     => round((float) ($row['fat_g'] ?? 0), 1),
             'entries'   => (int) ($row['entries'] ?? 0),
         ];
+
+        foreach (array_keys(self::MICRONUTRIENTS) as $field) {
+            $totals[$field]              = round((float) ($row[$field] ?? 0), 1);
+            $totals[$field . '_missing'] = (int) ($row[$field . '_missing'] ?? 0);
+        }
+
+        return $totals;
+    }
+
+    // -----------------------------------------------------------------
+    // Sugerencias por franja horaria
+    // -----------------------------------------------------------------
+
+    /** Tipo de comida que toca según una hora del día (0-23). */
+    public static function mealTypeForHour(int $hour): string
+    {
+        return match (true) {
+            $hour < 11 => 'breakfast',
+            $hour < 16 => 'lunch',
+            $hour < 20 => 'snack',
+            default    => 'dinner',
+        };
+    }
+
+    /**
+     * Lo que el usuario suele tomar en una comida concreta: los alimentos
+     * y recetas que más ha registrado en ese tipo de comida en los últimos
+     * días, con la cantidad habitual (la MEDIANA, que no se va con un día
+     * suelto de 500 g).
+     *
+     * Solo entran entradas que apuntan a un alimento o a una receta que
+     * siguen existiendo: lo estimado por foto o tecleado a mano no se
+     * puede volver a añadir de un toque.
+     *
+     * @return array<int, array{kind:string, id:int, name:string, uses:int, quantity:float, kcal:float}>
+     */
+    public static function frequentForMeal(int $userId, string $mealType, int $limit = 6, int $days = 60): array
+    {
+        if (!isset(self::MEAL_TYPES[$mealType])) {
+            return [];
+        }
+
+        $limit = max(1, min(20, $limit));
+        $days  = max(7, min(365, $days));
+        $from  = date('Y-m-d', strtotime('-' . ($days - 1) . ' days'));
+
+        $rows = Database::fetchAll(
+            'SELECT m.food_id, m.recipe_id, m.quantity_g, m.servings, m.kcal,
+                    f.name AS food_name, f.brand AS food_brand, f.serving_g,
+                    r.name AS recipe_name
+             FROM meal_entries m
+             LEFT JOIN foods   f ON f.id = m.food_id AND (f.user_id IS NULL OR f.user_id = m.user_id)
+             LEFT JOIN recipes r ON r.id = m.recipe_id AND r.user_id = m.user_id
+             WHERE m.user_id = ? AND m.meal_type = ? AND m.entry_date >= ?
+               AND (f.id IS NOT NULL OR r.id IS NOT NULL)',
+            [$userId, $mealType, $from]
+        );
+
+        /** @var array<string, array<string, mixed>> $groups */
+        $groups = [];
+
+        foreach ($rows as $row) {
+            $isRecipe = $row['recipe_id'] !== null && $row['recipe_name'] !== null;
+            $key      = $isRecipe ? 'r' . $row['recipe_id'] : 'f' . $row['food_id'];
+
+            if (!isset($groups[$key])) {
+                $groups[$key] = [
+                    'kind'       => $isRecipe ? 'recipe' : 'food',
+                    'id'         => (int) ($isRecipe ? $row['recipe_id'] : $row['food_id']),
+                    'name'       => (string) ($isRecipe ? $row['recipe_name'] : $row['food_name']),
+                    'brand'      => $isRecipe ? null : ($row['food_brand'] ?: null),
+                    'uses'       => 0,
+                    'amounts'    => [],
+                    'kcal'       => [],
+                    'fallback'   => $isRecipe ? 1.0 : (float) ($row['serving_g'] ?: 100),
+                ];
+            }
+
+            $amount = $isRecipe ? (float) $row['servings'] : (float) $row['quantity_g'];
+
+            $groups[$key]['uses']++;
+            $groups[$key]['kcal'][] = (float) $row['kcal'];
+
+            if ($amount > 0) {
+                $groups[$key]['amounts'][] = $amount;
+            }
+        }
+
+        usort($groups, static function (array $a, array $b): int {
+            return $b['uses'] <=> $a['uses'] ?: strcmp($a['name'], $b['name']);
+        });
+
+        $suggestions = [];
+
+        foreach (array_slice($groups, 0, $limit) as $group) {
+            $quantity = self::median($group['amounts']) ?? $group['fallback'];
+            $quantity = $group['kind'] === 'recipe'
+                ? round(max(0.25, min(50.0, $quantity)), 2)
+                : round(max(1.0, min(20000.0, $quantity)));
+
+            $suggestions[] = [
+                'kind'     => $group['kind'],
+                'id'       => $group['id'],
+                'name'     => $group['name'],
+                'brand'    => $group['brand'],
+                'uses'     => $group['uses'],
+                'quantity' => $quantity,
+                'kcal'     => round(self::median($group['kcal']) ?? 0.0, 0),
+            ];
+        }
+
+        return $suggestions;
+    }
+
+    /**
+     * Mediana de una lista de números. Null si la lista está vacía.
+     *
+     * @param array<int, float> $values
+     */
+    private static function median(array $values): ?float
+    {
+        if ($values === []) {
+            return null;
+        }
+
+        sort($values);
+        $count  = count($values);
+        $middle = intdiv($count, 2);
+
+        return $count % 2 === 1
+            ? $values[$middle]
+            : ($values[$middle - 1] + $values[$middle]) / 2;
     }
 
     /**
@@ -431,6 +619,10 @@ final class MealEntry extends Model
                     'protein_g'  => $row['protein_g'],
                     'carbs_g'    => $row['carbs_g'],
                     'fat_g'      => $row['fat_g'],
+                    'fiber_g'         => $row['fiber_g'],
+                    'sugar_g'         => $row['sugar_g'],
+                    'salt_g'          => $row['salt_g'],
+                    'saturated_fat_g' => $row['saturated_fat_g'],
                     'source'     => $row['source'],
                 ]);
             }

@@ -16,6 +16,9 @@
  * @var string|null $aiReason
  * @var array{used:int, limit:int, left:int} $labelQuota
  * @var int         $maxBytes
+ * @var string      $suggestedMeal comida que toca a esta hora
+ * @var array<int, array<string, mixed>> $suggestions lo que sueles tomar en esa comida
+ * @var string      $today
  */
 
 $confidenceLabels = [
@@ -63,6 +66,45 @@ $openCreate = $labelAnalysis !== null || $hasError;
             Puedes seguir usando la base local y crear tus propios alimentos.
         </span>
     </div>
+<?php endif; ?>
+
+<!-- Sueles tomar a esta hora -->
+<?php if ($suggestions !== []) : ?>
+    <section class="card suggest-card">
+        <h2 class="card__title">Sueles tomar a esta hora</h2>
+        <p class="card__note">
+            Lo que más repites en <?= e(mb_strtolower(MealEntry::mealLabel($suggestedMeal))) ?>,
+            con tu cantidad habitual. Un toque y va al diario de hoy.
+        </p>
+
+        <div class="chip-row">
+            <?php foreach ($suggestions as $suggestion) : ?>
+                <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="inline-form">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="entry_date" value="<?= e($today) ?>">
+                    <input type="hidden" name="meal_type" value="<?= e($suggestedMeal) ?>">
+                    <?php if ($suggestion['kind'] === 'recipe') : ?>
+                        <input type="hidden" name="recipe_id" value="<?= e((string) $suggestion['id']) ?>">
+                        <input type="hidden" name="servings" value="<?= e(number_value((float) $suggestion['quantity'], 2)) ?>">
+                    <?php else : ?>
+                        <input type="hidden" name="food_id" value="<?= e((string) $suggestion['id']) ?>">
+                        <input type="hidden" name="quantity_g" value="<?= e(number_value((float) $suggestion['quantity'], 0)) ?>">
+                    <?php endif; ?>
+                    <button type="submit" class="chip chip--suggest">
+                        <?= icon('plus') ?> <?= e($suggestion['name']) ?>
+                        <small>
+                            <?php if ($suggestion['kind'] === 'recipe') : ?>
+                                <?= e(plural((float) $suggestion['quantity'], 'ración', 'raciones', ((float) $suggestion['quantity']) == floor((float) $suggestion['quantity']) ? 0 : 2)) ?>
+                            <?php else : ?>
+                                <?= e(format_number((float) $suggestion['quantity'], 0)) ?> g
+                            <?php endif; ?>
+                            · ~<?= e(format_number((float) $suggestion['kcal'], 0)) ?> kcal
+                        </small>
+                    </button>
+                </form>
+            <?php endforeach; ?>
+        </div>
+    </section>
 <?php endif; ?>
 
 <!-- Búsqueda -->
@@ -260,7 +302,7 @@ $openCreate = $labelAnalysis !== null || $hasError;
             </div>
 
             <details <?= $hasOptional || $hasError ? 'open' : '' ?>>
-                <summary class="details-summary details-summary--sm">Datos opcionales</summary>
+                <summary class="details-summary details-summary--sm">Más detalles</summary>
 
                 <div class="field-row field-row--4 mt-md">
                     <div class="field">

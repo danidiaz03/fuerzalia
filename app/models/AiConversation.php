@@ -23,6 +23,7 @@ final class AiConversation extends Model
         'label'        => 'Etiqueta nutricional',
         'routine'      => 'Rutina generada',
         'coach'        => 'Coach semanal',
+        'recipes'      => 'Ideas de recetas',
     ];
 
     /**

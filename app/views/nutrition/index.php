@@ -13,6 +13,9 @@
  * @var array<int, array<string, mixed>> $frequentFoods
  * @var array<int, array<string, mixed>> $recipes
  * @var array<int, array<string, mixed>> $templates plantillas de comidas (MealTemplate::listForUser)
+ * @var array<int, array{text:string, tone:string}> $advice avisos suaves de micronutrientes
+ * @var string|null $suggestedMeal comida que toca a esta hora (null en un día pasado)
+ * @var array<int, array<string, mixed>> $suggestions lo que sueles tomar en esa comida
  */
 ?>
 <div class="page-head">
@@ -72,11 +75,102 @@
     require VIEWS_PATH . '/partials/macro-bars.php';
     ?>
 
+    <?php
+    // Micronutrientes: discretos, debajo de los macros. Solo se enseñan
+    // si hay algo apuntado; con el día vacío no dicen nada.
+    $microSaturatedPct = NutrientAdvice::saturatedPercent($totals);
+    $microMissing      = NutrientAdvice::missingCount($totals);
+    ?>
+    <?php if ((int) $totals['entries'] > 0) : ?>
+        <ul class="micro-row">
+            <li class="micro">
+                <span class="micro__label">Fibra</span>
+                <span class="micro__value"><?= e(format_number((float) $totals['fiber_g'], 1)) ?> g</span>
+            </li>
+            <li class="micro">
+                <span class="micro__label">Azúcares</span>
+                <span class="micro__value"><?= e(format_number((float) $totals['sugar_g'], 1)) ?> g</span>
+            </li>
+            <li class="micro">
+                <span class="micro__label">Sal</span>
+                <span class="micro__value"><?= e(format_number((float) $totals['salt_g'], 1)) ?> g</span>
+            </li>
+            <li class="micro">
+                <span class="micro__label">Saturada</span>
+                <span class="micro__value">
+                    <?= e(format_number((float) $totals['saturated_fat_g'], 1)) ?> g
+                    <?php if ($microSaturatedPct !== null) : ?>
+                        <small><?= e(format_number($microSaturatedPct, 0)) ?> %</small>
+                    <?php endif; ?>
+                </span>
+            </li>
+        </ul>
+
+        <?php foreach ($advice as $microNote) : ?>
+            <p class="micro-note micro-note--<?= e($microNote['tone']) ?>">
+                <?= icon('info') ?> <?= e($microNote['text']) ?>
+            </p>
+        <?php endforeach; ?>
+
+        <?php if ($microMissing > 0) : ?>
+            <p class="field__hint">
+                <?= e(plural($microMissing, 'entrada no trae', 'entradas no traen')) ?> estos datos,
+                así que la suma se queda corta.
+            </p>
+        <?php endif; ?>
+
+        <p class="field__hint">
+            Referencias generales de la OMS y la EFSA para una persona adulta sana
+            (sal menos de 5 g, azúcares menos de 50 g, fibra 25 g y grasa saturada por debajo del 10 % de las calorías).
+            No es consejo médico ni nutricional.
+        </p>
+    <?php endif; ?>
+
     <p class="card__note">
         <?= e(plural((int) $totals['entries'], 'entrada registrada', 'entradas registradas')) ?> ·
         <a href="<?= e(url('/nutricion/semana')) ?>">ver resumen semanal</a>
     </p>
 </section>
+
+<!-- Sueles tomar a esta hora -->
+<?php if ($suggestedMeal !== null && $suggestions !== []) : ?>
+    <section class="card suggest-card">
+        <h2 class="card__title">Sueles tomar a esta hora</h2>
+        <p class="card__note">
+            Lo que más repites en <?= e(mb_strtolower(MealEntry::mealLabel($suggestedMeal))) ?>
+            en los últimos 60 días, con tu cantidad habitual. Un toque y va al diario.
+        </p>
+
+        <div class="chip-row">
+            <?php foreach ($suggestions as $suggestion) : ?>
+                <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="inline-form">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+                    <input type="hidden" name="meal_type" value="<?= e($suggestedMeal) ?>">
+                    <?php if ($suggestion['kind'] === 'recipe') : ?>
+                        <input type="hidden" name="recipe_id" value="<?= e((string) $suggestion['id']) ?>">
+                        <input type="hidden" name="servings" value="<?= e(number_value((float) $suggestion['quantity'], 2)) ?>">
+                    <?php else : ?>
+                        <input type="hidden" name="food_id" value="<?= e((string) $suggestion['id']) ?>">
+                        <input type="hidden" name="quantity_g" value="<?= e(number_value((float) $suggestion['quantity'], 0)) ?>">
+                    <?php endif; ?>
+                    <button type="submit" class="chip chip--suggest"
+                            title="Añadir a <?= e(mb_strtolower(MealEntry::mealLabel($suggestedMeal))) ?>">
+                        <?= icon('plus') ?> <?= e($suggestion['name']) ?>
+                        <small>
+                            <?php if ($suggestion['kind'] === 'recipe') : ?>
+                                <?= e(plural((float) $suggestion['quantity'], 'ración', 'raciones', ((float) $suggestion['quantity']) == floor((float) $suggestion['quantity']) ? 0 : 2)) ?>
+                            <?php else : ?>
+                                <?= e(format_number((float) $suggestion['quantity'], 0)) ?> g
+                            <?php endif; ?>
+                            · ~<?= e(format_number((float) $suggestion['kcal'], 0)) ?> kcal
+                        </small>
+                    </button>
+                </form>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endif; ?>
 
 <!-- Comidas -->
 <?php foreach ($meals as $mealKey => $meal) : ?>
@@ -316,7 +410,7 @@
                     <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
 
                     <div class="field field--wide">
-                        <label for="recipe-<?= e($mealKey) ?>">…o una receta tuya</label>
+                        <label for="recipe-<?= e($mealKey) ?>">Mis recetas (raciones con decimales, p. ej. 1,5)</label>
                         <select id="recipe-<?= e($mealKey) ?>" name="recipe_id">
                             <option value="">Elige una…</option>
                             <?php foreach ($recipes as $recipe) : ?>
@@ -331,7 +425,7 @@
                     <div class="field">
                         <label for="servings-<?= e($mealKey) ?>">Raciones</label>
                         <input type="number" id="servings-<?= e($mealKey) ?>" name="servings"
-                               min="0.25" max="50" step="0.25" value="1">
+                               min="0.1" max="50" step="0.1" inputmode="decimal" value="1">
                     </div>
 
                     <div class="field field--actions">

@@ -28,6 +28,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Compartir tu semana](#compartir-tu-semana)
 - [Sin conexión](#sin-conexión)
 - [Avisos en el móvil (push)](#avisos-en-el-móvil-push)
+- [Nutrición avanzada: micronutrientes, nevera y sugerencias](#nutrición-avanzada-micronutrientes-nevera-y-sugerencias)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -620,6 +621,78 @@ Debajo salen los **récords del día**. Se detectan comparando lo de hoy con tod
 Si ha caído algún récord, la tarjeta del resumen suelta una lluvia de confeti hecha con CSS y JavaScript propios (sin librerías) que **no se pinta si el sistema pide menos movimiento** (`prefers-reduced-motion`). Y dos botones: «Compartir» (lleva a la tarjeta de la semana) y «Volver al gimnasio».
 
 > En instalaciones que ya existían, importa `database/migrations/2026-09-12-gym-avanzado.sql`: añade la columna `superset_group` y las tablas `exercise_notes` y `personal_records`.
+## Nutrición avanzada: micronutrientes, nevera y sugerencias
+
+Tres cosas que se apoyan en lo que ya hay: los micronutrientes del día, un buscador de recetas
+por lo que tienes en casa y los atajos de «sueles tomar a esta hora».
+
+### Micronutrientes y avisos suaves
+
+Los alimentos ya guardaban **fibra, azúcares, sal y grasa saturada** por 100 g: se rellenan solos
+desde Open Food Facts (`fiber_100g`, `sugars_100g`, `salt_100g`, `saturated-fat_100g`) y a mano en
+el bloque **Más detalles** al crear un alimento propio. Ahora cada entrada del diario **congela
+también esos cuatro valores** (columnas `fiber_g`, `sugar_g`, `salt_g`, `saturated_fat_g` de
+`meal_entries`), igual que ya congelaba las calorías y los macros, así que el historial no cambia
+si mañana se corrigen los datos del alimento.
+
+En el **Resumen del día** aparecen debajo de las barras de macros, en pequeño. Cuando un alimento
+no trae el dato se guarda `NULL` (no cero) y la página lo dice: «3 entradas no traen estos datos,
+así que la suma se queda corta». Es preferible a dar por buena una cifra corta.
+
+Debajo salen, como mucho, unas pocas frases tranquilas del tipo «Hoy llevas bastante sal». Los
+umbrales, para un **día completo** y una **persona adulta sana**, son las recomendaciones públicas de
+la OMS y la EFSA (`app/services/NutrientAdvice.php`):
+
+| Nutriente | Umbral | Cuándo avisa | Fuente |
+|---|---|---|---|
+| Sal | más de **5 g** al día | en cuanto se pasa | OMS (2023) |
+| Azúcares | más de **50 g** al día | en cuanto se pasa | OMS (~10 % de 2000 kcal) |
+| Grasa saturada | más del **10 % de las calorías** del día | en cuanto se pasa | OMS / EFSA |
+| Fibra | menos de **25 g** al día | solo con el día hecho (a partir de las 20:00, o en un día pasado) | EFSA (adultos) |
+
+La fibra solo se avisa al final del día a propósito: a media mañana decir que «falta fibra» no
+significa nada. El porcentaje de saturadas se calcula con 9 kcal por gramo de grasa.
+
+> **Esto no es consejo médico ni nutricional.** Son referencias generales de población adulta sana,
+> no objetivos personales. Si tienes hipertensión, diabetes, embarazo, una patología renal o
+> cualquier otra circunstancia, tus cifras son otras: pregúntale a tu médico o a un
+> dietista-nutricionista colegiado. Fuerzalia no diagnostica ni trata nada.
+
+### ¿Qué tienes en la nevera?
+
+En `/nutricion/recetas`, un buscador donde escribes los ingredientes separados por comas (con
+JavaScript se pintan como chips que se quitan con un toque; sin él es un campo de texto normal).
+
+1. **Primero, tus recetas.** Se comparan los ingredientes con los de cada receta tuya usando
+   `normalize_text()` (sin tildes ni mayúsculas) y por «contiene», así que «arroz» encuentra «Arroz
+   basmati». Se ordenan por cuántas cosas aprovechan y, a igualdad, por lo poco que te falta.
+2. **Después, la IA.** El botón **«Pedir ideas a la IA»** pide tres recetas con nombre, ingredientes
+   en gramos, pasos breves y macros por ración, ajustadas a tu objetivo (déficit, mantenimiento o
+   superávit). Tipo de uso `recipes` en `ai_usage_daily`, con límite diario `ai.daily_recipes_limit`
+   (5 por defecto).
+3. **Guardar una propuesta.** «Guardar como receta mía» la crea como receta propia: cada
+   ingrediente se busca entre tus alimentos y los globales por nombre normalizado, y **el que no
+   exista se crea como alimento propio** con los valores por 100 g que estimó la IA. Los totales se
+   recalculan desde los ingredientes de la base, no desde lo que dijo el modelo. Repásalos: son una
+   estimación.
+
+### Sueles tomar a esta hora
+
+Al abrir el diario o el buscador de alimentos aparece un bloque con los **6 alimentos o recetas que
+más repites** en la comida que toca según el reloj (desayuno hasta las 11, comida hasta las 16,
+snack hasta las 20, cena después), mirando los últimos **60 días**. Cada atajo añade la entrada de
+un toque con tu cantidad habitual, que es la **mediana** de lo que sueles poner (no la media: un día
+suelto de 500 g no debería mover el atajo).
+
+Solo entran entradas que apuntan a un alimento o a una receta que siguen existiendo: lo estimado por
+foto o tecleado a mano no se puede repetir de un toque. Los mismos datos se pueden pedir en JSON con
+`GET /api/nutricion/sugerencias?tipo=breakfast|lunch|dinner|snack`.
+
+### Al instalar
+
+Importa `database/migrations/2026-09-12-nutricion-avanzada.sql` si ya tenías la base creada: añade
+las cuatro columnas a `meal_entries` y el tipo `recipes` a los ENUM de `ai_conversations` y
+`ai_usage_daily`. Las entradas anteriores se quedan con los micronutrientes a `NULL`.
 
 ---
 
@@ -735,8 +808,11 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/nutricion/comidas/estimada` | (POST) Vuelca al diario las filas de la foto o del texto, o una entrada rápida |
 | `/nutricion/alimentos` | Buscador y creación de alimentos propios |
 | `/nutricion/alimentos/etiqueta` | (POST) Foto de la tabla nutricional: rellena el formulario de crear alimento |
-| `/nutricion/recetas` | Listado de recetas |
+| `/nutricion/recetas` | Listado de recetas y buscador «¿qué tienes en la nevera?» (`?tengo=huevo,arroz`) |
+| `/nutricion/recetas/ideas` | (POST) Pide a la IA tres recetas con esos ingredientes y tu objetivo |
+| `/nutricion/recetas/guardar-idea` | (POST) Guarda una propuesta como receta propia, creando los alimentos que falten |
 | `/nutricion/recetas/{id}` | Editor: ingredientes y macros por ración |
+| `/nutricion/recetas/{id}/al-diario` | (POST) Añade la receta entera al día, con raciones decimales |
 | `/nutricion/plantillas` | Gestionar plantillas: contenido, renombrar, borrar |
 | `/nutricion/plantillas` | (POST) Guardar una comida del diario como plantilla |
 | `/nutricion/plantillas/{id}` | (POST) Renombrar y cambiar la comida por defecto |
@@ -757,6 +833,8 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/ia/dietas/{id}/compra` | Lista de la compra del plan, agrupada por categorías |
 
 ### Endpoints JSON
+
+`GET /api/nutricion/sugerencias?tipo=` devuelve lo que sueles tomar en esa comida (6 como mucho) con la cantidad habitual.
 
 `/api/gym/...` y `/api/nutricion/...` devuelven solo datos del usuario con sesión iniciada. Se consumen con `fetch` desde el JavaScript propio. Todos exigen sesión; los POST, además, token CSRF por cabecera.
 
