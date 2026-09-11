@@ -111,6 +111,68 @@ final class ProfileController extends Controller
     }
 
     // =================================================================
+    // Perfil público opcional (retos-y-perfil-publico)
+    // =================================================================
+
+    /** Rutas de la aplicación con las que el slug no puede confundirse. */
+    private const RESERVED_SLUGS = [
+        'login', 'registro', 'recuperar', 'restablecer', 'logout', 'offline',
+        'perfil', 'bienvenida', 'amigos', 'rutinas-compartidas', 'gym', 'logros',
+        'compartir', 'api', 'ia', 'nutricion', 'retos', 'u', 'email',
+        'css', 'js', 'assets', 'uploads', 'fonts', 'img', 'manifest', 'cron',
+        'admin', 'ayuda', 'tarjeta',
+    ];
+
+    /** POST /perfil/privacidad */
+    public function updatePrivacy(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $enabled = (new Validator($_POST))->bool('public_enabled');
+        $v       = new Validator($_POST);
+
+        if ($enabled) {
+            $v->required('public_slug', 'Elige un nombre para tu enlace.');
+            $v->check(
+                'public_slug',
+                preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $v->string('public_slug')) === 1
+                    && mb_strlen($v->string('public_slug')) >= 3
+                    && mb_strlen($v->string('public_slug')) <= 30,
+                'De 3 a 30 caracteres: minúsculas, números y guiones, sin empezar ni terminar en guion.'
+            );
+
+            if ($v->passes()) {
+                $slug = $v->string('public_slug');
+
+                if (in_array($slug, self::RESERVED_SLUGS, true)) {
+                    $v->check('public_slug', false, 'Ese nombre no está disponible.');
+                } elseif (User::publicSlugTaken($slug, $userId)) {
+                    $v->check('public_slug', false, 'Ese nombre ya lo tiene otra persona. Prueba con otro.');
+                }
+            }
+        }
+
+        if ($v->fails()) {
+            $this->backWithErrors($v->errors(), '/perfil#privacidad');
+        }
+
+        User::savePrivacy($userId, [
+            'public_enabled'      => $enabled ? 1 : 0,
+            'public_slug'         => $enabled ? $v->string('public_slug') : ($user['public_slug'] ?: null),
+            'public_show_prs'     => $v->bool('public_show_prs') ? 1 : 0,
+            'public_show_routine' => $v->bool('public_show_routine') ? 1 : 0,
+            'public_show_streak'  => $v->bool('public_show_streak') ? 1 : 0,
+            'public_indexable'    => $v->bool('public_indexable') ? 1 : 0,
+        ]);
+
+        flash('success', $enabled
+            ? 'Perfil público activado. Ya puedes compartir tu enlace.'
+            : 'Perfil público desactivado. Tu página deja de verse.');
+        redirect('/perfil#privacidad');
+    }
+
+    // =================================================================
     // Ayuno intermitente: protocolo elegido
     // =================================================================
 

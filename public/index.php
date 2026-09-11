@@ -97,6 +97,23 @@ $router->post('/rutinas-compartidas/{id}/copiar',  'RoutineShareController@copy'
 $router->post('/rutinas-compartidas/{id}/quitar',  'RoutineShareController@revoke');
 
 // ---------------------------------------------------------------------
+// Retos con amigos (retos-y-perfil-publico)
+// ---------------------------------------------------------------------
+$router->get('/retos',                     'ChallengeController@index');
+$router->post('/retos',                    'ChallengeController@store');
+$router->post('/retos/{id}/aceptar',       'ChallengeController@accept');
+$router->post('/retos/{id}/rechazar',      'ChallengeController@decline');
+$router->post('/retos/{id}/abandonar',     'ChallengeController@leave');
+
+// ---------------------------------------------------------------------
+// Perfil público opcional (retos-y-perfil-publico). Sin autenticación:
+// es una página de lectura para quien no tiene cuenta en Fuerzalia.
+// ---------------------------------------------------------------------
+$router->post('/perfil/privacidad',        'ProfileController@updatePrivacy');
+$router->get('/u/{slug}',                  'PublicProfileController@show');
+$router->get('/u/{slug}/tarjeta.png',      'PublicProfileController@card');
+
+// ---------------------------------------------------------------------
 // Gimnasio
 // ---------------------------------------------------------------------
 $router->get('/gym', 'GymController@index');

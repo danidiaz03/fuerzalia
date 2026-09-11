@@ -3268,3 +3268,124 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 @media (min-width: 900px) {
     .fasting-timer { width: 16rem; }
 }
+
+/* =====================================================================
+   18. Retos con amigos y perfil público
+
+   Reutiliza `.bar`/`.bar__fill` (sección de macros) para el ranking de
+   los retos, con su propio color de relleno. El perfil público vive en
+   su propia página sin el layout de la aplicación (sin nav ni topbar),
+   así que trae aquí sus propias reglas de cabecera y pie.
+   ===================================================================== */
+
+/* --- Campo con prefijo fijo (el enlace público, .../u/) --------------- */
+.field__prefix-group {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--color-surface);
+}
+.field__prefix-group:focus-within { border-color: var(--color-primary); }
+.field__prefix {
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+    font-size: .85rem;
+    white-space: nowrap;
+}
+.field__prefix-group input {
+    border: none;
+    border-radius: 0;
+    min-height: 2.4rem;
+}
+.field__prefix-group input:focus { outline: none; box-shadow: none; }
+
+.challenge-block { padding: var(--space-md) 0; border-top: 1px solid var(--color-border); }
+.challenge-block:first-of-type { border-top: none; padding-top: 0; }
+.challenge-block__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+}
+
+.challenge-ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); }
+.challenge-ranking__row {
+    display: grid;
+    grid-template-columns: 2rem 1fr auto;
+    align-items: center;
+    column-gap: var(--space-sm);
+    row-gap: 2px;
+}
+.challenge-ranking__row .bar { grid-column: 1 / -1; }
+.challenge-ranking__pos { font-weight: 700; color: var(--color-text-muted); }
+.challenge-ranking__name { font-weight: 600; }
+.challenge-ranking__value { font-size: .85rem; color: var(--color-text-muted); white-space: nowrap; }
+.challenge-ranking__row.is-me .challenge-ranking__name { color: var(--color-primary); }
+.bar__fill--reto { background: var(--color-primary); }
+
+/* --- Tarjeta compacta del inicio --------------------------------------- */
+.challenge-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+.challenge-summary__rank {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+/* --- Perfil público (/u/{slug}): página propia, sin el layout normal --- */
+.public-profile {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-md) var(--space-xl);
+    overflow-x: hidden;
+}
+.public-profile__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-lg);
+}
+.public-profile__name {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin: var(--space-md) 0 var(--space-xs);
+}
+.public-profile__hero { text-align: center; margin-bottom: var(--space-lg); }
+.public-profile__avatar {
+    width: 4rem;
+    height: 4rem;
+    margin: 0 auto;
+    border-radius: 50%;
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    font-weight: 700;
+}
+.public-profile__footer {
+    text-align: center;
+    margin-top: var(--space-xl);
+    padding-top: var(--space-lg);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: .85rem;
+}
+.public-profile .card { margin-bottom: var(--space-md); }
+.public-routine-day + .public-routine-day { margin-top: var(--space-md); }
+.public-routine-day__name { font-weight: 600; margin: 0 0 var(--space-xs); }
+.public-routine-day__exercises { list-style: none; margin: 0; padding: 0; color: var(--color-text-soft); font-size: .9rem; }
+.public-routine-day__exercises li { padding: 2px 0; }

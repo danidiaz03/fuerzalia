@@ -66,6 +66,11 @@ final class AchievementService
             'description' => 'Has entrenado todos los días de tu rutina activa en 7 días.',
             'icon'        => 'calendar',
         ],
+        'primer_reto_ganado' => [
+            'title'       => 'Primer reto ganado',
+            'description' => 'Has quedado primero en un reto con amigos.',
+            'icon'        => 'trophy',
+        ],
     ];
 
     /** Eventos válidos y qué logros pueden desbloquear. */
@@ -74,6 +79,9 @@ final class AchievementService
         'workout_finish' => ['primer_entreno', 'entrenos_10', 'entrenos_50', 'semana_completa', 'racha_7', 'racha_30'],
         'meal'           => ['comidas_7_dias', 'racha_7', 'racha_30'],
         'weight'         => ['peso_10', 'racha_7', 'racha_30'],
+        // Lo dispara ChallengeService cuando el cron diario detecta que
+        // el reto ha terminado y este usuario ha quedado primero.
+        'challenge_won'  => ['primer_reto_ganado'],
     ];
 
     /**
@@ -158,6 +166,9 @@ final class AchievementService
             'comidas_7_dias'  => self::mealDaysCount($userId) >= 7 ? [] : null,
             'peso_10'         => BodyWeight::countForUser($userId) >= 10 ? [] : null,
             'semana_completa' => self::checkFullWeek($userId),
+            // El evento ya llega confirmado desde ChallengeService: el
+            // llamante solo lo dispara para el usuario que ganó.
+            'primer_reto_ganado' => [],
             default           => null,
         };
     }

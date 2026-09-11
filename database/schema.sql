@@ -37,10 +37,19 @@ CREATE TABLE `users` (
     -- Ayuno intermitente: protocolo elegido. 'custom' usa fasting_custom_hours.
     `fasting_protocol` ENUM('none','16_8','18_6','20_4','custom') NOT NULL DEFAULT 'none',
     `fasting_custom_hours` TINYINT UNSIGNED NULL DEFAULT NULL COMMENT 'Horas objetivo cuando fasting_protocol = custom',
+    -- Perfil público opcional (retos-y-perfil-publico): página de solo
+    -- lectura en /u/{slug}, sin sesión. Todo apagado por defecto.
+    `public_slug`         VARCHAR(30) NULL DEFAULT NULL COMMENT 'Minúsculas, números y guiones; único',
+    `public_enabled`      TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = la página /u/{slug} es visible',
+    `public_show_prs`     TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Enseñar los récords personales',
+    `public_show_routine` TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Enseñar la rutina activa en solo lectura',
+    `public_show_streak`  TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Enseñar la racha de días seguidos',
+    `public_indexable`    TINYINT(1) NOT NULL DEFAULT 1 COMMENT '0 = pide a los buscadores que no la indexen (noindex)',
     `created_at`     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_users_email` (`email`)
+    UNIQUE KEY `uq_users_email` (`email`),
+    UNIQUE KEY `uq_users_public_slug` (`public_slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -736,6 +745,61 @@ CREATE TABLE `routine_shares` (
         FOREIGN KEY (`owner_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_routine_shares_destino`
         FOREIGN KEY (`shared_with_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- challenges: retos con amigos (retos-y-perfil-publico).
+--
+-- El propio dueño (owner_id) es siempre el primer participante, ya
+-- aceptado. El ranking real no se guarda aquí: ChallengeService::progress()
+-- lo calcula al vuelo a partir de las tablas de entrenos, comidas y peso
+-- de cada participante en el rango [starts_on, ends_on].
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `challenges`;
+CREATE TABLE `challenges` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `owner_id`   INT UNSIGNED NOT NULL,
+    `title`      VARCHAR(150) NOT NULL,
+    `kind`       ENUM('workouts','sets','volume_kg','meals_logged','weight_logs','streak_days') NOT NULL,
+    `goal`       INT UNSIGNED NOT NULL COMMENT 'Meta a alcanzar en la unidad de "kind"',
+    `starts_on`  DATE NOT NULL,
+    `ends_on`    DATE NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_challenges_owner` (`owner_id`),
+    KEY `idx_challenges_ends` (`ends_on`),
+    CONSTRAINT `chk_challenges_fechas` CHECK (`ends_on` >= `starts_on`),
+    CONSTRAINT `fk_challenges_owner`
+        FOREIGN KEY (`owner_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- challenge_participants: quién participa en cada reto y su estado.
+--
+-- last_rank y last_rank_checked_on son la memoria del cron diario
+-- (database/cron/avisos.php): la posición del ranking la última vez que
+-- se revisó, para avisar por push solo cuando alguien te adelanta, y la
+-- fecha en que se comprobó, para no repetir el aviso varias veces el
+-- mismo día aunque el cron se ejecute cada hora.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `challenge_participants`;
+CREATE TABLE `challenge_participants` (
+    `id`                    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `challenge_id`          INT UNSIGNED NOT NULL,
+    `user_id`               INT UNSIGNED NOT NULL,
+    `status`                ENUM('invited','accepted','declined') NOT NULL DEFAULT 'invited',
+    `joined_at`             DATETIME NULL DEFAULT NULL COMMENT 'Cuándo aceptó la invitación',
+    `last_rank`             TINYINT UNSIGNED NULL DEFAULT NULL COMMENT 'Posición en el ranking la última vez que se revisó',
+    `last_rank_checked_on`  DATE NULL DEFAULT NULL,
+    `created_at`            TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_challenge_participants` (`challenge_id`, `user_id`),
+    KEY `idx_challenge_participants_user` (`user_id`, `status`),
+    CONSTRAINT `fk_challenge_participants_challenge`
+        FOREIGN KEY (`challenge_id`) REFERENCES `challenges` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_challenge_participants_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

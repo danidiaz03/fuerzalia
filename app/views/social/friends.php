@@ -14,6 +14,9 @@
         <h1 class="page-title">Amigos</h1>
         <p class="page-lead">Añade a quien entrene contigo y compartíos rutinas. Nadie ve tu diario, tu peso ni tus entrenos: solo lo que compartas a propósito.</p>
     </div>
+    <div class="page-head__actions">
+        <a class="btn btn--secondary btn--sm" href="<?= e(url('/retos')) ?>"><?= icon('trophy') ?> Retos con amigos</a>
+    </div>
 </div>
 
 <!-- Añadir -->
