@@ -371,5 +371,12 @@ $widgetHtml['gasto-real'] = trim((string) ob_get_clean());
     <?php endforeach; ?>
 </div>
 
+<?php require VIEWS_PATH . '/partials/dash-retos.php'; ?>
+<?php require VIEWS_PATH . '/partials/dash-logros.php'; ?>
+<?php require VIEWS_PATH . '/partials/dash-compartir.php'; ?>
+
+<!-- metas-e-informes -->
+<?php require VIEWS_PATH . '/partials/dash-metas.php'; ?>
+
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>
 <script src="<?= e(asset('js/inicio.js')) ?>" defer></script>

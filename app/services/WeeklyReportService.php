@@ -230,6 +230,15 @@ final class WeeklyReportService
         }
         $html .= '</ul>';
 
+        // metas-e-informes: si esta semana termina el mes (es su último
+        // día), enlazamos al informe mensual completo.
+        $monthReportUrl = self::monthReportUrlIfMonthEnds($weekEnd, $appUrl);
+
+        if ($monthReportUrl !== null) {
+            $html .= '<p style="margin:12px 0 0;"><a href="' . e($monthReportUrl) . '" style="color:#e8590c;">'
+                . 'Ver el informe completo del mes →</a></p>';
+        }
+
         $html .= '<p style="margin-top:20px;"><a href="' . e($appUrl . '/') . '" '
             . 'style="display:inline-block;background:#e8590c;color:#fff;text-decoration:none;'
             . 'padding:10px 18px;border-radius:8px;font-weight:600;">Abrir Fuerzalia</a></p>';
@@ -274,6 +283,11 @@ final class WeeklyReportService
         $textLines[] = 'LA SEMANA QUE VIENE';
         foreach ($tips as $tip) {
             $textLines[] = '- ' . $tip;
+        }
+
+        if ($monthReportUrl !== null) {
+            $textLines[] = '';
+            $textLines[] = 'Informe completo del mes: ' . $monthReportUrl;
         }
 
         $textLines[] = '';
@@ -401,5 +415,25 @@ final class WeeklyReportService
         }
 
         return 'fuerzalia|' . config('db.pass', '') . '|' . config('db.name', '') . '|' . config('db.user', '');
+    }
+
+    // -----------------------------------------------------------------
+    // metas-e-informes
+    // -----------------------------------------------------------------
+
+    /**
+     * Si $weekEnd es el último día de su mes, la URL del informe mensual
+     * de ese mes; si no, null (no siempre coincide: la mayoría de meses
+     * no terminan en domingo).
+     */
+    private static function monthReportUrlIfMonthEnds(string $weekEnd, string $appUrl): ?string
+    {
+        $lastDayOfMonth = date('Y-m-t', strtotime($weekEnd));
+
+        if ($weekEnd !== $lastDayOfMonth) {
+            return null;
+        }
+
+        return $appUrl . '/informes/' . date('Y-m', strtotime($weekEnd));
     }
 }

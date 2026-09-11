@@ -12,6 +12,7 @@
  * @var array<int, array<string, mixed>> $plans
  * @var array<int, array<string, mixed>> $messages
  * @var int $dias
+ * @var array<int, array<string, mixed>> $sharedReports metas-e-informes
  */
 
 $a       = $dossier['adherence'];
@@ -328,4 +329,25 @@ $ultimos = array_slice($pesos, -8);
         <?= csrf_field() ?>
         <button type="submit" class="btn btn--danger"><?= icon('x') ?> Cerrar la relación</button>
     </form>
+</section>
+
+<!-- metas-e-informes: informes mensuales que este cliente ha compartido -->
+<section class="card">
+    <h2 class="card__title"><?= icon('file-text') ?> Informes compartidos</h2>
+
+    <?php if ($sharedReports === []) : ?>
+        <p class="empty-state empty-state--sm">Este cliente todavía no te ha compartido ningún informe mensual.</p>
+    <?php else : ?>
+        <ul class="list list--compact">
+            <?php foreach ($sharedReports as $shared) : ?>
+                <li class="list__item">
+                    <span><?= e(ucfirst(ReportService::monthLabel($shared['report_month']))) ?></span>
+                    <a class="btn btn--ghost btn--sm"
+                       href="<?= e(url('/entrenador/clientes/' . $client['client_id'] . '/informes/' . $shared['report_month'])) ?>">
+                        Ver informe
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
 </section>

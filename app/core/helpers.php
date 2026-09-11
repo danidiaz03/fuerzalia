@@ -439,6 +439,9 @@ if (!function_exists('icon')) {
             'sliders'     => 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2M14 4v4M8 10v4M14 16v4',
             'palette'     => 'M12 21a9 9 0 1 1 9-9c0 2-1.6 3-3.5 3H16a2 2 0 0 0-1.4 3.4A1.8 1.8 0 0 1 12 21ZM7.5 12.5h.01M9.5 8.5h.01M14.5 8h.01M17 11h.01',
             'grip'        => 'M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01',
+            // metas-e-informes
+            'printer'     => 'M6 9V3h12v6M6 18H4v-6h16v6h-2M6 14h12v7H6ZM6 12h.01',
+            'file-text'   => 'M6 2h9l5 5v15H6ZM15 2v5h5M8 12h8M8 16h8M8 8h3',
         ];
 
         $d = $paths[$name] ?? $paths['info'];

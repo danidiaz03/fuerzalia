@@ -105,4 +105,23 @@ if (!$simular) {
     }
 }
 
+// ---------------------------------------------------------------------
+// metas-e-informes: revisión diaria de metas (cumplidas, falladas, y
+// avisos de desviación sostenida).
+// ---------------------------------------------------------------------
+if (!$simular) {
+    $metas = GoalService::refreshAll();
+
+    if (!$silencio || $metas['cumplidas'] > 0 || $metas['avisos'] > 0 || $metas['falladas'] > 0) {
+        printf(
+            "[%s] Metas: %d revisadas · %d cumplidas · %d falladas · %d avisos de desviación\n",
+            date('Y-m-d H:i:s'),
+            $metas['revisadas'],
+            $metas['cumplidas'],
+            $metas['falladas'],
+            $metas['avisos']
+        );
+    }
+}
+
 exit(0);

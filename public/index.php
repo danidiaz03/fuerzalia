@@ -345,6 +345,21 @@ $router->post('/admin/usuarios/{id}/rol',                  'AdminController@chan
 $router->post('/admin/usuarios/{id}/estado',               'AdminController@toggleActive');
 
 // ---------------------------------------------------------------------
+// metas-e-informes: metas explícitas e informe mensual descargable
+// ---------------------------------------------------------------------
+$router->get('/metas',                        'GoalController@index');
+$router->post('/metas',                       'GoalController@store');
+$router->get('/metas/{id}',                   'GoalController@show');
+$router->post('/metas/{id}/progreso',         'GoalController@checkin');
+$router->post('/metas/{id}/abandonar',        'GoalController@abandon');
+
+$router->get('/informes',                     'ReportController@index');
+$router->get('/informes/{mes}',               'ReportController@show');
+$router->get('/informes/{mes}/pdf',           'ReportController@pdf');
+$router->post('/informes/{mes}/entrenador',   'ReportController@shareWithCoach');
+$router->get('/entrenador/clientes/{id}/informes/{mes}', 'ReportController@showForClient');
+
+// ---------------------------------------------------------------------
 // experiencia: datos de ejemplo, buscador global, tarjetas del inicio
 // y apariencia
 // ---------------------------------------------------------------------

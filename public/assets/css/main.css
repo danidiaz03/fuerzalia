@@ -4296,3 +4296,172 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 @media (min-width: 640px) {
     .dash-widget--wide { grid-column: 1 / -1; }
 }
+
+/* === 20. metas-e-informes === */
+
+/* --- Metas: tarjeta con semáforo, barra de progreso y gráfica SVG --- */
+.goal-card { border-left: 4px solid var(--color-border); }
+.goal-card--green  { border-left-color: var(--color-success); }
+.goal-card--yellow { border-left-color: var(--color-warning); }
+.goal-card--red     { border-left-color: var(--color-danger, #c0392b); }
+
+.goal-card__title {
+    font-weight: 600;
+    margin: 0 0 .25rem;
+}
+
+.goal-progress-bar {
+    height: .5rem;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    overflow: hidden;
+    margin: .35rem 0 .6rem;
+}
+.goal-progress-bar__fill {
+    display: block;
+    height: 100%;
+    width: calc(var(--pct, 0) * 1%);
+    background: var(--color-primary);
+    border-radius: inherit;
+    transition: width .3s ease;
+}
+
+.goal-list {
+    display: grid;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+
+.goal-chart-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+.goal-chart {
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    display: block;
+}
+.goal-chart__axis { stroke: var(--color-border); stroke-width: 1; }
+.goal-chart__target {
+    stroke: var(--color-text-muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+}
+.goal-chart__actual {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.goal-chart__projection {
+    stroke: var(--color-warning);
+    stroke-width: 2;
+    stroke-dasharray: 4 4;
+}
+.goal-chart__dot { fill: var(--color-primary); }
+.goal-chart__dot--projection { fill: var(--color-warning); }
+.goal-chart__label {
+    font-size: 11px;
+    fill: var(--color-text-muted);
+}
+
+.goal-chart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: .5rem 0 0;
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+.goal-chart__swatch {
+    display: inline-block;
+    width: .8rem;
+    height: .5rem;
+    border-radius: 2px;
+    margin-right: .3rem;
+    vertical-align: middle;
+}
+.goal-chart__swatch--actual     { background: var(--color-primary); }
+.goal-chart__swatch--target     { background: var(--color-text-muted); }
+.goal-chart__swatch--projection { background: var(--color-warning); }
+
+/* --- Informe mensual: página aparte, pensada para imprimir --- */
+.report-page { background: var(--color-bg); }
+
+.report {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: var(--space-md) var(--space-sm) var(--space-xl);
+}
+
+.report__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+.report__toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.report__header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding-bottom: var(--space-sm);
+    border-bottom: 2px solid var(--color-primary);
+    margin-bottom: var(--space-md);
+}
+.report__title { margin: 0; font-size: 1.4rem; }
+.report__subtitle { margin: .1rem 0 0; color: var(--color-text-muted); }
+
+.report__section {
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.report__section--last { border-bottom: none; }
+.report__section-title {
+    margin: 0 0 .6rem;
+    font-size: 1rem;
+    color: var(--color-primary);
+}
+.report__line { margin: .2rem 0; }
+.report__empty { color: var(--color-text-muted); font-style: italic; margin: 0; }
+
+.report__footer {
+    margin-top: var(--space-lg);
+    text-align: center;
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+
+@media print {
+    .no-print { display: none !important; }
+
+    .report-page { background: #fff; }
+
+    .report {
+        max-width: none;
+        padding: 0;
+    }
+
+    .report__section {
+        break-inside: avoid;
+    }
+
+    a { color: #000; text-decoration: none; }
+
+    .goal-chart__actual  { stroke: #000; }
+    .goal-chart__target  { stroke: #666; }
+    .goal-chart__projection { stroke: #999; }
+}
+
+@page {
+    margin: 1.5cm;
+}
