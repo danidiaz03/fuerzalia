@@ -225,7 +225,6 @@ final class DemoDataServiceTest extends DbTestCase
         $hasta = today();
 
         $metodo = new ReflectionMethod(ChallengeService::class, 'valueFor');
-        $metodo->setAccessible(true);
 
         $this->assertEquals(0.0, (float) $metodo->invoke(null, $userId, 'workouts', $desde, $hasta));
         $this->assertEquals(0.0, (float) $metodo->invoke(null, $userId, 'meals_logged', $desde, $hasta));

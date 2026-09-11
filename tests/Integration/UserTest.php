@@ -109,7 +109,6 @@ final class UserTest extends DbTestCase
         // simula una petición nueva vaciando esa caché (igual que hace
         // DbTestCase::setUp() entre tests).
         $property = new ReflectionProperty(Auth::class, 'cachedUser');
-        $property->setAccessible(true);
         $property->setValue(null, null);
 
         $this->assertFalse(Auth::check(), 'un cambio de contraseña debe invalidar la sesión abierta con la anterior');
