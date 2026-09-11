@@ -50,6 +50,20 @@
                     <span class="stat__unit">de <?= e(format_number((float) $preview['workouts_total'], 0)) ?></span>
                 </div>
             <?php endif; ?>
+            <?php if ((int) $preview['activities_total'] > 0) : ?>
+                <div class="stat">
+                    <span class="stat__label">Cardio nuevo</span>
+                    <span class="stat__value"><?= e(format_number((float) $preview['activities_new'], 0)) ?></span>
+                    <span class="stat__unit">de <?= e(format_number((float) $preview['activities_total'], 0)) ?></span>
+                </div>
+            <?php endif; ?>
+            <?php if ((int) $preview['sleep_total'] > 0) : ?>
+                <div class="stat">
+                    <span class="stat__label">Noches nuevas</span>
+                    <span class="stat__value"><?= e(format_number((float) $preview['sleep_new'], 0)) ?></span>
+                    <span class="stat__unit">de <?= e(format_number((float) $preview['sleep_total'], 0)) ?></span>
+                </div>
+            <?php endif; ?>
             <?php if ($preview['weights_first'] !== null) : ?>
                 <div class="stat">
                     <span class="stat__label">Del</span>
@@ -96,6 +110,20 @@
                     <label class="switch">
                         <input type="checkbox" name="with_workouts" value="1" checked>
                         <span>Importar también los entrenos (sin series, solo la fecha y el tipo)</span>
+                    </label>
+                <?php endif; ?>
+
+                <?php if ((int) $preview['activities_new'] > 0) : ?>
+                    <label class="switch">
+                        <input type="checkbox" name="with_activities" value="1" checked>
+                        <span>Importar también el cardio (minutos, kilómetros y calorías)</span>
+                    </label>
+                <?php endif; ?>
+
+                <?php if ((int) $preview['sleep_new'] > 0) : ?>
+                    <label class="switch">
+                        <input type="checkbox" name="with_sleep" value="1" checked>
+                        <span>Importar también el sueño (una fila por noche)</span>
                     </label>
                 <?php endif; ?>
 
@@ -152,8 +180,12 @@
             Abre la app <strong>Salud</strong>, toca tu foto arriba a la derecha, baja hasta
             <strong>Exportar todos los datos de salud</strong> y guarda el ZIP.
             Súbelo aquí tal cual: de dentro se leen tu peso
-            (<code>HKQuantityTypeIdentifierBodyMass</code>) y tus entrenos, que entran sin series y con
-            el tipo de actividad como título. El archivo se lee poco a poco, así que da igual que ocupe cientos de megas.
+            (<code>HKQuantityTypeIdentifierBodyMass</code>), tus entrenos y, desde la última versión,
+            tu <strong>cardio</strong> (los <code>HKWorkout</code> de correr, bici, nadar... entran en
+            /gym/cardio con distancia y calorías) y tu <strong>sueño</strong>
+            (<code>HKCategoryTypeIdentifierSleepAnalysis</code>, agrupado por noche). Los entrenos de
+            pesas siguen entrando sin series y con el tipo de actividad como título.
+            El archivo se lee poco a poco, así que da igual que ocupe cientos de megas.
         </p>
     </details>
 
