@@ -111,6 +111,15 @@ CREATE TABLE `user_profiles` (
     `weekly_email`      TINYINT(1)      NOT NULL DEFAULT 1
                         COMMENT '1 = recibe el resumen semanal por correo',
 
+    -- Gasto real observado (EnergyBalanceService): las calorías medias
+    -- comidas menos el cambio de peso convertido a calorías. Si
+    -- use_real_tdee = 1, los objetivos parten de esta cifra y no de la
+    -- teórica de Mifflin-St Jeor.
+    `real_tdee_kcal`    SMALLINT UNSIGNED NULL DEFAULT NULL
+                        COMMENT 'Gasto real estimado a partir de comidas y peso',
+    `use_real_tdee`     TINYINT(1)      NOT NULL DEFAULT 0
+                        COMMENT '1 = los objetivos parten del gasto real, no del teórico',
+
     -- Preferencias alimentarias (texto libre, se inyectan en el prompt de la IA)
     `likes`             TEXT NULL,
     `dislikes`          TEXT NULL,
@@ -346,6 +355,61 @@ CREATE TABLE `body_weights` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_body_weights_user_date` (`user_id`, `measured_on`),
     CONSTRAINT `fk_body_weights_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- body_measurements: la cinta métrica (un registro por día como máximo).
+--
+-- Todas las medidas son opcionales salvo la fecha: lo normal es anotar
+-- dos o tres y no las siete. Con cuello + cintura (+ cadera en mujeres)
+-- y la altura del perfil se estima el porcentaje de grasa por la fórmula
+-- de la Marina de EE. UU. (ver BodyCompositionService).
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `body_measurements`;
+CREATE TABLE `body_measurements` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`     INT UNSIGNED NOT NULL,
+    `measured_on` DATE         NOT NULL,
+    `neck_cm`     DECIMAL(5,1) NULL DEFAULT NULL COMMENT 'Cuello',
+    `chest_cm`    DECIMAL(5,1) NULL DEFAULT NULL COMMENT 'Pecho',
+    `waist_cm`    DECIMAL(5,1) NULL DEFAULT NULL COMMENT 'Cintura, a la altura del ombligo',
+    `hips_cm`     DECIMAL(5,1) NULL DEFAULT NULL COMMENT 'Cadera',
+    `arm_cm`      DECIMAL(5,1) NULL DEFAULT NULL COMMENT 'Brazo en contracción',
+    `thigh_cm`    DECIMAL(5,1) NULL DEFAULT NULL COMMENT 'Muslo',
+    `calf_cm`     DECIMAL(5,1) NULL DEFAULT NULL COMMENT 'Gemelo',
+    `notes`       VARCHAR(255) NULL DEFAULT NULL,
+    `created_at`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_body_measurements_user_date` (`user_id`, `measured_on`),
+    CONSTRAINT `fk_body_measurements_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- progress_photos: fotos de progreso, privadas.
+--
+-- El archivo vive en public/uploads/progreso/{user_id}/ con un nombre
+-- aleatorio y un .htaccess que niega el acceso directo: la única forma
+-- de verlas es /cuerpo/fotos/{id}/ver, que comprueba la sesión y que la
+-- foto sea de quien la pide. Aquí solo queda la ruta relativa.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `progress_photos`;
+CREATE TABLE `progress_photos` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`    INT UNSIGNED NOT NULL,
+    `taken_on`   DATE         NOT NULL,
+    `pose`       ENUM('front','side','back') NOT NULL DEFAULT 'front'
+                 COMMENT 'De frente, de perfil o de espaldas',
+    `path`       VARCHAR(255) NOT NULL COMMENT 'Ruta relativa a /public',
+    `notes`      VARCHAR(255) NULL DEFAULT NULL,
+    `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_progress_photos_user_date` (`user_id`, `taken_on`),
+    CONSTRAINT `fk_progress_photos_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

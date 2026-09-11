@@ -4,6 +4,9 @@
 # Registros
 /logs/*.log
 
+# Archivos subidos a /perfil/importar mientras se revisan (se borran solos)
+/logs/importaciones/
+
 # Sistema
 .DS_Store
 Thumbs.db
@@ -13,6 +16,10 @@ Thumbs.db
 !/public/uploads/**/
 !/public/uploads/**/.htaccess
 !/public/uploads/**/.gitkeep
+
+# Fotos de progreso: el .htaccess de la carpeta base sí se versiona, pero
+# la carpeta de cada usuario (y el suyo propio) la crea la aplicación.
+/public/uploads/progreso/*/
 
 # Archivos de sesión de scripts de prueba
 mi-cookies.txt
