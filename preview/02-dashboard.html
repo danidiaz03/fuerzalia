@@ -1,21 +1,33 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<!-- Vista previa estática generada desde la aplicación real. Sin JavaScript: formularios y gráficas no responden. -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
     <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)">
     <meta name="description" content="Fuerzalia: seguimiento de entrenamiento y nutrición.">
+
+    
+    
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Fuerzalia">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="csrf-token" content="3446efbcc580816c821c9392cdafa13d93dfdd5ebb68ddddbe28744a01284a06">
+    
+    
+
+    
+    <meta name="csrf-token" content="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">
     <meta name="base-url" content="">
 
+    
+    <meta name="push-public-key" content="BBMWXLCNCoqbadMEpuZUiBMw053hxNGKpFO_Igf4fRcuRamRdD4mmKDG3QmNP5GkcxoND_fKd-Kq9SbbhU7NR8w">
+
     <title>Inicio · Fuerzalia</title>
+
+    
+    
     <style>
 /* =====================================================================
    Fuerzalia - Hoja de estilos principal
@@ -1632,6 +1644,8 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .field-row { grid-template-columns: 1fr 1fr; }
     .field-row--4 { grid-template-columns: repeat(4, 1fr); }
     .stats { grid-template-columns: repeat(4, 1fr); }
+    /* Con cinco estadísticas (peso con tendencia) caben en una sola fila. */
+    .stats:has(> :nth-child(5)) { grid-template-columns: repeat(5, 1fr); }
     .grid--cards { grid-template-columns: repeat(2, 1fr); }
     .radio-group { grid-template-columns: repeat(3, 1fr); }
     .radio-group--stacked { grid-template-columns: 1fr 1fr; }
@@ -1690,6 +1704,101 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .mainnav__icon { width: auto; height: auto; font-size: 1.1rem; }
     .mainnav__icon .icon { width: 1.15rem; height: 1.15rem; }
 }
+
+/* ---------------------------------------------------------------------
+   14b. Amigos, rutinas compartidas e imágenes de ejercicios
+   --------------------------------------------------------------------- */
+
+.mt-sm { margin-top: var(--space-sm); }
+
+/* Aviso de solicitudes pendientes sobre el icono del menú. */
+.mainnav__icon { position: relative; }
+.mainnav__badge {
+    position: absolute;
+    top: -3px;
+    right: .35rem;
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 .22rem;
+    border-radius: 999px;
+    background: var(--color-error);
+    color: #fff;
+    font-size: .62rem;
+    font-weight: 700;
+    line-height: 1rem;
+    text-align: center;
+}
+
+/* Fila de lista con miniatura a la izquierda. */
+.list__item--media {
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: var(--space-sm);
+}
+.list__body {
+    flex: 1 1 auto;
+    /* Sin esto, un nombre largo desborda en vez de partirse. */
+    min-width: 0;
+}
+
+/* Imagen o GIF del ejercicio.
+   Con dos fotogramas se alternan con una animación CSS y se ve el gesto,
+   sin JavaScript. La regla global de prefers-reduced-motion desactiva la
+   animación y deja la primera imagen fija, que es justo lo deseable. */
+.exercise-media {
+    position: relative;
+    flex: 0 0 auto;
+    margin: 0;
+    overflow: hidden;
+    line-height: 0;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+.exercise-media--sm { width: 4.25rem; height: 4.25rem; }
+.exercise-media--md { width: 100%; max-width: 22rem; aspect-ratio: 4 / 3; }
+
+.exercise-media__frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.exercise-media__frame--b {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+}
+.exercise-media--anim .exercise-media__frame--b {
+    animation: exercise-frames 1.8s steps(1) infinite;
+}
+@keyframes exercise-frames {
+    0%, 50%      { opacity: 0; }
+    50.01%, 100% { opacity: 1; }
+}
+
+.exercise-media__credit {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 2px 6px;
+    background: rgba(0, 0, 0, .55);
+    color: #fff;
+    font-size: .65rem;
+    line-height: 1.3;
+    text-align: center;
+}
+/* En miniatura no cabe: la autoría se ve en la ficha grande. */
+.exercise-media--sm .exercise-media__credit { display: none; }
+
+/* Formulario de imagen dentro de cada ejercicio propio. */
+.media-editor { margin-top: var(--space-sm); }
+.media-editor input[type="file"] {
+    width: 100%;
+    font-size: .85rem;
+}
+
 
 /* ---------------------------------------------------------------------
    15. Preferencias del usuario e impresión
@@ -1760,13 +1869,1002 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     section[id^="dia-"] { break-inside: avoid; page-break-inside: avoid; }
 }
 
+/* ---------------------------------------------------------------------
+   16. Comida por texto y etiqueta nutricional
+   --------------------------------------------------------------------- */
+
+/* Formulario «…o descríbelo con palabras» (nutrition/photo.php). */
+.text-meal-form textarea { min-height: 5.5rem; }
+.text-meal-form.is-busy textarea { opacity: .7; }
+.text-meal-form.is-busy { pointer-events: none; }
+
+/* La descripción original en la pantalla de revisión: puede traer saltos de línea. */
+.analysis-source { white-space: pre-wrap; }
+
+/* Zona de la etiqueta (nutrition/foods.php): la tabla nutricional es
+   pequeña, así que la caja también puede serlo. */
+.dropzone--label { min-height: 10rem; }
+.dropzone--label .dropzone__preview { max-height: 18rem; }
+
+/* Aviso con la confianza y las notas de la lectura de la etiqueta. */
+.label-notice .tag { margin-right: .35rem; vertical-align: baseline; }
+.label-notice__notes {
+    display: block;
+    margin-top: .35rem;
+    font-size: .88rem;
+    opacity: .9;
+}
+
+@media (min-width: 640px) {
+    .text-meal-form textarea { min-height: 4.5rem; }
+}
+
+
+/* ---------------------------------------------------------------------
+   16. Rutina generada por IA, coach semanal y lista de la compra
+   --------------------------------------------------------------------- */
+
+/* Material disponible del generador de rutinas: casillas en rejilla,
+   que en móvil caben dos por fila sin apretarse. */
+.checkbox-grid {
+    display: grid;
+    gap: var(--space-sm) var(--space-md);
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+.checkbox-grid .switch { font-weight: 500; color: var(--color-text); }
+
+/* Acciones del coach: numeradas, con el porqué debajo en tono suave. */
+.coach-actions {
+    list-style: none;
+    counter-reset: coach;
+    margin: 0 0 var(--space-md);
+    padding: 0;
+    display: grid;
+    gap: var(--space-sm);
+}
+.coach-action {
+    counter-increment: coach;
+    position: relative;
+    padding: var(--space-sm) var(--space-md) var(--space-sm) 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+.coach-action::before {
+    content: counter(coach);
+    position: absolute;
+    top: var(--space-sm);
+    left: var(--space-sm);
+    width: 1.5rem;
+    height: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-primary-text);
+    font-size: .8rem;
+    font-weight: 700;
+}
+.coach-action__title { margin: 0; font-weight: 600; line-height: 1.35; }
+.coach-action__why {
+    margin: .3rem 0 0;
+    font-size: .875rem;
+    color: var(--color-text-soft);
+    line-height: 1.45;
+}
+
+/* Resumen del coach en la pantalla de inicio. */
+.dash-coach__summary {
+    margin: 0 0 var(--space-sm);
+    line-height: 1.55;
+    color: var(--color-text);
+}
+
+/* Lista de la compra. */
+.shopping__tools { align-items: center; margin-bottom: var(--space-sm); }
+
+/* Reserva su hueco aunque esté vacío: al copiar la lista no se mueve
+   nada de sitio. */
+.shopping__status {
+    margin: 0;
+    min-height: 1.1rem;
+    font-size: .85rem;
+    color: var(--color-success);
+}
+
+.shopping__list {
+    list-style: none;
+    margin: 0 0 var(--space-md);
+    padding: 0;
+}
+
+.shopping__item { border-bottom: 1px solid var(--color-border); }
+.shopping__item:last-child { border-bottom: 0; }
+
+/* La fila entera es la etiqueta de la casilla: se marca tocando en
+   cualquier punto, que en el móvil y con el carro en la mano importa. */
+.shopping__row {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: .6rem .25rem;
+    cursor: pointer;
+    margin: 0;
+}
+.shopping__row input {
+    accent-color: var(--color-primary);
+    width: 1.25rem;
+    height: 1.25rem;
+    cursor: pointer;
+}
+.shopping__name { min-width: 0; overflow-wrap: anywhere; }
+.shopping__amount {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--color-text-soft);
+    white-space: nowrap;
+}
+
+.shopping__item.is-done .shopping__name,
+.shopping__item.is-done .shopping__amount {
+    text-decoration: line-through;
+    color: var(--color-text-muted);
+}
+
+.shopping__days {
+    margin: 0 0 .5rem 2.1rem;
+    font-size: .8rem;
+    color: var(--color-text-muted);
+    line-height: 1.45;
+}
+
+.shopping__plain summary { cursor: pointer; font-weight: 600; }
+.shopping__pre {
+    margin: var(--space-sm) 0 0;
+    padding: var(--space-sm);
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: .8rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* En papel: sin herramientas ni bloque de texto plano, con la casilla
+   dibujada como un cuadrado para ir tachando a boli. */
+@media print {
+    .shopping__tools,
+    .shopping__status,
+    .shopping__plain { display: none !important; }
+
+    /* La lista entera no cabe en una hoja: si se le deja el
+       «break-inside: avoid» que llevan todas las .card, el navegador la
+       empuja a la página siguiente y deja la primera casi en blanco. */
+    .shopping {
+        break-inside: auto;
+        page-break-inside: auto;
+        border: 0;
+        padding: 0;
+    }
+
+    .shopping__list { break-inside: auto; }
+    /* Que un epígrafe no se quede solo al final de la hoja. */
+    .shopping .card__subtitle { break-after: avoid; page-break-after: avoid; }
+    .shopping__item { break-inside: avoid; page-break-inside: avoid; }
+    .shopping__row { padding: 2pt 0; }
+    .shopping__row input { -webkit-appearance: none; appearance: none; border: 1pt solid #666; width: 10pt; height: 10pt; }
+    .shopping__days { color: #444; }
+}
+
+
+/* ---------------------------------------------------------------------
+   16. Plantillas de comidas, registro rápido y escáner de códigos
+   --------------------------------------------------------------------- */
+
+/* «Guardar como plantilla» bajo la lista de cada comida: el resumen del
+   <details> se viste de .btn-link y el formulario aparece debajo. */
+.tpl-save { margin-top: var(--space-sm); }
+.tpl-save__summary { list-style: none; }
+.tpl-save__summary::-webkit-details-marker { display: none; }
+.tpl-save[open] > .tpl-save__summary { border-color: var(--color-primary); color: var(--color-text); }
+
+.tpl-save__body { margin: var(--space-sm) 0 0; }
+.tpl-save__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-sm);
+    margin-top: var(--space-sm);
+    padding: var(--space-md);
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+}
+.tpl-save__name { flex: 1 1 14rem; margin-bottom: 0; }
+.tpl-save__hint { flex-basis: 100%; margin: 0; }
+
+/* Chip de plantilla: con icono y una segunda línea corta. */
+.chip--template { gap: 6px; }
+.chip--template .icon { width: 1em; height: 1em; vertical-align: -.1em; color: var(--color-primary); }
+.chip--template small { white-space: nowrap; }
+
+/* Registro rápido en la tarjeta «Calorías de hoy» del inicio. */
+.quick-log {
+    margin-top: var(--space-md);
+    padding-top: var(--space-sm);
+    border-top: 1px solid var(--color-border);
+}
+.quick-log__title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin: 0;
+    font-size: .85rem;
+    font-weight: 700;
+    color: var(--color-text-soft);
+}
+.quick-log__title .icon { width: 1em; height: 1em; vertical-align: -.12em; color: var(--color-primary); }
+.quick-log__title .list__meta { font-weight: 400; margin: 0; }
+.quick-log .card__note { margin-top: var(--space-xs); }
+.quick-log .chip-row { margin-top: var(--space-sm); }
+
+/* Buscador con botón «Escanear» al lado del campo (el botón solo existe con JS). */
+.food-search__row { display: flex; gap: var(--space-xs); align-items: stretch; }
+.food-search__row .food-search__input { flex: 1 1 auto; min-width: 0; }
+.food-search__row .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* Panel de la cámara: vídeo con marco guía y línea de lectura. */
+.scanner { margin: var(--space-sm) 0; }
+.scanner__stage {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    max-height: 60vh;
+    overflow: hidden;
+    background: #000;
+    border-radius: var(--radius-sm);
+}
+.scanner__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.scanner__guide {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 72%;
+    height: 36%;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(255, 255, 255, .85);
+    border-radius: var(--radius-xs);
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .35);
+    pointer-events: none;
+}
+.scanner__line {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 50%;
+    height: 2px;
+    background: var(--color-primary);
+    box-shadow: 0 0 8px var(--color-primary);
+    animation: scanner-sweep 1.8s ease-in-out infinite alternate;
+}
+@keyframes scanner-sweep {
+    from { transform: translateY(-2.2rem); }
+    to   { transform: translateY(2.2rem); }
+}
+.scanner__close {
+    position: absolute;
+    top: var(--space-xs);
+    right: var(--space-xs);
+    width: 2.25rem;
+    height: 2.25rem;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .6);
+    color: #fff;
+    font: inherit;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.scanner__close:hover,
+.scanner__close:focus-visible { background: rgba(0, 0, 0, .85); }
+.scanner__status {
+    margin: var(--space-xs) 0 0;
+    font-size: .85rem;
+    color: var(--color-text-soft);
+}
+.scanner__status--error { color: var(--color-error); font-weight: 600; }
+
+@media (min-width: 768px) {
+    .scanner__stage { max-width: 32rem; max-height: 24rem; }
+    .tpl-save__name { flex-basis: 20rem; }
+}
+
+@media print {
+    .tpl-save,
+    .quick-log,
+    .scanner,
+    [data-barcode-scan] { display: none !important; }
+}
+
+/* ---------------------------------------------------------------------
+   16. Confianza: exportar datos, borrar cuenta, bienvenida y checklist
+   --------------------------------------------------------------------- */
+
+/* Zona de peligro del perfil (borrar la cuenta). */
+.card--danger {
+    border-color: color-mix(in srgb, var(--color-error) 35%, var(--color-border));
+    background: color-mix(in srgb, var(--color-error) 4%, var(--color-surface));
+}
+
+.btn--danger {
+    background: var(--color-error-bg);
+    color: var(--color-error);
+    border-color: color-mix(in srgb, var(--color-error) 45%, transparent);
+}
+.btn--danger:hover { background: var(--color-error); color: #fff; }
+
+/* Indicador de pasos de la bienvenida (1/3, 2/3, 3/3). */
+.onboard-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    list-style: none;
+    margin: 0 0 var(--space-lg);
+    padding: 0;
+}
+.onboard-steps__item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .4rem .8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text-muted);
+    font-size: .85rem;
+    background: var(--color-surface);
+}
+.onboard-steps__item--current {
+    border-color: var(--color-primary);
+    color: var(--color-text);
+    font-weight: 600;
+    background: var(--color-primary-light);
+}
+.onboard-steps__item--done { color: var(--color-success); border-color: color-mix(in srgb, var(--color-success) 40%, var(--color-border)); }
+.onboard-steps__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 50%;
+    background: var(--color-surface-2);
+    font-size: .75rem;
+    flex-shrink: 0;
+}
+.onboard-steps__item--current .onboard-steps__num { background: var(--color-primary); color: var(--color-primary-text); }
+.onboard-steps__item--done .onboard-steps__num { background: var(--color-success-bg); color: var(--color-success); }
+.onboard-steps__num .icon { width: .85em; height: .85em; }
+.onboard-steps__of { color: var(--color-text-muted); font-weight: 400; }
+
+.onboard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
+}
+.onboard-skip {
+    text-align: center;
+    margin: var(--space-md) 0;
+}
+
+/* Paso 2: vista previa de kcal y macros bajo cada tarjeta de objetivo. */
+.onboard-goal-preview {
+    display: block;
+    margin-top: var(--space-xs);
+    padding-top: var(--space-xs);
+    border-top: 1px dashed var(--color-border);
+    font-size: .85rem;
+}
+.onboard-goal-preview strong { color: var(--color-primary); }
+.onboard-goal-preview__macros { display: block; color: var(--color-text-muted); font-size: .8rem; }
+
+/* Paso 3: plantillas de rutina con el resumen de cada día. */
+.onboard-templates {
+    display: grid;
+    gap: var(--space-md);
+}
+.onboard-template__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-bottom: .2rem;
+}
+.onboard-template__details { margin-top: var(--space-sm); }
+.onboard-template__details summary {
+    cursor: pointer;
+    color: var(--color-primary);
+    font-size: .85rem;
+    font-weight: 600;
+}
+.onboard-template__details .list { margin-top: var(--space-xs); }
+
+/* Tarjeta «Empieza bien» del inicio. */
+.checklist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+}
+.checklist__item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.checklist__item:last-child { border-bottom: none; }
+.checklist__icon {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+    margin-top: .1rem;
+}
+.checklist__icon--done,
+.checklist__item--done .checklist__icon { color: var(--color-success); }
+.checklist__item--done .checklist__label { color: var(--color-text-muted); text-decoration: line-through; }
+.checklist__body { flex: 1; min-width: 0; }
+.checklist__label { margin: 0; font-weight: 600; }
+.checklist__hint { margin: .15rem 0 0; color: var(--color-text-muted); font-size: .85rem; }
+.checklist__install { margin-top: var(--space-xs); font-size: .85rem; }
+.checklist__install summary { cursor: pointer; color: var(--color-primary); font-weight: 600; }
+.checklist__install p { margin: .35rem 0 0; color: var(--color-text-soft); }
+.checklist__install .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+.checklist__hide { text-align: right; margin-top: var(--space-sm); }
+
+/* =====================================================================
+   16. En el gimnasio: temporizador, progresión, modo entreno y discos
+
+   Todo lo de aquí abajo es una mejora progresiva de workout.js: sin
+   JavaScript no existe (la vista no pinta ninguno de estos elementos,
+   o los pinta pero JS los deja ocultos hasta activarlos). Reutiliza las
+   variables de color de la sección 1: nada de paletas nuevas, salvo los
+   dos discos que se explican junto a `.plate--2-5`.
+   ===================================================================== */
+
+/* --- Cabecera del entreno: interruptor y botón de modo entreno -------- */
+.workout-tools__switch { font-size: .85rem; }
+.workout-tools__switch .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+
+.btn--secondary.is-active {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-primary-text);
+}
+
+/* --- Temporizador de descanso: barra fija inferior --------------------
+   En móvil se apoya justo ENCIMA de la barra de navegación (que ya es
+   fixed y mide --nav-height + su hueco de safe-area); en escritorio la
+   navegación deja de ser fixed (ver sección 14) y la barra baja al
+   fondo del todo. */
+.rest-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
+    z-index: 25;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lg);
+}
+
+.rest-bar__progress {
+    height: 4px;
+    width: 100%;
+    background: var(--color-primary);
+    transition: width .25s linear;
+}
+.rest-bar.is-done .rest-bar__progress { background: var(--color-success); width: 0 !important; }
+
+.rest-bar__body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem var(--space-md);
+    max-width: 960px;
+    margin: 0 auto;
+    padding: .55rem var(--space-md) .7rem;
+}
+
+.rest-bar__info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 8rem;
+}
+.rest-bar__label {
+    font-size: .68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--color-text-muted);
+}
+.rest-bar.is-done .rest-bar__label { color: var(--color-success); }
+.rest-bar__name {
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rest-bar__time {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-primary);
+    flex: 0 0 auto;
+}
+.rest-bar.is-done .rest-bar__time { color: var(--color-success); }
+
+.rest-bar__actions {
+    display: flex;
+    gap: .4rem;
+    flex: 1 1 100%;
+    justify-content: flex-end;
+}
+.rest-bar.is-done .rest-bar__actions { display: none; }
+
+/* Con la barra visible, el contenido necesita ese hueco extra para no
+   quedar tapado detrás (además del que ya reserva `body` para el nav). */
+:root.has-rest-bar body { padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 5.5rem); }
+
+@media (min-width: 640px) {
+    .rest-bar__actions { flex: 0 0 auto; justify-content: flex-start; }
+}
+
+@media (min-width: 900px) {
+    /* La navegación ya no es fixed (sección 14): la barra baja al fondo. */
+    .rest-bar { bottom: 0; }
+    :root.has-rest-bar body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4.5rem); }
+}
+
+/* --- Progresión sugerida: píldora bajo "última vez" -------------------- */
+.suggestion {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .75rem;
+    margin: 0 0 var(--space-sm);
+    border: 1px solid var(--color-info);
+    border-radius: var(--radius-sm);
+    background: var(--color-info-bg);
+    color: var(--color-text);
+    font-size: .85rem;
+}
+.suggestion .icon { width: 1.1em; height: 1.1em; flex-shrink: 0; color: var(--color-info); }
+.suggestion--increase { border-color: var(--color-success); background: var(--color-success-bg); }
+.suggestion--increase .icon { color: var(--color-success); }
+.suggestion--consolidate { border-color: var(--color-warning); background: var(--color-warning-bg); }
+.suggestion--consolidate .icon { color: var(--color-warning); }
+
+.suggestion__text { flex: 1 1 auto; min-width: 0; }
+.suggestion__label {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: .68rem;
+    letter-spacing: .03em;
+    opacity: .8;
+    margin-right: .2rem;
+}
+.suggestion__use { flex-shrink: 0; margin-left: auto; }
+.suggestion__use.is-used { color: var(--color-success); border-color: var(--color-success); }
+
+/* --- Calculadora de discos ---------------------------------------------
+   El botón «Discos» y su panel viven en un envoltorio con posición
+   absoluta, fuera del flujo normal: si colgaran directos del campo de
+   peso, ese campo se haría más alto que sus vecinos (reps, RPE) de la
+   misma fila de la rejilla y `align-items: end` desmontaba el formulario
+   entero (la etiqueta «Reps» quedaba flotando a media altura). Al ser
+   absoluto, el campo de peso mide lo mismo que los demás y no desplaza
+   nada. Se abre hacia ARRIBA (sobre «Última vez» y la tabla, que son
+   consulta, no acción) en vez de hacia abajo: si abriera hacia abajo
+   taparía las reps, el RPE o «Añadir serie», que es justo lo que hace
+   falta tocar justo después de mirar los discos (más notorio en modo
+   entreno, con la rejilla de dos columnas y controles más altos). */
+.field--weight { position: relative; }
+/* Etiqueta con el botón «Discos» a la derecha, sin sacarlo del flujo. */
+.field .field__label--with-action { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.field__label--with-action .plates-toggle { min-height: 1.6rem; padding: .1rem .55rem; font-size: .72rem; margin: -.2rem 0; }
+
+.plates-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    z-index: 5;
+    margin-bottom: .35rem;
+}
+.plates-toggle.is-active { color: var(--color-primary); border-color: var(--color-primary); }
+
+.plates {
+    margin-bottom: .35rem;
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+}
+
+.plates__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+    font-size: .8rem;
+}
+.plates__bar-label { font-weight: 600; color: var(--color-text-soft); }
+.plates__bar-options { display: flex; gap: .4rem; }
+.plates__bar-btn {
+    min-height: 1.9rem;
+    padding: .2rem .6rem;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    cursor: pointer;
+}
+.plates__bar-btn[aria-pressed="true"] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-primary-text);
+}
+
+.plates__side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .4rem;
+    min-height: 2.8rem;
+}
+
+/* Fichas de disco: un color por peso, calcado de los discos de gimnasio
+   de verdad (rojo 25, azul 20, amarillo 15, verde 10, blanco 5, negro
+   2,5/1,25). Los cuatro primeros reutilizan los pares color/fondo que ya
+   existen para etiquetas y alertas, así se adaptan solos al tema oscuro.
+   El blanco reutiliza la superficie de una tarjeta. El negro es la única
+   excepción de la hoja: un disco negro tiene que seguir viéndose negro
+   también en modo oscuro, así que lleva un color fijo (ver README). */
+.plate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: var(--shadow);
+    flex-shrink: 0;
+}
+.plate--25   { width: 2.6rem;  height: 2.6rem;  font-size: .8rem;  background: var(--color-error-bg);   color: var(--color-error);   border: 2px solid var(--color-error); }
+.plate--20   { width: 2.35rem; height: 2.35rem; font-size: .76rem; background: var(--color-info-bg);    color: var(--color-info);    border: 2px solid var(--color-info); }
+.plate--15   { width: 2.15rem; height: 2.15rem; font-size: .72rem; background: var(--color-warning-bg); color: var(--color-warning); border: 2px solid var(--color-warning); }
+.plate--10   { width: 1.95rem; height: 1.95rem; font-size: .68rem; background: var(--color-success-bg); color: var(--color-success); border: 2px solid var(--color-success); }
+.plate--5    { width: 1.75rem; height: 1.75rem; font-size: .64rem; background: var(--color-surface);    color: var(--color-text);    border: 2px solid var(--color-border-strong); }
+.plate--2-5  { width: 1.55rem; height: 1.55rem; font-size: .6rem;  background: #1f2937; color: #f4f5f7; border: 2px solid #111827; }
+.plate--1-25 { width: 1.4rem;  height: 1.4rem;  font-size: .58rem; background: #1f2937; color: #f4f5f7; border: 2px solid #111827; }
+
+.plates__note { margin: var(--space-sm) 0 0; font-size: .8rem; color: var(--color-text-soft); }
+.plates__note.is-warning { color: var(--color-warning); font-weight: 600; }
+
+/* --- Modo entreno --------------------------------------------------- */
+
+/* Los pasos ±y «Repetir última serie» se crean siempre en el DOM (para no
+   reconstruir el formulario al activar el modo) pero solo se ven aquí. */
+.stepper { display: flex; align-items: stretch; gap: .4rem; }
+/* flex-basis en 0 (no "auto"): si no, el ancho del 100% del input pelea
+   con el reparto de espacio y el campo se queda casi sin sitio. */
+.stepper input { flex: 1 1 0; min-width: 0; width: auto; }
+.stepper__btn { display: none; }
+.repeat-last { display: none; }
+
+:root.is-training-mode .stepper__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 3rem;
+    min-height: 2.75rem;
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-text-soft);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+:root.is-training-mode .stepper__btn:active { background: var(--color-primary-light); color: var(--color-primary); }
+
+:root.is-training-mode .repeat-last { display: inline-flex; }
+
+/* En pantallas anchas el formulario pasa a 4 columnas + acciones (ver
+   sección 14) y cada campo apenas mide 130 px: ahí no caben ni el paso
+   ±2,5 ni el ±1 junto al número. En modo entreno se vuelve a la rejilla
+   de dos columnas del móvil (bastante más ancha por campo) sea cual sea
+   el tamaño de pantalla: aquí se prioriza el tamaño del control sobre
+   la densidad. */
+:root.is-training-mode .set-form { grid-template-columns: 1fr 1fr; }
+:root.is-training-mode .set-form .field--actions { grid-column: 1 / -1; }
+
+/* Entradas y botones más grandes: menos precisión hace falta entre serie
+   y serie cuando llevas el móvil en la mano y las manos llenas de tiza. */
+:root.is-training-mode .set-form input[type="number"] {
+    font-size: 1.2rem;
+    padding: .9rem;
+    min-height: 3.4rem;
+}
+:root.is-training-mode .set-form .btn {
+    min-height: 3.4rem;
+    font-size: 1.05rem;
+}
+:root.is-training-mode .field--actions { gap: var(--space-sm); }
+:root.is-training-mode .field--actions .btn { flex: 1 1 0; }
+
+/* Resumen compacto: solo el número importa entre serie y serie. */
+:root.is-training-mode .stat__label { display: none; }
+:root.is-training-mode .stat { padding: .5rem var(--space-sm); }
+:root.is-training-mode .stat__value { font-size: 1.15rem; }
+
+/* Fuera lo que no hace falta mientras estás entrenando. */
+:root.is-training-mode .add-exercise-card,
+:root.is-training-mode .delete-session-form,
+:root.is-training-mode .footer,
+:root.is-training-mode .disclaimer { display: none; }
+
+@media (max-width: 499px) {
+    :root.is-training-mode .stepper__btn { width: 2.6rem; }
+}
+
+/* ---------------------------------------------------------------------
+   16. Retención: logros y tarjeta de compartir
+   --------------------------------------------------------------------- */
+
+/* Logros: fila compacta en el dashboard (insignias conseguidas). */
+.achievement-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+}
+
+.achievement-chip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    background: var(--color-primary-light);
+    border-radius: var(--radius-sm);
+    padding: .5rem .75rem;
+    font-size: .85rem;
+}
+
+.achievement-chip__icon {
+    display: inline-flex;
+    color: var(--color-primary);
+    flex-shrink: 0;
+}
+
+.achievement-chip strong { display: block; color: var(--color-text); }
+.achievement-chip small { color: var(--color-text-muted); }
+
+/* Logros: rejilla completa en /logros. */
+.achievement-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-sm);
+}
+
+@media (min-width: 640px) {
+    .achievement-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.achievement-badge {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-primary-light);
+}
+
+.achievement-badge--pending {
+    background: var(--color-surface-2);
+    opacity: .6;
+}
+
+.achievement-badge__icon {
+    display: inline-flex;
+    color: var(--color-primary);
+    flex-shrink: 0;
+}
+
+.achievement-badge--pending .achievement-badge__icon { color: var(--color-text-muted); }
+
+.achievement-badge__body { display: flex; flex-direction: column; gap: .15rem; }
+.achievement-badge__body strong { color: var(--color-text); }
+.achievement-badge__body span { color: var(--color-text-soft); font-size: .9rem; }
+.achievement-badge__date { font-size: .8rem; color: var(--color-text-muted) !important; }
+
+/* Tarjeta de compartir: previsualización de la imagen generada. */
+.share-card { text-align: center; }
+
+.share-preview {
+    max-width: 100%;
+    width: 340px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    margin-bottom: var(--space-md);
+}
+
+.share-card .actions-row { justify-content: center; }
+   17. Sin conexión y avisos en el móvil
+
+   Tres piezas, todas con las variables que ya existen arriba:
+     .conn-indicator  icono discreto en la barra superior
+     .offline-bar     aviso fijo de «guardado sin conexión»
+     .offline-page    la página /offline y las filas pendientes de enviar
+   --------------------------------------------------------------------- */
+
+/* Indicador de conexión. Lo inyecta offline.js en .topbar__actions para
+   no tocar nav.php; solo se ve cuando falta red o queda algo por enviar. */
+.conn-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 var(--space-xs);
+    height: 2.25rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+}
+.conn-indicator .icon { width: 1.15rem; height: 1.15rem; vertical-align: 0; }
+.conn-indicator__icon { display: inline-flex; }
+.conn-indicator__count {
+    font-size: .7rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+.conn-indicator--offline { color: var(--color-error); background: var(--color-error-bg); }
+.conn-indicator--pending { color: var(--color-warning); background: var(--color-warning-bg); }
+.conn-indicator--pending .conn-indicator__count { background: var(--color-surface); }
+
+/* Barra de aviso. Va abajo y por encima de la navegación móvil, que es
+   donde la vista ya está mientras se apuntan series. */
+.offline-bar {
+    position: fixed;
+    left: var(--space-sm);
+    right: var(--space-sm);
+    bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-xs));
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius);
+    border: 1px solid var(--color-warning);
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+    box-shadow: var(--shadow-lg);
+    font-size: .85rem;
+    font-weight: 600;
+}
+.offline-bar__icon { display: inline-flex; flex-shrink: 0; }
+.offline-bar__icon .icon { width: 1.25rem; height: 1.25rem; vertical-align: 0; }
+.offline-bar__text { flex: 1; min-width: 0; }
+.offline-bar__action {
+    flex-shrink: 0;
+    border: 1px solid currentColor;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    padding: 4px var(--space-sm);
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+}
+.offline-bar__action:hover { background: var(--color-surface); }
+.offline-bar__action:disabled { opacity: .6; cursor: default; }
+
+.offline-bar--error {
+    border-color: var(--color-error);
+    background: var(--color-error-bg);
+    color: var(--color-error);
+}
+.offline-bar--done {
+    border-color: var(--color-success);
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+/* Series que aún están en la cola: se ven, pero se distinguen de las
+   que el servidor ya ha aceptado. */
+.sets-table tr.is-pending { opacity: .75; }
+.sets-table tr.is-pending td:first-child { border-left: 3px solid var(--color-warning); }
+
+/* Página /offline */
+.offline-page { text-align: left; }
+.offline-page__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin: 0 auto var(--space-md);
+    border-radius: 50%;
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+.offline-page__mark .icon { width: 1.75rem; height: 1.75rem; vertical-align: 0; }
+.offline-page .auth-card__title,
+.offline-page .auth-card__subtitle { text-align: center; }
+.offline-page__subtitle {
+    font-size: .95rem;
+    margin: var(--space-lg) 0 var(--space-xs);
+}
+.offline-page__list {
+    margin: 0 0 var(--space-lg);
+    padding-left: var(--space-lg);
+    color: var(--color-text-soft);
+    font-size: .9rem;
+    line-height: 1.6;
+}
+.offline-page__list li + li { margin-top: var(--space-xs); }
+
+@media (min-width: 900px) {
+    /* En escritorio la navegación ya no está fija abajo. */
+    .offline-bar {
+        left: auto;
+        right: var(--space-lg);
+        bottom: var(--space-lg);
+        max-width: 30rem;
+    }
+}
+
+@media print {
+    .offline-bar,
+    .conn-indicator { display: none !important; }
+}
+
 </style>
-    </head>
+
+    
+    
+
+    
+    
+    
+</head>
 <body>
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
     <header class="topbar">
-    <a class="brand" href="/">
+    <a class="brand" href="#/">
         <span class="brand__mark"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span>
         <span class="brand__text">Fit<span class="brand__accent">Track</span></span>
     </a>
@@ -1778,11 +2876,11 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
             <span class="theme-toggle__sun"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
         </button>
 
-        <a class="avatar" href="/perfil" title="Smoke Test · Perfil"
+        <a class="avatar" href="#/perfil" title="Smoke Test · Perfil"
            aria-label="Perfil de Smoke Test">S</a>
 
-        <form method="post" action="/logout" class="inline-form">
-            <input type="hidden" name="_token" value="3446efbcc580816c821c9392cdafa13d93dfdd5ebb68ddddbe28744a01284a06">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
+        <form method="post" action="#/logout" class="inline-form">
+            <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="topbar__logout-label">Salir</span>
             </button>
         </form>
@@ -1790,94 +2888,104 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 </header>
 
 <nav class="mainnav" aria-label="Navegación principal">
-                    <a class="mainnav__link is-active"
-           href="/"
+                            <a class="mainnav__link is-active"
+           href="#/"
            aria-current="page">
-            <span class="mainnav__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5M5 10v10h5v-6h4v6h5V10"/></svg></span>
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5M5 10v10h5v-6h4v6h5V10"/></svg>                            </span>
             <span class="mainnav__label">Inicio</span>
-        </a>
-                    <a class="mainnav__link"
-           href="/gym"
+                    </a>
+                            <a class="mainnav__link"
+           href="#/gym"
            >
-            <span class="mainnav__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span>
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>                            </span>
             <span class="mainnav__label">Gym</span>
-        </a>
-                    <a class="mainnav__link"
-           href="/nutricion"
+                    </a>
+                            <a class="mainnav__link"
+           href="#/nutricion"
            >
-            <span class="mainnav__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13h18a9 9 0 0 1-18 0ZM7 13c0-3 2-6 5-8 3 2 5 5 5 8M12 5V3"/></svg></span>
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13h18a9 9 0 0 1-18 0ZM7 13c0-3 2-6 5-8 3 2 5 5 5 8M12 5V3"/></svg>                            </span>
             <span class="mainnav__label">Nutrición</span>
-        </a>
-                    <a class="mainnav__link"
-           href="/ia"
+                    </a>
+                            <a class="mainnav__link"
+           href="#/ia"
            >
-            <span class="mainnav__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6M12 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/></svg></span>
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6M12 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/></svg>                            </span>
             <span class="mainnav__label">IA</span>
-        </a>
-                    <a class="mainnav__link"
-           href="/perfil"
+                    </a>
+                            <a class="mainnav__link"
+           href="#/amigos"
            >
-            <span class="mainnav__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg></span>
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 21v-1a4.5 4.5 0 0 0-4.5-4.5h-4A4.5 4.5 0 0 0 2 20v1M8.5 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1a4.5 4.5 0 0 0-3.4-4.35M16 3.65a4 4 0 0 1 0 7.7"/></svg>                            </span>
+            <span class="mainnav__label">Amigos</span>
+                    </a>
+                            <a class="mainnav__link"
+           href="#/perfil"
+           >
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>                            </span>
             <span class="mainnav__label">Perfil</span>
-        </a>
+                    </a>
     </nav>
 
 <main id="contenido" class="container">
     <div class="dash-head">
-    <h1 class="page-title">Buenas noches, Smoke Test</h1>
+    <h1 class="page-title">Buenas tardes, Smoke Test</h1>
             <span class="streak" title="Días seguidos registrando entrenos o comidas">
-            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 2-2 3-3 3 0-3-1-6-3-8-1 4-5 6-5 12 0 4 3 7 7 7Z"/></svg> 2 días seguidos
+            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 2-2 3-3 3 0-3-1-6-3-8-1 4-5 6-5 12 0 4 3 7 7 7Z"/></svg> 3 días seguidos
         </span>
     </div>
 
-<p class="card__note dash-date">jueves, 10 de septiembre de 2026</p>
+<p class="card__note dash-date">viernes, 11 de septiembre de 2026</p>
 
 
-    <div class="alert alert--info">
-        <span class="alert__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 16v-4M12 8h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z"/></svg></span>
-        <span>
-            Tienes un entreno de hoy sin cerrar.
-            <a href="/gym/entrenos/4">Continuar</a>
-        </span>
-    </div>
+
+
+
 <nav class="quick-actions" aria-label="Accesos rápidos">
-    <a class="quick-action quick-action--primary" href="/gym/entrenar">
+    <a class="quick-action quick-action--primary" href="#/gym/entrenar">
         <span class="quick-action__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg></span> Registrar entreno
     </a>
-    <a class="quick-action" href="/nutricion">
+    <a class="quick-action" href="#/nutricion">
         <span class="quick-action__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3v18M5 3c-2 0-2 6 0 6M8 3c2 0 2 6 0 6M5 9v12M17 3c-2 2-2 8 0 9v9M17 3c2 2 2 8 0 9"/></svg></span> Añadir comida
     </a>
-    <a class="quick-action" href="/nutricion/foto">
+    <a class="quick-action" href="#/nutricion/foto">
         <span class="quick-action__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4ZM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/></svg></span> Foto de comida
     </a>
-    <a class="quick-action" href="/gym/peso">
+    <a class="quick-action" href="#/gym/peso">
         <span class="quick-action__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h12l2 5H4ZM4 8v13h16V8M12 12v5M9.5 14.5h5"/></svg></span> Anotar peso
     </a>
-    <a class="quick-action" href="/ia">
+    <a class="quick-action" href="#/ia">
         <span class="quick-action__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6M12 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/></svg></span> Preguntar a la IA
     </a>
 </nav>
 
 <div class="grid grid--cards">
+
+    
     <section class="card card--compact">
         <div class="card__header">
             <h2 class="card__title">Calorías de hoy</h2>
-            <a class="btn btn--ghost btn--sm" href="/nutricion">Diario</a>
+            <a class="btn btn--ghost btn--sm" href="#/nutricion">Diario</a>
         </div>
 
                                 <div class="ring-card">
                 <div class="ring "
-                     style="--pct: 0" role="img"
-                     aria-label="Has comido 0 de 2.496 kcal">
+                     style="--pct: 16.7" role="img"
+                     aria-label="Has comido 418 de 2.496 kcal">
                     <div class="ring__inner">
-                        <strong class="ring__value">2.496</strong>
+                        <strong class="ring__value">2.078</strong>
                         <span class="ring__label">kcal restantes</span>
                     </div>
                 </div>
                 <div class="ring-card__side">
                     <div class="kpi">
                         <span class="kpi__label">Comido</span>
-                        <span><strong>0</strong> <small>kcal</small></span>
+                        <span><strong>418</strong> <small>kcal</small></span>
                     </div>
                     <div class="kpi">
                         <span class="kpi__label">Objetivo</span>
@@ -1885,7 +2993,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
                     </div>
                     <div class="kpi">
                         <span class="kpi__label">Registros</span>
-                        <span><strong>0</strong> <small>hoy</small></span>
+                        <span><strong>2</strong> <small>hoy</small></span>
                     </div>
                 </div>
             </div>
@@ -1895,35 +3003,35 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
             <div class="bar-row__head">
                 <span class="bar-row__label">Calorías</span>
                 <span class="bar-row__value">
-                    <strong>0</strong>
+                    <strong>418</strong>
                                             / 2.496                                        kcal                </span>
             </div>
 
             <div class="bar" role="img"
-                 aria-label="Calorías: 0 de 2.496 kcal">
+                 aria-label="Calorías: 418 de 2.496 kcal">
                 <span class="bar__fill bar--kcal "
-                      style="width: 0%"></span>
+                      style="width: 16.7%"></span>
             </div>
 
                             <span class="bar-row__left">
-                                            Quedan 2.496 kcal                                    </span>
+                                            Quedan 2.078 kcal                                    </span>
                     </div>
                     <div class="bar-row">
             <div class="bar-row__head">
                 <span class="bar-row__label">Proteína</span>
                 <span class="bar-row__value">
-                    <strong>0</strong>
+                    <strong>79</strong>
                                             / 222                                        g                </span>
             </div>
 
             <div class="bar" role="img"
-                 aria-label="Proteína: 0 de 222 g">
+                 aria-label="Proteína: 79 de 222 g">
                 <span class="bar__fill bar--protein "
-                      style="width: 0%"></span>
+                      style="width: 35.4%"></span>
             </div>
 
                             <span class="bar-row__left">
-                                            Quedan 222 g                                    </span>
+                                            Quedan 144 g                                    </span>
                     </div>
                     <div class="bar-row">
             <div class="bar-row__head">
@@ -1946,25 +3054,55 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
             <div class="bar-row__head">
                 <span class="bar-row__label">Grasa</span>
                 <span class="bar-row__value">
-                    <strong>0</strong>
+                    <strong>9</strong>
                                             / 69                                        g                </span>
             </div>
 
             <div class="bar" role="img"
-                 aria-label="Grasa: 0 de 69 g">
+                 aria-label="Grasa: 9 de 69 g">
                 <span class="bar__fill bar--fat "
-                      style="width: 0%"></span>
+                      style="width: 13.2%"></span>
             </div>
 
                             <span class="bar-row__left">
-                                            Quedan 69 g                                    </span>
+                                            Quedan 60 g                                    </span>
+                    </div>
+    </div>
+<div class="quick-log">
+    <p class="quick-log__title">
+        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg> Registro rápido
+        <span class="list__meta">a snacks · <a href="#/nutricion/plantillas">plantillas</a></span>
+    </p>
+
+            <div class="chip-row">
+                            <form method="post" action="#/nutricion/plantillas/1/aplicar" class="inline-form">
+                    <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                    <input type="hidden" name="entry_date" value="2026-09-11">
+                    <input type="hidden" name="meal_type" value="snack">
+                    <button type="submit" class="chip chip--template"
+                            title="Añadir «Desayuno pollo JSON» a snacks">
+                        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4-6 4Z"/></svg> Desayuno pollo JSON                        <small>~248 kcal</small>
+                    </button>
+                </form>
+            
+                                            <form method="post" action="#/nutricion/comidas" class="inline-form">
+                    <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                    <input type="hidden" name="entry_date" value="2026-09-11">
+                    <input type="hidden" name="meal_type" value="snack">
+                    <input type="hidden" name="food_id" value="1">
+                    <input type="hidden" name="quantity_g" value="150">
+                    <button type="submit" class="chip"
+                            title="Añadir 150 g de Pechuga de pollo (cruda) a snacks">
+                        Pechuga de pollo (cruda)                        <small>150 g</small>
+                    </button>
+                </form>
                     </div>
     </div>
             </section>
+
+    
     <section class="card card--compact">
         <div class="card__header">
             <h2 class="card__title">Entreno de hoy</h2>
-            <a class="btn btn--ghost btn--sm" href="/gym">Gym</a>
+            <a class="btn btn--ghost btn--sm" href="#/gym">Gym</a>
         </div>
 
                     <p class="dash-suggestion">
@@ -1975,9 +3113,9 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
                             <p class="card__note">
                     Último entreno con rutina: 10/09/2026                </p>
             
-            <form method="post" action="/gym/entrenar">
-                <input type="hidden" name="_token" value="3446efbcc580816c821c9392cdafa13d93dfdd5ebb68ddddbe28744a01284a06">                <input type="hidden" name="routine_day_id" value="1">
-                <input type="hidden" name="session_date" value="2026-09-10">
+            <form method="post" action="#/gym/entrenar">
+                <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                <input type="hidden" name="routine_day_id" value="1">
+                <input type="hidden" name="session_date" value="2026-09-11">
                 <button type="submit" class="btn btn--primary btn--sm">Empezar este entreno</button>
             </form>
         
@@ -1987,11 +3125,34 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     </section>
 </div>
 
+
+
+<section class="card">
+    <div class="card__header">
+        <h2 class="card__title">Tu coach</h2>
+            </div>
+
+            <p class="card__note">
+            Repasa tus entrenos, tus comidas y tu peso de los últimos días y te dice
+            en pocas frases cómo ha ido la semana y qué ajustar.
+        </p>
+
+        <a class="btn btn--secondary btn--sm" href="#/ia/coach">
+            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg> Pide a tu coach que analice la semana
+        </a>
+
+                    <p class="field__hint">
+                Necesitas configurar tu clave de IA en <a href="#/perfil#ia">el perfil</a>.
+            </p>
+            </section>
+
 <div class="grid grid--cards">
+
+    
     <section class="card card--compact">
         <div class="card__header">
             <h2 class="card__title">Peso corporal</h2>
-            <a class="btn btn--ghost btn--sm" href="/gym/peso">Anotar</a>
+            <a class="btn btn--ghost btn--sm" href="#/gym/peso">Anotar</a>
         </div>
 
         <p class="big-number">
@@ -2001,28 +3162,64 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
                     <p class="card__note">Medido el 09/09/2026</p>
         
             </section>
+
+    
     <section class="card card--compact">
         <div class="card__header">
             <h2 class="card__title">Últimos récords</h2>
-            <a class="btn btn--ghost btn--sm" href="/gym/progreso">Progreso</a>
+            <a class="btn btn--ghost btn--sm" href="#/gym/progreso">Progreso</a>
         </div>
 
                     <ul class="list list--compact">
                                     <li class="list__item">
+                        <span>Cruces en polea</span>
+                        <span class="list__meta">
+                            <strong>16,0 kg</strong>
+                            1RM · 10/09/2026                        </span>
+                    </li>
+                                    <li class="list__item">
+                        <span>Press inclinado con barra</span>
+                        <span class="list__meta">
+                            <strong>16,7 kg</strong>
+                            1RM · 10/09/2026                        </span>
+                    </li>
+                                    <li class="list__item">
                         <span>Press de banca con barra</span>
                         <span class="list__meta">
-                            <strong>104,5 kg</strong>
+                            <strong>107,7 kg</strong>
                             1RM · 10/09/2026                        </span>
                     </li>
                             </ul>
         
                     <p class="card__note">
                 Último entreno:
-                <a href="/gym/entrenos/4">
+                <a href="#/gym/entrenos/4">
                     Full Body A · Día 1 - Empuje                </a>
                 · 10/09/2026            </p>
             </section>
 </div>
+
+<section class="card card--compact">
+    <div class="card__header">
+        <h2 class="card__title">Logros</h2>
+        <a class="btn btn--ghost btn--sm" href="#/logros">Ver todos</a>
+    </div>
+
+            <p class="empty-state empty-state--sm">
+            Todavía no tienes ninguno. Entrena, registra comidas o anota tu peso y aquí irán apareciendo.
+        </p>
+    
+            <p class="card__note">Pendientes: Primer entreno · 10 entrenos · 50 entrenos…</p>
+    </section>
+<section class="card card--compact">
+    <div class="card__header">
+        <h2 class="card__title">Comparte tu semana</h2>
+    </div>
+    <p class="card__note">
+        Una tarjeta con tus entrenos, tu volumen y tus calorías de esta semana, lista para descargar o compartir.
+    </p>
+    <a class="btn btn--secondary btn--sm" href="#/compartir"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg> Compartir mi semana</a>
+</section>
 </main>
 
 <footer class="footer">
