@@ -51,11 +51,15 @@ final class NutrientAdvice
         $dayIsOver = !$isToday || (int) date('G') >= self::END_OF_DAY_HOUR;
         $notes     = [];
 
+        // En un día pasado no se puede decir «hoy»: se cambia el arranque
+        // de cada frase y se deja el resto igual.
+        $llevas = $isToday ? 'Hoy llevas' : 'Ese día llevabas';
+
         $salt = (float) ($totals['salt_g'] ?? 0);
 
         if ($salt > self::THRESHOLDS['salt_g']) {
             $notes[] = [
-                'text' => 'Hoy llevas bastante sal: ' . format_number($salt, 1)
+                'text' => $llevas . ' bastante sal: ' . format_number($salt, 1)
                     . ' g, y la referencia de la OMS para todo el día son 5 g.',
                 'tone' => 'over',
             ];
@@ -65,7 +69,7 @@ final class NutrientAdvice
 
         if ($sugar > self::THRESHOLDS['sugar_g']) {
             $notes[] = [
-                'text' => 'Hoy llevas bastante azúcar: ' . format_number($sugar, 0)
+                'text' => $llevas . ' bastante azúcar: ' . format_number($sugar, 0)
                     . ' g, por encima de los 50 g que la OMS toma como referencia diaria.',
                 'tone' => 'over',
             ];
@@ -75,8 +79,8 @@ final class NutrientAdvice
 
         if ($saturatedPct !== null && $saturatedPct > self::THRESHOLDS['saturated_pct']) {
             $notes[] = [
-                'text' => 'La grasa saturada va por el ' . format_number($saturatedPct, 0)
-                    . ' % de tus calorías de hoy; lo habitual es recomendar menos del 10 %.',
+                'text' => 'La grasa saturada ' . ($isToday ? 'va' : 'iba') . ' por el ' . format_number($saturatedPct, 0)
+                    . ' % de las calorías del día; lo habitual es recomendar menos del 10 %.',
                 'tone' => 'over',
             ];
         }
@@ -85,7 +89,7 @@ final class NutrientAdvice
 
         if ($dayIsOver && $fiber < self::THRESHOLDS['fiber_g']) {
             $notes[] = [
-                'text' => 'Hoy te has quedado en ' . format_number($fiber, 0)
+                'text' => ($isToday ? 'Hoy te has quedado en ' : 'Ese día te quedaste en ') . format_number($fiber, 0)
                     . ' g de fibra. La referencia para el día son 25 g: fruta, legumbres o integrales suman rápido.',
                 'tone' => 'under',
             ];
