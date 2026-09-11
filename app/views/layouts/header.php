@@ -31,6 +31,11 @@
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="base-url" content="<?= e(base_path_uri()) ?>">
 
+    <!-- Clave pública VAPID de los avisos en el móvil. Es pública por
+         diseño: el navegador la necesita para crear la suscripción. Si
+         está vacía, push.js no ofrece activar nada. -->
+    <meta name="push-public-key" content="<?= e(PushService::publicKey()) ?>">
+
     <title><?= e($pageTitle ?? 'Fuerzalia') ?> · Fuerzalia</title>
 
     <!-- theme.js va SIN defer y antes del CSS: aplica el tema guardado
@@ -41,6 +46,13 @@
     <!-- app.js va aquí con defer para que se ejecute ANTES que los scripts
          de cada página, que dependen de window.Fuerzalia. -->
     <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+
+    <!-- offline.js sustituye a window.Fuerzalia.apiFetch por una versión
+         que encola lo que no se pueda enviar. Va JUSTO DESPUÉS de app.js
+         y ANTES de los scripts de página (workout.js y compañía), para
+         que todos hablen ya con la versión con cola. -->
+    <script src="<?= e(asset('js/offline.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/push.js')) ?>" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#contenido">Saltar al contenido</a>

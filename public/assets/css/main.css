@@ -2689,3 +2689,133 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 }
 
 .share-card .actions-row { justify-content: center; }
+   17. Sin conexión y avisos en el móvil
+
+   Tres piezas, todas con las variables que ya existen arriba:
+     .conn-indicator  icono discreto en la barra superior
+     .offline-bar     aviso fijo de «guardado sin conexión»
+     .offline-page    la página /offline y las filas pendientes de enviar
+   --------------------------------------------------------------------- */
+
+/* Indicador de conexión. Lo inyecta offline.js en .topbar__actions para
+   no tocar nav.php; solo se ve cuando falta red o queda algo por enviar. */
+.conn-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 var(--space-xs);
+    height: 2.25rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+}
+.conn-indicator .icon { width: 1.15rem; height: 1.15rem; vertical-align: 0; }
+.conn-indicator__icon { display: inline-flex; }
+.conn-indicator__count {
+    font-size: .7rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+.conn-indicator--offline { color: var(--color-error); background: var(--color-error-bg); }
+.conn-indicator--pending { color: var(--color-warning); background: var(--color-warning-bg); }
+.conn-indicator--pending .conn-indicator__count { background: var(--color-surface); }
+
+/* Barra de aviso. Va abajo y por encima de la navegación móvil, que es
+   donde la vista ya está mientras se apuntan series. */
+.offline-bar {
+    position: fixed;
+    left: var(--space-sm);
+    right: var(--space-sm);
+    bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-xs));
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius);
+    border: 1px solid var(--color-warning);
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+    box-shadow: var(--shadow-lg);
+    font-size: .85rem;
+    font-weight: 600;
+}
+.offline-bar__icon { display: inline-flex; flex-shrink: 0; }
+.offline-bar__icon .icon { width: 1.25rem; height: 1.25rem; vertical-align: 0; }
+.offline-bar__text { flex: 1; min-width: 0; }
+.offline-bar__action {
+    flex-shrink: 0;
+    border: 1px solid currentColor;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    padding: 4px var(--space-sm);
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+}
+.offline-bar__action:hover { background: var(--color-surface); }
+.offline-bar__action:disabled { opacity: .6; cursor: default; }
+
+.offline-bar--error {
+    border-color: var(--color-error);
+    background: var(--color-error-bg);
+    color: var(--color-error);
+}
+.offline-bar--done {
+    border-color: var(--color-success);
+    background: var(--color-success-bg);
+    color: var(--color-success);
+}
+
+/* Series que aún están en la cola: se ven, pero se distinguen de las
+   que el servidor ya ha aceptado. */
+.sets-table tr.is-pending { opacity: .75; }
+.sets-table tr.is-pending td:first-child { border-left: 3px solid var(--color-warning); }
+
+/* Página /offline */
+.offline-page { text-align: left; }
+.offline-page__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin: 0 auto var(--space-md);
+    border-radius: 50%;
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+.offline-page__mark .icon { width: 1.75rem; height: 1.75rem; vertical-align: 0; }
+.offline-page .auth-card__title,
+.offline-page .auth-card__subtitle { text-align: center; }
+.offline-page__subtitle {
+    font-size: .95rem;
+    margin: var(--space-lg) 0 var(--space-xs);
+}
+.offline-page__list {
+    margin: 0 0 var(--space-lg);
+    padding-left: var(--space-lg);
+    color: var(--color-text-soft);
+    font-size: .9rem;
+    line-height: 1.6;
+}
+.offline-page__list li + li { margin-top: var(--space-xs); }
+
+@media (min-width: 900px) {
+    /* En escritorio la navegación ya no está fija abajo. */
+    .offline-bar {
+        left: auto;
+        right: var(--space-lg);
+        bottom: var(--space-lg);
+        max-width: 30rem;
+    }
+}
+
+@media print {
+    .offline-bar,
+    .conn-indicator { display: none !important; }
+}

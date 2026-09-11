@@ -137,6 +137,7 @@ try {
         'user_ai_settings', 'friendships', 'routine_shares',
         'meal_templates', 'meal_template_items',
         'weekly_reports', 'achievements',
+        'push_subscriptions', 'push_prefs',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);
@@ -209,7 +210,48 @@ if (Crypto::usingDerivedKey()) {
 }
 
 // ---------------------------------------------------------------------
-// 6. Correo
+// 6. Avisos en el móvil (Web Push) y modo sin conexión
+// ---------------------------------------------------------------------
+echo "\n-- Avisos en el móvil y modo sin conexión --\n";
+
+if (PushService::isConfigured()) {
+    check('Claves VAPID configuradas', true, 'push.public_key y push.private_key');
+
+    $sujeto = (string) config('push.subject', '');
+    check(
+        'push.subject con un mailto real',
+        str_starts_with($sujeto, 'mailto:') && !str_contains($sujeto, 'tudominio.com'),
+        $sujeto !== '' ? $sujeto : '(vacío)'
+    );
+
+    try {
+        $suscripciones = (int) Database::value('SELECT COUNT(*) FROM push_subscriptions');
+        nota('Dispositivos suscritos', (string) $suscripciones);
+    } catch (Throwable $e) {
+        nota('Dispositivos suscritos', 'no se ha podido consultar: ' . $e->getMessage());
+    }
+} else {
+    nota('Avisos push desactivados', PushService::unavailableReason()
+        . ' Genera las claves con  php database/generar-vapid.php');
+}
+
+$cronToken = (string) config('security.cron_token', '');
+if ($cronToken === '') {
+    nota('Cron por URL', 'security.cron_token vacío: /cron-avisos.php responde 404. '
+        . 'Solo hace falta si programas las tareas por URL en vez de por SSH');
+} else {
+    check('Token del cron configurado', strlen($cronToken) >= 16,
+        strlen($cronToken) >= 16 ? 'security.cron_token definido' : 'demasiado corto: usa al menos 16 caracteres');
+}
+
+// El service worker tiene que estar en la RAÍZ de la instalación: desde
+// una subcarpeta su ámbito no cubriría toda la aplicación.
+$sw = BASE_PATH . '/public/sw.js';
+check('public/sw.js existe', is_file($sw), $sw);
+check('Página /offline disponible', view_exists('offline/index'));
+
+// ---------------------------------------------------------------------
+// 7. Correo
 // ---------------------------------------------------------------------
 echo "\n-- Correo --\n";
 $driver = (string) config('mail.driver', 'mail');

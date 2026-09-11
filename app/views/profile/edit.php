@@ -403,6 +403,106 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
 
         <button type="submit" class="btn btn--primary">Guardar</button>
     </form>
+<!-- Avisos en el móvil (Web Push)                                -->
+<!-- ============================================================ -->
+<section class="card" id="avisos" data-push-section
+         data-push-devices="<?= e((string) $pushDevices) ?>">
+    <h2 class="card__title">Avisos en el móvil</h2>
+    <p class="card__note mb-md">
+        Recordatorios que llegan al móvil aunque no tengas Fuerzalia abierto:
+        el entreno que toca hoy y un aviso por la tarde si el diario de comidas
+        sigue vacío. Como mucho, uno de cada al día.
+    </p>
+
+    <?php if (!$pushReady) : ?>
+        <div class="alert alert--warning">
+            <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
+            <span>Los avisos no están disponibles en este servidor. <?= e($pushProblem) ?></span>
+        </div>
+    <?php else : ?>
+        <!-- Estado de ESTE navegador. Lo rellena push.js: es el único que
+             puede saber si este dispositivo concreto está suscrito. -->
+        <div class="alert" data-push-state hidden>
+            <span class="alert__icon" aria-hidden="true" data-push-state-icon></span>
+            <span data-push-state-text></span>
+        </div>
+
+        <noscript>
+            <div class="alert alert--info">
+                <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
+                <span>Activar los avisos necesita JavaScript: la suscripción la crea el navegador, no el servidor.</span>
+            </div>
+        </noscript>
+
+        <p class="card__note" data-push-devices-text>
+            <?php if ($pushDevices === 0) : ?>
+                No tienes ningún dispositivo con los avisos activados.
+            <?php else : ?>
+                Avisos activos en <?= e(plural($pushDevices, 'dispositivo', 'dispositivos')) ?>.
+            <?php endif; ?>
+        </p>
+
+        <div class="actions-row mt-md">
+            <button type="button" class="btn btn--primary" data-push-enable hidden>
+                <?= icon('bell') ?> Activar avisos
+            </button>
+            <button type="button" class="btn btn--secondary" data-push-test hidden>
+                <?= icon('bell') ?> Enviar aviso de prueba
+            </button>
+            <button type="button" class="btn-link btn-link--danger" data-push-disable hidden>
+                Desactivar
+            </button>
+        </div>
+
+        <!-- Las preferencias van por formulario normal: una vez activados
+             los avisos, se pueden cambiar sin JavaScript. -->
+        <form method="post" action="<?= e(url('/perfil/avisos')) ?>" class="mt-md" novalidate>
+            <?= csrf_field() ?>
+
+            <fieldset class="field">
+                <legend>Qué quieres que te recuerde</legend>
+
+                <label class="switch">
+                    <input type="checkbox" name="push_workout" value="1"
+                           <?= (int) ($pushPrefs['push_workout'] ?? 1) === 1 ? 'checked' : '' ?>>
+                    <span>El entreno que toca hoy, si aún no lo has hecho</span>
+                </label>
+
+                <label class="switch mt-sm">
+                    <input type="checkbox" name="push_meals" value="1"
+                           <?= (int) ($pushPrefs['push_meals'] ?? 1) === 1 ? 'checked' : '' ?>>
+                    <span>Apuntar las comidas, si a las <?= e(PushPref::hourLabel(PushPref::MEALS_HOUR)) ?> el diario sigue vacío</span>
+                </label>
+            </fieldset>
+
+            <div class="field">
+                <label for="push_hour">Hora del recordatorio de entreno</label>
+                <?php $horaElegida = PushPref::clampHour((int) ($pushPrefs['push_hour'] ?? 9)); ?>
+                <select id="push_hour" name="push_hour"
+                        class="<?= has_error('push_hour') ? 'has-error' : '' ?>">
+                    <?php for ($h = PushPref::MIN_HOUR; $h <= PushPref::MAX_HOUR; $h++) : ?>
+                        <option value="<?= e((string) $h) ?>" <?= $horaElegida === $h ? 'selected' : '' ?>>
+                            <?= e(PushPref::hourLabel($h)) ?>
+                        </option>
+                    <?php endfor; ?>
+                </select>
+                <?php if (has_error('push_hour')) : ?><p class="field__error"><?= e(error_for('push_hour')) ?></p><?php endif; ?>
+                <p class="field__hint">
+                    El aviso sale a esa hora con un margen de una hora, según cuándo pase
+                    la tarea programada del servidor.
+                </p>
+            </div>
+
+            <button type="submit" class="btn btn--secondary">Guardar preferencias</button>
+        </form>
+
+        <p class="card__note mt-md">
+            <strong>En iPhone y iPad</strong> los avisos solo funcionan si antes has
+            añadido Fuerzalia a la pantalla de inicio (Compartir › Añadir a pantalla de
+            inicio) y tienes iOS 16.4 o superior. Desde Safari sin instalar, Apple no
+            permite activarlos. En Android y en el ordenador basta con dar permiso.
+        </p>
+    <?php endif; ?>
 </section>
 
 <section class="card">

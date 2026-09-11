@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Carpeta privada: nunca debe servirse por HTTP.
 Require all denied
 
@@ -5,3 +6,7 @@ Require all denied
     Order allow,deny
     Deny from all
 </IfModule>
+=======
+# Los scripts de esta carpeta se ejecutan solo desde el cron o por SSH.
+Require all denied
+>>>>>>> feature/offline-y-push
