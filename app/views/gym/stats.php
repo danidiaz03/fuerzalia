@@ -10,6 +10,7 @@
  * @var int   $sessionsWeek
  * @var int   $sessionsMonth
  * @var int   $totalSessions
+ * @var array<string, mixed> $heatmap
  */
 ?>
 <div class="page-head">
@@ -43,6 +44,48 @@
             <span class="stat__unit">entrenados</span>
         </div>
     </div>
+</section>
+
+<!-- Mapa de calor anual: un cuadrito por día del último año -->
+<section class="card">
+    <div class="card__header">
+        <h2 class="card__title"><?= icon('calendar') ?> Tu año de entrenos</h2>
+    </div>
+
+    <div class="stats">
+        <div class="stat stat--highlight">
+            <span class="stat__label">Racha actual</span>
+            <span class="stat__value"><?= e((string) $heatmap['current_streak']) ?></span>
+            <span class="stat__unit">días seguidos</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Mejor racha</span>
+            <span class="stat__value"><?= e((string) $heatmap['best_streak']) ?></span>
+            <span class="stat__unit">días seguidos</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Días entrenados</span>
+            <span class="stat__value"><?= e((string) $heatmap['trained_days']) ?></span>
+            <span class="stat__unit">en el último año</span>
+        </div>
+    </div>
+
+    <div class="heatmap">
+        <div class="heatmap__scroll">
+            <?= $heatmap['svg'] ?>
+        </div>
+
+        <p class="heatmap__legend">
+            <span class="heatmap__legend-text">Menos</span>
+            <?= TrainingHeatmapService::legend() ?>
+            <span class="heatmap__legend-text">Más</span>
+        </p>
+    </div>
+
+    <p class="card__note">
+        Cada cuadrito es un día: cuanto más oscuro, más series hiciste.
+        Pasa el ratón (o mantén pulsado) por encima para ver el detalle.
+    </p>
 </section>
 
 <?php if ($trained === []) : ?>
