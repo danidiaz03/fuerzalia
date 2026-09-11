@@ -30,20 +30,33 @@
     async function apiFetch(path, options) {
         const opts = options || {};
 
-        const response = await fetch(baseUrl + path, {
-            method: opts.method || 'GET',
-            headers: Object.assign(
-                {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-Token': csrfToken,
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                opts.headers || {}
-            ),
-            body: opts.body ? JSON.stringify(opts.body) : undefined,
-            credentials: 'same-origin'
-        });
+        let response;
+
+        try {
+            response = await fetch(baseUrl + path, {
+                method: opts.method || 'GET',
+                headers: Object.assign(
+                    {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-Token': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    opts.headers || {}
+                ),
+                body: opts.body ? JSON.stringify(opts.body) : undefined,
+                credentials: 'same-origin'
+            });
+        } catch (error) {
+            // fetch() solo rechaza cuando la petición no llega a salir o no
+            // vuelve: sin cobertura, servidor caído, DNS que no resuelve...
+            // Se marca con .network para que offline.js pueda distinguirlo
+            // de un error del servidor y decidir si encola la petición.
+            const fallo = new Error('No hay conexión con el servidor.');
+            fallo.network = true;
+            fallo.cause = error;
+            throw fallo;
+        }
 
         let data;
         try {
@@ -53,7 +66,12 @@
         }
 
         if (!response.ok || data.ok === false) {
-            throw new Error(data.error || 'Se ha producido un error.');
+            const fallo = new Error(data.error || 'Se ha producido un error.');
+            // El código HTTP también lo necesita la cola: un 4xx (por
+            // ejemplo un 419 con la sesión caducada) viene del servidor y
+            // reintentarlo tal cual no arregla nada.
+            fallo.status = response.status;
+            throw fallo;
         }
 
         return data;
@@ -241,6 +259,49 @@
         refresh();
     }
 
+    /**
+     * Registra el service worker (public/sw.js).
+     *
+     * Se sirve desde la raíz de la instalación para que su ámbito cubra
+     * toda la aplicación. Como Fuerzalia puede vivir en un subdirectorio,
+     * tanto la URL como el scope se construyen con baseUrl y no con '/':
+     * un '/sw.js' a secas se saldría de la carpeta y el navegador lo
+     * rechazaría.
+     *
+     * Se espera al evento 'load' para no competir por el ancho de banda
+     * con lo que la página necesita para pintarse.
+     */
+    function registerServiceWorker() {
+        if (!('serviceWorker' in navigator)) {
+            return;
+        }
+
+        // En http:// (salvo localhost) los service workers no están
+        // permitidos: se sale sin ruido en lugar de soltar un error.
+        if (window.location.protocol !== 'https:' && !esLocal()) {
+            return;
+        }
+
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register(baseUrl + '/sw.js', { scope: baseUrl + '/' })
+                .then(function (registro) {
+                    window.Fuerzalia.swRegistration = registro;
+                    document.dispatchEvent(new CustomEvent('fuerzalia:sw', { detail: registro }));
+                })
+                .catch(function (error) {
+                    // Sin service worker la aplicación funciona igual, solo
+                    // que sin modo sin conexión ni avisos push.
+                    window.console && window.console.warn('No se pudo registrar el service worker:', error);
+                });
+        });
+    }
+
+    /** ¿Estamos en localhost? Ahí el navegador sí permite service workers sin HTTPS. */
+    function esLocal() {
+        const host = window.location.hostname;
+        return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1';
+    }
+
     /** Oculta los mensajes flash de éxito pasados unos segundos. */
     function autoHideAlerts() {
         document.querySelectorAll('.alert--success').forEach(function (alert) {
@@ -252,6 +313,21 @@
         });
     }
 
+    // Se expone para los demás módulos (workout.js, nutrition.js,
+    // offline.js, push.js...). Se define ANTES del DOMContentLoaded para
+    // que offline.js pueda envolver apiFetch nada más cargarse.
+    window.Fuerzalia = {
+        apiFetch: apiFetch,
+        csrfToken: csrfToken,
+        baseUrl: baseUrl,
+        meta: meta,
+        // La rellena registerServiceWorker() en cuanto el registro esté listo.
+        swRegistration: null
+    };
+
+    // El registro del service worker no depende del DOM.
+    registerServiceWorker();
+
     // Inicialización
     document.addEventListener('DOMContentLoaded', function () {
         setupConfirmations();
@@ -261,11 +337,4 @@
         setupAiSettingsForm();
         autoHideAlerts();
     });
-
-    // Se expone para los módulos de las fases siguientes.
-    window.Fuerzalia = {
-        apiFetch: apiFetch,
-        csrfToken: csrfToken,
-        baseUrl: baseUrl
-    };
 })();

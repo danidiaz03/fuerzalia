@@ -32,6 +32,11 @@ $router->post('/restablecer',   'AuthController@resetPassword');
 
 $router->post('/logout',        'AuthController@logout');
 
+// Página de respaldo del service worker cuando no hay red. Va sin sesión
+// a propósito: se guarda en la caché del navegador, así que no puede
+// enseñar datos de nadie.
+$router->get('/offline',        'OfflineController@show');
+
 // ---------------------------------------------------------------------
 // Zona privada
 // ---------------------------------------------------------------------
@@ -44,6 +49,13 @@ $router->post('/perfil/password', 'ProfileController@updatePassword');
 $router->post('/perfil/ia',       'ProfileController@updateAi');
 $router->post('/perfil/ia/probar', 'ProfileController@testAi');
 $router->post('/perfil/ia/quitar', 'ProfileController@removeAiKey');
+$router->post('/perfil/avisos',   'ProfileController@updatePushPrefs');
+
+// Avisos en el móvil (Web Push). La suscripción la crea el navegador y
+// nos la manda por JSON; aquí solo se guarda, se borra o se prueba.
+$router->post('/api/push/suscribir', 'PushController@subscribe');
+$router->post('/api/push/baja',      'PushController@unsubscribe');
+$router->post('/api/push/prueba',    'PushController@test');
 
 // ---------------------------------------------------------------------
 // Amigos y rutinas compartidas

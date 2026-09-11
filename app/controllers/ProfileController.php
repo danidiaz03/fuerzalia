@@ -39,7 +39,53 @@ final class ProfileController extends Controller
                 'alt'   => (int) config('ai.daily_alt_limit', 10),
                 'photo' => (int) config('ai.daily_photo_limit', 10),
             ],
+
+            // Avisos en el móvil (Web Push)
+            'pushPrefs'       => PushPref::forUser($userId),
+            'pushDevices'     => PushSubscription::countFor($userId),
+            'pushReady'       => PushService::isConfigured(),
+            'pushProblem'     => PushService::unavailableReason(),
         ]);
+    }
+
+    // =================================================================
+    // Avisos en el móvil
+    // =================================================================
+
+    /**
+     * POST /perfil/avisos
+     *
+     * Solo las preferencias: qué avisos quiere y a qué hora. El alta y la
+     * baja de cada dispositivo las lleva PushController, porque quien crea
+     * la suscripción es el navegador, no el servidor.
+     */
+    public function updatePushPrefs(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v    = new Validator($_POST);
+        $hora = $v->int('push_hour');
+
+        if ($hora === null || $hora < PushPref::MIN_HOUR || $hora > PushPref::MAX_HOUR) {
+            $this->backWithErrors(
+                ['push_hour' => sprintf(
+                    'Elige una hora entre las %s y las %s.',
+                    PushPref::hourLabel(PushPref::MIN_HOUR),
+                    PushPref::hourLabel(PushPref::MAX_HOUR)
+                )],
+                '/perfil#avisos'
+            );
+        }
+
+        PushPref::saveFor($userId, [
+            'push_workout' => $v->bool('push_workout') ? 1 : 0,
+            'push_meals'   => $v->bool('push_meals') ? 1 : 0,
+            'push_hour'    => PushPref::clampHour($hora),
+        ]);
+
+        flash('success', 'Preferencias de avisos guardadas.');
+        redirect('/perfil#avisos');
     }
 
     // =================================================================

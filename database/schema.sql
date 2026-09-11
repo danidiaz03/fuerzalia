@@ -661,6 +661,68 @@ CREATE TABLE `routine_shares` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
+-- =====================================================================
+-- 6. AVISOS EN EL MÓVIL (WEB PUSH)
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- push_subscriptions: una fila por navegador o dispositivo suscrito.
+--
+-- El endpoint es una URL larguísima (los de Apple pasan de 300
+-- caracteres) y MySQL no deja indexar un VARCHAR(500) utf8mb4 entero,
+-- así que la unicidad se apoya en endpoint_hash: el SHA-256 del
+-- endpoint, 64 caracteres fijos.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `push_subscriptions`;
+CREATE TABLE `push_subscriptions` (
+    `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`       INT UNSIGNED NOT NULL,
+    `endpoint`      VARCHAR(500) NOT NULL COMMENT 'URL que da el navegador; única por dispositivo',
+    `endpoint_hash` CHAR(64)     NOT NULL COMMENT 'SHA-256 del endpoint: las URL son demasiado largas para un índice único',
+    `p256dh`        VARCHAR(255) NOT NULL COMMENT 'Clave pública del navegador (base64url)',
+    `auth`          VARCHAR(255) NOT NULL COMMENT 'Secreto de autenticación del navegador (base64url)',
+    `user_agent`    VARCHAR(255) NULL DEFAULT NULL,
+    `created_at`    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `last_sent_at`  DATETIME     NULL DEFAULT NULL,
+    `failures`      TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Envíos fallidos seguidos; se borra al superar el límite',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_push_subscriptions_endpoint` (`endpoint_hash`),
+    KEY `idx_push_subscriptions_user` (`user_id`),
+    CONSTRAINT `fk_push_subscriptions_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- push_prefs: qué avisos quiere cada persona y a qué hora.
+--
+-- En su propia tabla y no en user_profiles a propósito: user_profiles es
+-- el perfil físico y se recalcula entero al guardar el formulario del
+-- perfil, así que mezclar ahí las preferencias obligaría a acordarse de
+-- conservarlas en cada cálculo.
+--
+-- last_workout_on y last_meals_on son la memoria del cron: el día en que
+-- se mandó cada tipo de aviso, para no repetirlo. Con esto basta y no
+-- hace falta una tabla de historial que crezca sin parar.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `push_prefs`;
+CREATE TABLE `push_prefs` (
+    `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`          INT UNSIGNED NOT NULL,
+    `push_workout`     TINYINT(1)  NOT NULL DEFAULT 1 COMMENT 'Recordar el entreno del día',
+    `push_meals`       TINYINT(1)  NOT NULL DEFAULT 1 COMMENT 'Recordar apuntar las comidas si el día está vacío',
+    `push_hour`        TINYINT UNSIGNED NOT NULL DEFAULT 9 COMMENT 'Hora (0-23) del recordatorio de entreno',
+    `last_workout_on`  DATE        NULL DEFAULT NULL COMMENT 'Último día en que se envió el aviso de entreno',
+    `last_meals_on`    DATE        NULL DEFAULT NULL COMMENT 'Último día en que se envió el aviso de comidas',
+    `created_at`       TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`       TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_push_prefs_user` (`user_id`),
+    CONSTRAINT `fk_push_prefs_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- Fin del esquema.

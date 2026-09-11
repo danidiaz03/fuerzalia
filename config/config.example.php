@@ -55,6 +55,14 @@ return [
         // (por IP se permite el triple). Evita el bombardeo de buzones.
         'reset_max_per_hour' => 3,
 
+        // Token de las tareas programadas que se lanzan por URL desde el
+        // cron de hPanel (/cron.php y /cron-avisos.php). Pon una cadena
+        // larga y aleatoria; mientras esté vacía esas URL responden 404.
+        //     php -r "echo bin2hex(random_bytes(24));"
+        // Con SSH no hace falta: los scripts de database/cron/ se ejecutan
+        // directamente con php y no pasan por esta comprobación.
+        'cron_token'         => '',
+
         // Solo si vas a ejecutar database/diagnostico.php desde el navegador
         // (porque no tienes SSH). Pon aquí una cadena larga y aleatoria y
         // llama a /diagnostico.php?token=esa-cadena. Déjalo vacío si no lo usas.
@@ -143,6 +151,32 @@ return [
         'max_results' => 20,
         // Días tras los cuales se refresca un alimento cacheado desde OFF.
         'cache_days'  => 90,
+    ],
+
+    // ------------------------------------------------------------------
+    // Avisos en el móvil (Web Push)
+    // ------------------------------------------------------------------
+    // Genera el par de claves UNA vez con:
+    //     php database/generar-vapid.php
+    // y pega aquí lo que imprima. Si cambias las claves más adelante,
+    // todas las suscripciones existentes dejan de valer y cada usuario
+    // tendrá que volver a pulsar «Activar avisos» en su perfil.
+    //
+    // Con estas tres claves vacías la aplicación funciona igual: la
+    // sección de avisos del perfil aparece desactivada y el cron no
+    // envía nada.
+    'push' => [
+        // Punto P-256 sin comprimir (65 bytes) en base64url. Es la única
+        // que ve el navegador: viaja en un <meta> de todas las páginas.
+        'public_key'  => '',
+        // Clave privada en PEM. Firma cada envío y NO sale del servidor.
+        'private_key' => '',
+        // Contacto para el servicio de notificaciones si tus envíos dan
+        // problemas. Tiene que ser un mailto: real.
+        'subject'     => 'mailto:tu-correo@tudominio.com',
+        // Segundos de espera por cada envío. Son muchos POST seguidos en
+        // el cron, así que conviene que no sea alto.
+        'timeout'     => 15,
     ],
 
     // ------------------------------------------------------------------
