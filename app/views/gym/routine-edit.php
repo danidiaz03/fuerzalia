@@ -294,6 +294,40 @@ $disponibles  = array_values(array_filter(
                                     <button type="submit" class="btn btn--secondary btn--sm">Guardar</button>
                                 </div>
                             </form>
+
+                            <!-- =========================================
+                                 entrenar-mejor: plan de progresión.
+                                 Va en su propio formulario porque los
+                                 formularios no se pueden anidar.
+                                 ========================================= -->
+                            <?php $planActual = (string) ($item['progression'] ?? 'none'); ?>
+                            <form method="post" class="progression-form"
+                                  action="<?= e(url('/gym/rutina-ejercicios/' . $item['id'] . '/progresion')) ?>">
+                                <?= csrf_field() ?>
+
+                                <p class="progression-form__title">
+                                    <?= icon('target') ?> Plan de progresión
+                                </p>
+                                <p class="field__hint">
+                                    Con un plan, al entrenar ya no tienes que decidir el peso: la app
+                                    te dice qué toca hoy y por qué.
+                                </p>
+
+                                <?php foreach (ProgressionService::SCHEMES as $clave => $etiqueta) : ?>
+                                    <label class="radio-card radio-card--sm">
+                                        <input type="radio" name="progression" value="<?= e($clave) ?>"
+                                               <?= $planActual === $clave ? 'checked' : '' ?>>
+                                        <span class="radio-card__body">
+                                            <span class="radio-card__title"><?= e($etiqueta) ?></span>
+                                            <span class="radio-card__text"><?= e(ProgressionService::SCHEME_HINTS[$clave]) ?></span>
+                                        </span>
+                                    </label>
+                                <?php endforeach; ?>
+
+                                <button type="submit" class="btn btn--secondary btn--sm mt-sm">
+                                    <?= icon('check') ?> Guardar el plan
+                                </button>
+                            </form>
                         </details>
                     </li>
                 <?php endforeach; ?>

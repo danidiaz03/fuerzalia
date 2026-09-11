@@ -385,7 +385,13 @@ final class RoutineController extends Controller
         }
 
         try {
-            $routineId = RoutineService::createFromPlan($userId, (array) $result['plan']);
+            // entrenar-mejor: si el usuario ha hecho el test de fuerza, la
+            // rutina se crea con los pesos de arranque ya puestos.
+            $routineId = RoutineService::createFromPlan(
+                $userId,
+                (array) $result['plan'],
+                StrengthTestService::startingLoadsForUser($userId)
+            );
         } catch (Throwable $e) {
             Logger::error('No se pudo crear la rutina generada por la IA', [
                 'user_id'   => $userId,
@@ -403,5 +409,40 @@ final class RoutineController extends Controller
 
         flash('success', 'Rutina creada: revísala y ajusta lo que quieras.');
         redirect('/gym/rutinas/' . $routineId);
+    }
+
+    // =================================================================
+    // entrenar-mejor: plan de progresión de un ejercicio
+    // =================================================================
+
+    /**
+     * POST /gym/rutina-ejercicios/{id}/progresion
+     *
+     * Cambia el esquema de progresión (sin plan, lineal, doble o 5/3/1).
+     * Al cambiar de esquema se reinicia el estado: el ciclo de 5/3/1
+     * empieza en la semana 1 con el máximo de trabajo que salga del
+     * historial o del test de fuerza.
+     */
+    public function updateProgression(string $id): void
+    {
+        $user = $this->requireAuth();
+        $row  = RoutineExercise::findForUser((int) $id, (int) $user['id']);
+
+        if ($row === null) {
+            flash('error', 'Ese ejercicio no está en ninguna de tus rutinas.');
+            redirect('/gym/rutinas');
+        }
+
+        $scheme = (string) input('progression', 'none');
+
+        if (!ProgressionService::isScheme($scheme)) {
+            flash('error', 'Ese plan de progresión no existe.');
+            redirect('/gym/rutinas/' . $row['routine_id']);
+        }
+
+        ProgressionService::setScheme((int) $id, (int) $user['id'], $scheme);
+
+        flash('success', 'Plan de «' . $row['name'] . '»: ' . ProgressionService::schemeLabel($scheme) . '.');
+        redirect('/gym/rutinas/' . $row['routine_id'] . '#dia-' . $row['routine_day_id']);
     }
 }
