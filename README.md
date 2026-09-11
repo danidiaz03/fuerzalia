@@ -27,6 +27,9 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Compartir tu semana](#compartir-tu-semana)
 - [Sin conexión](#sin-conexión)
 - [Avisos en el móvil (push)](#avisos-en-el-móvil-push)
+- [Registro de series por voz](#registro-de-series-por-voz)
+- [Agua](#agua)
+- [Ayuno intermitente](#ayuno-intermitente)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -584,10 +587,50 @@ Cada persona activa los avisos en **Perfil → Avisos en el móvil** («Activar 
 
 - **«Hoy toca Día 2 · Empuje»** a la hora elegida, si le toca un día de rutina y aún no ha entrenado.
 - **«¿Qué has comido hoy?»** a partir de las 20:00, si no ha registrado ninguna comida.
+- **«¿Has bebido agua?»** a la hora elegida, si llevas menos de la mitad de tu objetivo diario.
+- **«¡Objetivo de ayuno cumplido!»** en cuanto un ayuno abierto supera las horas de tu protocolo (una vez por ayuno, no por día).
 
-Una vez al día por tipo. Las suscripciones que el navegador da de baja (404/410) se borran solas; las que fallan cinco veces seguidas, también.
+Una vez al día por tipo (el de ayuno, una vez por ayuno). Las suscripciones que el navegador da de baja (404/410) se borran solas; las que fallan cinco veces seguidas, también.
 
 En **iPhone** las notificaciones web requieren iOS 16.4 o superior y tener la aplicación **añadida a la pantalla de inicio** (desde Safari → Compartir → Añadir a pantalla de inicio); en el navegador normal no funcionan. En Android funcionan en Chrome directamente.
+
+---
+
+## Registro de series por voz
+
+En el registro de un entreno (`/gym/entrenos/{id}`), junto al formulario de «Añadir serie» aparece un botón de micrófono —**solo si el navegador tiene Web Speech API** (`window.SpeechRecognition` o `webkitSpeechRecognition`)—. Al pulsarlo escucha en español y entiende frases como:
+
+- «ochenta y cinco por ocho» → 85 kg × 8 reps
+- «85 por 8» → 85 kg × 8 reps
+- «60 kilos 12 repeticiones» → 60 kg, 12 reps
+- «ochenta y dos coma cinco kilos» → 82,5 kg
+- «RPE 8» → RPE 8 (se puede combinar con lo anterior en la misma frase)
+
+Lo entendido se muestra en un chip para confirmar («Añadir», que rellena el formulario y lo envía; o «Descartar»). Todo el parser vive en `public/assets/js/voz.js`, sin librerías: un intérprete de números en castellano (unidades, decenas, «y», y «coma»/«con» para decimales) más unas reglas para «peso POR reps», «kilos», «repeticiones» y «RPE». Tiene sus propios tests, que se ejecutan con `node public/assets/js/voz.js`.
+
+**Compatibilidad comprobada:**
+
+| Navegador | Funciona |
+|---|---|
+| Chrome / Edge (escritorio y Android) | Sí |
+| Safari (macOS y iOS 14.5+) | Sí, con `webkitSpeechRecognition` |
+| Firefox | No: no implementa el reconocimiento de voz de la Web Speech API, así que el botón no aparece |
+
+---
+
+## Agua
+
+Tarjeta compacta «Agua» en el **inicio** y en el **diario de nutrición**, con una barra de progreso hacia tu objetivo diario (`water_goal_ml` en tu perfil, 2000 ml por defecto, editable en **Perfil → Datos y objetivo**) y tres botones: **+250 ml**, **+500 ml** y **deshacer último**. Se actualiza por `fetch` sin recargar la página (`POST /nutricion/agua`, `POST /nutricion/agua/deshacer`); sin JavaScript son formularios normales. Cada pulsación es una fila en `water_logs`, así que «deshacer» borra exactamente la última, no resta a ciegas.
+
+Aviso opcional «¿Has bebido agua?» (**Perfil → Avisos en el móvil**): si a la hora que elijas llevas menos del 50 % del objetivo, te llega una notificación push. Lo decide el mismo cron de siempre (`database/cron/avisos.php`).
+
+---
+
+## Ayuno intermitente
+
+Elige tu protocolo en **Perfil → Ayuno intermitente**: ninguno, 16:8, 18:6, 20:4 o personalizado (con las horas que quieras, de 6 a 48). En `/nutricion/ayuno` hay un botón grande **Empezar ayuno** / **Terminar ayuno** con un temporizador circular (JS propio, sin librerías) que muestra las horas transcurridas frente al objetivo, y el historial de tus últimos 14 ayunos con la duración y si llegaste al objetivo. Si tu protocolo no es «ninguno», el inicio enseña una tarjeta compacta con el estado.
+
+Aviso push opcional al cumplir el objetivo de horas (activado por defecto, se apaga en **Perfil → Avisos en el móvil**): el cron comprueba los ayunos abiertos que ya superaron `target_hours` y que no se hayan avisado todavía (columna `notified_at` en `fasting_windows`), para no repetir el aviso cada hora.
 
 ---
 
@@ -625,7 +668,7 @@ fuerzalia/
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       28 tablas con claves foráneas e índices
+│   ├── schema.sql       30 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
 │   ├── cron/            Tareas programadas por SSH (resumen-semanal.php, avisos.php)
@@ -658,7 +701,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/perfil/borrar` | (POST) Borra tu cuenta y todos tus datos, para siempre |
 | `/bienvenida` | Los tres pasos de la bienvenida tras registrarte (o saltarlos) |
 | `/` | Inicio: entreno de hoy, calorías restantes, peso, récords y la checklist «Empieza bien» |
-| `/perfil` | Datos, objetivo, macros, clave y modelo de IA, avisos (email y push), exportar tus datos, borrar la cuenta y contraseña |
+| `/perfil` | Datos, objetivo (incluido el de agua), macros, protocolo de ayuno intermitente, clave y modelo de IA, avisos (email y push), exportar tus datos, borrar la cuenta y contraseña |
 | `/offline` | Página que muestra el service worker cuando no hay conexión |
 | `/api/push/suscribir`, `/api/push/baja`, `/api/push/prueba` | (POST) Alta, baja y aviso de prueba de las notificaciones push |
 | `/` | Inicio: entreno de hoy, calorías restantes, peso, récords y logros |
@@ -677,7 +720,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/rutinas/ia` | Generar una rutina con IA: objetivo, días, tiempo, nivel y material |
 | `/gym/rutinas/{id}` | Editor: días, ejercicios y objetivos |
 | `/gym/entrenar` | Elegir día de rutina o entreno libre |
-| `/gym/entrenos/{id}` | Registrar series con peso, reps y RPE |
+| `/gym/entrenos/{id}` | Registrar series con peso, reps y RPE (con micrófono para dictarlas, si el navegador lo soporta) |
 | `/gym/historial` | Todas las sesiones, paginadas |
 | `/gym/progreso` | Gráficas de 1RM, volumen semanal y PRs |
 | `/gym/peso` | Registro y evolución del peso corporal |
@@ -710,6 +753,11 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/nutricion/plantillas/{id}/aplicar` | (POST) Volcar la plantilla al diario |
 | `/nutricion/plantillas/{id}/borrar` | (POST) Borrar la plantilla |
 | `/nutricion/plantilla-items/{id}/borrar` | (POST) Quitar una fila suelta de una plantilla |
+| `/nutricion/agua` | (POST) Sumar 250 o 500 ml a la tarjeta de agua de hoy |
+| `/nutricion/agua/deshacer` | (POST) Deshacer el último registro de agua de hoy |
+| `/nutricion/ayuno` | Temporizador del ayuno abierto e historial de los últimos 14 |
+| `/nutricion/ayuno/empezar` | (POST) Empezar un ayuno con el protocolo elegido en el perfil |
+| `/nutricion/ayuno/terminar` | (POST) Terminar el ayuno abierto |
 
 ### Asistente de IA
 

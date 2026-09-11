@@ -80,6 +80,14 @@ final class DashboardController extends Controller
 
             // Primeros pasos
             'checklist'      => OnboardingChecklist::forUser($userId, $profile),
+
+            // Agua
+            'water'          => WaterLog::summaryFor($userId, today(), (int) ($user['water_goal_ml'] ?? 2000)),
+
+            // Ayuno intermitente (solo si el usuario tiene un protocolo activo)
+            'fastingProtocol' => (string) ($user['fasting_protocol'] ?? 'none'),
+            'fastingTarget'   => FastingWindow::targetHoursFor($user),
+            'fastingOpen'     => FastingWindow::openFor($userId),
         ]);
     }
 

@@ -97,4 +97,22 @@ final class User extends Model
     {
         Database::update('users', ['name' => mb_substr(trim($name), 0, 100)], ['id' => $userId]);
     }
+
+    /** Objetivo diario de agua, en ml (tarjeta «Agua»). */
+    public static function updateWaterGoal(int $userId, int $ml): void
+    {
+        Database::update('users', ['water_goal_ml' => $ml], ['id' => $userId]);
+    }
+
+    /**
+     * Protocolo de ayuno intermitente elegido en el perfil.
+     * $customHours solo se guarda cuando $protocol es 'custom'.
+     */
+    public static function updateFastingProtocol(int $userId, string $protocol, ?int $customHours): void
+    {
+        Database::update('users', [
+            'fasting_protocol'      => $protocol,
+            'fasting_custom_hours'  => $protocol === 'custom' ? $customHours : null,
+        ], ['id' => $userId]);
+    }
 }

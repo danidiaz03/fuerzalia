@@ -8,6 +8,10 @@
  * @var float|null                $bmi
  * @var string                    $bmiLabel
  * @var array<string, mixed>      $user
+ * @var int                       $waterGoalMl
+ * @var string                   $fastingProtocol
+ * @var int|null                 $fastingCustomHours
+ * @var array<string, mixed>|null $fastingOpen
  */
 
 $weightValue = $latestWeight === null ? '' : rtrim(rtrim((string) $latestWeight['weight_kg'], '0'), '.');
@@ -125,6 +129,15 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
                 </p>
                 <?php if (has_error('weight_kg')) : ?><p class="field__error"><?= e(error_for('weight_kg')) ?></p><?php endif; ?>
             </div>
+        </div>
+
+        <div class="field">
+            <label for="water_goal_ml">Objetivo diario de agua (ml)</label>
+            <input type="number" id="water_goal_ml" name="water_goal_ml" min="500" max="8000" step="50"
+                   value="<?= e(old('water_goal_ml', (string) $waterGoalMl)) ?>"
+                   class="<?= has_error('water_goal_ml') ? 'has-error' : '' ?>">
+            <p class="field__hint">Se usa en la tarjeta «Agua» del inicio y del diario. Por defecto, 2000 ml.</p>
+            <?php if (has_error('water_goal_ml')) : ?><p class="field__error"><?= e(error_for('water_goal_ml')) ?></p><?php endif; ?>
         </div>
 
         <div class="field">
@@ -473,7 +486,33 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
                            <?= (int) ($pushPrefs['push_meals'] ?? 1) === 1 ? 'checked' : '' ?>>
                     <span>Apuntar las comidas, si a las <?= e(PushPref::hourLabel(PushPref::MEALS_HOUR)) ?> el diario sigue vacío</span>
                 </label>
+
+                <label class="switch mt-sm">
+                    <input type="checkbox" name="water_reminder" value="1"
+                           <?= (int) ($pushPrefs['water_reminder'] ?? 0) === 1 ? 'checked' : '' ?>>
+                    <span>Beber agua, si a esa hora llevas menos de la mitad de tu objetivo</span>
+                </label>
+
+                <label class="switch mt-sm">
+                    <input type="checkbox" name="fasting_reminder" value="1"
+                           <?= (int) ($pushPrefs['fasting_reminder'] ?? 1) === 1 ? 'checked' : '' ?>>
+                    <span>Que cumpliste el objetivo de horas de tu ayuno intermitente</span>
+                </label>
             </fieldset>
+
+            <div class="field">
+                <label for="water_reminder_hour">Hora del recordatorio de agua</label>
+                <?php $horaAgua = PushPref::clampHour((int) ($pushPrefs['water_reminder_hour'] ?? 17)); ?>
+                <select id="water_reminder_hour" name="water_reminder_hour"
+                        class="<?= has_error('water_reminder_hour') ? 'has-error' : '' ?>">
+                    <?php for ($h = PushPref::MIN_HOUR; $h <= PushPref::MAX_HOUR; $h++) : ?>
+                        <option value="<?= e((string) $h) ?>" <?= $horaAgua === $h ? 'selected' : '' ?>>
+                            <?= e(PushPref::hourLabel($h)) ?>
+                        </option>
+                    <?php endfor; ?>
+                </select>
+                <?php if (has_error('water_reminder_hour')) : ?><p class="field__error"><?= e(error_for('water_reminder_hour')) ?></p><?php endif; ?>
+            </div>
 
             <div class="field">
                 <label for="push_hour">Hora del recordatorio de entreno</label>
@@ -503,6 +542,55 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             permite activarlos. En Android y en el ordenador basta con dar permiso.
         </p>
     <?php endif; ?>
+</section>
+
+<!-- ============================================================ -->
+<!-- Ayuno intermitente: protocolo                                -->
+<!-- ============================================================ -->
+<section class="card" id="ayuno">
+    <h2 class="card__title"><?= icon('hourglass') ?> Ayuno intermitente</h2>
+    <p class="card__note mb-md">
+        Elige un protocolo para ver el temporizador y el historial en
+        <a href="<?= e(url('/nutricion/ayuno')) ?>">Ayuno</a>. «Ninguno» oculta esa
+        página del inicio y no deja empezar ayunos.
+    </p>
+
+    <?php if ($fastingOpen !== null) : ?>
+        <div class="alert alert--info">
+            <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
+            <span>Tienes un ayuno en marcha. Cambiar de protocolo no lo afecta: sigue con el objetivo con el que lo empezaste.</span>
+        </div>
+    <?php endif; ?>
+
+    <form method="post" action="<?= e(url('/perfil/ayuno')) ?>" novalidate data-fasting-protocol-form>
+        <?= csrf_field() ?>
+
+        <fieldset class="field">
+            <legend>Protocolo</legend>
+            <div class="radio-group">
+                <?php foreach (FastingWindow::PROTOCOL_LABELS as $value => $label) : ?>
+                    <label class="radio-card">
+                        <input type="radio" name="fasting_protocol" value="<?= e($value) ?>"
+                               data-fasting-protocol-option
+                            <?= $fastingProtocol === $value ? 'checked' : '' ?>>
+                        <span><?= e($label) ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <?php if (has_error('fasting_protocol')) : ?><p class="field__error"><?= e(error_for('fasting_protocol')) ?></p><?php endif; ?>
+        </fieldset>
+
+        <div class="field" data-fasting-custom-field <?= $fastingProtocol === 'custom' ? '' : 'hidden' ?>>
+            <label for="fasting_custom_hours">Horas de ayuno</label>
+            <input type="number" id="fasting_custom_hours" name="fasting_custom_hours"
+                   min="<?= e((string) FastingWindow::MIN_CUSTOM_HOURS) ?>" max="<?= e((string) FastingWindow::MAX_CUSTOM_HOURS) ?>" step="1"
+                   value="<?= e(old('fasting_custom_hours', (string) ($fastingCustomHours ?? 16))) ?>"
+                   class="<?= has_error('fasting_custom_hours') ? 'has-error' : '' ?>">
+            <?php if (has_error('fasting_custom_hours')) : ?><p class="field__error"><?= e(error_for('fasting_custom_hours')) ?></p><?php endif; ?>
+        </div>
+
+        <button type="submit" class="btn btn--primary">Guardar protocolo</button>
+    </form>
 </section>
 
 <section class="card">

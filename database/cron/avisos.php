@@ -54,12 +54,14 @@ $hayAlgo = $resumen['enviados'] > 0 || $resumen['errores'] > 0 || $resumen['deta
 
 if (!$silencio || $hayAlgo) {
     printf(
-        "[%s] Avisos push%s: %d usuarios revisados · %d de entreno · %d de comidas · %d enviados · %d con error (%.2f s)\n",
+        "[%s] Avisos push%s: %d usuarios revisados · %d de entreno · %d de comidas · %d de agua · %d de ayuno · %d enviados · %d con error (%.2f s)\n",
         date('Y-m-d H:i:s'),
         $simular ? ' (SIMULACIÓN)' : '',
         $resumen['revisados'],
         $resumen['entreno'],
         $resumen['comidas'],
+        $resumen['agua'],
+        $resumen['ayuno'],
         $resumen['enviados'],
         $resumen['errores'],
         microtime(true) - $inicio

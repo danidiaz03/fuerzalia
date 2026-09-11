@@ -13,6 +13,8 @@
  * @var array<int, array<string, mixed>> $frequentFoods
  * @var array<int, array<string, mixed>> $recipes
  * @var array<int, array<string, mixed>> $templates plantillas de comidas (MealTemplate::listForUser)
+ * @var array{ml:int, goal:int, percent:float, has_entries:bool} $water
+ * @var bool $waterEditable
  */
 ?>
 <div class="page-head">
@@ -77,6 +79,8 @@
         <a href="<?= e(url('/nutricion/semana')) ?>">ver resumen semanal</a>
     </p>
 </section>
+
+<?php require VIEWS_PATH . '/partials/water-card.php'; ?>
 
 <!-- Comidas -->
 <?php foreach ($meals as $mealKey => $meal) : ?>
@@ -413,3 +417,4 @@
 
 <script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>
 <script src="<?= e(asset('js/barcode-scanner.js')) ?>" defer></script>
+<script src="<?= e(asset('js/agua.js')) ?>" defer></script>

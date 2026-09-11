@@ -2,11 +2,16 @@
 /**
  * Fuerzalia - Recordatorios automáticos por Web Push.
  *
- * Dos avisos, como mucho uno de cada por día y persona:
+ * Cuatro avisos, como mucho uno de cada por día y persona (el de ayuno,
+ * como mucho uno por ventana de ayuno):
  *
  *   Entreno.  A la hora que el usuario haya elegido (push_hour), si hoy
  *             le toca un día de su rutina y todavía no ha entrenado.
  *   Comidas.  A partir de las 20:00, si el diario de hoy sigue vacío.
+ *   Agua.     A la hora elegida (water_reminder_hour), si hoy llevas
+ *             menos del 50 % de tu objetivo de agua.
+ *   Ayuno.    Cuando un ayuno abierto supera su objetivo de horas y
+ *             todavía no se ha avisado (columna notified_at).
  *
  * Lo llaman los dos puntos de entrada del cron:
  *   database/cron/avisos.php   (por SSH o cron de verdad, recomendado)
@@ -42,6 +47,8 @@ final class PushReminderService
             'revisados' => 0,
             'entreno'   => 0,
             'comidas'   => 0,
+            'agua'      => 0,
+            'ayuno'     => 0,
             'enviados'  => 0,
             'errores'   => 0,
             'detalle'   => [],
@@ -79,10 +86,16 @@ final class PushReminderService
 
                 $envio = PushService::sendToUser($userId, $aviso['payload']);
 
-                // La marca del día se pone aunque falle algún dispositivo:
-                // si el endpoint está roto, insistir cada hora no lo arregla
-                // y sí llenaría el log.
-                PushPref::saveFor($userId, [$aviso['columna'] => $hoy]);
+                // La marca se pone aunque falle algún dispositivo: si el
+                // endpoint está roto, insistir cada hora no lo arregla y sí
+                // llenaría el log. El aviso de ayuno no usa push_prefs (no es
+                // «una vez al día» sino «una vez por ventana de ayuno»): se
+                // marca en la propia fila de fasting_windows.
+                if ($aviso['tipo'] === 'ayuno') {
+                    FastingWindow::markNotified((int) $aviso['fasting_id']);
+                } else {
+                    PushPref::saveFor($userId, [$aviso['columna'] => $hoy]);
+                }
 
                 $resumen['enviados'] += $envio['enviados'];
                 $resumen['errores']  += $envio['fallidos'];
@@ -163,6 +176,53 @@ final class PushReminderService
                     'tag'   => 'fuerzalia-comidas',
                 ],
             ];
+        }
+
+        // ---------------------------------------------------------
+        // Agua: menos del 50 % del objetivo a la hora elegida
+        // ---------------------------------------------------------
+        $horaAgua = PushPref::clampHour((int) ($prefs['water_reminder_hour'] ?? 17));
+
+        if ((int) ($prefs['water_reminder'] ?? 0) === 1
+            && (string) ($prefs['last_water_on'] ?? '') !== $hoy
+            && $hora >= $horaAgua
+            && $hora <= $horaAgua + self::TOLERANCIA_HORAS
+        ) {
+            $user = User::find($userId);
+            $meta = $user !== null ? WaterLog::summaryFor($userId, $hoy, (int) $user['water_goal_ml']) : null;
+
+            if ($meta !== null && $meta['percent'] < 50) {
+                $avisos[] = [
+                    'tipo'    => 'agua',
+                    'columna' => 'last_water_on',
+                    'payload' => [
+                        'title' => '¿Has bebido agua?',
+                        'body'  => sprintf('Llevas %d ml de tu objetivo de %d ml.', $meta['ml'], $meta['goal']),
+                        'url'   => '/nutricion',
+                        'tag'   => 'fuerzalia-agua',
+                    ],
+                ];
+            }
+        }
+
+        // ---------------------------------------------------------
+        // Ayuno: se ha cumplido el objetivo de horas
+        // ---------------------------------------------------------
+        if ((int) ($prefs['fasting_reminder'] ?? 1) === 1) {
+            $window = FastingWindow::openPastTarget($userId);
+
+            if ($window !== null) {
+                $avisos[] = [
+                    'tipo'        => 'ayuno',
+                    'fasting_id'  => (int) $window['id'],
+                    'payload'     => [
+                        'title' => '¡Objetivo de ayuno cumplido!',
+                        'body'  => sprintf('Llevas %s horas. Puedes terminarlo cuando quieras.', rtrim(rtrim(number_format(FastingWindow::elapsedHours($window), 1, ',', ''), '0'), ',')),
+                        'url'   => '/nutricion/ayuno',
+                        'tag'   => 'fuerzalia-ayuno',
+                    ],
+                ];
+            }
         }
 
         return $avisos;

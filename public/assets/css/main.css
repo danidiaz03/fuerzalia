@@ -2819,3 +2819,115 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .offline-bar,
     .conn-indicator { display: none !important; }
 }
+
+/* =====================================================================
+   18. Registro de series por voz, agua y ayuno intermitente
+
+   Reutiliza las variables de color de la sección 1: nada de paletas
+   nuevas. El botón de micrófono y el chip de voz.js viven junto al
+   formulario de «Añadir serie» (sección 16); la tarjeta de agua y la
+   de ayuno son tarjetas .card--compact normales.
+   ===================================================================== */
+
+/* --- Botón grande, para «Empezar ayuno» / «Terminar ayuno» ------------ */
+.btn--lg { min-height: 3.25rem; padding: .85rem 1.5rem; font-size: 1.05rem; font-weight: 700; }
+
+/* --- Micrófono y chip de confirmación (registro de series por voz) --- */
+.voice-mic { flex-shrink: 0; }
+.voice-mic .icon { width: 1.1rem; height: 1.1rem; vertical-align: -.15em; }
+.voice-mic.is-listening {
+    background: var(--color-error-bg);
+    border-color: var(--color-error);
+    color: var(--color-error);
+    animation: voice-pulse 1.1s ease-in-out infinite;
+}
+@keyframes voice-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 var(--color-error-bg); }
+    50% { box-shadow: 0 0 0 6px transparent; }
+}
+
+.voice-chip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    width: 100%;
+    margin-top: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface-2);
+}
+.voice-chip__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.voice-chip__text strong { font-size: .95rem; }
+.voice-chip__heard {
+    color: var(--color-text-muted);
+    font-size: .8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 16rem;
+}
+.voice-chip__actions { display: flex; gap: var(--space-xs); flex-shrink: 0; }
+.voice-chip--error {
+    border-color: var(--color-error);
+    background: var(--color-error-bg);
+    color: var(--color-error);
+    font-size: .85rem;
+}
+
+/* --- Tarjeta «Agua» ---------------------------------------------------- */
+.water-card .card__title .icon { width: 1.1rem; height: 1.1rem; vertical-align: -.15em; color: var(--color-info, var(--color-primary)); }
+.water-bar {
+    position: relative;
+    width: 100%;
+    height: .6rem;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    overflow: hidden;
+}
+.water-bar__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8, #0284c7);
+    transition: width .3s ease;
+}
+.water-card__amount { margin: var(--space-xs) 0 0; font-size: .9rem; color: var(--color-text-soft); }
+.water-card__amount strong { font-size: 1.1rem; color: var(--color-text); }
+.water-card__actions { flex-wrap: wrap; }
+
+/* --- Ayuno intermitente: temporizador circular ------------------------ */
+.fasting-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-md); }
+.fasting-timer { position: relative; width: 13rem; max-width: 100%; aspect-ratio: 1; }
+.fasting-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.fasting-ring__bg, .fasting-ring__progress {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+}
+.fasting-ring__bg { stroke: var(--color-surface-2); }
+.fasting-ring__progress {
+    stroke: var(--color-primary);
+    stroke-dasharray: calc(2 * 3.14159 * 88);
+    stroke-dashoffset: calc(2 * 3.14159 * 88 * (1 - (var(--pct, 0) / 100)));
+    transition: stroke-dashoffset .4s ease;
+}
+.fasting-ring__inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: var(--space-md);
+    text-align: center;
+}
+.fasting-ring__value { font-size: 1.6rem; font-weight: 800; }
+.fasting-ring__label { font-size: .8rem; color: var(--color-text-muted); }
+.fasting-card__action { width: 100%; max-width: 22rem; }
+
+@media (min-width: 900px) {
+    .fasting-timer { width: 16rem; }
+}

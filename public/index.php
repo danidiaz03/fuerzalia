@@ -70,6 +70,9 @@ $router->post('/perfil/avisos',   'ProfileController@updateNotifications');
 $router->get('/email/baja', 'EmailController@unsubscribe');
 $router->post('/perfil/avisos-push', 'ProfileController@updatePushPrefs');
 
+// Ayuno intermitente: protocolo elegido en el perfil (voz-agua-ayuno).
+$router->post('/perfil/ayuno', 'ProfileController@updateFasting');
+
 // Avisos en el móvil (Web Push). La suscripción la crea el navegador y
 // nos la manda por JSON; aquí solo se guarda, se borra o se prueba.
 $router->post('/api/push/suscribir', 'PushController@subscribe');
@@ -182,6 +185,15 @@ $router->post('/nutricion/comidas/estimada',        'NutritionController@addEsti
 $router->post('/nutricion/comidas/{id}',            'NutritionController@updateEntry');
 $router->post('/nutricion/comidas/{id}/borrar',     'NutritionController@deleteEntry');
 $router->post('/nutricion/copiar',                  'NutritionController@copyDay');
+
+// Agua: tarjeta compacta en inicio y en el diario (voz-agua-ayuno).
+$router->post('/nutricion/agua',           'NutritionController@addWater');
+$router->post('/nutricion/agua/deshacer',  'NutritionController@undoWater');
+
+// Ayuno intermitente (voz-agua-ayuno).
+$router->get('/nutricion/ayuno',            'FastingController@index');
+$router->post('/nutricion/ayuno/empezar',   'FastingController@start');
+$router->post('/nutricion/ayuno/terminar',  'FastingController@finish');
 
 // Plantillas de comidas. Las rutas literales van antes que las de {id}.
 $router->get('/nutricion/plantillas',                   'MealTemplateController@index');

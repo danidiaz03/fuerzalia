@@ -24,6 +24,7 @@ final class NutritionController extends Controller
 
         $profile = UserProfile::forUser($userId);
         $totals  = MealEntry::dayTotals($userId, $date);
+        $user    = Auth::user() ?? [];
 
         $this->pageTitle = 'Diario de comidas';
         $this->render('nutrition/index', [
@@ -38,7 +39,67 @@ final class NutritionController extends Controller
             'frequentFoods' => Food::frequentFor($userId, 8),
             'recipes'       => Recipe::listForUser($userId),
             'templates'     => MealTemplate::listForUser($userId),
+            'water'         => WaterLog::summaryFor($userId, $date, (int) ($user['water_goal_ml'] ?? 2000)),
+            'waterEditable' => $date === today(),
         ]);
+    }
+
+    // =================================================================
+    // Agua
+    // =================================================================
+
+    /** POST /nutricion/agua */
+    public function addWater(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $data = is_json_request() && $_POST === [] ? $this->jsonInput() : $_POST;
+        $v    = new Validator($data);
+        $ml   = $v->int('ml');
+
+        if ($ml === null || !in_array($ml, WaterLog::QUICK_AMOUNTS, true)) {
+            $this->waterResponse(false, 'Cantidad de agua no válida.', $userId);
+        }
+
+        WaterLog::add($userId, today(), $ml);
+
+        $this->waterResponse(true, $ml . ' ml añadidos.', $userId);
+    }
+
+    /** POST /nutricion/agua/deshacer */
+    public function undoWater(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $removed = WaterLog::undoLast($userId, today());
+
+        if ($removed === null) {
+            $this->waterResponse(false, 'No hay nada que deshacer hoy.', $userId);
+        }
+
+        $this->waterResponse(true, 'Último registro deshecho (' . $removed . ' ml).', $userId);
+    }
+
+    /** Respuesta común de los dos endpoints de agua: JSON con el resumen o redirección con flash. */
+    private function waterResponse(bool $ok, string $message, int $userId): never
+    {
+        if (is_json_request()) {
+            if (!$ok) {
+                $this->jsonError($message, 422);
+            }
+
+            $user = User::find($userId) ?? [];
+
+            $this->jsonOk([
+                'message' => $message,
+                'water'   => WaterLog::summaryFor($userId, today(), (int) ($user['water_goal_ml'] ?? 2000)),
+            ]);
+        }
+
+        flash($ok ? 'success' : 'error', $message);
+        redirect('/nutricion');
     }
 
     /**

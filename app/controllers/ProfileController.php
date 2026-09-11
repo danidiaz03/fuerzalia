@@ -45,6 +45,12 @@ final class ProfileController extends Controller
             'pushDevices'     => PushSubscription::countFor($userId),
             'pushReady'       => PushService::isConfigured(),
             'pushProblem'     => PushService::unavailableReason(),
+
+            // Agua y ayuno intermitente
+            'waterGoalMl'     => (int) ($user['water_goal_ml'] ?? 2000),
+            'fastingProtocol' => (string) ($user['fasting_protocol'] ?? 'none'),
+            'fastingCustomHours' => $user['fasting_custom_hours'] ?? null,
+            'fastingOpen'     => FastingWindow::openFor($userId),
         ]);
     }
 
@@ -78,14 +84,72 @@ final class ProfileController extends Controller
             );
         }
 
+        $horaAgua = $v->int('water_reminder_hour') ?? PushPref::clampHour(17);
+
+        if ($horaAgua < PushPref::MIN_HOUR || $horaAgua > PushPref::MAX_HOUR) {
+            $this->backWithErrors(
+                ['water_reminder_hour' => sprintf(
+                    'Elige una hora entre las %s y las %s.',
+                    PushPref::hourLabel(PushPref::MIN_HOUR),
+                    PushPref::hourLabel(PushPref::MAX_HOUR)
+                )],
+                '/perfil#avisos'
+            );
+        }
+
         PushPref::saveFor($userId, [
-            'push_workout' => $v->bool('push_workout') ? 1 : 0,
-            'push_meals'   => $v->bool('push_meals') ? 1 : 0,
-            'push_hour'    => PushPref::clampHour($hora),
+            'push_workout'        => $v->bool('push_workout') ? 1 : 0,
+            'push_meals'          => $v->bool('push_meals') ? 1 : 0,
+            'push_hour'           => PushPref::clampHour($hora),
+            'water_reminder'      => $v->bool('water_reminder') ? 1 : 0,
+            'water_reminder_hour' => PushPref::clampHour($horaAgua),
+            'fasting_reminder'    => $v->bool('fasting_reminder') ? 1 : 0,
         ]);
 
         flash('success', 'Preferencias de avisos guardadas.');
         redirect('/perfil#avisos');
+    }
+
+    // =================================================================
+    // Ayuno intermitente: protocolo elegido
+    // =================================================================
+
+    /** POST /perfil/ayuno */
+    public function updateFasting(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v        = new Validator($_POST);
+        $protocol = (string) $v->value('fasting_protocol', 'none');
+
+        if (!isset(FastingWindow::PROTOCOLS[$protocol])) {
+            $this->backWithErrors(['fasting_protocol' => 'Elige un protocolo válido.'], '/perfil#ayuno');
+        }
+
+        $customHours = null;
+
+        if ($protocol === 'custom') {
+            $customHours = $v->int('fasting_custom_hours');
+
+            if ($customHours === null || $customHours < FastingWindow::MIN_CUSTOM_HOURS || $customHours > FastingWindow::MAX_CUSTOM_HOURS) {
+                $this->backWithErrors(
+                    ['fasting_custom_hours' => sprintf(
+                        'Indica un número de horas entre %d y %d.',
+                        FastingWindow::MIN_CUSTOM_HOURS,
+                        FastingWindow::MAX_CUSTOM_HOURS
+                    )],
+                    '/perfil#ayuno'
+                );
+            }
+        }
+
+        User::updateFastingProtocol($userId, $protocol, $customHours);
+
+        flash('success', $protocol === 'none'
+            ? 'Ayuno intermitente desactivado.'
+            : 'Protocolo de ayuno guardado: ' . FastingWindow::PROTOCOL_LABELS[$protocol] . '.');
+        redirect('/perfil#ayuno');
     }
 
     // =================================================================
@@ -202,6 +266,9 @@ final class ProfileController extends Controller
         $v->maxLength('likes', 1000)->maxLength('dislikes', 1000);
         $v->maxLength('allergies', 1000)->maxLength('intolerances', 1000);
 
+        $waterGoal = $v->int('water_goal_ml') ?? 2000;
+        $v->check('water_goal_ml', $waterGoal >= 500 && $waterGoal <= 8000, 'El objetivo de agua debe estar entre 500 y 8000 ml.');
+
         if ($v->fails()) {
             $this->backWithErrors($v->errors(), '/perfil');
         }
@@ -215,8 +282,9 @@ final class ProfileController extends Controller
         $activity = UserProfile::enumOr($v->string('activity_level'), UserProfile::ACTIVITY, 'moderate');
         $goal     = UserProfile::enumOr($v->string('goal'), UserProfile::GOALS, 'maintain');
 
-        Database::transaction(static function () use ($userId, $v, $birthDate, $weightKg, $sex, $activity, $goal): void {
+        Database::transaction(static function () use ($userId, $v, $birthDate, $weightKg, $sex, $activity, $goal, $waterGoal): void {
             User::updateName($userId, $v->string('name'));
+            User::updateWaterGoal($userId, $waterGoal);
 
             UserProfile::saveFor($userId, [
                 'sex'            => $sex,

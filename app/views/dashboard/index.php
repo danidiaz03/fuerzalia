@@ -16,6 +16,10 @@
  * @var int                       $streak
  * @var array<string, mixed>      $user
  * @var array{items:array<int, array<string, mixed>>, done:int, total:int, resume_onboarding:bool}|null $checklist
+ * @var array{ml:int, goal:int, percent:float, has_entries:bool} $water
+ * @var string $fastingProtocol
+ * @var float|null $fastingTarget
+ * @var array<string, mixed>|null $fastingOpen
  */
 
 $targetKcal = (int) ($profile['target_kcal'] ?? 0);
@@ -174,6 +178,34 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
             <?= e((string) $weekSessions) ?> entreno<?= $weekSessions === 1 ? '' : 's' ?> en los últimos 7 días.
         </p>
     </section>
+
+    <?php require VIEWS_PATH . '/partials/water-card.php'; ?>
+
+    <!-- Ayuno intermitente: solo si hay un protocolo activo -->
+    <?php if ($fastingProtocol !== 'none') : ?>
+        <section class="card card--compact">
+            <div class="card__header">
+                <h2 class="card__title"><?= icon('hourglass') ?> Ayuno</h2>
+                <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion/ayuno')) ?>">Ver</a>
+            </div>
+
+            <?php if ($fastingOpen !== null) : ?>
+                <?php $elapsed = FastingWindow::elapsedHours($fastingOpen); ?>
+                <p class="big-number">
+                    <?= e(format_number($elapsed, 1)) ?><span class="big-number__unit">h</span>
+                </p>
+                <p class="card__note">
+                    de <?= e(format_number((float) $fastingOpen['target_hours'], 0)) ?> h objetivo · en curso
+                </p>
+            <?php else : ?>
+                <p class="empty-state empty-state--sm">No tienes ningún ayuno en marcha.</p>
+                <p class="card__note">
+                    Protocolo: <?= e(FastingWindow::PROTOCOL_LABELS[$fastingProtocol] ?? $fastingProtocol) ?>
+                    <?php if ($fastingTarget !== null) : ?> · objetivo <?= e(format_number($fastingTarget, 0)) ?> h<?php endif; ?>
+                </p>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
 </div>
 
 <!-- Plan de dieta de hoy -->
@@ -280,3 +312,5 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
 
 <?php require VIEWS_PATH . '/partials/dash-logros.php'; ?>
 <?php require VIEWS_PATH . '/partials/dash-compartir.php'; ?>
+
+<script src="<?= e(asset('js/agua.js')) ?>" defer></script>
