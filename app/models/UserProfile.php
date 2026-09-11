@@ -71,6 +71,29 @@ final class UserProfile extends Model
             (string) ($profile['goal'] ?? 'maintain')
         );
 
+        // Gasto real observado: si el usuario pulsó «Ajustar mi objetivo»
+        // en la tarjeta «Tu gasto real», los objetivos parten de esa cifra
+        // medida con sus comidas y su peso, no de la teórica de la fórmula
+        // (ver EnergyBalanceService).
+        $realTdee = (int) ($profile['real_tdee_kcal'] ?? 0);
+
+        if ((int) ($profile['use_real_tdee'] ?? 0) === 1 && $realTdee > 0) {
+            $goal = (string) ($profile['goal'] ?? 'maintain');
+
+            $calculated['tdee_kcal']   = $realTdee;
+            $calculated['target_kcal'] = NutritionCalculator::targetCalories(
+                $realTdee,
+                $goal,
+                $calculated['tmb_kcal']
+            );
+
+            $macros = NutritionCalculator::macros($calculated['target_kcal'], $weight, $goal);
+
+            $calculated['target_protein_g'] = $macros['protein'];
+            $calculated['target_carbs_g']   = $macros['carbs'];
+            $calculated['target_fat_g']     = $macros['fat'];
+        }
+
         // Si el usuario editó los macros a mano, respetamos su reparto y
         // actualizamos solo los valores informativos.
         if ((int) ($profile['macros_manual'] ?? 0) === 1) {
@@ -83,6 +106,17 @@ final class UserProfile extends Model
         self::saveFor($userId, $calculated);
 
         return $calculated;
+    }
+
+    /**
+     * ¿Los objetivos de este perfil parten del gasto real medido?
+     *
+     * @param array<string, mixed> $profile
+     */
+    public static function usesRealTdee(array $profile): bool
+    {
+        return (int) ($profile['use_real_tdee'] ?? 0) === 1
+            && (int) ($profile['real_tdee_kcal'] ?? 0) > 0;
     }
 
     /**

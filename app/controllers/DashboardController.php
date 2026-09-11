@@ -71,6 +71,9 @@ final class DashboardController extends Controller
             'latestWeight'   => BodyWeight::latest($userId),
             'weightChange30' => BodyWeight::change($userId, 30),
 
+            // Tu gasto real (parcial dash-gasto-real.php)
+            'energy'         => EnergyBalanceService::estimate($userId),
+
             // Coach semanal (parcial dash-coach.php)
             'coachLatest'    => AiConversation::latestOfType($userId, 'coach'),
             'coachAvailable' => AIService::isConfigured($userId),
