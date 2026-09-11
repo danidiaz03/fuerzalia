@@ -56,6 +56,12 @@ final class TrainerController extends Controller
             'plans'    => DietPlan::listForUser((int) $user['id']),
             'messages' => CoachMessage::betweenPair((int) $user['id'], $clientId),
             'dias'     => CoachService::DIAS,
+            // metas-e-informes: informes mensuales que este cliente ha compartido.
+            'sharedReports' => Database::fetchAll(
+                'SELECT report_month, shared_at FROM shared_reports
+                 WHERE user_id = ? AND coach_id = ? ORDER BY report_month DESC',
+                [$clientId, (int) $user['id']]
+            ),
         ]);
     }
 

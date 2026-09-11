@@ -143,6 +143,7 @@ try {
         'challenges', 'challenge_participants',
         'coach_clients', 'coach_messages',
         'body_measurements', 'progress_photos',
+        'goals', 'goal_checkins', 'shared_reports',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);

@@ -433,6 +433,9 @@ if (!function_exists('icon')) {
             'droplet'     => 'M12 3s7 8.2 7 13a7 7 0 0 1-14 0c0-4.8 7-13 7-13Z',
             'hourglass'   => 'M6 2h12M6 22h12M8 2c0 5 2.5 6.5 4 8-1.5 1.5-4 3-4 8M16 2c0 5-2.5 6.5-4 8 1.5 1.5 4 3 4 8',
             'mic'         => 'M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3ZM19 11a7 7 0 0 1-14 0M12 18v4',
+            // metas-e-informes
+            'printer'     => 'M6 9V3h12v6M6 18H4v-6h16v6h-2M6 14h12v7H6ZM6 12h.01',
+            'file-text'   => 'M6 2h9l5 5v15H6ZM15 2v5h5M8 12h8M8 16h8M8 8h3',
         ];
 
         $d = $paths[$name] ?? $paths['info'];

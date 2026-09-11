@@ -322,4 +322,7 @@ $gastoRealCompact = false;
 <?php require VIEWS_PATH . '/partials/dash-logros.php'; ?>
 <?php require VIEWS_PATH . '/partials/dash-compartir.php'; ?>
 
+<!-- metas-e-informes -->
+<?php require VIEWS_PATH . '/partials/dash-metas.php'; ?>
+
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>

@@ -71,6 +71,12 @@ final class AchievementService
             'description' => 'Has quedado primero en un reto con amigos.',
             'icon'        => 'trophy',
         ],
+        // metas-e-informes
+        'meta_cumplida' => [
+            'title'       => 'Meta cumplida',
+            'description' => 'Has cumplido una meta que te habías propuesto.',
+            'icon'        => 'target',
+        ],
     ];
 
     /** Eventos válidos y qué logros pueden desbloquear. */
@@ -82,6 +88,9 @@ final class AchievementService
         // Lo dispara ChallengeService cuando el cron diario detecta que
         // el reto ha terminado y este usuario ha quedado primero.
         'challenge_won'  => ['primer_reto_ganado'],
+        // metas-e-informes: lo dispara GoalService cuando refreshAll()
+        // detecta que una meta activa acaba de cumplirse.
+        'goal_achieved'  => ['meta_cumplida'],
     ];
 
     /**
@@ -169,6 +178,9 @@ final class AchievementService
             // El evento ya llega confirmado desde ChallengeService: el
             // llamante solo lo dispara para el usuario que ganó.
             'primer_reto_ganado' => [],
+            // Igual: GoalService::refreshAll() ya comprobó que la meta
+            // se cumplió antes de disparar este evento.
+            'meta_cumplida'   => [],
             default           => null,
         };
     }
@@ -307,5 +319,19 @@ final class AchievementService
         }
 
         return ['routine_id' => $routineId, 'days' => $totalDays];
+    }
+
+    // -----------------------------------------------------------------
+    // metas-e-informes
+    // -----------------------------------------------------------------
+
+    /**
+     * Racha actual (días seguidos con entreno o comida registrados).
+     * Envoltorio público de currentStreak(): lo usa GoalService para las
+     * metas de tipo 'streak' sin duplicar la consulta.
+     */
+    public static function streakFor(int $userId): int
+    {
+        return self::currentStreak($userId);
     }
 }

@@ -40,6 +40,8 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Tu gasto real](#tu-gasto-real)
 - [Mapa de calor anual](#mapa-de-calor-anual)
 - [Importar datos de otras aplicaciones](#importar-datos-de-otras-aplicaciones)
+- [Metas](#metas)
+- [Informes mensuales](#informes-mensuales)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -966,6 +968,59 @@ sube también `upload_max_filesize` y `post_max_size` en hPanel.
 
 ---
 
+## Metas
+
+En `/metas` pones una meta explícita con un asistente sencillo: qué
+quieres conseguir (peso, un peso o 1RM en un ejercicio, entrenos por
+semana, una racha de días, la cintura o un número personalizado), el
+valor objetivo y una fecha límite (directa, o «dentro de N semanas»).
+
+El progreso se calcula solo, con datos que ya existen: para el peso es
+la media de los últimos 7 días, para un ejercicio el mejor 1RM o peso
+registrado, para entrenos por semana la media móvil de las últimas 4
+semanas, y para la racha los días seguidos con un entreno o una comida
+registrados. Un número personalizado se actualiza a mano desde la
+propia ficha de la meta.
+
+Con las últimas 4 semanas de datos se ajusta una **regresión lineal**
+(`LinearRegression`, sin librerías) para proyectar cuándo se llegará al
+objetivo al ritmo actual («a este ritmo llegas el 14 de diciembre, 13
+días tarde») y un semáforo verde/ámbar/rojo. La ficha de cada meta
+(`/metas/{id}`) dibuja una gráfica SVG generada en PHP con la línea
+real, la del objetivo y la proyectada. La meta más próxima aparece
+también como una tarjeta en el inicio.
+
+Cuando se cumple, se concede el logro «Meta cumplida» y un aviso push;
+si te desvías más de un 15 % durante al menos 2 semanas, aparece un
+aviso en el inicio con una sugerencia concreta (ajustar las calorías,
+añadir un entreno...). Todo esto se revisa una vez al día desde el cron
+`avisos.php` (`GoalService::refreshAll()`), que también marca como
+falladas las metas cuya fecha límite ya ha pasado sin cumplirse.
+
+## Informes mensuales
+
+`/informes` lista los meses con datos disponibles; `/informes/{aaaa-mm}`
+es el informe de ese mes: entrenos, series y volumen, récords
+conseguidos, evolución del peso y las medidas, media de calorías y
+macros y días registrados, agua, sueño (si la instalación tiene esa
+tabla), logros conseguidos y el avance de tus metas. Es una página
+aparte, sin el menú de la aplicación, con CSS `@media print` para que
+salga limpia al imprimir o guardar como PDF desde el navegador
+(Ctrl/Cmd+P).
+
+El botón **Descargar PDF** genera, además, un PDF real en el servidor
+con `PdfWriter`: una implementación mínima de PDF 1.4 en PHP puro (sin
+librerías), con texto en Helvetica, líneas y rectángulos de color para
+las barras de macros, y varias páginas si hace falta.
+
+Si tienes un entrenador activo, el botón **Enviar a mi entrenador**
+apunta el informe en `shared_reports`; el entrenador lo ve en la ficha
+del cliente (`/entrenador/clientes/{id}`) y puede abrirlo desde ahí. El
+resumen semanal por correo enlaza al informe del mes cuando la semana
+que resume es también la última del mes.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -1146,6 +1201,15 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/admin/usuarios` | Lista de usuarios paginada, con buscador |
 | `/admin/usuarios/{id}/rol` | (POST) Cambiar el rol de una cuenta |
 | `/admin/usuarios/{id}/estado` | (POST) Activar o desactivar una cuenta |
+| `/metas` | Tus metas activas, con progreso y proyección, y el asistente para crear una nueva |
+| `/metas/{id}` | Detalle de una meta: gráfica de evolución, objetivo y proyección |
+| `/metas/{id}/progreso` | (POST) Anotar el valor de hoy (solo metas de número personalizado) |
+| `/metas/{id}/abandonar` | (POST) Abandonar una meta activa |
+| `/informes` | Lista de meses con informe disponible |
+| `/informes/{aaaa-mm}` | Informe de ese mes, pensado para imprimir o guardar como PDF |
+| `/informes/{aaaa-mm}/pdf` | El mismo informe como PDF de verdad, generado con `PdfWriter` |
+| `/informes/{aaaa-mm}/entrenador` | (POST) Compartir ese informe con tu entrenador activo |
+| `/entrenador/clientes/{id}/informes/{aaaa-mm}` | El entrenador ve un informe que ese cliente le ha compartido |
 
 ### Endpoints JSON
 
