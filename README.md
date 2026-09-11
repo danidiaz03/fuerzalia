@@ -34,6 +34,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Mantenimiento](#mantenimiento)
 - [Resolución de problemas](#resolución-de-problemas)
 - [Vista previa sin instalar nada](#vista-previa-sin-instalar-nada)
+- [Tests](#tests)
 - [Desarrollo en local](#desarrollo-en-local)
 - [Aviso](#aviso)
 
@@ -857,6 +858,32 @@ La carpeta `preview/` tiene catorce pantallas. Abre `preview/index.html` en el n
 Son **el HTML que devolvió la aplicación funcionando de verdad**: se registró un usuario, se completó el perfil, se creó una rutina, se apuntó un entreno, se registraron comidas (una de ellas estimada por foto), se guardó un plan de dieta y se configuró la clave de IA. Los números que se ven (TMB, objetivo de calorías, 1RM estimado, volumen) los calculó el código. Siguen el tema claro u oscuro del sistema.
 
 Se les ha quitado el JavaScript, así que los formularios, el buscador de alimentos y las gráficas no responden en la captura.
+
+---
+
+## Tests
+
+Suite propia en `tests/`, sin Composer ni PHPUnit: un runner casero (`tests/run.php`) que
+descubre los archivos `*Test.php` y ejecuta sus métodos `test*()`.
+
+```bash
+./tests.sh              # todo: unitarios + integración + HTTP
+./tests.sh Unit          # solo los que no tocan la base de datos
+./tests.sh Integration   # modelos contra una BD "fuerzalia_test" separada
+./tests.sh Strength      # cualquier test cuyo nombre contenga "Strength"
+```
+
+- **Unitarios** (`tests/Unit`): `StrengthCalculator`, `NutritionCalculator`, `Validator`,
+  `Crypto`, `PushService` (validado contra el vector del RFC 8291), `Router`, los helpers y
+  el parser de JSON de `AIService`. No tocan MySQL.
+- **Integración** (`tests/Integration`): `User`, `Routine`, `WorkoutSet`, `MealEntry`,
+  `UserAiSettings`, `Friendship`, contra una base de datos de test (`fuerzalia_test` por
+  defecto; cambiable con `FUERZALIA_TEST_DB`) que se trunca entera antes de cada test.
+- **HTTP** (`tests/Http`): levanta su propio `php -S` en un puerto libre y recorre todas
+  las rutas GET de `public/index.php` comprobando que no hay errores de PHP colados en el
+  HTML, más una comprobación de que un token CSRF inválido responde 419.
+
+Detalles y cómo escribir un test nuevo en [`tests/README.md`](tests/README.md).
 
 ---
 
