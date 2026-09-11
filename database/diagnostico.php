@@ -143,6 +143,8 @@ try {
         'challenges', 'challenge_participants',
         'coach_clients', 'coach_messages',
         'body_measurements', 'progress_photos',
+        // cardio-y-salud
+        'activities', 'sleep_logs', 'cycle_logs', 'api_tokens',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);
