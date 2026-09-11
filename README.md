@@ -1872,7 +1872,7 @@ fuerzalia/
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       40 tablas con claves foráneas e índices
+│   ├── schema.sql       64 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
 │   ├── cron/            Tareas programadas por SSH (resumen-semanal.php, avisos.php)
@@ -2268,7 +2268,7 @@ Ocasionalmente el modelo se sale del JSON pedido. Vuelve a intentarlo; si pasa s
 
 ## Vista previa sin instalar nada
 
-La carpeta `preview/` tiene dieciocho pantallas. Abre `preview/index.html` en el navegador y las ves todas.
+La carpeta `preview/` tiene veinticuatro pantallas. Abre `preview/index.html` en el navegador y las ves todas.
 
 Son **el HTML que devolvió la aplicación funcionando de verdad**: se registró un usuario, se completó el perfil, se creó una rutina, se apuntó un entreno, se registraron comidas (una de ellas estimada por foto), se guardó un plan de dieta y se configuró la clave de IA. Los números que se ven (TMB, objetivo de calorías, 1RM estimado, volumen) los calculó el código. Siguen el tema claro u oscuro del sistema.
 

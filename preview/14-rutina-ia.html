@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-appearance="perfil">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
+    
     <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0f141b" media="(prefers-color-scheme: dark)">
     <meta name="description" content="Fuerzalia: seguimiento de entrenamiento y nutrición.">
@@ -18,7 +19,7 @@
     
 
     
-    <meta name="csrf-token" content="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">
+    <meta name="csrf-token" content="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
     <meta name="base-url" content="">
 
     
@@ -3966,12 +3967,1665 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 .jump-nav a:hover, .jump-nav a:focus-visible { color: var(--color-primary); border-color: var(--color-primary); }
 [id] { scroll-margin-top: 5rem; }
 
+/* === 20. experiencia === */
+/* Datos de ejemplo, buscador global, estados de carga y gestos, tarjetas
+   configurables del inicio y apariencia personalizable. */
+
+/* ---------------------------------------------------------------------
+   20.1 Apariencia: color de acento
+   Cada acento solo redefine --color-primary y sus derivadas; el resto de
+   la hoja ya tira de esas variables, así que botones, enlaces, anillos y
+   gráficas (charts.js lee --color-primary) lo siguen sin tocar nada más.
+   Cada uno tiene su versión clara y su versión oscura, con los dos
+   disparadores de siempre: preferencia del sistema e interruptor manual.
+   --------------------------------------------------------------------- */
+:root[data-accent="verde"] {
+    --color-primary:       #0b8457;
+    --color-primary-dark:  #096b46;
+    --color-primary-light: #e6f6ef;
+    --color-primary-text:  #ffffff;
+    --focus-ring:          0 0 0 3px rgba(11, 132, 87, .25);
+}
+:root[data-accent="azul"] {
+    --color-primary:       #1864ab;
+    --color-primary-dark:  #14538e;
+    --color-primary-light: #e7f1fb;
+    --color-primary-text:  #ffffff;
+    --focus-ring:          0 0 0 3px rgba(24, 100, 171, .25);
+}
+:root[data-accent="morado"] {
+    --color-primary:       #6741d9;
+    --color-primary-dark:  #5730c4;
+    --color-primary-light: #efeaff;
+    --color-primary-text:  #ffffff;
+    --focus-ring:          0 0 0 3px rgba(103, 65, 217, .25);
+}
+:root[data-accent="rosa"] {
+    --color-primary:       #c2255c;
+    --color-primary-dark:  #a51e4d;
+    --color-primary-light: #fdeaf1;
+    --color-primary-text:  #ffffff;
+    --focus-ring:          0 0 0 3px rgba(194, 37, 92, .25);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-accent="verde"]:not([data-theme="light"]) {
+        --color-primary:       #4cd39a;
+        --color-primary-dark:  #73e0b4;
+        --color-primary-light: rgba(76, 211, 154, .16);
+        --color-primary-text:  #042418;
+        --focus-ring:          0 0 0 3px rgba(76, 211, 154, .35);
+    }
+    :root[data-accent="azul"]:not([data-theme="light"]) {
+        --color-primary:       #7db8ff;
+        --color-primary-dark:  #a3cdff;
+        --color-primary-light: rgba(125, 184, 255, .16);
+        --color-primary-text:  #05203a;
+        --focus-ring:          0 0 0 3px rgba(125, 184, 255, .35);
+    }
+    :root[data-accent="morado"]:not([data-theme="light"]) {
+        --color-primary:       #b197fc;
+        --color-primary-dark:  #c7b4ff;
+        --color-primary-light: rgba(177, 151, 252, .16);
+        --color-primary-text:  #1a0f3d;
+        --focus-ring:          0 0 0 3px rgba(177, 151, 252, .35);
+    }
+    :root[data-accent="rosa"]:not([data-theme="light"]) {
+        --color-primary:       #ff8fb1;
+        --color-primary-dark:  #ffb0c8;
+        --color-primary-light: rgba(255, 143, 177, .16);
+        --color-primary-text:  #3b0a1c;
+        --focus-ring:          0 0 0 3px rgba(255, 143, 177, .35);
+    }
+}
+
+:root[data-theme="dark"][data-accent="verde"] {
+    --color-primary:       #4cd39a;
+    --color-primary-dark:  #73e0b4;
+    --color-primary-light: rgba(76, 211, 154, .16);
+    --color-primary-text:  #042418;
+    --focus-ring:          0 0 0 3px rgba(76, 211, 154, .35);
+}
+:root[data-theme="dark"][data-accent="azul"] {
+    --color-primary:       #7db8ff;
+    --color-primary-dark:  #a3cdff;
+    --color-primary-light: rgba(125, 184, 255, .16);
+    --color-primary-text:  #05203a;
+    --focus-ring:          0 0 0 3px rgba(125, 184, 255, .35);
+}
+:root[data-theme="dark"][data-accent="morado"] {
+    --color-primary:       #b197fc;
+    --color-primary-dark:  #c7b4ff;
+    --color-primary-light: rgba(177, 151, 252, .16);
+    --color-primary-text:  #1a0f3d;
+    --focus-ring:          0 0 0 3px rgba(177, 151, 252, .35);
+}
+:root[data-theme="dark"][data-accent="rosa"] {
+    --color-primary:       #ff8fb1;
+    --color-primary-dark:  #ffb0c8;
+    --color-primary-light: rgba(255, 143, 177, .16);
+    --color-primary-text:  #3b0a1c;
+    --focus-ring:          0 0 0 3px rgba(255, 143, 177, .35);
+}
+
+/* Tamaño de letra: se agranda la raíz (y con ella todo lo que va en rem,
+   incluidos los márgenes) y el cuerpo, que tiene su tamaño en píxeles. */
+:root[data-font-size="grande"]      { font-size: 112.5%; }
+:root[data-font-size="grande"] body { font-size: 18px; }
+:root[data-font-size="muy-grande"]      { font-size: 125%; }
+:root[data-font-size="muy-grande"] body { font-size: 20px; }
+
+/* Alto contraste: bordes marcados y se quitan los grises flojos. */
+:root[data-contrast="alto"] {
+    --color-text-soft:     var(--color-text);
+    --color-text-muted:    var(--color-text);
+    --color-border:        var(--color-border-strong);
+    --shadow:              none;
+    --shadow-lg:           0 4px 16px rgba(0, 0, 0, .3);
+}
+:root[data-contrast="alto"] .card,
+:root[data-contrast="alto"] .btn,
+:root[data-contrast="alto"] input,
+:root[data-contrast="alto"] select,
+:root[data-contrast="alto"] textarea { border-width: 2px; }
+:root[data-contrast="alto"] a { text-decoration: underline; }
+:root[data-contrast="alto"] .card__note,
+:root[data-contrast="alto"] .list__meta,
+:root[data-contrast="alto"] .field__hint { font-weight: 500; }
+
+/* Selector de acento en el perfil. */
+.accent-group .radio-card span { display: flex; align-items: center; gap: .5rem; }
+.accent-dot {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, .18);
+    flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------------------
+   20.2 Aviso de datos de ejemplo
+   --------------------------------------------------------------------- */
+.demo-banner { align-items: center; flex-wrap: wrap; gap: var(--space-sm); }
+.demo-banner__text { flex: 1 1 16rem; }
+.demo-banner form { flex: 0 0 auto; }
+
+.demo-load {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+.demo-load .card__note { margin: 0; flex: 1 1 12rem; }
+
+/* ---------------------------------------------------------------------
+   20.3 Buscador global
+   --------------------------------------------------------------------- */
+.search-dialog {
+    width: min(36rem, calc(100vw - 1.5rem));
+    max-height: min(34rem, calc(100vh - 4rem));
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    margin-top: 4vh;
+}
+.search-dialog::backdrop { background: rgba(10, 14, 20, .55); }
+
+.search-dialog__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--color-border);
+}
+.search-dialog__icon { color: var(--color-text-muted); display: flex; }
+.search-dialog__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    font-size: 1rem;
+    padding: .4rem 0;
+}
+.search-dialog__input:focus { outline: none; }
+
+.search-dialog__body {
+    overflow-y: auto;
+    max-height: 24rem;
+    padding: var(--space-xs) 0;
+}
+.search-dialog__hint,
+.search-dialog__foot {
+    margin: 0;
+    padding: var(--space-sm) var(--space-md);
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+.search-dialog__foot { border-top: 1px solid var(--color-border); }
+.search-dialog kbd {
+    font-family: var(--font-mono);
+    font-size: .75em;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-xs);
+    padding: .05rem .3rem;
+}
+
+.search-group {
+    margin: var(--space-xs) 0 .15rem;
+    padding: 0 var(--space-md);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+.search-result {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    padding: .5rem var(--space-md);
+    color: var(--color-text);
+    text-decoration: none;
+    min-height: 2.4rem;
+}
+.search-result:hover,
+.search-result:focus-visible { text-decoration: none; }
+.search-result.is-active { background: var(--color-primary-light); }
+.search-result__title { font-weight: 600; }
+.search-result__meta { font-size: .78rem; color: var(--color-text-muted); text-align: right; }
+
+/* ---------------------------------------------------------------------
+   20.4 Estados de carga y transiciones entre páginas
+   --------------------------------------------------------------------- */
+.skeleton {
+    background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-track) 37%, var(--color-surface-2) 63%);
+    background-size: 400% 100%;
+    border-radius: var(--radius-sm);
+    color: transparent;
+    animation: skeleton-wave 1.4s ease infinite;
+    min-height: 1.25rem;
+}
+.skeleton * { visibility: hidden; }
+
+@keyframes skeleton-wave {
+    from { background-position: 100% 50%; }
+    to   { background-position: 0 50%; }
+}
+
+/* Transición suave al cambiar de página. Los navegadores que no la
+   entienden ignoran la regla y navegan como siempre. */
+@view-transition { navigation: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton { animation: none; }
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) { animation: none !important; }
+}
+
+/* ---------------------------------------------------------------------
+   20.5 Deslizar para borrar (móvil)
+   --------------------------------------------------------------------- */
+.swipe-row {
+    position: relative;
+    transform: translateX(var(--swipe-x, 0));
+    transition: transform .18s ease;
+    touch-action: pan-y;
+}
+.swipe-row.is-dragging { transition: none; }
+.swipe-row__delete {
+    position: absolute;
+    top: 0;
+    right: -6rem;
+    width: 6rem;
+    height: 100%;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--color-error);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+tr.swipe-row .swipe-row__delete { display: none; }
+tr.swipe-row.is-open .swipe-row__delete { display: block; }
+
+/* ---------------------------------------------------------------------
+   20.6 Tarjetas configurables del inicio
+   --------------------------------------------------------------------- */
+.dash-date-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    flex-wrap: wrap;
+}
+.dash-date-row .dash-date { margin: 0; }
+
+.dash-widget { min-width: 0; }
+.dash-widget > .card { margin-bottom: 0; height: 100%; }
+.dash-widget[data-widget-hidden] { display: none; }
+
+.dash-edit-note {
+    margin: 0 0 var(--space-sm);
+    font-size: .85rem;
+    color: var(--color-text-muted);
+}
+
+.dash-widgets.is-editing .dash-widget {
+    border: 2px dashed var(--color-border-strong);
+    border-radius: var(--radius);
+    padding: var(--space-xs);
+    cursor: grab;
+}
+.dash-widgets.is-editing .dash-widget[data-widget-hidden] { display: block; opacity: .45; }
+.dash-widgets.is-editing .dash-widget.is-dragging { opacity: .5; }
+.dash-widgets.is-editing .dash-widget:focus-visible { outline: 3px solid var(--color-primary); }
+
+.dash-widget__bar { display: none; }
+.dash-widgets.is-editing .dash-widget__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-xs);
+}
+.dash-widget__grip {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dash-widget__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text-soft);
+    cursor: pointer;
+}
+.dash-widget__btn:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.dash-widget__btn[aria-pressed="true"] { color: var(--color-error); border-color: var(--color-error); }
+
+@media (min-width: 640px) {
+    .dash-widget--wide { grid-column: 1 / -1; }
+}
+
+/* === 20. metas-e-informes === */
+
+/* --- Metas: tarjeta con semáforo, barra de progreso y gráfica SVG --- */
+.goal-card { border-left: 4px solid var(--color-border); }
+.goal-card--green  { border-left-color: var(--color-success); }
+.goal-card--yellow { border-left-color: var(--color-warning); }
+.goal-card--red     { border-left-color: var(--color-danger, #c0392b); }
+
+.goal-card__title {
+    font-weight: 600;
+    margin: 0 0 .25rem;
+}
+
+.goal-progress-bar {
+    height: .5rem;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    overflow: hidden;
+    margin: .35rem 0 .6rem;
+}
+.goal-progress-bar__fill {
+    display: block;
+    height: 100%;
+    width: calc(var(--pct, 0) * 1%);
+    background: var(--color-primary);
+    border-radius: inherit;
+    transition: width .3s ease;
+}
+
+.goal-list {
+    display: grid;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+
+.goal-chart-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+.goal-chart {
+    width: 100%;
+    max-width: 640px;
+    height: auto;
+    display: block;
+}
+.goal-chart__axis { stroke: var(--color-border); stroke-width: 1; }
+.goal-chart__target {
+    stroke: var(--color-text-muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+}
+.goal-chart__actual {
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.goal-chart__projection {
+    stroke: var(--color-warning);
+    stroke-width: 2;
+    stroke-dasharray: 4 4;
+}
+.goal-chart__dot { fill: var(--color-primary); }
+.goal-chart__dot--projection { fill: var(--color-warning); }
+.goal-chart__label {
+    font-size: 11px;
+    fill: var(--color-text-muted);
+}
+
+.goal-chart__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: .5rem 0 0;
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+.goal-chart__swatch {
+    display: inline-block;
+    width: .8rem;
+    height: .5rem;
+    border-radius: 2px;
+    margin-right: .3rem;
+    vertical-align: middle;
+}
+.goal-chart__swatch--actual     { background: var(--color-primary); }
+.goal-chart__swatch--target     { background: var(--color-text-muted); }
+.goal-chart__swatch--projection { background: var(--color-warning); }
+
+/* --- Informe mensual: página aparte, pensada para imprimir --- */
+.report-page { background: var(--color-bg); }
+
+.report {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: var(--space-md) var(--space-sm) var(--space-xl);
+}
+
+.report__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-md);
+}
+.report__toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.report__header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding-bottom: var(--space-sm);
+    border-bottom: 2px solid var(--color-primary);
+    margin-bottom: var(--space-md);
+}
+.report__title { margin: 0; font-size: 1.4rem; }
+.report__subtitle { margin: .1rem 0 0; color: var(--color-text-muted); }
+
+.report__section {
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.report__section--last { border-bottom: none; }
+.report__section-title {
+    margin: 0 0 .6rem;
+    font-size: 1rem;
+    color: var(--color-primary);
+}
+.report__line { margin: .2rem 0; }
+.report__empty { color: var(--color-text-muted); font-style: italic; margin: 0; }
+
+.report__footer {
+    margin-top: var(--space-lg);
+    text-align: center;
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+
+@media print {
+    .no-print { display: none !important; }
+
+    .report-page { background: #fff; }
+
+    .report {
+        max-width: none;
+        padding: 0;
+    }
+
+    .report__section {
+        break-inside: avoid;
+    }
+
+    a { color: #000; text-decoration: none; }
+
+    .goal-chart__actual  { stroke: #000; }
+    .goal-chart__target  { stroke: #666; }
+    .goal-chart__projection { stroke: #999; }
+}
+
+@page {
+    margin: 1.5cm;
+}
+
+/* === 20. entrenador-y-grupos: chat, programas, check-in y grupos === */
+
+/* --- Chat entrenador–cliente --- */
+.chat-card { display: flex; flex-direction: column; gap: var(--space-md); }
+
+.chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    max-height: 26rem;
+    overflow-y: auto;
+    padding: .25rem;
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+}
+
+.chat-day {
+    align-self: center;
+    margin: .5rem 0 .25rem;
+    font-size: .8125rem;
+    color: var(--color-text-muted);
+}
+.chat-day span {
+    padding: .15rem .6rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+}
+
+.chat-msg {
+    max-width: 85%;
+    padding: .55rem .75rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+.chat-msg--mine {
+    align-self: flex-end;
+    background: var(--color-primary-light);
+    border-color: var(--color-primary-light);
+}
+.chat-msg--theirs { align-self: flex-start; }
+
+.chat-msg__body { margin: 0; overflow-wrap: anywhere; }
+.chat-msg__meta {
+    margin: .25rem 0 0;
+    font-size: .75rem;
+    color: var(--color-text-muted);
+}
+
+.chat-attach {
+    margin-bottom: .5rem;
+    padding: .5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-2);
+}
+.chat-attach__img {
+    display: block;
+    width: 100%;
+    max-width: 14rem;
+    border-radius: var(--radius-xs);
+    margin-bottom: .4rem;
+}
+.chat-attach__title {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin: 0;
+    font-weight: 600;
+    font-size: .9375rem;
+}
+.chat-attach__title .icon { width: 1.1rem; height: 1.1rem; }
+.chat-attach__meta {
+    margin: .15rem 0 0;
+    font-size: .8125rem;
+    color: var(--color-text-muted);
+}
+
+.chat-send { display: flex; flex-direction: column; gap: var(--space-sm); }
+.chat-attach-picker > summary {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--color-text-soft);
+    font-size: .9375rem;
+}
+.chat-attach-picker > summary .icon { width: 1.1rem; height: 1.1rem; }
+
+/* --- Editor de programas --- */
+.program-weeks {
+    display: grid;
+    gap: var(--space-md);
+    grid-template-columns: 1fr;
+}
+.program-week {
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+.program-week .switch { margin-bottom: var(--space-sm); }
+.program-week > .btn { margin-top: var(--space-xs); }
+.program-week__title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0 0 var(--space-sm);
+    font-size: 1rem;
+}
+
+/* --- Check-in semanal --- */
+.checkin-scale__options { display: flex; gap: .5rem; flex-wrap: wrap; }
+.checkin-scale__option { flex: 1 1 3rem; }
+.checkin-scale__option input { position: absolute; opacity: 0; width: 0; height: 0; }
+.checkin-scale__option span {
+    display: block;
+    padding: .55rem 0;
+    text-align: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface);
+    font-weight: 600;
+    cursor: pointer;
+}
+.checkin-scale__option input:checked + span {
+    border-color: var(--color-primary);
+    background: var(--color-primary-light);
+    color: var(--color-primary-dark);
+}
+.checkin-scale__option input:focus-visible + span { box-shadow: var(--focus-ring); }
+
+.checkin-photos {
+    display: grid;
+    gap: .5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.checkin-photo input { position: absolute; opacity: 0; width: 0; height: 0; }
+.checkin-photo span {
+    display: block;
+    padding: .5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface);
+    font-size: .875rem;
+    cursor: pointer;
+}
+.checkin-photo input:checked + span {
+    border-color: var(--color-primary);
+    background: var(--color-primary-light);
+}
+.checkin-photo__date { color: var(--color-text-muted); font-size: .8125rem; }
+
+.checkin-thumbs { display: flex; gap: .4rem; margin-top: .4rem; flex-wrap: wrap; }
+.checkin-thumb {
+    width: 4.5rem;
+    height: 4.5rem;
+    object-fit: cover;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+}
+
+/* --- Tablón del grupo --- */
+.group-feed { display: flex; flex-direction: column; gap: var(--space-md); }
+
+.group-post {
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+}
+.group-post__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .5rem;
+    margin-bottom: .35rem;
+}
+.group-post__author { font-weight: 600; }
+.group-post__date { font-size: .8125rem; color: var(--color-text-muted); }
+.group-post__body { margin: 0; overflow-wrap: anywhere; }
+.group-post__actions { display: flex; gap: .5rem; margin-top: .6rem; flex-wrap: wrap; }
+
+.group-card {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-top: .6rem;
+    padding: .6rem .75rem;
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-primary);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-2);
+}
+.group-card--pr         { border-left-color: var(--color-warning); }
+.group-card--share_card { border-left-color: var(--color-info); }
+.group-card__icon { color: var(--color-primary); flex: 0 0 auto; }
+.group-card--pr .group-card__icon         { color: var(--color-warning); }
+.group-card--share_card .group-card__icon { color: var(--color-info); }
+.group-card__title { margin: 0; font-weight: 600; }
+.group-card__meta  { margin: .1rem 0 0; font-size: .8125rem; color: var(--color-text-muted); }
+
+/* Separación entre la lista de retos del grupo y el formulario. */
+.group-challenge-new { margin-top: var(--space-lg); }
+
+.group-rank {
+    display: inline-block;
+    min-width: 2rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+}
+.list__item.is-me .group-rank { color: var(--color-primary); }
+
+@media (min-width: 640px) {
+    .program-weeks  { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .checkin-photos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .chat-msg       { max-width: 70%; }
+}
+
+@media (min-width: 900px) {
+    .program-weeks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* === 20. cardio-y-salud === */
+/* Cardio, sueño, recuperación, ciclo y la guía de Atajos de iOS.
+   Todo con las variables del tema: nada de colores fijos, para que el
+   modo oscuro funcione solo. */
+
+/* --- Barra de minutos de cardio frente a la recomendación de la OMS --- */
+.cardio-bar {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    overflow: hidden;
+    margin: .65rem 0 .5rem;
+}
+.cardio-bar__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-primary);
+    transition: width .3s ease;
+}
+.cardio-bar__fill--done { background: var(--color-success); }
+
+/* Los tipos de actividad: tarjetas pequeñas con su icono. Van en flex
+   con envoltura para que siete opciones no ocupen siete filas en móvil. */
+.kind-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.kind-group .radio-card { flex: 1 1 8.5rem; }
+.radio-card--icon > span {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    white-space: nowrap;
+}
+.radio-card--icon .icon { width: 20px; height: 20px; flex: 0 0 auto; }
+.radio-card--sm { padding: .5rem .7rem; font-size: .9375rem; }
+.radio-group--tight {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+.radio-group--tight .radio-card { flex: 1 1 5rem; text-align: center; }
+
+/* --- Recuperación --- */
+.recovery-score { margin: .35rem 0 .6rem; }
+.recovery-gauge {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    overflow: hidden;
+}
+.recovery-gauge__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-text-muted);
+    transition: width .3s ease;
+}
+.recovery-gauge--success .recovery-gauge__fill { background: var(--color-success); }
+.recovery-gauge--info    .recovery-gauge__fill { background: var(--color-info); }
+.recovery-gauge--warning .recovery-gauge__fill { background: var(--color-warning); }
+.recovery-gauge--danger  .recovery-gauge__fill { background: var(--color-error); }
+
+.recovery-score__number {
+    display: flex;
+    align-items: baseline;
+    gap: .4rem;
+    margin: .5rem 0 0;
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1;
+}
+.recovery-score__max {
+    font-size: .9rem;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+.recovery-score__number .tag { margin-left: auto; }
+
+/* El aviso de «cómo llegas hoy» en la pantalla de entreno. */
+.recovery-note { display: grid; gap: .55rem; }
+.recovery-note__row {
+    display: flex;
+    align-items: flex-start;
+    gap: .6rem;
+}
+.recovery-note__text { margin: 0; font-size: .9375rem; line-height: 1.45; }
+.recovery-note__tip { display: block; color: var(--color-text-muted); }
+.recovery-dot {
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    margin-top: .35rem;
+    border-radius: 50%;
+    background: var(--color-text-muted);
+}
+.recovery-dot--success { background: var(--color-success); }
+.recovery-dot--info    { background: var(--color-info); }
+.recovery-dot--warning { background: var(--color-warning); }
+.recovery-dot--danger  { background: var(--color-error); }
+.recovery-dot--cycle   { background: var(--color-primary); }
+
+/* Registro rápido de sueño en el inicio. */
+.sleep-quick { margin-top: .75rem; border-top: 1px solid var(--color-border); padding-top: .75rem; }
+.sleep-quick .field { margin-bottom: .6rem; }
+
+/* --- Ciclo --- */
+.cycle-line {
+    display: flex;
+    align-items: flex-start;
+    gap: .55rem;
+    margin: 0 0 1.25rem;
+    padding: .7rem .9rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: .9rem;
+    line-height: 1.45;
+}
+.cycle-line__dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    margin-top: .4rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+}
+.cycle-line .btn-link { margin-left: auto; white-space: nowrap; }
+.cycle-phase .card__note { margin-bottom: .5rem; }
+
+/* --- Tokens de la API de salud --- */
+.token-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+    padding: .7rem .8rem;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+.token-value code {
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: .875rem;
+}
+
+/* Bloque de JSON con su botón de copiar. */
+.code-block {
+    position: relative;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    padding: .8rem;
+}
+.code-block pre {
+    margin: 0 0 .6rem;
+    overflow-x: auto;
+    font-size: .8125rem;
+    line-height: 1.5;
+    white-space: pre;
+}
+
+/* --- Guía paso a paso de Atajos --- */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.5rem; counter-reset: paso; }
+.step { display: grid; gap: 1rem; }
+.step__title {
+    margin: 0 0 .35rem;
+    font-size: 1rem;
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+}
+.step__title::before {
+    counter-increment: paso;
+    content: counter(paso);
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: .8125rem;
+    font-weight: 700;
+}
+.step__text p { margin: 0 0 .5rem; font-size: .9375rem; line-height: 1.5; }
+.bullets { margin: .25rem 0 0; padding-left: 1.15rem; font-size: .9375rem; line-height: 1.6; }
+.bullets code, .step__text code { overflow-wrap: anywhere; }
+
+/* «Capturas» del iPhone dibujadas con CSS: ni imágenes que pesen ni
+   capturas que se queden antiguas cuando Apple cambie un color. */
+.iphone {
+    max-width: 17rem;
+    margin: 0 auto;
+    border: 1px solid var(--color-border);
+    border-radius: 1.6rem;
+    background: var(--color-surface);
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+    font-size: .8125rem;
+}
+.iphone__bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: .45rem .9rem .2rem;
+    font-size: .6875rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+.iphone__signal {
+    width: 1.1rem;
+    height: .45rem;
+    border-radius: 2px;
+    background: var(--color-text-muted);
+    opacity: .5;
+}
+.iphone__nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: .35rem .9rem .6rem;
+    font-weight: 700;
+    border-bottom: 1px solid var(--color-border);
+}
+.iphone__plus { color: var(--color-primary); font-size: 1.1rem; line-height: 1; }
+.iphone__body { padding: .6rem .7rem; display: grid; gap: .4rem; }
+.iphone__tabs {
+    display: flex;
+    justify-content: space-around;
+    padding: .5rem;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: .6875rem;
+}
+.iphone__tabs .is-on { color: var(--color-primary); font-weight: 700; }
+
+.ios-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .6rem;
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-2);
+}
+.ios-row--muted { color: var(--color-text-muted); }
+.ios-row--active { border: 1px solid var(--color-primary); }
+.ios-check { color: var(--color-primary); font-weight: 700; }
+.ios-pill {
+    padding: .35rem .6rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    text-align: center;
+    color: var(--color-text-muted);
+}
+.ios-pill--on {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    font-weight: 600;
+}
+.ios-switch {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 1.15rem;
+    border-radius: 999px;
+    background: var(--color-border);
+    position: relative;
+}
+.ios-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: .9rem;
+    height: .9rem;
+    border-radius: 50%;
+    background: var(--color-surface);
+}
+.ios-switch.is-on { background: var(--color-success); }
+.ios-switch.is-on::after { left: auto; right: 2px; }
+.ios-field {
+    display: grid;
+    gap: .15rem;
+    padding: .45rem .6rem;
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-2);
+}
+.ios-field span { color: var(--color-text-muted); font-size: .6875rem; text-transform: uppercase; letter-spacing: .03em; }
+.ios-field code { font-size: .75rem; overflow-wrap: anywhere; }
+.ios-clock {
+    text-align: center;
+    font-size: 1.8rem;
+    font-weight: 700;
+    padding: .5rem 0;
+}
+
+/* En escritorio, el texto del paso y su captura van en dos columnas. */
+@media (min-width: 48rem) {
+    .step { grid-template-columns: 1fr 18rem; align-items: start; gap: 1.5rem; }
+}
+
+/* Endpoints de la API de salud: en lista, no en tabla. Una URL completa
+   no cabe en una columna de móvil sin dejar la otra ilegible. */
+.endpoint-list { list-style: none; margin: .5rem 0 1rem; padding: 0; display: grid; gap: .6rem; }
+.endpoint {
+    display: grid;
+    gap: .25rem;
+    padding: .6rem .7rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+.endpoint__url { font-size: .8125rem; overflow-wrap: anywhere; }
+.endpoint__method {
+    display: inline-block;
+    margin-right: .35rem;
+    padding: .05rem .35rem;
+    border-radius: var(--radius-xs);
+    background: var(--color-primary);
+    color: #fff;
+    font-size: .6875rem;
+    font-weight: 700;
+}
+.endpoint__what { color: var(--color-text-muted); font-size: .875rem; }
+
+/* =====================================================================
+   20. entrenar-mejor
+
+   Plan de progresión en el entreno, mini-gráfica e historial por
+   ejercicio, récords por rango de repeticiones, test de fuerza y
+   temporizador guiado de movilidad.
+
+   Todos los colores salen de las variables del tema: nada fijo, para que
+   el modo oscuro funcione solo.
+   ===================================================================== */
+
+/* --- Plan de progresión dentro del entreno --- */
+.progression {
+    margin: var(--space-md) 0 0;
+    padding: var(--space-sm) var(--space-md);
+    border: 1.5px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+    background: var(--color-primary-light);
+}
+.progression--deload {
+    border-color: var(--color-warning);
+    background: var(--color-warning-bg);
+}
+.progression__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+    margin: 0 0 .35rem;
+    font-weight: 700;
+    font-size: .95rem;
+    color: var(--color-text);
+}
+.progression__head .icon { width: 1.1rem; height: 1.1rem; color: var(--color-primary); }
+.progression--deload .progression__head .icon { color: var(--color-warning); }
+.progression__scheme { margin-right: .15rem; }
+.progression__text {
+    margin: 0;
+    font-size: .9rem;
+    line-height: 1.45;
+    color: var(--color-text-soft);
+}
+.progression__sets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin: .6rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.progression__set {
+    display: flex;
+    align-items: baseline;
+    gap: .3rem;
+    padding: .35rem .6rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    background: var(--color-surface);
+    font-size: .85rem;
+    color: var(--color-text);
+}
+.progression__set--amrap { border-color: var(--color-primary); font-weight: 600; }
+.progression__set-n { color: var(--color-text-muted); font-size: .8rem; }
+.progression__set small { color: var(--color-text-muted); font-size: .75rem; }
+
+/* --- Plan de progresión en el editor de la rutina --- */
+.progression-form {
+    display: grid;
+    gap: var(--space-xs);
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+.progression-form__title {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    margin: 0;
+    font-weight: 700;
+    font-size: .95rem;
+    color: var(--color-text);
+}
+.progression-form__title .icon { width: 1.1rem; height: 1.1rem; color: var(--color-primary); }
+.radio-card--sm { padding: .6rem .75rem; font-size: .9rem; }
+/* Con el selector de hijo para ganar a `.radio-card > span { display: block }`. */
+.radio-card > .radio-card__body { display: grid; gap: .15rem; }
+.radio-card__title { font-weight: 700; }
+.radio-card__text {
+    font-weight: 400;
+    font-size: .82rem;
+    line-height: 1.4;
+    color: var(--color-text-muted);
+}
+
+/* --- Mini-gráfica y récords bajo cada ejercicio --- */
+.exercise-history {
+    display: grid;
+    gap: var(--space-md);
+    margin: var(--space-md) 0 0;
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+@media (min-width: 40rem) {
+    .exercise-history { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+}
+.exercise-history__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .35rem;
+    margin: 0 0 .4rem;
+    font-weight: 600;
+    font-size: .85rem;
+    color: var(--color-text-soft);
+}
+.exercise-history__title .icon { width: 1rem; height: 1rem; }
+.exercise-history__title small { font-weight: 400; color: var(--color-text-muted); }
+
+.sparkline { display: block; width: 100%; height: 3.5rem; overflow: visible; }
+.sparkline__line { stroke: var(--color-primary); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sparkline__area { fill: var(--color-primary); opacity: .12; }
+.sparkline__dot { fill: var(--color-surface); stroke: var(--color-primary); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sparkline__dot--last { fill: var(--color-primary); }
+
+/* --- Récords por rango de repeticiones --- */
+.rm-list { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.rm-list__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .4rem;
+    font-size: .85rem;
+    color: var(--color-text);
+}
+.rm-list__label {
+    min-width: 4.5rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+}
+.rm-list__item small { color: var(--color-text-muted); font-size: .78rem; }
+.rm-card { margin: .35rem 0; }
+.rm-card .rm-list { margin-top: .4rem; }
+
+/* --- Test de fuerza --- */
+.strength-test__row {
+    display: grid;
+    /* En móvil: el nombre arriba y los dos números debajo, uno al lado
+       del otro; así cada ejercicio ocupa dos líneas y no cinco. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.strength-test__row:last-child { border-bottom: 0; }
+.strength-test__name { grid-column: 1 / -1; }
+.strength-test__name .list__meta { margin: .15rem 0 0; }
+.strength-test__row .field { margin: 0; }
+@media (min-width: 38rem) {
+    .strength-test__row {
+        grid-template-columns: minmax(0, 1fr) 7rem 7rem;
+        align-items: end;
+    }
+    .strength-test__name { grid-column: auto; }
+}
+
+/* --- Movilidad: lista de rutinas --- */
+.mobility-card__meta {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin: 0 0 .4rem;
+    font-size: .85rem;
+    color: var(--color-text-muted);
+}
+.mobility-card__meta .icon { width: 1rem; height: 1rem; }
+
+.mobility-nudge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+.mobility-nudge__text {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    margin: 0;
+    font-size: .9rem;
+    line-height: 1.45;
+    color: var(--color-text-soft);
+}
+.mobility-nudge__text .icon { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; color: var(--color-primary); }
+
+/* --- Movilidad: las posturas, una a una --- */
+.mobility-poses { display: grid; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; counter-reset: postura; }
+.mobility-pose {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: var(--space-sm);
+    align-items: start;
+    padding: var(--space-sm) 0;
+    border-bottom: 1px solid var(--color-border);
+}
+.mobility-pose:last-child { border-bottom: 0; }
+.mobility-pose__media { display: flex; align-items: center; justify-content: center; }
+.mobility-pose__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+}
+.mobility-pose__name {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0;
+    font-weight: 700;
+    color: var(--color-text);
+}
+.mobility-pose__n {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+    font-size: .8rem;
+    font-weight: 700;
+}
+.mobility-pose__time {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    margin: .2rem 0;
+    font-size: .82rem;
+    color: var(--color-text-muted);
+}
+.mobility-pose__time .icon { width: .95rem; height: .95rem; }
+.mobility-pose__desc { margin: 0; font-size: .88rem; line-height: 1.5; color: var(--color-text-soft); }
+
+/* --- Movilidad: el temporizador guiado --- */
+.mobility-start { display: grid; gap: var(--space-sm); margin-top: var(--space-md); justify-items: start; }
+.mobility-start .card__note { margin: 0; }
+
+.mobility-player {
+    display: grid;
+    gap: var(--space-sm);
+    justify-items: center;
+    text-align: center;
+    padding: var(--space-lg) var(--space-md);
+    margin-bottom: var(--space-md);
+    border: 1.5px solid var(--color-primary);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+.mobility-player__step { margin: 0; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-muted); }
+.mobility-player__name { margin: 0; font-size: 1.35rem; line-height: 1.25; color: var(--color-text); }
+.mobility-player__side { margin: 0; font-weight: 700; color: var(--color-primary); }
+.mobility-player__media { min-height: 0; }
+.mobility-player__media img { max-width: 12rem; border-radius: var(--radius-sm); }
+.mobility-player__time {
+    margin: 0;
+    font-size: 3.5rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+}
+.mobility-player__bar {
+    width: 100%;
+    max-width: 22rem;
+    height: .4rem;
+    border-radius: 999px;
+    background: var(--color-track);
+    overflow: hidden;
+}
+.mobility-player__bar-fill {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-primary);
+    transition: width .95s linear;
+}
+.mobility-player__desc {
+    max-width: 30rem;
+    margin: 0;
+    font-size: .92rem;
+    line-height: 1.55;
+    color: var(--color-text-soft);
+}
+.mobility-player__controls { display: flex; flex-wrap: wrap; gap: var(--space-xs); justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+    .mobility-player__bar-fill { transition: none; }
+}
+
+/* =====================================================================
+   20. comer-mejor
+
+   Planificador semanal, batch cooking, porciones reales, presupuesto
+   semanal y el registro de cafeína y alcohol. Todo con las variables de
+   color de arriba, así que el modo oscuro sale solo.
+   ===================================================================== */
+
+/* --- Planificador semanal ------------------------------------------ */
+
+/* La fecha de la semana va entre las dos flechas y puede partirse en dos
+   líneas: si no, en un móvil estrecho estiraría la página entera. */
+.plan-week__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+    font-weight: 600;
+    font-size: .9rem;
+    line-height: 1.4;
+}
+
+.plan-week__label .tag { margin-left: .25rem; }
+
+/* En el móvil la semana se lee como una lista de días, uno debajo de
+   otro. En pantallas anchas pasa a rejilla de siete columnas. */
+.plan-grid {
+    display: grid;
+    gap: var(--space-md);
+    grid-template-columns: 1fr;
+}
+
+.plan-day { margin: 0; }
+
+.plan-day--today {
+    border-color: var(--color-primary);
+    box-shadow: var(--focus-ring);
+}
+
+.plan-day__title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+}
+
+.plan-day__title small {
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.plan-cell {
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-xs);
+    margin-top: var(--space-xs);
+}
+
+.plan-cell__title {
+    margin: 0 0 var(--space-xs);
+    font-size: .8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--color-text-muted);
+}
+
+.plan-cell__empty {
+    margin: 0 0 var(--space-xs);
+    font-size: .85rem;
+    color: var(--color-text-muted);
+}
+
+.plan-cell__list {
+    list-style: none;
+    margin: 0 0 var(--space-xs);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.plan-cell.is-drop-target {
+    background: var(--color-primary-light);
+    border-radius: var(--radius-sm);
+}
+
+.plan-cell__add { width: 100%; justify-content: center; }
+
+.plan-chip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: .4rem .5rem;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: grab;
+}
+
+.plan-chip.is-dragging { opacity: .5; }
+
+.plan-chip--sent { border-style: dashed; }
+
+.plan-chip__icon .icon {
+    width: 1.1em;
+    height: 1.1em;
+    color: var(--color-primary);
+}
+
+.plan-chip__body { flex: 1; min-width: 0; }
+
+.plan-chip__name {
+    display: block;
+    font-size: .9rem;
+    font-weight: 600;
+    overflow-wrap: break-word;
+}
+
+.plan-chip__meta { color: var(--color-text-muted); font-size: .78rem; }
+
+.plan-hint {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.plan-hint .icon { width: 1.1em; height: 1.1em; flex: none; }
+
+@media (min-width: 62rem) {
+    .plan-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .plan-day { padding: var(--space-sm); }
+    .plan-day__title { font-size: .95rem; }
+    .plan-cell__add { font-size: .78rem; padding: .3rem .4rem; }
+
+    /* Siete columnas dejan poco ancho: el icono sobra y el botón de
+       quitar se va a la esquina, para que el nombre ocupe toda la ficha
+       y se parta por palabras, no letra a letra. */
+    .plan-chip {
+        position: relative;
+        padding: .35rem 1.4rem .35rem .45rem;
+    }
+
+    .plan-chip__icon { display: none; }
+    .plan-chip__name { font-size: .8rem; }
+    .plan-chip__meta { font-size: .72rem; }
+
+    .plan-chip form {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+    }
+
+    .plan-chip form .btn-link { padding: 2px; }
+    .plan-chip form .icon { width: .9em; height: .9em; }
+}
+
+/* --- Presupuesto semanal ------------------------------------------- */
+
+.budget-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-xs);
+    margin: var(--space-sm) 0 0;
+    padding: var(--space-sm);
+    background: var(--color-info-bg);
+    border-radius: var(--radius-sm);
+    font-size: .9rem;
+    color: var(--color-text);
+}
+
+.budget-line .icon { width: 1.2em; height: 1.2em; flex: none; color: var(--color-info); }
+/* El titular ocupa la línea del icono y la explicación va debajo, entera:
+   si no, en un móvil quedan dos columnas estrechísimas. */
+.budget-line strong { flex: 1 1 10rem; }
+.budget-line small { flex: 1 1 100%; color: var(--color-text-soft); font-size: .82rem; }
+
+/* --- Entradas planificadas en el diario ---------------------------- */
+
+.list__item--planned { background: var(--color-surface-2); }
+
+.tag--planned { background: var(--color-info-bg); color: var(--color-info); }
+
+/* --- Porciones reales ----------------------------------------------- */
+
+.portion-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.portion-box__label {
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+}
+
+.portion-box__modes,
+.portion-box__mult {
+    display: flex;
+    gap: 4px;
+}
+
+.portion-box__modes .btn.is-active {
+    background: var(--color-primary-light);
+    border-color: var(--color-primary);
+    color: var(--color-primary-dark);
+}
+
+.portion-box__picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+    width: 100%;
+}
+
+.portion-box__picker select { flex: 1 1 12rem; }
+.portion-box__picker input[type="number"] { width: 5rem; }
+.portion-box__picker .field__hint { width: 100%; margin: 0; }
+
+.portion-food { margin-bottom: var(--space-xs); }
+.portion-food summary small { color: var(--color-text-muted); font-weight: 500; }
+
+/* --- Batch cooking --------------------------------------------------- */
+
+.batch-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: var(--space-xs) 0 0;
+    font-size: .85rem;
+    color: var(--color-success);
+}
+
+.batch-note .icon { width: 1.1em; height: 1.1em; flex: none; }
+
+.batch-note--stale { color: var(--color-warning); }
+
+.batch-form { margin-top: var(--space-xs); }
+.batch-form .icon { width: 1em; height: 1em; vertical-align: -.1em; }
+
+/* --- Cafeína y alcohol ----------------------------------------------- */
+
+/* Tonos de los avisos de esta tarjeta (los de micronutrientes usan
+   --over y --under; estos son informativos, no de exceso de nada). */
+.micro-note--info { background: var(--color-info-bg);    color: var(--color-info); }
+.micro-note--warn { background: var(--color-warning-bg); color: var(--color-warning); }
+
+/* La fuente del aviso va debajo, en pequeño: es la letra pequeña, no
+   una segunda columna que estreche el mensaje. */
+#estimulantes .micro-note { flex-wrap: wrap; }
+
+#estimulantes .micro-note small {
+    flex: 1 1 100%;
+    font-size: .78rem;
+    opacity: .85;
+}
+
 </style>
 
     
     
 
     
+    
+    
+
     
     
 </head>
@@ -3985,6 +5639,11 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     </a>
 
     <div class="topbar__actions">
+        
+        <a class="icon-btn" href="#/nutricion/alimentos"
+           data-search-open title="Buscar (Ctrl+K)" aria-label="Buscar en Fuerzalia">
+            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM21 21l-5-5"/></svg>        </a>
+
         <button type="button" class="icon-btn" data-theme-toggle
                 aria-label="Cambiar entre tema claro y oscuro" title="Tema claro / oscuro">
             <span class="theme-toggle__moon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></span>
@@ -3995,7 +5654,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
            aria-label="Perfil de Smoke Test">S</a>
 
         <form method="post" action="#/logout" class="inline-form">
-            <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
+            <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="topbar__logout-label">Salir</span>
             </button>
         </form>
@@ -4053,6 +5712,13 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
             <span class="mainnav__label">Admin</span>
                     </a>
                             <a class="mainnav__link"
+           href="#/grupos"
+           >
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3h8v5a4 4 0 0 1-8 0ZM8 4H4v2a4 4 0 0 0 4 4M16 4h4v2a4 4 0 0 1-4 4M9 16h6v3H9ZM7 21h10M12 12v4"/></svg>                            </span>
+            <span class="mainnav__label">Grupos</span>
+                    </a>
+                            <a class="mainnav__link"
            href="#/perfil"
            >
             <span class="mainnav__icon">
@@ -4061,8 +5727,34 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
                     </a>
     </nav>
 
+<dialog class="search-dialog" id="buscador-global" aria-label="Buscar en Fuerzalia">
+    <form method="dialog" class="search-dialog__head">
+        <label class="sr-only" for="buscador-campo">Buscar en Fuerzalia</label>
+        <span class="search-dialog__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM21 21l-5-5"/></svg></span>
+        <input type="search" id="buscador-campo" class="search-dialog__input"
+               placeholder="Busca pantallas, ejercicios, alimentos…"
+               autocomplete="off" autocorrect="off" spellcheck="false"
+               role="combobox" aria-expanded="false" aria-controls="buscador-resultados"
+               aria-autocomplete="list">
+        <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar el buscador">
+            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg><span class="sr-only">Cerrar</span>
+        </button>
+    </form>
+
+    <div class="search-dialog__body" id="buscador-resultados" role="listbox"
+         aria-label="Resultados de la búsqueda">
+        <p class="search-dialog__hint">
+            Escribe al menos dos letras. Muévete con las flechas ↑ ↓ y abre con Intro.
+        </p>
+    </div>
+
+    <p class="search-dialog__foot">
+        <kbd>Esc</kbd> cierra · <kbd>Ctrl</kbd>+<kbd>K</kbd> abre desde cualquier pantalla
+    </p>
+</dialog>
+
 <main id="contenido" class="container">
-    <div class="page-head">
+        <div class="page-head">
     <div class="page-head__main">
         <a class="back-link" href="#/gym/rutinas"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Mis rutinas</a>        <h1 class="page-title">Generar una rutina con IA</h1>
         <p class="page-lead">
@@ -4092,7 +5784,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     </div>
 
     <form method="post" action="#/gym/rutinas/ia" novalidate>
-        <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">
+        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
         <fieldset class="field">
             <legend>Objetivo</legend>
             <div class="radio-group">
