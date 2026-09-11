@@ -123,8 +123,10 @@ final class WorkoutSession extends Model
     /** Número total de sesiones del usuario. */
     public static function totalFor(int $userId): int
     {
+        // entrenar-mejor: las sesiones de movilidad no cuentan como
+        // entrenos de fuerza.
         return (int) Database::value(
-            'SELECT COUNT(*) FROM workout_sessions WHERE user_id = ?',
+            'SELECT COUNT(*) FROM workout_sessions WHERE user_id = ? AND kind = ' . "'strength'",
             [$userId]
         );
     }
@@ -136,7 +138,8 @@ final class WorkoutSession extends Model
 
         return (int) Database::value(
             'SELECT COUNT(*) FROM workout_sessions
-             WHERE user_id = ? AND session_date >= (CURDATE() - INTERVAL ' . $days . ' DAY)',
+             WHERE user_id = ? AND kind = ' . "'strength'" . '
+               AND session_date >= (CURDATE() - INTERVAL ' . $days . ' DAY)',
             [$userId]
         );
     }

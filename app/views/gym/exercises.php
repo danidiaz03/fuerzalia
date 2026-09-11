@@ -8,6 +8,7 @@
  * @var int                              $customCount
  * @var array<int, string>               $notes    chuleta del usuario por ejercicio
  * @var array<int, array<string, mixed>> $records  último récord por ejercicio
+ * @var array<int, array<int, array<string, mixed>>> $repRecords entrenar-mejor: récords por rango
  */
 ?>
 <div class="page-head">
@@ -116,6 +117,8 @@
                 $campoId   = (string) $exercise['id'];
                 $nota      = $notes[(int) $exercise['id']] ?? '';
                 $record    = $records[(int) $exercise['id']] ?? null;
+                // entrenar-mejor: ficha con los récords por rango de repeticiones.
+                $rangos    = $repRecords[(int) $exercise['id']] ?? [];
                 ?>
                 <li class="list__item list__item--media">
                     <?php
@@ -141,6 +144,28 @@
                                 <?= e(format_number((float) $record['value'], 1)) ?> kg
                                 · <?= e(format_date(substr((string) $record['achieved_at'], 0, 10))) ?>
                             </span>
+                        <?php endif; ?>
+
+                        <?php if ($rangos !== []) : ?>
+                            <!-- entrenar-mejor: ficha de récords por rango -->
+                            <details class="rm-card">
+                                <summary class="details-summary details-summary--sm">
+                                    <?= icon('trophy') ?> Ficha de récords
+                                </summary>
+                                <p class="field__hint">
+                                    El mejor peso que has levantado de verdad a cada número de
+                                    repeticiones o más. No es una estimación.
+                                </p>
+                                <ul class="rm-list">
+                                    <?php foreach ($rangos as $rango) : ?>
+                                        <li class="rm-list__item">
+                                            <span class="rm-list__label"><?= e((string) $rango['label']) ?></span>
+                                            <strong><?= e(format_number((float) $rango['value'], 1)) ?> kg</strong>
+                                            <small>a <?= e((string) $rango['reps']) ?> repeticiones o más</small>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </details>
                         <?php endif; ?>
 
                         <?php if ($nota !== '') : ?>

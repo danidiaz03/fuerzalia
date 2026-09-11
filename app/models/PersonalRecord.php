@@ -23,7 +23,16 @@ final class PersonalRecord extends Model
         'weight' => 'Peso máximo',
         'e1rm'   => '1RM estimado',
         'volume' => 'Volumen del ejercicio',
+        // entrenar-mejor: récords REALES por rango de repeticiones, es
+        // decir, el mejor peso levantado a N repeticiones o más.
+        'rm1'    => '1RM real',
+        'rm3'    => '3RM real',
+        'rm5'    => '5RM real',
+        'rm10'   => '10RM real',
     ];
+
+    /** Orden en el que se enseñan los tipos de récord. */
+    public const KIND_ORDER = "'weight','e1rm','volume','rm1','rm3','rm5','rm10'";
 
     /** Etiqueta legible de un tipo de récord. */
     public static function kindLabel(string $kind): string
@@ -44,7 +53,8 @@ final class PersonalRecord extends Model
         string $kind,
         float $value,
         ?int $sessionId,
-        string $achievedAt
+        string $achievedAt,
+        string $source = 'workout'
     ): int {
         if (!isset(self::KINDS[$kind])) {
             throw new InvalidArgumentException('Tipo de récord desconocido: ' . $kind);
@@ -57,6 +67,8 @@ final class PersonalRecord extends Model
             'value'       => round($value, 2),
             'session_id'  => $sessionId,
             'achieved_at' => $achievedAt,
+            // entrenar-mejor: 'test' para lo que sale del test de fuerza.
+            'source'      => $source === 'test' ? 'test' : 'workout',
         ]);
     }
 
@@ -72,7 +84,7 @@ final class PersonalRecord extends Model
              FROM personal_records pr
              INNER JOIN exercises e ON e.id = pr.exercise_id
              WHERE pr.user_id = ? AND pr.session_id = ?
-             ORDER BY FIELD(pr.kind, ' . "'weight','e1rm','volume'" . '), e.name ASC',
+             ORDER BY FIELD(pr.kind, ' . self::KIND_ORDER . '), e.name ASC',
             [$userId, $sessionId]
         );
     }
@@ -97,7 +109,7 @@ final class PersonalRecord extends Model
                AND pr.id = (SELECT MAX(p2.id) FROM personal_records p2
                             WHERE p2.user_id = pr.user_id AND p2.exercise_id = pr.exercise_id
                               AND p2.kind = pr.kind)
-             ORDER BY FIELD(pr.kind, ' . "'weight','e1rm','volume'" . ')',
+             ORDER BY FIELD(pr.kind, ' . self::KIND_ORDER . ')',
             [$userId, $exerciseId]
         );
     }

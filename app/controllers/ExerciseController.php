@@ -29,6 +29,8 @@ final class ExerciseController extends Controller
             // Chuletas y récords del usuario, para verlos junto al ejercicio.
             'notes'       => ExerciseNote::mapForUser($userId),
             'records'     => PersonalRecord::latestByExercise($userId),
+            // entrenar-mejor: ficha con los récords por rango de repeticiones.
+            'repRecords'  => RepRecordService::mapForUser($userId),
         ]);
     }
 

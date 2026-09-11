@@ -345,6 +345,24 @@ $router->post('/admin/usuarios/{id}/rol',                  'AdminController@chan
 $router->post('/admin/usuarios/{id}/estado',               'AdminController@toggleActive');
 
 // ---------------------------------------------------------------------
+// entrenar-mejor: planes de progresión, test de fuerza y movilidad
+// ---------------------------------------------------------------------
+
+// Test de fuerza: paso opcional de la bienvenida y «Calcular mis máximos».
+$router->get('/bienvenida/fuerza',            'StrengthTestController@onboardingForm');
+$router->post('/bienvenida/fuerza',           'StrengthTestController@save');
+$router->get('/gym/maximos',                  'StrengthTestController@form');
+$router->post('/gym/maximos',                 'StrengthTestController@save');
+
+// Plan de progresión de un ejercicio de la rutina.
+$router->post('/gym/rutina-ejercicios/{id}/progresion', 'RoutineController@updateProgression');
+
+// Movilidad y estiramientos. La lista va ANTES que el detalle con {id}.
+$router->get('/gym/movilidad',                'MobilityController@index');
+$router->get('/gym/movilidad/{id}',           'MobilityController@show');
+$router->post('/gym/movilidad/{id}/terminar', 'MobilityController@finish');
+
+// ---------------------------------------------------------------------
 // cardio-y-salud: cardio, sueño, recuperación, ciclo y API de salud
 // ---------------------------------------------------------------------
 
