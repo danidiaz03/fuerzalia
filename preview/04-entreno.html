@@ -18,7 +18,7 @@
     
 
     
-    <meta name="csrf-token" content="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">
+    <meta name="csrf-token" content="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">
     <meta name="base-url" content="">
 
     
@@ -2851,6 +2851,1121 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .conn-indicator { display: none !important; }
 }
 
+
+/* =====================================================================
+   18. gym-avanzado: superseries, calentamiento, notas y resumen
+
+   Cuatro mejoras del módulo de gimnasio. Como el resto de la hoja, todo
+   sale de las variables de color de la sección 1 (nada de colores fijos,
+   para que el modo oscuro funcione solo) y los componentes reutilizan
+   .card, .btn, .list y .tag.
+   ===================================================================== */
+
+/* --- Superseries ------------------------------------------------------
+   Los ejercicios encadenados se pintan unidos con una línea vertical a la
+   izquierda: el grupo se lee de un vistazo sin cambiar el orden ni la
+   estructura de la lista. */
+.superset-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    font-size: .78rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-transform: uppercase;
+    letter-spacing: .02em;
+}
+
+.superset-tag .icon { width: 1em; height: 1em; vertical-align: -.1em; }
+
+.superset-tag--block {
+    margin: 0 0 var(--space-xs);
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: .82rem;
+}
+
+.superset-item {
+    border-left: 3px solid var(--color-primary);
+    padding-left: var(--space-sm);
+    background: var(--color-primary-light);
+}
+
+.superset-item--first { border-top-left-radius: var(--radius-sm); }
+.superset-item--last { border-bottom-left-radius: var(--radius-sm); }
+
+/* Las tarjetas del grupo se pegan entre sí (sin margen ni esquinas
+   redondeadas entre medias) para que se lean como un bloque único. */
+.superset-block {
+    border-left: 3px solid var(--color-primary);
+}
+
+.superset-block:not(.superset-block--last) {
+    margin-bottom: var(--space-xs);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.superset-block:not(.superset-block--first) {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+/* El ejercicio al que se salta tras anotar una serie del anterior. */
+.exercise-block.is-next-up {
+    box-shadow: var(--focus-ring);
+}
+
+/* --- Nota propia del ejercicio ---------------------------------------- */
+.exercise-note {
+    margin: var(--space-xs) 0 var(--space-sm);
+    padding: var(--space-xs) var(--space-sm);
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+}
+
+.exercise-note__text {
+    margin: 0;
+    font-size: .88rem;
+    color: var(--color-text-soft);
+}
+
+.exercise-note__text.is-empty {
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+.exercise-note__editor { margin-top: var(--space-xs); }
+.exercise-note__form { margin-top: var(--space-xs); }
+.exercise-note__form .field { margin-bottom: var(--space-xs); }
+
+.exercise-note__saved {
+    margin-left: var(--space-xs);
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--color-success);
+}
+
+/* Nota en el catálogo de ejercicios. */
+.exercise-note-chip {
+    display: block;
+    margin-top: .2rem;
+    font-size: .85rem;
+    color: var(--color-text-soft);
+}
+
+.exercise-note-chip .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+
+/* --- Calentamiento propuesto ------------------------------------------ */
+.warmup {
+    grid-column: 1 / -1;
+    margin-top: var(--space-sm);
+    padding: var(--space-sm);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+}
+
+.warmup__title {
+    margin: 0 0 var(--space-xs);
+    font-size: .95rem;
+}
+
+.warmup__list {
+    margin: 0 0 var(--space-xs);
+    padding: 0;
+    list-style: none;
+}
+
+.warmup__row {
+    display: grid;
+    grid-template-columns: 3rem 1fr;
+    gap: .15rem var(--space-xs);
+    padding: .35rem 0;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.warmup__row:last-child { border-bottom: 0; }
+
+.warmup__percent {
+    grid-row: span 2;
+    align-self: center;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.warmup__load { font-weight: 600; }
+
+.warmup__plates {
+    font-size: .82rem;
+    color: var(--color-text-muted);
+}
+
+.warmup__note {
+    margin: 0 0 var(--space-xs);
+    font-size: .82rem;
+    color: var(--color-text-muted);
+}
+
+/* --- Resumen del entreno ---------------------------------------------- */
+.summary-card { position: relative; overflow: hidden; }
+
+.trend {
+    display: block;
+    margin-top: .15rem;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.trend--up { color: var(--color-success); }
+.trend--down { color: var(--color-error); }
+.trend--flat { color: var(--color-text-muted); }
+
+.record-item__value {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-primary);
+    white-space: nowrap;
+}
+
+.record-item__value small {
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.record-item .list__title .icon {
+    width: 1em;
+    height: 1em;
+    vertical-align: -.15em;
+    color: var(--color-warning);
+}
+
+/* --- Confeti ----------------------------------------------------------
+   Papelitos que caen sobre la tarjeta del resumen cuando hay algún
+   récord. Los crea workout-summary.js y cada uno trae su retraso, su
+   duración, su desvío lateral (--confetti-drift) y su giro
+   (--confetti-turn) en atributos de estilo. */
+.confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.confetti__piece {
+    position: absolute;
+    top: -12px;
+    width: 8px;
+    height: 14px;
+    border-radius: 2px;
+    opacity: 0;
+    animation-name: confetti-fall;
+    animation-timing-function: cubic-bezier(.25, .6, .4, 1);
+    animation-fill-mode: forwards;
+}
+
+@keyframes confetti-fall {
+    0%   { opacity: 0; transform: translate3d(0, -20px, 0) rotate(0); }
+    10%  { opacity: 1; }
+    100% { opacity: 0; transform: translate3d(var(--confetti-drift, 0), 320px, 0) rotate(var(--confetti-turn, 180deg)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* Cinturón y tirantes: el script tampoco los crea. */
+    .confetti { display: none; }
+}
+
+/* =====================================================================
+   18. nutricion-avanzada: micronutrientes, nevera y sugerencias
+
+   Tres bloques pequeños, todos con las variables de color de la
+   sección 1 (nada de colores fijos, así el modo oscuro sale solo):
+
+     .micro-row / .micro-note  micronutrientes del día y avisos suaves
+     .fridge / .idea           «¿qué tienes en la nevera?» e ideas de IA
+     .chip--suggest            atajo de «sueles tomar a esta hora»
+   ===================================================================== */
+
+/* --- Micronutrientes del resumen del día ----------------------------- */
+.micro-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs);
+    margin: var(--space-sm) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.micro {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-xs);
+    padding: .35rem .6rem;
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+    font-size: .8rem;
+}
+.micro__label { color: var(--color-text-muted); }
+.micro__value { color: var(--color-text); font-weight: 600; white-space: nowrap; }
+.micro__value small { color: var(--color-text-muted); font-weight: 400; }
+
+/* Avisos: un aviso, no una alarma. Fondo suave y sin iconos rojos. */
+.micro-note {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    margin: var(--space-sm) 0 0;
+    padding: .5rem .7rem;
+    border-radius: var(--radius-sm);
+    font-size: .85rem;
+    line-height: 1.45;
+    background: var(--color-surface-2);
+    color: var(--color-text-soft);
+}
+.micro-note .icon { width: 1.1em; height: 1.1em; flex: none; margin-top: .15em; }
+.micro-note--over  { background: var(--color-warning-bg); color: var(--color-warning); }
+.micro-note--under { background: var(--color-info-bg);    color: var(--color-info); }
+
+/* --- Sugerencias por franja horaria ---------------------------------- */
+.suggest-card .chip-row { margin-top: var(--space-sm); }
+
+.chip--suggest { gap: 6px; }
+.chip--suggest .icon { width: 1em; height: 1em; vertical-align: -.1em; color: var(--color-primary); }
+.chip--suggest small { white-space: nowrap; }
+
+/* --- ¿Qué tienes en la nevera? --------------------------------------- */
+.fridge__chips { margin-top: var(--space-sm); }
+
+.chip--ingredient { padding-right: .6rem; }
+.chip--ingredient::after {
+    content: '×';
+    margin-left: .35rem;
+    color: var(--color-text-muted);
+    font-size: 1rem;
+    line-height: 1;
+}
+.chip--ingredient:hover::after { color: var(--color-primary); }
+
+.fridge__ai {
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+.fridge__ai .btn .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+
+/* --- Una propuesta de receta de la IA -------------------------------- */
+.idea {
+    margin-top: var(--space-md);
+    padding: var(--space-md);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+.idea__title { margin: 0; font-size: 1rem; }
+.idea__meta  { margin: .25rem 0 0; font-size: .8rem; color: var(--color-text-soft); }
+.idea__why   { margin: var(--space-xs) 0 0; font-size: .85rem; color: var(--color-text-soft); }
+
+.idea__label {
+    margin: var(--space-sm) 0 .2rem;
+    font-size: .75rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--color-text-muted);
+}
+.idea__list {
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: .85rem;
+    line-height: 1.55;
+    color: var(--color-text);
+}
+.idea form { margin-top: var(--space-sm); }
+.idea .btn .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+
+@media (min-width: 600px) {
+    .micro-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* =====================================================================
+   18. Registro de series por voz, agua y ayuno intermitente
+
+   Reutiliza las variables de color de la sección 1: nada de paletas
+   nuevas. El botón de micrófono y el chip de voz.js viven junto al
+   formulario de «Añadir serie» (sección 16); la tarjeta de agua y la
+   de ayuno son tarjetas .card--compact normales.
+   ===================================================================== */
+
+/* --- Botón grande, para «Empezar ayuno» / «Terminar ayuno» ------------ */
+.btn--lg { min-height: 3.25rem; padding: .85rem 1.5rem; font-size: 1.05rem; font-weight: 700; }
+
+/* --- Micrófono y chip de confirmación (registro de series por voz) --- */
+.voice-mic { flex-shrink: 0; }
+.voice-mic .icon { width: 1.1rem; height: 1.1rem; vertical-align: -.15em; }
+.voice-mic.is-listening {
+    background: var(--color-error-bg);
+    border-color: var(--color-error);
+    color: var(--color-error);
+    animation: voice-pulse 1.1s ease-in-out infinite;
+}
+@keyframes voice-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 var(--color-error-bg); }
+    50% { box-shadow: 0 0 0 6px transparent; }
+}
+
+.voice-chip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    width: 100%;
+    margin-top: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface-2);
+}
+.voice-chip__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.voice-chip__text strong { font-size: .95rem; }
+.voice-chip__heard {
+    color: var(--color-text-muted);
+    font-size: .8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 16rem;
+}
+.voice-chip__actions { display: flex; gap: var(--space-xs); flex-shrink: 0; }
+.voice-chip--error {
+    border-color: var(--color-error);
+    background: var(--color-error-bg);
+    color: var(--color-error);
+    font-size: .85rem;
+}
+
+/* --- Tarjeta «Agua» ---------------------------------------------------- */
+.water-card .card__title .icon { width: 1.1rem; height: 1.1rem; vertical-align: -.15em; color: var(--color-info, var(--color-primary)); }
+.water-bar {
+    position: relative;
+    width: 100%;
+    height: .6rem;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    overflow: hidden;
+}
+.water-bar__fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8, #0284c7);
+    transition: width .3s ease;
+}
+.water-card__amount { margin: var(--space-xs) 0 0; font-size: .9rem; color: var(--color-text-soft); }
+.water-card__amount strong { font-size: 1.1rem; color: var(--color-text); }
+.water-card__actions { flex-wrap: wrap; }
+
+/* --- Ayuno intermitente: temporizador circular ------------------------ */
+.fasting-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-md); }
+.fasting-timer { position: relative; width: 13rem; max-width: 100%; aspect-ratio: 1; }
+.fasting-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.fasting-ring__bg, .fasting-ring__progress {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+}
+.fasting-ring__bg { stroke: var(--color-surface-2); }
+.fasting-ring__progress {
+    stroke: var(--color-primary);
+    stroke-dasharray: calc(2 * 3.14159 * 88);
+    stroke-dashoffset: calc(2 * 3.14159 * 88 * (1 - (var(--pct, 0) / 100)));
+    transition: stroke-dashoffset .4s ease;
+}
+.fasting-ring__inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: var(--space-md);
+    text-align: center;
+}
+.fasting-ring__value { font-size: 1.6rem; font-weight: 800; }
+.fasting-ring__label { font-size: .8rem; color: var(--color-text-muted); }
+.fasting-card__action { width: 100%; max-width: 22rem; }
+
+@media (min-width: 900px) {
+    .fasting-timer { width: 16rem; }
+}
+
+/* =====================================================================
+   18. Retos con amigos y perfil público
+
+   Reutiliza `.bar`/`.bar__fill` (sección de macros) para el ranking de
+   los retos, con su propio color de relleno. El perfil público vive en
+   su propia página sin el layout de la aplicación (sin nav ni topbar),
+   así que trae aquí sus propias reglas de cabecera y pie.
+   ===================================================================== */
+
+/* --- Campo con prefijo fijo (el enlace público, .../u/) --------------- */
+.field__prefix-group {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--color-surface);
+}
+.field__prefix-group:focus-within { border-color: var(--color-primary); }
+.field__prefix {
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+    font-size: .85rem;
+    white-space: nowrap;
+}
+.field__prefix-group input {
+    border: none;
+    border-radius: 0;
+    min-height: 2.4rem;
+}
+.field__prefix-group input:focus { outline: none; box-shadow: none; }
+
+.challenge-block { padding: var(--space-md) 0; border-top: 1px solid var(--color-border); }
+.challenge-block:first-of-type { border-top: none; padding-top: 0; }
+.challenge-block__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+}
+
+.challenge-ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); }
+.challenge-ranking__row {
+    display: grid;
+    grid-template-columns: 2rem 1fr auto;
+    align-items: center;
+    column-gap: var(--space-sm);
+    row-gap: 2px;
+}
+.challenge-ranking__row .bar { grid-column: 1 / -1; }
+.challenge-ranking__pos { font-weight: 700; color: var(--color-text-muted); }
+.challenge-ranking__name { font-weight: 600; }
+.challenge-ranking__value { font-size: .85rem; color: var(--color-text-muted); white-space: nowrap; }
+.challenge-ranking__row.is-me .challenge-ranking__name { color: var(--color-primary); }
+.bar__fill--reto { background: var(--color-primary); }
+
+/* --- Tarjeta compacta del inicio --------------------------------------- */
+.challenge-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+.challenge-summary__rank {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+/* --- Perfil público (/u/{slug}): página propia, sin el layout normal --- */
+.public-profile {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-md) var(--space-xl);
+    overflow-x: hidden;
+}
+.public-profile__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-lg);
+}
+.public-profile__name {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin: var(--space-md) 0 var(--space-xs);
+}
+.public-profile__hero { text-align: center; margin-bottom: var(--space-lg); }
+.public-profile__avatar {
+    width: 4rem;
+    height: 4rem;
+    margin: 0 auto;
+    border-radius: 50%;
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    font-weight: 700;
+}
+.public-profile__footer {
+    text-align: center;
+    margin-top: var(--space-xl);
+    padding-top: var(--space-lg);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: .85rem;
+}
+.public-profile .card { margin-bottom: var(--space-md); }
+.public-routine-day + .public-routine-day { margin-top: var(--space-md); }
+.public-routine-day__name { font-weight: 600; margin: 0 0 var(--space-xs); }
+.public-routine-day__exercises { list-style: none; margin: 0; padding: 0; color: var(--color-text-soft); font-size: .9rem; }
+.public-routine-day__exercises li { padding: 2px 0; }
+
+/* =====================================================================
+   18. entrenador-y-admin
+
+   Tres pantallas nuevas: la lista de clientes con su semáforo, la ficha
+   de un cliente y el panel de administración. Todo con las variables de
+   color de la sección 1 (nada de colores fijos, para que el modo oscuro
+   siga funcionando solo) y los componentes de siempre: .card, .list,
+   .stats, .btn. Lo único de verdad nuevo son el semáforo de adherencia,
+   la gráfica de barras del panel y la tabla de errores.
+   ===================================================================== */
+
+/* --- Semáforo de adherencia ------------------------------------------
+   Nunca va el color solo: siempre lleva su texto («Al día», «Flojeando»,
+   «Sin actividad») al lado, para quien no distingue verde de rojo. */
+.coach-light {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.coach-light__dot {
+    width: .65rem;
+    height: .65rem;
+    border-radius: 50%;
+    flex: 0 0 auto;
+}
+.coach-light--bien    { color: var(--color-success); }
+.coach-light--regular { color: var(--color-warning); }
+.coach-light--mal     { color: var(--color-error); }
+.coach-light--bien    .coach-light__dot { background: var(--color-success); }
+.coach-light--regular .coach-light__dot { background: var(--color-warning); }
+.coach-light--mal     .coach-light__dot { background: var(--color-error); }
+
+/* --- Lista de clientes ----------------------------------------------- */
+.coach-clients { list-style: none; margin: 0; padding: 0; }
+.coach-client + .coach-client { border-top: 1px solid var(--color-border); }
+
+.coach-client__link {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+        "head go"
+        "bar  go"
+        "facts go";
+    gap: .45rem var(--space-sm);
+    align-items: center;
+    padding: var(--space-sm) 0;
+    text-decoration: none;
+    color: inherit;
+}
+.coach-client__link:hover .coach-client__name { color: var(--color-primary); }
+
+.coach-client__head {
+    grid-area: head;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+}
+.coach-client__name { font-weight: 600; color: var(--color-text); }
+
+.coach-client__bar {
+    grid-area: bar;
+    display: block;
+    height: .4rem;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    overflow: hidden;
+}
+.coach-client__fill { display: block; height: 100%; border-radius: 999px; }
+.coach-client__fill--bien    { background: var(--color-success); }
+.coach-client__fill--regular { background: var(--color-warning); }
+.coach-client__fill--mal     { background: var(--color-error); }
+
+.coach-client__facts {
+    grid-area: facts;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem var(--space-sm);
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+.coach-fact { display: inline-flex; align-items: center; gap: .3rem; }
+.coach-fact .icon { width: 1em; height: 1em; vertical-align: -.1em; }
+
+.coach-client__go { grid-area: go; color: var(--color-text-muted); display: flex; }
+.coach-client__go .icon { width: 1.1rem; height: 1.1rem; }
+
+/* --- Ficha del cliente: los dos formularios de asignar --------------- */
+.coach-assign { margin-top: var(--space-md); }
+.coach-assign + .coach-assign {
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+
+/* --- Notas del entrenador (las ve el cliente en su inicio) ----------- */
+.coach-notes { list-style: none; margin: var(--space-md) 0 0; padding: 0; }
+.coach-note + .coach-note { margin-top: var(--space-sm); }
+.coach-note__body {
+    margin: 0;
+    font-weight: 600;
+    color: var(--color-text);
+    line-height: 1.5;
+}
+.coach-note__meta {
+    margin: .2rem 0 0;
+    font-size: .8rem;
+    color: var(--color-text-muted);
+}
+
+/* --- Invitación de entrenador en el inicio --------------------------- */
+.coach-invite { border-left: 3px solid var(--color-primary); }
+.coach-invite__lead { margin: 0 0 var(--space-xs); color: var(--color-text-soft); }
+.coach-invite__list {
+    list-style: none;
+    margin: 0 0 var(--space-md);
+    padding: 0;
+    display: grid;
+    gap: .35rem;
+    font-size: .9rem;
+}
+.coach-invite__list li { display: flex; align-items: center; gap: .5rem; }
+.coach-invite__list .icon { width: 1.1em; height: 1.1em; color: var(--color-primary); flex: 0 0 auto; }
+.coach-invite__note {
+    margin: 0 0 var(--space-md);
+    font-size: .85rem;
+    color: var(--color-text-muted);
+    line-height: 1.6;
+}
+.coach-invite__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+
+/* --- Panel de administración: gráfica de altas ----------------------- */
+.admin-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: .25rem;
+    height: 9rem;
+    margin-top: var(--space-sm);
+    overflow-x: auto;
+}
+.admin-chart__col {
+    flex: 1 1 0;
+    min-width: 1.6rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: .2rem;
+}
+.admin-chart__value { font-size: .7rem; color: var(--color-text-muted); }
+.admin-chart__bar {
+    display: block;
+    width: 100%;
+    max-width: 2rem;
+    background: var(--color-primary);
+    border-radius: 3px 3px 0 0;
+    min-height: 3px;
+}
+.admin-chart__label {
+    font-size: .65rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+}
+
+/* --- Panel de administración: tablas --------------------------------- */
+.admin-subtitle {
+    margin: var(--space-lg) 0 var(--space-xs);
+    font-size: .95rem;
+    font-weight: 600;
+}
+.table-wrap { overflow-x: auto; }
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .875rem;
+}
+.admin-table th,
+.admin-table td {
+    text-align: left;
+    padding: .45rem .5rem;
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+}
+.admin-table th { color: var(--color-text-muted); font-weight: 600; }
+.admin-table tr:last-child td { border-bottom: none; }
+
+/* --- Panel de administración: errores recientes ---------------------- */
+.admin-errors {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 22rem;
+    overflow-y: auto;
+}
+.admin-error {
+    display: grid;
+    gap: .1rem;
+    padding: .4rem 0;
+    border-bottom: 1px solid var(--color-border);
+    font-size: .8rem;
+}
+.admin-error:last-child { border-bottom: none; }
+.admin-error__time { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.admin-error__text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--color-error);
+    word-break: break-word;
+}
+
+/* --- Panel de administración: lista de usuarios ---------------------- */
+.admin-search { display: grid; gap: var(--space-sm); }
+.admin-search .field { margin: 0; }
+
+.admin-user__actions { flex-wrap: wrap; gap: var(--space-xs); }
+.admin-role { display: flex; align-items: center; gap: var(--space-xs); flex-wrap: wrap; }
+.admin-role select { width: auto; min-width: 9rem; }
+
+.admin-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+    flex-wrap: wrap;
+}
+.admin-pager__info { font-size: .85rem; color: var(--color-text-muted); }
+
+@media (min-width: 700px) {
+    .admin-search {
+        grid-template-columns: 1fr auto;
+        align-items: end;
+    }
+
+    .coach-client__link {
+        grid-template-columns: 1fr 10rem auto;
+        grid-template-areas:
+            "head bar go"
+            "facts bar go";
+        gap: .3rem var(--space-md);
+    }
+}
+
+/* --- Barra de navegación con 7 u 8 apartados --------------------------
+   Los roles de entrenador y administración añaden hasta dos apartados
+   más. Con siete u ocho, las etiquetas («Nutrición» es la más larga) ya
+   no caben en un móvil de 390 px y empujaban la página a lo ancho. En
+   ese caso, y solo en ese, se aprieta la barra: los enlaces pueden
+   encogerse por debajo de su texto, el icono deja de tener ancho fijo y
+   la etiqueta se corta con puntos suspensivos antes que desbordar. */
+.mainnav--dense .mainnav__link {
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+}
+.mainnav--dense .mainnav__icon { width: 2.25rem; }
+.mainnav--dense .mainnav__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .65rem;
+}
+
+@media (min-width: 420px) {
+    .mainnav--dense .mainnav__icon { width: 2.75rem; }
+    .mainnav--dense .mainnav__label { font-size: .7rem; }
+}
+
+/* =====================================================================
+   18. Cuerpo y progreso
+
+   El apartado /cuerpo (medidas y fotos), la tarjeta «Tu gasto real», el
+   mapa de calor anual de /gym/progreso y la página de importar datos.
+
+   Como en el resto del archivo, ni un color fijo: todo sale de las
+   variables de la sección 1, así que el modo oscuro se resuelve solo.
+   Los cuatro niveles del mapa de calor se derivan del color principal
+   con color-mix, que es lo que mantiene la escala coherente en los dos
+   temas sin repetir la paleta.
+   ===================================================================== */
+
+/* --- Formulario de medidas ------------------------------------------ */
+.measure-grid {
+    display: grid;
+    gap: var(--space-md);
+    grid-template-columns: 1fr;
+    margin-bottom: var(--space-md);
+}
+
+/* Una fecha no es un número grande: se lee mejor algo más pequeña. */
+.stat__value--date { font-size: 1.05rem; }
+
+/* --- Fotos de progreso ---------------------------------------------- */
+.photo-strip,
+.photo-grid {
+    list-style: none;
+    margin: 0 0 var(--space-md);
+    padding: 0;
+}
+
+/* Tira horizontal de la portada de /cuerpo: se desplaza con el dedo. */
+.photo-strip {
+    display: flex;
+    gap: var(--space-sm);
+    overflow-x: auto;
+    padding-bottom: var(--space-xs);
+    -webkit-overflow-scrolling: touch;
+}
+.photo-strip__item {
+    flex: 0 0 8.5rem;
+    text-align: center;
+}
+.photo-strip__img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+}
+.photo-strip__caption {
+    display: block;
+    margin-top: .35rem;
+    font-size: .78rem;
+    line-height: 1.3;
+    color: var(--color-text-muted);
+}
+
+/* Galería de /cuerpo/fotos. */
+.photo-grid {
+    display: grid;
+    gap: var(--space-md);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.photo-grid__item {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: var(--space-xs);
+    background: var(--color-surface-2);
+    min-width: 0;
+}
+.photo-grid__img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: var(--radius-xs);
+    display: block;
+}
+.photo-grid__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem;
+    margin: var(--space-xs) 0 .25rem;
+    font-size: .85rem;
+}
+.photo-grid__notes {
+    margin: 0 0 var(--space-xs);
+    font-size: .8rem;
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+/* --- Comparar dos fotos --------------------------------------------- */
+.compare {
+    display: grid;
+    gap: var(--space-sm);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: var(--space-md);
+}
+.compare__side { margin: 0; min-width: 0; }
+.compare__img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+    display: block;
+}
+.compare__caption {
+    margin-top: .4rem;
+    font-size: .8rem;
+    line-height: 1.4;
+    color: var(--color-text-muted);
+}
+
+/* El fundido: las dos fotos en el mismo hueco, la de arriba con la
+   opacidad que mande el deslizador (body.js). */
+.compare-fade__stage {
+    position: relative;
+    width: 100%;
+    max-width: 22rem;
+    margin: 0 auto var(--space-md);
+    aspect-ratio: 3 / 4;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+}
+.compare-fade__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.compare-fade__img--top { opacity: .5; }
+.compare-fade input[type="range"] {
+    width: 100%;
+    accent-color: var(--color-primary);
+}
+
+/* --- Tarjeta «Tu gasto real» ---------------------------------------- */
+.energy-card .big-number { margin-bottom: var(--space-xs); }
+.energy-card .inline-form { margin-top: var(--space-sm); }
+.energy-card .switch { margin-bottom: var(--space-sm); }
+
+/* --- Mapa de calor anual -------------------------------------------- */
+.heatmap {
+    --heat-0: var(--color-track);
+    --heat-1: color-mix(in srgb, var(--color-primary) 25%, var(--color-surface));
+    --heat-2: color-mix(in srgb, var(--color-primary) 50%, var(--color-surface));
+    --heat-3: color-mix(in srgb, var(--color-primary) 75%, var(--color-surface));
+    --heat-4: var(--color-primary);
+
+    margin-bottom: var(--space-sm);
+}
+
+/* Un año no cabe en 390 px: se desplaza en horizontal. El direction:rtl
+   del contenedor (con el SVG de vuelta en ltr) hace que la vista arranque
+   por la DERECHA, es decir, por los días recientes, que es lo que uno
+   quiere ver primero. */
+.heatmap__scroll {
+    overflow-x: auto;
+    padding-bottom: var(--space-xs);
+    -webkit-overflow-scrolling: touch;
+    direction: rtl;
+}
+.heatmap__svg {
+    display: block;
+    direction: ltr;
+    min-width: 44rem;
+    max-width: 100%;
+    height: auto;
+}
+.heatmap__cell { fill: var(--heat-0); }
+.heatmap__cell--1 { fill: var(--heat-1); }
+.heatmap__cell--2 { fill: var(--heat-2); }
+.heatmap__cell--3 { fill: var(--heat-3); }
+.heatmap__cell--4 { fill: var(--heat-4); }
+.heatmap__axis {
+    fill: var(--color-text-muted);
+    font-size: 9px;
+    font-family: inherit;
+}
+
+.heatmap__legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .25rem;
+    margin: 0;
+    font-size: .78rem;
+    color: var(--color-text-muted);
+}
+.heatmap__legend-text { margin: 0 .25rem; }
+.heatmap__key {
+    width: .7rem;
+    height: .7rem;
+    border-radius: 2px;
+    background: var(--heat-0);
+    display: inline-block;
+}
+.heatmap__key--1 { background: var(--heat-1); }
+.heatmap__key--2 { background: var(--heat-2); }
+.heatmap__key--3 { background: var(--heat-3); }
+.heatmap__key--4 { background: var(--heat-4); }
+
+/* --- Importar datos -------------------------------------------------- */
+.help-details {
+    border-top: 1px solid var(--color-border);
+    padding: var(--space-sm) 0;
+}
+.help-details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--color-primary);
+}
+.help-details p {
+    margin: var(--space-xs) 0 0;
+    color: var(--color-text-soft);
+    font-size: .9rem;
+    line-height: 1.6;
+}
+.help-details code {
+    background: var(--color-surface-2);
+    border-radius: var(--radius-xs);
+    padding: .05rem .3rem;
+    font-size: .85em;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+    .measure-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .photo-grid   { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 900px) {
+    .measure-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .photo-grid   { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .heatmap__svg { min-width: 0; width: 100%; }
+}
+
+/* === 19. Índice de saltos (páginas largas como el perfil) === */
+.jump-nav {
+    display: flex;
+    gap: .5rem;
+    overflow-x: auto;
+    padding: 0 0 .75rem;
+    margin: -.25rem 0 1.25rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.jump-nav::-webkit-scrollbar { display: none; }
+.jump-nav a {
+    flex: 0 0 auto;
+    padding: .4rem .85rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: .875rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.jump-nav a:hover, .jump-nav a:focus-visible { color: var(--color-primary); border-color: var(--color-primary); }
+[id] { scroll-margin-top: 5rem; }
+
 </style>
 
     
@@ -2880,14 +3995,14 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
            aria-label="Perfil de Smoke Test">S</a>
 
         <form method="post" action="#/logout" class="inline-form">
-            <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
+            <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="topbar__logout-label">Salir</span>
             </button>
         </form>
     </div>
 </header>
 
-<nav class="mainnav" aria-label="Navegación principal">
+<nav class="mainnav mainnav--dense" aria-label="Navegación principal">
                             <a class="mainnav__link"
            href="#/"
            >
@@ -2924,6 +4039,20 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
             <span class="mainnav__label">Amigos</span>
                     </a>
                             <a class="mainnav__link"
+           href="#/entrenador"
+           >
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 21v-1a4.5 4.5 0 0 0-4.5-4.5h-4A4.5 4.5 0 0 0 2 20v1M8.5 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1a4.5 4.5 0 0 0-3.4-4.35M16 3.65a4 4 0 0 1 0 7.7"/></svg>                            </span>
+            <span class="mainnav__label">Clientes</span>
+                    </a>
+                            <a class="mainnav__link"
+           href="#/admin"
+           >
+            <span class="mainnav__icon">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 4.8-3.4 8.2-8 9-4.6-.8-8-4.2-8-9V6l8-3ZM9 12l2 2 4-4"/></svg>                            </span>
+            <span class="mainnav__label">Admin</span>
+                    </a>
+                            <a class="mainnav__link"
            href="#/perfil"
            >
             <span class="mainnav__icon">
@@ -2944,7 +4073,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
             
         <div class="page-head__actions workout-tools" data-workout-tools
              data-session-id="4"
-             data-server-now="1789139163" hidden>
+             data-server-now="1789147540" hidden>
             <label class="switch workout-tools__switch">
                 <input type="checkbox" data-rest-auto checked>
                 <span><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 7v5l3 2"/></svg> Temporizador automático</span>
@@ -2986,12 +4115,44 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
              data-exercise-id="1"
              data-exercise-name="Press de banca con barra"
              data-rest="90"
-             data-last-set-at="1789078866">
+             data-last-set-at="1789078866"
+             >
 
+        
         <div class="card__header">
             <h2 class="card__title">Press de banca con barra</h2>
             <span class="tag tag--muted">Pecho</span>
         </div>
+
+        
+        <div class="exercise-note" data-exercise-note>
+            <p class="exercise-note__text" data-note-text>
+                Agarre estrecho, banco en 2            </p>
+
+                            <details class="exercise-note__editor">
+                    <summary class="details-summary details-summary--sm">
+                        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4l11-11-4-4L4 16ZM13 7l4 4"/></svg> Editar nota                    </summary>
+
+                    <form method="post" action="#/gym/ejercicios/1/nota"
+                          class="exercise-note__form" data-note-form>
+                        <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                        <input type="hidden" name="return_to" value="/gym/entrenos/4#ej-1">
+
+                        <div class="field">
+                            <label for="nota-1">
+                                Tu nota para Press de banca con barra                            </label>
+                            <textarea id="nota-1" name="note" rows="2"
+                                      maxlength="500"
+                                      placeholder="Agarre estrecho, banco en 2…">Agarre estrecho, banco en 2</textarea>
+                            <p class="field__hint">Si la dejas vacía, se borra.</p>
+                        </div>
+
+                        <button type="submit" class="btn btn--secondary btn--sm">
+                            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5 10 17l9-10"/></svg> Guardar nota
+                        </button>
+                        <span class="exercise-note__saved" data-note-saved hidden>Guardada</span>
+                    </form>
+                </details>
+                    </div>
 
                     <p class="card__note">
                 Objetivo: 4 ×
@@ -3001,26 +4162,22 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
         
         
                     <div class="last-time">
-                <span class="last-time__label">Última vez (09/09/2026):</span>
+                <span class="last-time__label">Última vez (11/09/2026):</span>
                 <span class="last-time__sets">
                                             <span class="pill">
-                            80,0 kg × 8                                                            <small>@8,0</small>
-                                                    </span>
-                                            <span class="pill">
-                            85,0 kg × 6                                                            <small>@9,0</small>
-                                                    </span>
+                            100,0 kg × 5                                                    </span>
                                     </span>
             </div>
 
                             
-                <div class="suggestion suggestion--repeat" data-suggestion
-                     data-weight="85"
+                <div class="suggestion suggestion--consolidate" data-suggestion
+                     data-weight="100"
                      data-reps="6">
                     <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6M12 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/></svg>                    <span class="suggestion__text">
                         <span class="suggestion__label">Sugerencia:</span>
-                        <strong>85,0 kg
+                        <strong>100,0 kg
                             × 6-8</strong>
-                        · estás en el rango: repite el peso y busca el máximo                    </span>
+                        · alguna serie se quedó corta: consolida este peso                    </span>
                 </div>
                     
         
@@ -3047,7 +4204,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
                                 <td class="sets-table__actions">
                                                                             <form method="post" action="#/gym/series/7/borrar"
                                               class="inline-form" data-delete-set>
-                                            <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar serie">×</button>
+                                            <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar serie">×</button>
                                         </form>
                                                                     </td>
                             </tr>
@@ -3061,7 +4218,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
                                 <td class="sets-table__actions">
                                                                             <form method="post" action="#/gym/series/9/borrar"
                                               class="inline-form" data-delete-set>
-                                            <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar serie">×</button>
+                                            <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar serie">×</button>
                                         </form>
                                                                     </td>
                             </tr>
@@ -3071,7 +4228,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
         
                                 <form method="post" action="#/gym/entrenos/4/series" class="set-form" data-set-form>
-                <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                <input type="hidden" name="exercise_id" value="1">
+                <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                <input type="hidden" name="exercise_id" value="1">
 
                 <div class="field field--weight" data-weight-field>
                     <label for="w-1">Peso (kg)</label>
@@ -3102,6 +4259,248 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
                 <div class="field field--actions">
                     <button type="submit" class="btn btn--primary">Añadir serie</button>
+                    
+                    <span data-voice-slot></span>
+                </div>
+
+                <p class="field__error" data-set-error hidden></p>
+            </form>
+            </section>
+        <section class="card exercise-block superset-block superset-block--first" id="ej-12"
+             data-exercise-id="12"
+             data-exercise-name="Dominadas supinas"
+             data-rest="90"
+             data-last-set-at=""
+                              data-superset-group="A"
+                 data-superset-index="1"
+                 data-superset-size="2"
+                              >
+
+                    <p class="superset-tag superset-tag--block">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4M21 13v3a2 2 0 0 1-2 2H3"/></svg>                Superserie A                · ejercicio 1 de 2                                    · sigue sin descanso
+                            </p>
+        
+        <div class="card__header">
+            <h2 class="card__title">Dominadas supinas</h2>
+            <span class="tag tag--muted">Espalda</span>
+        </div>
+
+        
+        <div class="exercise-note" data-exercise-note>
+            <p class="exercise-note__text is-empty" data-note-text>
+                Sin nota. Apunta aquí lo que no quieras volver a recordar.            </p>
+
+                            <details class="exercise-note__editor">
+                    <summary class="details-summary details-summary--sm">
+                        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4l11-11-4-4L4 16ZM13 7l4 4"/></svg> Añadir nota                    </summary>
+
+                    <form method="post" action="#/gym/ejercicios/12/nota"
+                          class="exercise-note__form" data-note-form>
+                        <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                        <input type="hidden" name="return_to" value="/gym/entrenos/4#ej-12">
+
+                        <div class="field">
+                            <label for="nota-12">
+                                Tu nota para Dominadas supinas                            </label>
+                            <textarea id="nota-12" name="note" rows="2"
+                                      maxlength="500"
+                                      placeholder="Agarre estrecho, banco en 2…"></textarea>
+                            <p class="field__hint">Si la dejas vacía, se borra.</p>
+                        </div>
+
+                        <button type="submit" class="btn btn--secondary btn--sm">
+                            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5 10 17l9-10"/></svg> Guardar nota
+                        </button>
+                        <span class="exercise-note__saved" data-note-saved hidden>Guardada</span>
+                    </form>
+                </details>
+                    </div>
+
+                    <p class="card__note">
+                Objetivo: 3 ×
+                8-12 reps
+                · descanso 90 s
+                            </p>
+        
+        
+                    <div class="last-time">
+                <span class="last-time__label">Última vez (11/09/2026):</span>
+                <span class="last-time__sets">
+                                            <span class="pill">
+                            30,0 kg × 10                                                    </span>
+                                    </span>
+            </div>
+
+                            
+                <div class="suggestion suggestion--repeat" data-suggestion
+                     data-weight="30"
+                     data-reps="8">
+                    <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6M12 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/></svg>                    <span class="suggestion__text">
+                        <span class="suggestion__label">Sugerencia:</span>
+                        <strong>30,0 kg
+                            × 8-12</strong>
+                        · estás en el rango: repite el peso y busca el máximo                    </span>
+                </div>
+                    
+        
+        <div data-sets-container>
+                            <p class="empty-state empty-state--sm">Sin series todavía.</p>
+                    </div>
+
+        
+                                <form method="post" action="#/gym/entrenos/4/series" class="set-form" data-set-form>
+                <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                <input type="hidden" name="exercise_id" value="12">
+
+                <div class="field field--weight" data-weight-field>
+                    <label for="w-12">Peso (kg)</label>
+                    <input type="number" id="w-12" name="weight_kg"
+                           min="0" max="1000" step="0.5" inputmode="decimal"
+                           value="30">
+                </div>
+
+                <div class="field field--reps" data-reps-field>
+                    <label for="r-12">Reps</label>
+                    <input type="number" id="r-12" name="reps"
+                           min="0" max="1000" step="1" inputmode="numeric" required
+                           value="10">
+                </div>
+
+                <div class="field">
+                    <label for="rpe-12">RPE</label>
+                    <input type="number" id="rpe-12" name="rpe"
+                           min="1" max="10" step="0.5" inputmode="decimal" placeholder="—">
+                </div>
+
+                <div class="field field--check">
+                    <label class="switch">
+                        <input type="checkbox" name="is_warmup" value="1">
+                        <span>Calentamiento</span>
+                    </label>
+                </div>
+
+                <div class="field field--actions">
+                    <button type="submit" class="btn btn--primary">Añadir serie</button>
+                    
+                    <span data-voice-slot></span>
+                </div>
+
+                <p class="field__error" data-set-error hidden></p>
+            </form>
+            </section>
+        <section class="card exercise-block superset-block superset-block--last" id="ej-20"
+             data-exercise-id="20"
+             data-exercise-name="Pullover con mancuerna"
+             data-rest="90"
+             data-last-set-at=""
+                              data-superset-group="A"
+                 data-superset-index="2"
+                 data-superset-size="2"
+                 data-superset-last             >
+
+                    <p class="superset-tag superset-tag--block">
+                <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4M21 13v3a2 2 0 0 1-2 2H3"/></svg>                Superserie A                · ejercicio 2 de 2                                    · descansa al terminar
+                            </p>
+        
+        <div class="card__header">
+            <h2 class="card__title">Pullover con mancuerna</h2>
+            <span class="tag tag--muted">Espalda</span>
+        </div>
+
+        
+        <div class="exercise-note" data-exercise-note>
+            <p class="exercise-note__text is-empty" data-note-text>
+                Sin nota. Apunta aquí lo que no quieras volver a recordar.            </p>
+
+                            <details class="exercise-note__editor">
+                    <summary class="details-summary details-summary--sm">
+                        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4l11-11-4-4L4 16ZM13 7l4 4"/></svg> Añadir nota                    </summary>
+
+                    <form method="post" action="#/gym/ejercicios/20/nota"
+                          class="exercise-note__form" data-note-form>
+                        <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                        <input type="hidden" name="return_to" value="/gym/entrenos/4#ej-20">
+
+                        <div class="field">
+                            <label for="nota-20">
+                                Tu nota para Pullover con mancuerna                            </label>
+                            <textarea id="nota-20" name="note" rows="2"
+                                      maxlength="500"
+                                      placeholder="Agarre estrecho, banco en 2…"></textarea>
+                            <p class="field__hint">Si la dejas vacía, se borra.</p>
+                        </div>
+
+                        <button type="submit" class="btn btn--secondary btn--sm">
+                            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5 10 17l9-10"/></svg> Guardar nota
+                        </button>
+                        <span class="exercise-note__saved" data-note-saved hidden>Guardada</span>
+                    </form>
+                </details>
+                    </div>
+
+                    <p class="card__note">
+                Objetivo: 3 ×
+                8-12 reps
+                · descanso 90 s
+                            </p>
+        
+        
+                    <div class="last-time">
+                <span class="last-time__label">Última vez (11/09/2026):</span>
+                <span class="last-time__sets">
+                                            <span class="pill">
+                            20,0 kg × 12                                                    </span>
+                                    </span>
+            </div>
+
+                            
+                <div class="suggestion suggestion--increase" data-suggestion
+                     data-weight="22.5"
+                     data-reps="8">
+                    <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6"/></svg>                    <span class="suggestion__text">
+                        <span class="suggestion__label">Sugerencia:</span>
+                        <strong>22,5 kg
+                            × 8-12</strong>
+                        · subiste bien la última vez                    </span>
+                </div>
+                    
+        
+        <div data-sets-container>
+                            <p class="empty-state empty-state--sm">Sin series todavía.</p>
+                    </div>
+
+        
+                                <form method="post" action="#/gym/entrenos/4/series" class="set-form" data-set-form>
+                <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                <input type="hidden" name="exercise_id" value="20">
+
+                <div class="field field--weight" data-weight-field>
+                    <label for="w-20">Peso (kg)</label>
+                    <input type="number" id="w-20" name="weight_kg"
+                           min="0" max="1000" step="0.5" inputmode="decimal"
+                           value="20">
+                </div>
+
+                <div class="field field--reps" data-reps-field>
+                    <label for="r-20">Reps</label>
+                    <input type="number" id="r-20" name="reps"
+                           min="0" max="1000" step="1" inputmode="numeric" required
+                           value="12">
+                </div>
+
+                <div class="field">
+                    <label for="rpe-20">RPE</label>
+                    <input type="number" id="rpe-20" name="rpe"
+                           min="1" max="10" step="0.5" inputmode="decimal" placeholder="—">
+                </div>
+
+                <div class="field field--check">
+                    <label class="switch">
+                        <input type="checkbox" name="is_warmup" value="1">
+                        <span>Calentamiento</span>
+                    </label>
+                </div>
+
+                <div class="field field--actions">
+                    <button type="submit" class="btn btn--primary">Añadir serie</button>
+                    
+                    <span data-voice-slot></span>
                 </div>
 
                 <p class="field__error" data-set-error hidden></p>
@@ -3111,12 +4510,44 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
              data-exercise-id="2"
              data-exercise-name="Press inclinado con barra"
              data-rest="90"
-             data-last-set-at="1789079658">
+             data-last-set-at="1789079658"
+             >
 
+        
         <div class="card__header">
             <h2 class="card__title">Press inclinado con barra</h2>
             <span class="tag tag--muted">Pecho</span>
         </div>
+
+        
+        <div class="exercise-note" data-exercise-note>
+            <p class="exercise-note__text is-empty" data-note-text>
+                Sin nota. Apunta aquí lo que no quieras volver a recordar.            </p>
+
+                            <details class="exercise-note__editor">
+                    <summary class="details-summary details-summary--sm">
+                        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4l11-11-4-4L4 16ZM13 7l4 4"/></svg> Añadir nota                    </summary>
+
+                    <form method="post" action="#/gym/ejercicios/2/nota"
+                          class="exercise-note__form" data-note-form>
+                        <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                        <input type="hidden" name="return_to" value="/gym/entrenos/4#ej-2">
+
+                        <div class="field">
+                            <label for="nota-2">
+                                Tu nota para Press inclinado con barra                            </label>
+                            <textarea id="nota-2" name="note" rows="2"
+                                      maxlength="500"
+                                      placeholder="Agarre estrecho, banco en 2…"></textarea>
+                            <p class="field__hint">Si la dejas vacía, se borra.</p>
+                        </div>
+
+                        <button type="submit" class="btn btn--secondary btn--sm">
+                            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5 10 17l9-10"/></svg> Guardar nota
+                        </button>
+                        <span class="exercise-note__saved" data-note-saved hidden>Guardada</span>
+                    </form>
+                </details>
+                    </div>
 
         
         
@@ -3146,7 +4577,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
                                 <td class="sets-table__actions">
                                                                             <form method="post" action="#/gym/series/11/borrar"
                                               class="inline-form" data-delete-set>
-                                            <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar serie">×</button>
+                                            <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar serie">×</button>
                                         </form>
                                                                     </td>
                             </tr>
@@ -3156,7 +4587,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
         
                                 <form method="post" action="#/gym/entrenos/4/series" class="set-form" data-set-form>
-                <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                <input type="hidden" name="exercise_id" value="2">
+                <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                <input type="hidden" name="exercise_id" value="2">
 
                 <div class="field field--weight" data-weight-field>
                     <label for="w-2">Peso (kg)</label>
@@ -3187,6 +4618,8 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
                 <div class="field field--actions">
                     <button type="submit" class="btn btn--primary">Añadir serie</button>
+                    
+                    <span data-voice-slot></span>
                 </div>
 
                 <p class="field__error" data-set-error hidden></p>
@@ -3196,12 +4629,44 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
              data-exercise-id="7"
              data-exercise-name="Cruces en polea"
              data-rest="90"
-             data-last-set-at="1788992694">
+             data-last-set-at="1788992694"
+             >
 
+        
         <div class="card__header">
             <h2 class="card__title">Cruces en polea</h2>
             <span class="tag tag--muted">Pecho</span>
         </div>
+
+        
+        <div class="exercise-note" data-exercise-note>
+            <p class="exercise-note__text is-empty" data-note-text>
+                Sin nota. Apunta aquí lo que no quieras volver a recordar.            </p>
+
+                            <details class="exercise-note__editor">
+                    <summary class="details-summary details-summary--sm">
+                        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4l11-11-4-4L4 16ZM13 7l4 4"/></svg> Añadir nota                    </summary>
+
+                    <form method="post" action="#/gym/ejercicios/7/nota"
+                          class="exercise-note__form" data-note-form>
+                        <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                        <input type="hidden" name="return_to" value="/gym/entrenos/4#ej-7">
+
+                        <div class="field">
+                            <label for="nota-7">
+                                Tu nota para Cruces en polea                            </label>
+                            <textarea id="nota-7" name="note" rows="2"
+                                      maxlength="500"
+                                      placeholder="Agarre estrecho, banco en 2…"></textarea>
+                            <p class="field__hint">Si la dejas vacía, se borra.</p>
+                        </div>
+
+                        <button type="submit" class="btn btn--secondary btn--sm">
+                            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5 10 17l9-10"/></svg> Guardar nota
+                        </button>
+                        <span class="exercise-note__saved" data-note-saved hidden>Guardada</span>
+                    </form>
+                </details>
+                    </div>
 
         
         
@@ -3231,7 +4696,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
                                 <td class="sets-table__actions">
                                                                             <form method="post" action="#/gym/series/8/borrar"
                                               class="inline-form" data-delete-set>
-                                            <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar serie">×</button>
+                                            <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar serie">×</button>
                                         </form>
                                                                     </td>
                             </tr>
@@ -3241,7 +4706,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
         
                                 <form method="post" action="#/gym/entrenos/4/series" class="set-form" data-set-form>
-                <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">                <input type="hidden" name="exercise_id" value="7">
+                <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">                <input type="hidden" name="exercise_id" value="7">
 
                 <div class="field field--weight" data-weight-field>
                     <label for="w-7">Peso (kg)</label>
@@ -3272,6 +4737,8 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
                 <div class="field field--actions">
                     <button type="submit" class="btn btn--primary">Añadir serie</button>
+                    
+                    <span data-voice-slot></span>
                 </div>
 
                 <p class="field__error" data-set-error hidden></p>
@@ -3287,7 +4754,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
         <div data-exercise-picker>
         <form method="post" action="#/gym/entrenos/4/series" class="target-form" novalidate>
-            <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">
+            <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">
             <div class="field field--wide">
                 <label for="extra-exercise">Ejercicio</label>
                 <select id="extra-exercise" name="exercise_id" required>
@@ -3432,7 +4899,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     </summary>
 
     <form method="post" action="#/gym/ejercicios" class="target-form quick-create__form" novalidate>
-        <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">        <input type="hidden" name="return_to" value="/gym/entrenos/4#extra-exercise">
+        <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">        <input type="hidden" name="return_to" value="/gym/entrenos/4#extra-exercise">
 
         <div class="field field--wide">
             <label for="qc-name-entreno">Nombre del ejercicio</label>
@@ -3488,7 +4955,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
             <h2 class="card__title">Terminar</h2>
 
         <form method="post" action="#/gym/entrenos/4/finalizar">
-            <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">
+            <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">
             <div class="field">
                 <label for="notes">Notas del entreno (opcional)</label>
                 <textarea id="notes" name="notes" rows="2" maxlength="2000"
@@ -3500,9 +4967,10 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     
     <form method="post" action="#/gym/entrenos/4/borrar" class="mt-md delete-session-form"
           data-confirm="Se borrará el entreno completo con todas sus series. Esta acción no se puede deshacer. ¿Continuar?">
-        <input type="hidden" name="_token" value="4a427e4081531c8831cf7f2adbd28fe6f34997f6584a802cacd0443b8f6e176b">        <button type="submit" class="btn-link btn-link--danger"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> Borrar este entreno</button>
+        <input type="hidden" name="_token" value="2f8a1bcac6d58f1a3e9f725621152a0c8fa51452f07580e3282756a07b4a84d3">        <button type="submit" class="btn-link btn-link--danger"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> Borrar este entreno</button>
     </form>
 </section>
+
 
 
 

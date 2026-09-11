@@ -20,9 +20,21 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 <div class="page-head">
     <div class="page-head__main">
         <h1 class="page-title">Mi perfil</h1>
-        <p class="page-lead">Tus datos y objetivo, el reparto de macros, la clave del asistente de IA y la contraseña.</p>
+        <p class="page-lead">Tus datos y objetivo, el reparto de macros, la clave del asistente de IA, los avisos, la privacidad y la contraseña.</p>
     </div>
 </div>
+
+<nav class="jump-nav" aria-label="Apartados del perfil">
+    <a href="#datos">Datos</a>
+    <a href="#macros">Macros</a>
+    <a href="#ia">Asistente de IA</a>
+    <a href="#avisos">Avisos</a>
+    <a href="#ayuno">Ayuno</a>
+    <a href="#privacidad">Privacidad</a>
+    <a href="#entrenador">Entrenador</a>
+    <a href="#contrasena">Contraseña</a>
+    <a href="#exportar">Tus datos</a>
+</nav>
 
 <?php if (!UserProfile::isComplete($profile)) : ?>
     <div class="alert alert--info">
@@ -69,7 +81,7 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 <!-- ============================================================ -->
 <!-- Datos personales y objetivo                                  -->
 <!-- ============================================================ -->
-<section class="card">
+<section class="card" id="datos">
     <h2 class="card__title">Datos y objetivo</h2>
 
     <form method="post" action="<?= e(url('/perfil')) ?>" novalidate>
@@ -220,7 +232,7 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 <!-- ============================================================ -->
 <!-- Reparto de macros                                            -->
 <!-- ============================================================ -->
-<section class="card">
+<section class="card" id="macros">
     <h2 class="card__title">Reparto de macros</h2>
 
     <form method="post" action="<?= e(url('/perfil/macros')) ?>" novalidate>
@@ -423,7 +435,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
     </form>
 <!-- Avisos en el móvil (Web Push)                                -->
 <!-- ============================================================ -->
-<section class="card" id="avisos" data-push-section
+<section class="card" id="avisos-push" data-push-section
          data-push-devices="<?= e((string) $pushDevices) ?>">
     <h2 class="card__title">Avisos en el móvil</h2>
     <p class="card__note mb-md">
@@ -671,7 +683,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
     </form>
 </section>
 
-<section class="card">
+<section class="card" id="contrasena">
     <h2 class="card__title">Cambiar contraseña</h2>
 
     <form method="post" action="<?= e(url('/perfil/password')) ?>" novalidate>
@@ -745,7 +757,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
 <!-- ============================================================ -->
 <!-- Privacidad: quién ve tus datos (entrenador-y-admin)          -->
 <!-- ============================================================ -->
-<section class="card" id="privacidad">
+<section class="card" id="privacidad-datos">
     <h2 class="card__title"><?= icon('shield') ?> Privacidad: quién ve tus datos</h2>
 
     <?php if (($myCoaches ?? []) === []) : ?>
@@ -789,7 +801,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
 <!-- ============================================================ -->
 <!-- Tus datos: exportación                                       -->
 <!-- ============================================================ -->
-<section class="card">
+<section class="card" id="exportar">
     <h2 class="card__title"><?= icon('download') ?> Tus datos</h2>
     <p class="card__note mb-md">
         Descarga todo lo que hemos guardado sobre ti: perfil y objetivos, pesos,

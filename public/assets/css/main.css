@@ -3908,3 +3908,29 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .photo-grid   { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .heatmap__svg { min-width: 0; width: 100%; }
 }
+
+/* === 19. Índice de saltos (páginas largas como el perfil) === */
+.jump-nav {
+    display: flex;
+    gap: .5rem;
+    overflow-x: auto;
+    padding: 0 0 .75rem;
+    margin: -.25rem 0 1.25rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.jump-nav::-webkit-scrollbar { display: none; }
+.jump-nav a {
+    flex: 0 0 auto;
+    padding: .4rem .85rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: .875rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.jump-nav a:hover, .jump-nav a:focus-visible { color: var(--color-primary); border-color: var(--color-primary); }
+[id] { scroll-margin-top: 5rem; }

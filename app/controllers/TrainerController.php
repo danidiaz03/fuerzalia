@@ -223,6 +223,6 @@ final class TrainerController extends Controller
             flash('error', 'Esa relación ya no estaba activa.');
         }
 
-        redirect('/perfil#privacidad');
+        redirect('/perfil#privacidad-datos');
     }
 }
