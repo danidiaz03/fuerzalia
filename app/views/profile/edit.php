@@ -28,6 +28,7 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 <nav class="jump-nav" aria-label="Apartados del perfil">
     <a href="#datos">Datos</a>
     <a href="#macros">Macros</a>
+    <a href="#objetivo-semanal">Objetivo semanal</a>
     <a href="#ia">Asistente de IA</a>
     <a href="#avisos">Avisos</a>
     <a href="#ayuno">Ayuno</a>
@@ -878,6 +879,64 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             <?= icon('user') ?> Medidas y fotos
         </a>
     </div>
+</section>
+
+<!-- ============================================================ -->
+<!-- comer-mejor: objetivo semanal (día flexible)                 -->
+<!-- ============================================================ -->
+<section class="card" id="objetivo-semanal">
+    <h2 class="card__title"><?= icon('calendar') ?> Repartir calorías por semana</h2>
+
+    <p class="card__note mb-md">
+        En vez de un objetivo fijo todos los días, tienes un presupuesto para la semana entera
+        (tu objetivo × 7) y cada día se ajusta según lo que hayas comido en los anteriores.
+        Va bien si tienes comidas familiares o cenas fuera: un día grande no estropea la semana,
+        se compensa solo en los siguientes. Ningún día se aleja más de un 25 % de tu objetivo base,
+        para que no salgan cifras raras.
+    </p>
+
+    <form method="post" action="<?= e(url('/perfil/objetivo-semanal')) ?>">
+        <?= csrf_field() ?>
+
+        <label class="switch">
+            <input type="checkbox" name="weekly_budget" value="1" <?= $weeklyBudget ? 'checked' : '' ?>>
+            <span>Repartir mis calorías por semana (de lunes a domingo)</span>
+        </label>
+
+        <button type="submit" class="btn btn--primary btn--sm mt-md">
+            <?= icon('check') ?> Guardar
+        </button>
+    </form>
+
+    <?php if ($weeklySummary !== null) : ?>
+        <div class="stats mt-md">
+            <div class="stat">
+                <span class="stat__label">Presupuesto de la semana</span>
+                <span class="stat__value"><?= e(format_number((float) $weeklySummary['budget'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+            <div class="stat">
+                <span class="stat__label">Llevas comidas</span>
+                <span class="stat__value"><?= e(format_number((float) $weeklySummary['consumed'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+            <div class="stat stat--highlight">
+                <span class="stat__label">Objetivo de hoy</span>
+                <span class="stat__value"><?= e(format_number((float) $weeklySummary['day_target'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+        </div>
+
+        <p class="card__note"><?= e($weeklySummary['sentence']) ?>.</p>
+    <?php elseif (!$weeklyBudget) : ?>
+        <p class="field__hint">
+            Ahora mismo usas el objetivo diario fijo de arriba.
+        </p>
+    <?php else : ?>
+        <p class="field__hint">
+            Te faltan las calorías objetivo para poder repartirlas: completa tus datos arriba.
+        </p>
+    <?php endif; ?>
 </section>
 
 <!-- ============================================================ -->

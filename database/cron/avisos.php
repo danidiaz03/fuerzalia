@@ -81,6 +81,28 @@ if (!$silencio || $hayAlgo) {
     }
 }
 
+// ---------------------------------------------------------------------
+// comer-mejor: precarga del planificador semanal.
+//
+// Las casillas de HOY se vuelcan al diario como entradas «planificadas»
+// (no cuentan hasta que la persona pulse «Lo he comido»). Cada casilla
+// se vuelca una sola vez, así que ejecutar esto de más no duplica nada.
+// Quien no tenga cron no se queda sin ello: el primer acceso del día al
+// diario o al planificador hace exactamente lo mismo.
+// ---------------------------------------------------------------------
+if (!$simular) {
+    $plan = MealPlanService::preloadAllToday($usuario);
+
+    if (!$silencio || $plan['entries'] > 0) {
+        printf(
+            "[%s] Plan semanal: %d personas · %d comidas del día pasadas al diario como planificadas\n",
+            date('Y-m-d H:i:s'),
+            $plan['users'],
+            $plan['entries']
+        );
+    }
+}
+
 // Que quede también en el log de la aplicación, para poder mirar atrás
 // sin depender de que el cron guarde su salida en algún sitio.
 if ($resumen['enviados'] > 0 || $resumen['errores'] > 0) {

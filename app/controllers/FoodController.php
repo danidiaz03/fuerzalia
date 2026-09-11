@@ -54,6 +54,11 @@ final class FoodController extends Controller
             'results'       => $results,
             'apiNotice'     => $apiNotice,
             'ownFoods'      => Food::ownedBy($userId, 200),
+            // comer-mejor: porciones reales de cada alimento propio.
+            'portions'      => FoodPortion::forFoods(array_map(
+                static fn (array $food): int => (int) $food['id'],
+                Food::ownedBy($userId, 200)
+            )),
             'apiReady'      => FoodApiService::isAvailable(),
             'labelAnalysis' => is_array($labelAnalysis) ? $labelAnalysis : null,
             'aiAvailable'   => AIService::isConfigured($userId),
@@ -190,6 +195,21 @@ final class FoodController extends Controller
 
         Logger::info('Alimento propio creado', ['user_id' => $userId, 'food_id' => $id]);
 
+        // comer-mejor: la ración del formulario se guarda además como
+        // porción, para poder registrar «2 rebanadas» sin pesar nada.
+        $portionLabel = mb_substr($v->string('portion_label'), 0, 60);
+        $portionGrams = $v->float('portion_grams');
+
+        if ($portionLabel !== '' && $portionGrams !== null && $portionGrams > 0) {
+            FoodPortion::save($id, $portionLabel, $portionGrams, true);
+        } else {
+            FoodPortion::seedFromFood([
+                'id'            => $id,
+                'serving_g'     => $v->float('serving_g') === null ? 0 : (int) round((float) $v->float('serving_g')),
+                'serving_label' => $v->string('serving_label'),
+            ]);
+        }
+
         flash('success', 'Alimento guardado. Ya puedes usarlo en el diario y en tus recetas.');
         redirect('/nutricion/alimentos');
     }
@@ -325,5 +345,86 @@ final class FoodController extends Controller
             'food'   => Food::findAvailable($id, $userId),
             'source' => 'openfoodfacts',
         ]);
+    }
+
+    // =================================================================
+    // comer-mejor: porciones reales
+    // =================================================================
+
+    /**
+     * GET /api/nutricion/porciones?alimento=12
+     *
+     * Porciones de un alimento, para el selector «gramos | porción» del
+     * diario. Solo alimentos globales o del propio usuario.
+     */
+    public function portions(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $foodId = (int) input('alimento', 0);
+        $food   = $foodId > 0 ? Food::findAvailable($foodId, $userId) : null;
+
+        if ($food === null) {
+            $this->jsonError('Ese alimento no está disponible.', 404);
+        }
+
+        $this->jsonOk([
+            'food_id'     => $foodId,
+            'serving_g'   => $food['serving_g'] === null ? null : (int) $food['serving_g'],
+            'multipliers' => FoodPortion::MULTIPLIERS,
+            'portions'    => array_map(static fn (array $row): array => [
+                'id'         => (int) $row['id'],
+                'label'      => (string) $row['label'],
+                'grams'      => (float) $row['grams'],
+                'is_default' => (int) $row['is_default'] === 1,
+            ], FoodPortion::forFood($foodId)),
+        ]);
+    }
+
+    /** POST /nutricion/alimentos/{id}/porciones — añadir una porción propia */
+    public function addPortion(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        // Solo se definen porciones de los alimentos propios: los
+        // globales los comparte todo el mundo.
+        $food = Food::findForUser((int) $id, $userId);
+
+        if ($food === null) {
+            flash('error', 'Solo puedes definir porciones de tus propios alimentos.');
+            redirect('/nutricion/alimentos#mis-alimentos');
+        }
+
+        $v     = new Validator($_POST);
+        $label = mb_substr($v->string('label'), 0, 60);
+        $grams = $v->float('grams');
+
+        if ($label === '' || $grams === null || $grams <= 0 || $grams > 2000) {
+            flash('error', 'Ponle nombre a la porción y dime cuántos gramos son (entre 0,1 y 2000).');
+            redirect('/nutricion/alimentos#mis-alimentos');
+        }
+
+        if (FoodPortion::save((int) $id, $label, $grams, $v->bool('is_default')) === 0) {
+            flash('error', 'No he podido guardarla: como mucho ' . FoodPortion::MAX_PER_FOOD . ' porciones por alimento.');
+            redirect('/nutricion/alimentos#mis-alimentos');
+        }
+
+        flash('success', 'Porción guardada: ' . $label . ' = ' . format_number($grams, 0) . ' g.');
+        redirect('/nutricion/alimentos#mis-alimentos');
+    }
+
+    /** POST /nutricion/porciones/{id}/borrar */
+    public function destroyPortion(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $deleted = FoodPortion::deleteOwn((int) $id, $userId);
+
+        flash($deleted ? 'success' : 'error', $deleted ? 'Porción borrada.' : 'Esa porción ya no está.');
+
+        redirect('/nutricion/alimentos#mis-alimentos');
     }
 }

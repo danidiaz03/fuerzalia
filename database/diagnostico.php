@@ -150,6 +150,8 @@ try {
         'activities', 'sleep_logs', 'cycle_logs', 'api_tokens',
         // entrenar-mejor
         'mobility_routines', 'mobility_poses',
+        // comer-mejor
+        'meal_plan_slots', 'recipe_batches', 'food_portions', 'stimulant_logs',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);

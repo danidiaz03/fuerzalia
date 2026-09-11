@@ -98,13 +98,14 @@ final class MealEntry extends Model
         array $macros,
         string $source = 'quick'
     ): int {
-        $source = in_array($source, ['ai_photo', 'ai_text', 'quick'], true) ? $source : 'quick';
+        $source = in_array($source, ['ai_photo', 'ai_text', 'quick', 'estimate'], true) ? $source : 'quick';
         $label  = mb_substr(trim($label), 0, 180);
 
         if ($label === '') {
             $label = match ($source) {
                 'ai_photo' => 'Comida estimada por foto',
                 'ai_text'  => 'Comida estimada por texto',
+                'estimate' => 'Comida estimada',
                 default    => 'Entrada rápida',
             };
         }
@@ -308,6 +309,11 @@ final class MealEntry extends Model
 
             $meals[$type]['entries'][] = $row;
 
+            // Lo planificado se ve, pero no suma hasta que se confirma.
+            if ((string) ($row['status'] ?? 'logged') === 'planned') {
+                continue;
+            }
+
             foreach (['kcal', 'protein_g', 'carbs_g', 'fat_g'] as $field) {
                 $meals[$type]['totals'][$field] += (float) $row[$field];
             }
@@ -349,7 +355,7 @@ final class MealEntry extends Model
                     SUM(salt_g IS NULL)          AS salt_g_missing,
                     SUM(saturated_fat_g IS NULL) AS saturated_fat_g_missing
              FROM meal_entries
-             WHERE user_id = ? AND entry_date = ?',
+             WHERE user_id = ? AND entry_date = ? AND status = \'logged\'',
             [$userId, $date]
         );
 
@@ -408,12 +414,14 @@ final class MealEntry extends Model
 
         $rows = Database::fetchAll(
             'SELECT m.food_id, m.recipe_id, m.quantity_g, m.servings, m.kcal,
+                    m.portion_label, m.portion_units,
                     f.name AS food_name, f.brand AS food_brand, f.serving_g,
                     r.name AS recipe_name
              FROM meal_entries m
              LEFT JOIN foods   f ON f.id = m.food_id AND (f.user_id IS NULL OR f.user_id = m.user_id)
              LEFT JOIN recipes r ON r.id = m.recipe_id AND r.user_id = m.user_id
              WHERE m.user_id = ? AND m.meal_type = ? AND m.entry_date >= ?
+               AND m.status = \'logged\'
                AND (f.id IS NOT NULL OR r.id IS NOT NULL)',
             [$userId, $mealType, $from]
         );
@@ -435,7 +443,14 @@ final class MealEntry extends Model
                     'amounts'    => [],
                     'kcal'       => [],
                     'fallback'   => $isRecipe ? 1.0 : (float) ($row['serving_g'] ?: 100),
+                    // comer-mejor: la porción con la que se suele registrar.
+                    'portions'   => [],
                 ];
+            }
+
+            if (!empty($row['portion_label'])) {
+                $label = (string) $row['portion_label'];
+                $groups[$key]['portions'][$label] = ($groups[$key]['portions'][$label] ?? 0) + 1;
             }
 
             $amount = $isRecipe ? (float) $row['servings'] : (float) $row['quantity_g'];
@@ -460,6 +475,14 @@ final class MealEntry extends Model
                 ? round(max(0.25, min(50.0, $quantity)), 2)
                 : round(max(1.0, min(20000.0, $quantity)));
 
+            // La porción más repetida, si el usuario suele usar alguna.
+            $portion = null;
+
+            if (($group['portions'] ?? []) !== []) {
+                arsort($group['portions']);
+                $portion = (string) array_key_first($group['portions']);
+            }
+
             $suggestions[] = [
                 'kind'     => $group['kind'],
                 'id'       => $group['id'],
@@ -468,6 +491,7 @@ final class MealEntry extends Model
                 'uses'     => $group['uses'],
                 'quantity' => $quantity,
                 'kcal'     => round(self::median($group['kcal']) ?? 0.0, 0),
+                'portion'  => $portion,
             ];
         }
 
@@ -508,7 +532,7 @@ final class MealEntry extends Model
                     SUM(carbs_g)   AS carbs_g,
                     SUM(fat_g)     AS fat_g
              FROM meal_entries
-             WHERE user_id = ? AND entry_date BETWEEN ? AND ?
+             WHERE user_id = ? AND entry_date BETWEEN ? AND ? AND status = \'logged\'
              GROUP BY entry_date
              ORDER BY entry_date ASC',
             [$userId, $from, $to]
@@ -596,7 +620,7 @@ final class MealEntry extends Model
     public static function copyDay(int $userId, string $from, string $to): int
     {
         $rows = Database::fetchAll(
-            'SELECT * FROM meal_entries WHERE user_id = ? AND entry_date = ?',
+            'SELECT * FROM meal_entries WHERE user_id = ? AND entry_date = ? AND status = \'logged\'',
             [$userId, $from]
         );
 
@@ -629,5 +653,79 @@ final class MealEntry extends Model
         });
 
         return count($rows);
+    }
+
+    // =================================================================
+    // comer-mejor: entradas planificadas, porciones y estimaciones
+    // =================================================================
+
+    /**
+     * Confirma una entrada que venía del planificador: pasa de
+     * «planificado» a contar de verdad. Si es una receta, además
+     * descuenta raciones del lote cocinado que quede abierto.
+     *
+     * @return array{ok:bool, discounted:float}
+     */
+    public static function confirmPlanned(int $id, int $userId): array
+    {
+        $entry = self::findForUser($id, $userId);
+
+        if ($entry === null || (string) ($entry['status'] ?? 'logged') !== 'planned') {
+            return ['ok' => false, 'discounted' => 0.0];
+        }
+
+        Database::update('meal_entries', ['status' => 'logged'], ['id' => $id, 'user_id' => $userId]);
+
+        $discounted = 0.0;
+
+        if ($entry['recipe_id'] !== null) {
+            $discounted = RecipeBatch::consume(
+                (int) $entry['recipe_id'],
+                $userId,
+                (float) ($entry['servings'] ?? 1)
+            );
+        }
+
+        return ['ok' => true, 'discounted' => $discounted];
+    }
+
+    /**
+     * Guarda la porción con la que se registró una entrada («2 rebanadas»)
+     * para poder repetirla igual la próxima vez. Los gramos ya están
+     * calculados: esto es solo la etiqueta.
+     */
+    public static function setPortion(int $id, ?string $label, ?float $units): void
+    {
+        $label = $label === null ? null : mb_substr(trim($label), 0, 60);
+
+        if ($label === '' || $units === null || $units <= 0) {
+            $label = null;
+            $units = null;
+        }
+
+        Database::update('meal_entries', [
+            'portion_label' => $label,
+            'portion_units' => $units === null ? null : round(min(9999.0, $units), 2),
+        ], ['id' => $id]);
+    }
+
+    /** Cuántas entradas planificadas quedan sin confirmar ese día. */
+    public static function plannedCount(int $userId, string $date): int
+    {
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM meal_entries
+             WHERE user_id = ? AND entry_date = ? AND status = \'planned\'',
+            [$userId, $date]
+        );
+    }
+
+    /** Borra de golpe lo planificado y no confirmado de un día. */
+    public static function discardPlanned(int $userId, string $date): int
+    {
+        return Database::query(
+            'DELETE FROM meal_entries
+             WHERE user_id = ? AND entry_date = ? AND status = \'planned\'',
+            [$userId, $date]
+        )->rowCount();
     }
 }

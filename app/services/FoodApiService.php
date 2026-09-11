@@ -94,7 +94,12 @@ final class FoodApiService
             }
 
             try {
-                $ids[] = Food::upsertFromApi($normalized);
+                $id    = Food::upsertFromApi($normalized);
+                $ids[] = $id;
+
+                // comer-mejor: si el producto trae serving_size, queda
+                // como porción («1 ración (30 g)») para el selector.
+                FoodPortion::seedFromFood(['id' => $id] + $normalized);
             } catch (Throwable $e) {
                 Logger::warning('No se pudo cachear un alimento de OFF', ['error' => $e->getMessage()]);
             }
@@ -148,7 +153,12 @@ final class FoodApiService
             return null;
         }
 
-        return Food::upsertFromApi($normalized);
+        $id = Food::upsertFromApi($normalized);
+
+        // comer-mejor: la ración que declara el envase pasa a ser una porción.
+        FoodPortion::seedFromFood(['id' => $id] + $normalized);
+
+        return $id;
     }
 
     // -----------------------------------------------------------------

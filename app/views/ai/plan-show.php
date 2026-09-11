@@ -29,7 +29,22 @@ $targetKcal = (int) ($plan['target_kcal'] ?? 0);
     <a class="btn btn--secondary btn--sm" href="<?= e(url('/ia/dietas/' . $plan['id'] . '/compra')) ?>">
         <?= icon('cart') ?> Lista de la compra
     </a>
+
+    <!-- comer-mejor: llevar el plan al calendario semanal -->
+    <form method="post" action="<?= e(url('/ia/dietas/' . $plan['id'] . '/al-planificador')) ?>" class="inline-form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="semana" value="<?= e(date('Y-m-d', strtotime('monday this week'))) ?>">
+        <button type="submit" class="btn btn--secondary btn--sm"
+                title="Colocar las comidas del plan en el calendario de esta semana">
+            <?= icon('calendar') ?> Enviar al planificador
+        </button>
+    </form>
 </div>
+
+<p class="field__hint">
+    «Enviar al planificador» coloca los alimentos del plan en las casillas de esta semana.
+    Los que no estén en la base de alimentos se quedan fuera y te lo digo.
+</p>
 
 <?php if ($plan['status'] !== 'active') : ?>
     <form method="post" action="<?= e(url('/ia/dietas/' . $plan['id'] . '/activar')) ?>" class="mb-md">

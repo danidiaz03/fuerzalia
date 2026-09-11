@@ -5325,3 +5325,262 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 @media (prefers-reduced-motion: reduce) {
     .mobility-player__bar-fill { transition: none; }
 }
+
+/* =====================================================================
+   20. comer-mejor
+
+   Planificador semanal, batch cooking, porciones reales, presupuesto
+   semanal y el registro de cafeína y alcohol. Todo con las variables de
+   color de arriba, así que el modo oscuro sale solo.
+   ===================================================================== */
+
+/* --- Planificador semanal ------------------------------------------ */
+
+/* La fecha de la semana va entre las dos flechas y puede partirse en dos
+   líneas: si no, en un móvil estrecho estiraría la página entera. */
+.plan-week__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+    font-weight: 600;
+    font-size: .9rem;
+    line-height: 1.4;
+}
+
+.plan-week__label .tag { margin-left: .25rem; }
+
+/* En el móvil la semana se lee como una lista de días, uno debajo de
+   otro. En pantallas anchas pasa a rejilla de siete columnas. */
+.plan-grid {
+    display: grid;
+    gap: var(--space-md);
+    grid-template-columns: 1fr;
+}
+
+.plan-day { margin: 0; }
+
+.plan-day--today {
+    border-color: var(--color-primary);
+    box-shadow: var(--focus-ring);
+}
+
+.plan-day__title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+}
+
+.plan-day__title small {
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.plan-cell {
+    border-top: 1px solid var(--color-border);
+    padding-top: var(--space-xs);
+    margin-top: var(--space-xs);
+}
+
+.plan-cell__title {
+    margin: 0 0 var(--space-xs);
+    font-size: .8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--color-text-muted);
+}
+
+.plan-cell__empty {
+    margin: 0 0 var(--space-xs);
+    font-size: .85rem;
+    color: var(--color-text-muted);
+}
+
+.plan-cell__list {
+    list-style: none;
+    margin: 0 0 var(--space-xs);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.plan-cell.is-drop-target {
+    background: var(--color-primary-light);
+    border-radius: var(--radius-sm);
+}
+
+.plan-cell__add { width: 100%; justify-content: center; }
+
+.plan-chip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: .4rem .5rem;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    cursor: grab;
+}
+
+.plan-chip.is-dragging { opacity: .5; }
+
+.plan-chip--sent { border-style: dashed; }
+
+.plan-chip__icon .icon {
+    width: 1.1em;
+    height: 1.1em;
+    color: var(--color-primary);
+}
+
+.plan-chip__body { flex: 1; min-width: 0; }
+
+.plan-chip__name {
+    display: block;
+    font-size: .9rem;
+    font-weight: 600;
+    overflow-wrap: break-word;
+}
+
+.plan-chip__meta { color: var(--color-text-muted); font-size: .78rem; }
+
+.plan-hint {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.plan-hint .icon { width: 1.1em; height: 1.1em; flex: none; }
+
+@media (min-width: 62rem) {
+    .plan-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .plan-day { padding: var(--space-sm); }
+    .plan-day__title { font-size: .95rem; }
+    .plan-cell__add { font-size: .78rem; padding: .3rem .4rem; }
+
+    /* Siete columnas dejan poco ancho: el icono sobra y el botón de
+       quitar se va a la esquina, para que el nombre ocupe toda la ficha
+       y se parta por palabras, no letra a letra. */
+    .plan-chip {
+        position: relative;
+        padding: .35rem 1.4rem .35rem .45rem;
+    }
+
+    .plan-chip__icon { display: none; }
+    .plan-chip__name { font-size: .8rem; }
+    .plan-chip__meta { font-size: .72rem; }
+
+    .plan-chip form {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+    }
+
+    .plan-chip form .btn-link { padding: 2px; }
+    .plan-chip form .icon { width: .9em; height: .9em; }
+}
+
+/* --- Presupuesto semanal ------------------------------------------- */
+
+.budget-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-xs);
+    margin: var(--space-sm) 0 0;
+    padding: var(--space-sm);
+    background: var(--color-info-bg);
+    border-radius: var(--radius-sm);
+    font-size: .9rem;
+    color: var(--color-text);
+}
+
+.budget-line .icon { width: 1.2em; height: 1.2em; flex: none; color: var(--color-info); }
+/* El titular ocupa la línea del icono y la explicación va debajo, entera:
+   si no, en un móvil quedan dos columnas estrechísimas. */
+.budget-line strong { flex: 1 1 10rem; }
+.budget-line small { flex: 1 1 100%; color: var(--color-text-soft); font-size: .82rem; }
+
+/* --- Entradas planificadas en el diario ---------------------------- */
+
+.list__item--planned { background: var(--color-surface-2); }
+
+.tag--planned { background: var(--color-info-bg); color: var(--color-info); }
+
+/* --- Porciones reales ----------------------------------------------- */
+
+.portion-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.portion-box__label {
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--color-text-soft);
+}
+
+.portion-box__modes,
+.portion-box__mult {
+    display: flex;
+    gap: 4px;
+}
+
+.portion-box__modes .btn.is-active {
+    background: var(--color-primary-light);
+    border-color: var(--color-primary);
+    color: var(--color-primary-dark);
+}
+
+.portion-box__picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+    width: 100%;
+}
+
+.portion-box__picker select { flex: 1 1 12rem; }
+.portion-box__picker input[type="number"] { width: 5rem; }
+.portion-box__picker .field__hint { width: 100%; margin: 0; }
+
+.portion-food { margin-bottom: var(--space-xs); }
+.portion-food summary small { color: var(--color-text-muted); font-weight: 500; }
+
+/* --- Batch cooking --------------------------------------------------- */
+
+.batch-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: var(--space-xs) 0 0;
+    font-size: .85rem;
+    color: var(--color-success);
+}
+
+.batch-note .icon { width: 1.1em; height: 1.1em; flex: none; }
+
+.batch-note--stale { color: var(--color-warning); }
+
+.batch-form { margin-top: var(--space-xs); }
+.batch-form .icon { width: 1em; height: 1em; vertical-align: -.1em; }
+
+/* --- Cafeína y alcohol ----------------------------------------------- */
+
+/* Tonos de los avisos de esta tarjeta (los de micronutrientes usan
+   --over y --under; estos son informativos, no de exceso de nada). */
+.micro-note--info { background: var(--color-info-bg);    color: var(--color-info); }
+.micro-note--warn { background: var(--color-warning-bg); color: var(--color-warning); }
+
+/* La fuente del aviso va debajo, en pequeño: es la letra pequeña, no
+   una segunda columna que estreche el mensaje. */
+#estimulantes .micro-note { flex-wrap: wrap; }
+
+#estimulantes .micro-note small {
+    flex: 1 1 100%;
+    font-size: .78rem;
+    opacity: .85;
+}

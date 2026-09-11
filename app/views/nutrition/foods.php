@@ -341,6 +341,24 @@ $openCreate = $labelAnalysis !== null || $hasError;
                                placeholder="1 vaso, 1 rebanada…" value="<?= e(old('serving_label')) ?>">
                     </div>
                 </div>
+
+                <!-- comer-mejor: porción real, para registrar sin pesar -->
+                <div class="field-row mt-md">
+                    <div class="field">
+                        <label for="portion_label">Porción (opcional)</label>
+                        <input type="text" id="portion_label" name="portion_label" maxlength="60"
+                               placeholder="1 huevo M, 1 rebanada…" value="<?= e(old('portion_label')) ?>">
+                    </div>
+                    <div class="field">
+                        <label for="portion_grams">Gramos de esa porción</label>
+                        <input type="number" id="portion_grams" name="portion_grams" min="0.1" max="2000" step="0.1"
+                               inputmode="decimal" value="<?= e(old('portion_grams')) ?>">
+                    </div>
+                </div>
+                <p class="field__hint">
+                    Con esto podrás apuntar «2 rebanadas» en el diario y se traducirá solo a gramos.
+                    Puedes añadir más porciones después.
+                </p>
             </details>
 
             <button type="submit" class="btn btn--primary">Guardar alimento</button>
@@ -391,6 +409,79 @@ $openCreate = $labelAnalysis !== null || $hasError;
                 <?php endforeach; ?>
             </tbody>
         </table>
+    <?php endif; ?>
+</section>
+
+<!-- ============================================================ -->
+<!-- comer-mejor: porciones reales de tus alimentos               -->
+<!-- ============================================================ -->
+<section class="card" id="mis-alimentos">
+    <h2 class="card__title"><?= icon('utensils') ?> Porciones de tus alimentos</h2>
+    <p class="card__note">
+        Una porción es «cuánto pesa una de esas»: 1 huevo M son 60 g, una rebanada de pan 30 g.
+        Definidas aquí, en el diario puedes apuntar «2 rebanadas» sin sacar la báscula.
+    </p>
+
+    <?php if ($ownFoods === []) : ?>
+        <p class="empty-state">Crea antes un alimento propio y aquí podrás darle porciones.</p>
+    <?php else : ?>
+        <?php foreach ($ownFoods as $food) : ?>
+            <?php $foodPortions = ($portions ?? [])[(int) $food['id']] ?? []; ?>
+            <details class="portion-food">
+                <summary class="details-summary details-summary--sm">
+                    <?= e($food['name']) ?>
+                    <small><?= e(plural(count($foodPortions), 'porción', 'porciones')) ?></small>
+                </summary>
+
+                <?php if ($foodPortions !== []) : ?>
+                    <ul class="list">
+                        <?php foreach ($foodPortions as $portion) : ?>
+                            <li class="list__item">
+                                <div>
+                                    <span class="list__title"><?= e($portion['label']) ?></span>
+                                    <p class="list__meta">
+                                        <?= e(format_number((float) $portion['grams'], 0)) ?> g
+                                        <?php if ((int) $portion['is_default'] === 1) : ?>
+                                            <span class="tag tag--muted">por defecto</span>
+                                        <?php endif; ?>
+                                    </p>
+                                </div>
+                                <form method="post" action="<?= e(url('/nutricion/porciones/' . $portion['id'] . '/borrar')) ?>"
+                                      class="inline-form">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="btn-link btn-link--danger"
+                                            aria-label="Borrar la porción <?= e($portion['label']) ?>"
+                                            title="Borrar porción"><?= icon('trash') ?></button>
+                                </form>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+
+                <form method="post" action="<?= e(url('/nutricion/alimentos/' . $food['id'] . '/porciones')) ?>"
+                      class="target-form">
+                    <?= csrf_field() ?>
+
+                    <div class="field field--wide">
+                        <label for="portion-label-<?= e((string) $food['id']) ?>">Cómo se llama</label>
+                        <input type="text" id="portion-label-<?= e((string) $food['id']) ?>" name="label"
+                               maxlength="60" required placeholder="1 rebanada">
+                    </div>
+                    <div class="field">
+                        <label for="portion-grams-<?= e((string) $food['id']) ?>">Gramos</label>
+                        <input type="number" id="portion-grams-<?= e((string) $food['id']) ?>" name="grams"
+                               min="0.1" max="2000" step="0.1" inputmode="decimal" required placeholder="30">
+                    </div>
+                    <div class="field field--actions">
+                        <label class="switch">
+                            <input type="checkbox" name="is_default" value="1">
+                            <span>Usar esta por defecto</span>
+                        </label>
+                        <button type="submit" class="btn btn--secondary btn--sm"><?= icon('plus') ?> Añadir porción</button>
+                    </div>
+                </form>
+            </details>
+        <?php endforeach; ?>
     <?php endif; ?>
 </section>
 

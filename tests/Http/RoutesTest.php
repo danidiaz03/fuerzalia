@@ -73,6 +73,8 @@ final class RoutesTest extends DbTestCase
             // personal en la cabecera Authorization. Sin ella, 401 es la
             // respuesta correcta.
             '/api/v1/salud/ping'       => [401],
+            // comer-mejor: sin ?alimento= no hay alimento que consultar.
+            '/api/nutricion/porciones'  => [404],
         ];
 
         $failures = [];
