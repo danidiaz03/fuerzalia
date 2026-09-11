@@ -102,6 +102,7 @@ foreach ($tokens as $token) {
     <?php if ($tokens === []) : ?>
         <p class="empty-state">Todavía no has creado ninguno.</p>
     <?php else : ?>
+        <div class="table-scroll">
         <table class="sets-table sets-table--wrap">
             <thead>
                 <tr>
@@ -146,6 +147,7 @@ foreach ($tokens as $token) {
                 <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     <?php endif; ?>
 </section>
 
@@ -174,18 +176,28 @@ foreach ($tokens as $token) {
 <section class="card">
     <h2 class="card__title"><?= icon('list') ?> A dónde manda los datos</h2>
 
-    <table class="sets-table sets-table--wrap">
-        <thead>
-            <tr><th scope="col">Endpoint</th><th scope="col">Qué guarda</th></tr>
-        </thead>
-        <tbody>
-            <tr><td><code>POST <?= e($baseUrl) ?>/api/v1/salud/actividades</code></td><td>Cardio: correr, bici, nadar, caminar...</td></tr>
-            <tr><td><code>POST <?= e($baseUrl) ?>/api/v1/salud/entrenos</code></td><td>Entrenos de gimnasio (y cardio, si lo mandas mezclado)</td></tr>
-            <tr><td><code>POST <?= e($baseUrl) ?>/api/v1/salud/sueno</code></td><td>Las horas de una noche</td></tr>
-            <tr><td><code>POST <?= e($baseUrl) ?>/api/v1/salud/peso</code></td><td>Pesajes</td></tr>
-            <tr><td><code>GET <?= e($baseUrl) ?>/api/v1/salud/ping</code></td><td>Solo comprueba que el token vale</td></tr>
-        </tbody>
-    </table>
+    <?php
+    // En lista y no en tabla: una URL completa no cabe en una columna de
+    // móvil sin dejar la otra ilegible.
+    $endpoints = [
+        ['POST', '/api/v1/salud/actividades', 'Cardio: correr, bici, nadar, caminar...'],
+        ['POST', '/api/v1/salud/entrenos',    'Entrenos de gimnasio (y cardio, si lo mandas mezclado)'],
+        ['POST', '/api/v1/salud/sueno',       'Las horas de una noche'],
+        ['POST', '/api/v1/salud/peso',        'Pesajes'],
+        ['GET',  '/api/v1/salud/ping',        'Solo comprueba que el token vale'],
+    ];
+    ?>
+    <ul class="endpoint-list">
+        <?php foreach ($endpoints as [$method, $path, $what]) : ?>
+            <li class="endpoint">
+                <code class="endpoint__url">
+                    <span class="endpoint__method"><?= e($method) ?></span>
+                    <?= e($baseUrl . $path) ?>
+                </code>
+                <span class="endpoint__what"><?= e($what) ?></span>
+            </li>
+        <?php endforeach; ?>
+    </ul>
 
     <p class="card__note">
         Todos aceptan el JSON sencillo que verás en la guía y también el que manda

@@ -146,8 +146,9 @@
             <canvas id="chart-sleep" height="240" aria-label="Horas dormidas en los últimos 30 días"></canvas>
         </div>
         <p class="card__note">
-            La línea de puntos es tu media del periodo. La franja de referencia es la horquilla de
-            7 a 9 horas que recomiendan para una persona adulta.
+            La línea de puntos es tu media del periodo. Para una persona adulta se recomiendan
+            entre 7 y 9 horas: si tu media anda por debajo, ahí tienes la palanca más barata
+            para entrenar mejor.
         </p>
     </section>
 
