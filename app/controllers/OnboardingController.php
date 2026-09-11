@@ -117,7 +117,9 @@ final class OnboardingController extends Controller
         UserProfile::saveFor($userId, ['goal' => $v->string('goal')]);
         UserProfile::recalculate($userId);
 
-        redirect('/bienvenida/rutina');
+        // entrenar-mejor: paso opcional con el test de fuerza, para que la
+        // primera rutina nazca con los pesos de arranque puestos.
+        redirect('/bienvenida/fuerza');
     }
 
     // =================================================================
