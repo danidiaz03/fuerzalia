@@ -20,6 +20,15 @@
 $records  = $summary['records'];
 $previous = $summary['previous'];
 
+// entrenar-mejor: rutina de estiramientos que se ofrece al terminar.
+$rutinaEstirar = null;
+foreach ($mobilityRoutines ?? [] as $rutinaMovilidad) {
+    if ($rutinaMovilidad['purpose'] === 'stretch') {
+        $rutinaEstirar = $rutinaMovilidad;
+        break;
+    }
+}
+
 /**
  * Flecha de comparación con el entreno anterior. Sin porcentaje (porque
  * la cifra anterior era cero) se muestra solo la flecha.
@@ -168,6 +177,10 @@ $comparativa = static function (?array $change): string {
                         </span>
                         <p class="list__meta">
                             <?= e(PersonalRecord::kindLabel((string) $record['kind'])) ?>
+                            <?php if (RepRecordService::isRangeKind((string) $record['kind'])) : ?>
+                                <!-- entrenar-mejor: los récords por rango se explican solos -->
+                                · nunca habías levantado tanto a esas repeticiones
+                            <?php endif; ?>
                             · <?= e(Exercise::groupLabel((string) $record['muscle_group'])) ?>
                         </p>
                     </div>
@@ -187,6 +200,12 @@ $comparativa = static function (?array $change): string {
         <a class="btn btn--primary" href="<?= e(url('/compartir')) ?>">
             <?= icon('share') ?> Compartir
         </a>
+        <?php if ($rutinaEstirar !== null) : ?>
+            <!-- entrenar-mejor -->
+            <a class="btn btn--secondary" href="<?= e(url('/gym/movilidad/' . $rutinaEstirar['id'])) ?>">
+                <?= icon('timer') ?> Estirar
+            </a>
+        <?php endif; ?>
         <a class="btn btn--secondary" href="<?= e(url('/gym')) ?>">
             <?= icon('dumbbell') ?> Volver al gimnasio
         </a>
