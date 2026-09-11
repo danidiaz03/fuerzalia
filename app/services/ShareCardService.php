@@ -12,6 +12,15 @@
  * (poco frecuente; Hostinger sí la trae), se cae a imagestring() con
  * las fuentes internas de GD: se ve peor, pero la tarjeta se genera
  * igual en vez de fallar.
+ *
+ * CACHÉ Y COLA (sección "infraestructura"): generar la imagen con GD no
+ * es gratis (gradiente píxel a píxel + varias consultas), así que en vez
+ * de rehacerla en cada petición se guarda un PNG en storage/share-cards/
+ * y se refresca como mucho una vez por hora. Cuando la caché no está o
+ * ha caducado, ShareController encola un trabajo ('share_card' en
+ * JobQueue) y lo procesa ahí mismo para servir la imagen sin demora: así
+ * la generación pasa por la misma cola que usa database/cron/trabajos.php
+ * si por lo que sea la petición web no llega a completarse.
  */
 
 declare(strict_types=1);
@@ -20,6 +29,9 @@ final class ShareCardService
 {
     private const WIDTH  = 1080;
     private const HEIGHT = 1080;
+
+    /** Minutos que se conserva la tarjeta cacheada antes de regenerarla. */
+    private const CACHE_MINUTES = 60;
 
     /** ¿Puede este servidor generar la tarjeta? */
     public static function isAvailable(): bool
@@ -289,5 +301,60 @@ final class ShareCardService
     private static function rangeLabel(string $from, string $to): string
     {
         return format_date($from) . ' - ' . format_date($to);
+    }
+
+    // =================================================================
+    // Caché en disco y cola de trabajos (sección "infraestructura")
+    // =================================================================
+
+    /** Carpeta donde se guardan las tarjetas generadas, fuera de /public. */
+    public static function cacheDirectory(): string
+    {
+        return BASE_PATH . '/storage/share-cards';
+    }
+
+    /** Ruta del PNG cacheado de un usuario. */
+    public static function cachePath(int $userId): string
+    {
+        return self::cacheDirectory() . '/' . $userId . '.png';
+    }
+
+    /** ¿La tarjeta cacheada existe y todavía no ha caducado? */
+    public static function isCacheFresh(int $userId): bool
+    {
+        $path = self::cachePath($userId);
+
+        if (!is_file($path)) {
+            return false;
+        }
+
+        $mtime = filemtime($path);
+
+        return $mtime !== false && (time() - $mtime) < (self::CACHE_MINUTES * 60);
+    }
+
+    /**
+     * Genera la tarjeta de un usuario y la deja en la caché de disco.
+     * Es lo que ejecuta el trabajo en cola 'share_card' (ver
+     * database/cron/trabajos.php), pero también se puede llamar directo.
+     */
+    public static function generateAndCache(int $userId): string
+    {
+        $path = self::cachePath($userId);
+        $dir  = dirname($path);
+
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        $png = self::render(self::weeklyData($userId));
+
+        // Escritura atómica: primero a un temporal y luego rename(), para
+        // que nadie llegue a leer un archivo a medio escribir.
+        $tmp = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        file_put_contents($tmp, $png, LOCK_EX);
+        rename($tmp, $path);
+
+        return $path;
     }
 }

@@ -98,6 +98,10 @@ final class TrainerController extends Controller
             (string) $user['name']
         );
 
+        if ($result['ok']) {
+            Audit::log($clientId, (int) $user['id'], 'coach_assignment', 'routine', $routineId);
+        }
+
         flash($result['ok'] ? 'success' : 'error', $result['message']);
         redirect('/entrenador/clientes/' . $clientId);
     }
@@ -122,6 +126,10 @@ final class TrainerController extends Controller
             $planId,
             (string) $user['name']
         );
+
+        if ($result['ok']) {
+            Audit::log($clientId, (int) $user['id'], 'coach_assignment', 'diet_plan', $planId);
+        }
 
         flash($result['ok'] ? 'success' : 'error', $result['message']);
         redirect('/entrenador/clientes/' . $clientId);
@@ -177,6 +185,7 @@ final class TrainerController extends Controller
         if ($relation === null || !CoachClient::end((int) $relation['id'], (int) $user['id'])) {
             flash('error', 'Esa relación ya no está activa.');
         } else {
+            Audit::log((int) $id, (int) $user['id'], 'coach_revoked', 'coach_clients', (int) $relation['id']);
             flash('success', 'Relación cerrada. Ya no ves sus datos. Lo que le asignaste sigue siendo suyo.');
         }
 
@@ -193,6 +202,7 @@ final class TrainerController extends Controller
         $user = $this->requireAuth();
 
         if (CoachClient::accept((int) $id, (int) $user['id'])) {
+            Audit::log((int) $user['id'], (int) $user['id'], 'coach_accepted', 'coach_clients', (int) $id);
             flash('success', 'Aceptado. Tu entrenador ya puede ver tus entrenos, tus comidas, tu peso y tu adherencia. Puedes cortarlo cuando quieras desde Perfil.');
         } else {
             flash('error', 'Esa invitación ya no está disponible.');
@@ -218,6 +228,7 @@ final class TrainerController extends Controller
         $user = $this->requireAuth();
 
         if (CoachClient::end((int) $id, (int) $user['id'])) {
+            Audit::log((int) $user['id'], (int) $user['id'], 'coach_revoked', 'coach_clients', (int) $id);
             flash('success', 'Listo. Tu entrenador ya no ve nada tuyo. Las rutinas y los planes que te asignó siguen siendo tuyos.');
         } else {
             flash('error', 'Esa relación ya no estaba activa.');

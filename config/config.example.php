@@ -68,12 +68,6 @@ return [
         // llama a /diagnostico.php?token=esa-cadena. Déjalo vacío si no lo usas.
         'diagnostic_token'   => '',
 
-        // Igual que arriba, pero para public/cron.php (tareas programadas
-        // por URL en vez de por SSH, como el resumen semanal). Pon una
-        // cadena larga y aleatoria; sin ella la ruta responde 404.
-        //     php -r "echo bin2hex(random_bytes(32));"
-        'cron_token'         => '',
-
         // Clave con la que se cifran las claves de API que cada usuario
         // guarda en su perfil. Genera una y NO la cambies después (si la
         // cambias, nadie podrá usar su clave hasta que la vuelva a pegar):
@@ -156,9 +150,14 @@ return [
         // Open Food Facts pide identificarse con un User-Agent propio.
         'user_agent'  => 'Fuerzalia/1.0 (contacto@tudominio.com)',
         'timeout'     => 10,
+        // Tiempo máximo para la llamada de la BÚSQUEDA de texto (no la de
+        // código de barras, que es una acción explícita y puede esperar
+        // más). Los resultados locales ya se han mostrado antes de llamar
+        // a OFF, así que unos segundos bastan.
+        'search_timeout' => 3,
         'max_results' => 20,
         // Días tras los cuales se refresca un alimento cacheado desde OFF.
-        'cache_days'  => 90,
+        'cache_days'  => 30,
     ],
 
     // ------------------------------------------------------------------

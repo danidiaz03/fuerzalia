@@ -27,6 +27,10 @@ final class AuthController extends Controller
     {
         $this->requireGuest();
 
+        // 10 intentos cada 15 minutos por IP: frena a quien crea cuentas
+        // en bucle (spam, abuso de las cuotas de IA que trae cada cuenta nueva).
+        $this->enforceRateLimit('registro', 10, 15 * 60);
+
         $v = new Validator($_POST);
         $v->required('name', 'Dinos cómo te llamas.')->maxLength('name', 100);
         $v->required('email', 'El email es obligatorio.')->email('email')->maxLength('email', 190);
@@ -70,6 +74,12 @@ final class AuthController extends Controller
     public function login(): void
     {
         $this->requireGuest();
+
+        // 10 intentos cada 15 minutos por IP. Es un freno adicional al de
+        // Auth::isLockedOut() (por email+IP): este cuenta TODAS las
+        // peticiones a /login, acierten o no, y frena a quien prueba
+        // muchas cuentas distintas desde la misma IP.
+        $this->enforceRateLimit('login', 10, 15 * 60);
 
         $v = new Validator($_POST);
         $v->required('email')->email('email');
@@ -127,6 +137,10 @@ final class AuthController extends Controller
     public function sendResetLink(): void
     {
         $this->requireGuest();
+
+        // 5 peticiones por hora y por IP: evita el bombardeo de buzones
+        // (además del límite propio por cuenta de PasswordReset::tooManyRequests()).
+        $this->enforceRateLimit('recuperar', 5, 60 * 60);
 
         $v = new Validator($_POST);
         $v->required('email')->email('email');

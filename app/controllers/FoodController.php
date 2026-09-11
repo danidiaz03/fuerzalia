@@ -12,6 +12,13 @@ final class FoodController extends Controller
 
     protected string $activeNav = 'nutrition';
 
+    /**
+     * A partir de cuántos resultados locales ya no hace falta llamar a
+     * Open Food Facts por nuestra cuenta: con menos, se pregunta también
+     * a la API; con esto o más, solo si el usuario pulsa el botón.
+     */
+    private const LOCAL_ENOUGH = 5;
+
     /** GET /nutricion/alimentos */
     public function index(): void
     {
@@ -21,20 +28,29 @@ final class FoodController extends Controller
         $query   = mb_substr((string) input('q', ''), 0, 80);
         $results = $query !== '' ? Food::search($userId, $query, 25) : [];
 
-        // Sin resultados locales probamos con Open Food Facts.
-        $apiNotice = null;
+        // Con menos de 5 resultados locales probamos también con Open Food
+        // Facts, sin esperar a que el usuario pulse nada. Con 5 o más ya
+        // hay para elegir: no salimos a internet solos, pero se ofrece el
+        // botón «Buscar más en Open Food Facts» para pedirlo a propósito.
+        $apiNotice    = null;
+        $forcedRemote = $query !== '' && input('remoto') === '1';
+        $fewResults   = count($results) < self::LOCAL_ENOUGH;
 
-        if ($query !== '' && $results === []) {
+        if ($query !== '' && ($fewResults || $forcedRemote)) {
             $created = FoodApiService::searchAndCache($query, 15);
 
             if ($created !== []) {
                 $results   = Food::search($userId, $query, 25);
                 $apiNotice = count($created) . ' productos traídos de Open Food Facts y guardados en la base local.';
-            } else {
+            } elseif ($results === []) {
                 $apiNotice = FoodApiService::lastError() !== ''
                     ? FoodApiService::lastError()
                     : 'No se ha encontrado nada, ni en local ni en Open Food Facts.';
             }
+        } elseif ($query !== '') {
+            // Suficientes resultados locales: ni siquiera lo intentamos,
+            // así que esta búsqueda cuenta como "resuelta sin red".
+            FoodApiService::recordSearchResolution(false);
         }
 
         // La lectura de una etiqueta se muestra una sola vez: recargar no la repite.
@@ -53,6 +69,9 @@ final class FoodController extends Controller
             'query'         => $query,
             'results'       => $results,
             'apiNotice'     => $apiNotice,
+            // Con 5 o más resultados locales no se ha llamado a la API sola:
+            // se ofrece el botón para pedirlo expresamente.
+            'offerRemoteSearch' => $query !== '' && !$fewResults && !$forcedRemote,
             'ownFoods'      => Food::ownedBy($userId, 200),
             'apiReady'      => FoodApiService::isAvailable(),
             'labelAnalysis' => is_array($labelAnalysis) ? $labelAnalysis : null,
@@ -250,8 +269,9 @@ final class FoodController extends Controller
         $notice  = null;
 
         $forceRemote = input('remoto') === '1';
+        $fewResults  = count($results) < self::LOCAL_ENOUGH;
 
-        if ($results === [] || $forceRemote) {
+        if ($fewResults || $forceRemote) {
             $created = FoodApiService::searchAndCache($query, 15);
 
             if ($created !== []) {
@@ -263,10 +283,16 @@ final class FoodController extends Controller
                     ? FoodApiService::lastError()
                     : 'Sin resultados.';
             }
+        } else {
+            // 5 o más resultados locales: no se ha llamado a la red.
+            FoodApiService::recordSearchResolution(false);
         }
 
         $this->jsonOk([
-            'source'  => $source,
+            'source'       => $source,
+            // Con 5 o más locales y sin forzar, el front puede ofrecer
+            // «Buscar más en Open Food Facts» repitiendo esta llamada con remoto=1.
+            'offer_remote' => !$fewResults && !$forceRemote,
             'notice'  => $notice,
             'results' => array_map(static fn (array $food): array => [
                 'id'            => (int) $food['id'],

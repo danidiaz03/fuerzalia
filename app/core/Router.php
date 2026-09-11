@@ -108,6 +108,20 @@ final class Router
         $path   = $this->currentPath();
         $method = $this->currentMethod();
 
+        // Límite de peticiones para lo público: la API JSON y los
+        // perfiles públicos (/u/{slug}) no exigen sesión, así que son el
+        // blanco más fácil para raspar datos o saturar el servidor.
+        // 120 peticiones por hora y por IP (sección "infraestructura").
+        if ($this->isPubliclyRateLimited($path)) {
+            $bucket = RateLimiter::ipBucket('publico');
+
+            if (!RateLimiter::attempt($bucket, 120, 3600)) {
+                $this->tooManyRequests(RateLimiter::retryAfterSeconds($bucket, 3600));
+
+                return;
+            }
+        }
+
         foreach ($this->routes[$method] as $route) {
             if (preg_match($route['pattern'], $path, $matches) !== 1) {
                 continue;
@@ -188,5 +202,40 @@ final class Router
         $path = '/' . trim($path, '/');
 
         return $path === '/' ? '/' : rtrim($path, '/');
+    }
+
+    // -----------------------------------------------------------------
+    // Límite de peticiones para rutas públicas (sección "infraestructura")
+    // -----------------------------------------------------------------
+
+    /** ¿Esta ruta es pública (sin sesión) y por tanto necesita límite por IP? */
+    private function isPubliclyRateLimited(string $path): bool
+    {
+        return str_starts_with($path, '/api/') || preg_match('#^/u/[^/]+#', $path) === 1;
+    }
+
+    /** Respuesta 429, en el formato que corresponda. */
+    private function tooManyRequests(int $retryAfter): void
+    {
+        http_response_code(429);
+        header('Retry-After: ' . $retryAfter);
+
+        if (is_json_request()) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(
+                ['ok' => false, 'error' => 'Demasiadas peticiones. Vuelve a intentarlo en ' . $retryAfter . ' segundos.'],
+                JSON_UNESCAPED_UNICODE
+            );
+
+            return;
+        }
+
+        if (view_exists('errors/429')) {
+            require VIEWS_PATH . '/errors/429.php';
+
+            return;
+        }
+
+        echo 'Demasiadas peticiones. Vuelve a intentarlo en ' . $retryAfter . ' segundos.';
     }
 }

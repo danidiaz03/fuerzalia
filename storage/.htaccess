@@ -1,0 +1,11 @@
+# Carpeta privada: nunca debe servirse por HTTP.
+# (Aquí viven las copias de seguridad de la base de datos y las
+# exportaciones ZIP grandes generadas en segundo plano. Se descargan
+# siempre a través de la aplicación -/admin y /perfil/exportar-, nunca
+# con una URL directa a este archivo.)
+Require all denied
+
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

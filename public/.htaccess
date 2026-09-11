@@ -38,15 +38,31 @@ AddDefaultCharset UTF-8
 # ---------------------------------------------------------------------
 <IfModule mod_headers.c>
     # HSTS: tras la primera visita el navegador ya no acepta HTTP.
-    # Coméntalo si todavía no tienes certificado SSL.
+    # Coméntalo si todavía no tienes certificado SSL. Los navegadores solo
+    # tienen en cuenta esta cabecera cuando la respuesta viaja por HTTPS
+    # (la especificación la ignora en HTTP), así que con el bloque de
+    # arriba forzando el redirect a HTTPS ya se cumple "solo si HTTPS" sin
+    # necesidad de condicionarla aquí.
+    # NO llevamos "preload": eso metería el dominio en la lista precargada
+    # de los navegadores, de la que no se puede salir en la práctica (tarda
+    # meses en limpiarse). Actívalo tú mismo en hstspreload.org solo cuando
+    # tengas HTTPS estable en TODOS los subdominios y estés seguro de que no
+    # vas a volver a HTTP nunca.
     Header always set Strict-Transport-Security "max-age=31536000"
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    # Aísla esta pestaña de ventanas abiertas por window.open() a otro origen
+    # (protección frente a Spectre y a que otra pestaña manipule esta vía
+    # window.opener). No rompe nada de lo que hace Fuerzalia: no abrimos
+    # ventanas a otros orígenes ni dependemos de que nos abran a nosotros.
+    Header always set Cross-Origin-Opener-Policy "same-origin"
     # La cámara la usan la foto de comida y el escáner de códigos de barras.
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(self)"
-    # Chart.js se carga desde cdn.jsdelivr.net; el resto solo desde el propio dominio.
-    # blob: en img-src es para la vista previa de la foto de comida antes de subirla.
+    # Chart.js y el escáner de códigos de barras se cargan desde
+    # cdn.jsdelivr.net; el resto solo desde el propio dominio.
+    # blob: y data: en img-src son para la vista previa de la foto de
+    # comida y de la etiqueta nutricional antes de subirlas.
     Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.openfoodfacts.org; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
 </IfModule>
 

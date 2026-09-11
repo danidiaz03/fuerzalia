@@ -51,6 +51,7 @@ $router->post('/perfil/ia',       'ProfileController@updateAi');
 $router->post('/perfil/ia/probar', 'ProfileController@testAi');
 $router->post('/perfil/ia/quitar', 'ProfileController@removeAiKey');
 $router->get('/perfil/exportar',  'ProfileController@export');
+$router->get('/perfil/exportar/descargar', 'ProfileController@downloadExport');
 $router->post('/perfil/borrar',   'ProfileController@destroyAccount');
 
 // ---------------------------------------------------------------------
@@ -343,5 +344,11 @@ $router->get('/admin',                                     'AdminController@inde
 $router->get('/admin/usuarios',                            'AdminController@users');
 $router->post('/admin/usuarios/{id}/rol',                  'AdminController@changeRole');
 $router->post('/admin/usuarios/{id}/estado',               'AdminController@toggleActive');
+
+// ---------------------------------------------------------------------
+// infraestructura: auditoría, cola de trabajos y copias de seguridad (en /admin)
+// ---------------------------------------------------------------------
+$router->get('/admin/auditoria',                           'AdminController@auditLog');
+$router->get('/admin/copias/{archivo}',                    'AdminController@downloadBackup');
 
 $router->dispatch();

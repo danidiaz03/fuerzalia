@@ -12,6 +12,7 @@
  * @var string                   $fastingProtocol
  * @var int|null                 $fastingCustomHours
  * @var array<string, mixed>|null $fastingOpen
+ * @var array<int, array<string, mixed>> $securityEvents
  */
 
 $weightValue = $latestWeight === null ? '' : rtrim(rtrim((string) $latestWeight['weight_kg'], '0'), '.');
@@ -34,6 +35,7 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
     <a href="#entrenador">Entrenador</a>
     <a href="#contrasena">Contraseña</a>
     <a href="#exportar">Tus datos</a>
+    <a href="#seguridad">Seguridad</a>
 </nav>
 
 <?php if (!UserProfile::isComplete($profile)) : ?>
@@ -856,4 +858,38 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             <?= icon('trash') ?> Borrar mi cuenta para siempre
         </button>
     </form>
+</section>
+
+<!-- ============================================================ -->
+<!-- Seguridad: tus últimos eventos (infraestructura)             -->
+<!-- ============================================================ -->
+<section class="card" id="seguridad">
+    <h2 class="card__title"><?= icon('shield') ?> Sesiones e inicios recientes</h2>
+    <p class="card__note mb-md">
+        Tus últimos <?= e((string) count($securityEvents ?? [])) ?> eventos de seguridad: inicios de
+        sesión, cambios de contraseña, exportaciones y todo lo relacionado con claves de IA y con tu
+        entrenador. Si ves algo que no reconoces, cambia tu contraseña cuanto antes.
+    </p>
+
+    <?php if (($securityEvents ?? []) === []) : ?>
+        <p class="empty-state">Todavía no hay eventos registrados en tu cuenta.</p>
+    <?php else : ?>
+        <ul class="list list--compact">
+            <?php foreach ($securityEvents as $evento) : ?>
+                <li class="list__item">
+                    <span>
+                        <?= e(Audit::actionLabel((string) $evento['action'])) ?>
+                        <span class="list__meta">
+                            <?= e((string) $evento['created_at']) ?>
+                            <?php if (!empty($evento['ip'])) : ?>· <?= e((string) $evento['ip']) ?><?php endif; ?>
+                            · <?= e(Audit::deviceLabel($evento['user_agent'] ?? null)) ?>
+                        </span>
+                    </span>
+                    <?php if ((string) $evento['action'] === 'login_failed') : ?>
+                        <span class="tag tag--danger">fallido</span>
+                    <?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
 </section>

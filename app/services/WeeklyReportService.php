@@ -26,13 +26,7 @@ final class WeeklyReportService
     public static function sendPendingReports(): array
     {
         $weekStart = self::currentWeekStart();
-
-        $users = Database::fetchAll(
-            'SELECT u.id, u.name, u.email
-             FROM users u
-             INNER JOIN user_profiles p ON p.user_id = u.id
-             WHERE u.is_active = 1 AND p.weekly_email = 1'
-        );
+        $users     = self::usersWithWeeklyEmail();
 
         $sent = 0;
         $skipped = 0;
@@ -46,15 +40,10 @@ final class WeeklyReportService
                 continue;
             }
 
-            $report = self::buildForUser($userId, (string) $user['name'], $weekStart);
-            $ok     = MailService::send((string) $user['email'], $report['subject'], $report['html'], $report['text']);
-
-            if ($ok) {
-                self::markSent($userId, $weekStart);
+            if (self::sendReportForUser($userId)) {
                 $sent++;
             } else {
                 $failed++;
-                Logger::warning('No se pudo enviar el resumen semanal', ['user_id' => $userId, 'week_start' => $weekStart]);
             }
         }
 
@@ -65,6 +54,57 @@ final class WeeklyReportService
             'skipped'    => $skipped,
             'failed'     => $failed,
         ];
+    }
+
+    /**
+     * Usuarios con el resumen semanal activado (sección "infraestructura":
+     * lo usa también database/cron/trabajos.php, que encola un trabajo por
+     * usuario pendiente en vez de mandar los correos uno detrás de otro
+     * dentro de la misma petición de cron).
+     *
+     * @return array<int, array{id:int, name:string, email:string}>
+     */
+    public static function usersWithWeeklyEmail(): array
+    {
+        return Database::fetchAll(
+            'SELECT u.id, u.name, u.email
+             FROM users u
+             INNER JOIN user_profiles p ON p.user_id = u.id
+             WHERE u.is_active = 1 AND p.weekly_email = 1'
+        );
+    }
+
+    /** ¿A este usuario ya le toca el resumen de la semana en curso y aún no se le mandó? */
+    public static function isPendingForUser(int $userId): bool
+    {
+        return !self::alreadySent($userId, self::currentWeekStart());
+    }
+
+    /**
+     * Construye y envía el resumen semanal a UN usuario. Es lo que ejecuta
+     * el trabajo en cola 'weekly_email' (ver JobQueue y
+     * database/cron/trabajos.php), pero también sirve para mandarlo
+     * directamente sin pasar por la cola.
+     */
+    public static function sendReportForUser(int $userId): bool
+    {
+        $weekStart = self::currentWeekStart();
+        $user      = User::find($userId);
+
+        if ($user === null) {
+            return false;
+        }
+
+        $report = self::buildForUser($userId, (string) $user['name'], $weekStart);
+        $ok     = MailService::send((string) $user['email'], $report['subject'], $report['html'], $report['text']);
+
+        if ($ok) {
+            self::markSent($userId, $weekStart);
+        } else {
+            Logger::warning('No se pudo enviar el resumen semanal', ['user_id' => $userId, 'week_start' => $weekStart]);
+        }
+
+        return $ok;
     }
 
     /** Lunes de la semana de calendario en curso, en formato Y-m-d. */

@@ -117,8 +117,8 @@ $openCreate = $labelAnalysis !== null || $hasError;
             <input type="search" id="q" name="q" value="<?= e($query) ?>"
                    placeholder="Yogur griego, avena, 8410000000000…">
             <p class="field__hint">
-                Se busca primero en la base local. Si no hay resultados, se consulta
-                Open Food Facts y el producto queda guardado para la próxima vez.
+                Se busca primero en la base local. Con menos de 5 resultados se consulta
+                también Open Food Facts, y cada producto queda guardado para la próxima vez.
             </p>
         </div>
 
@@ -140,6 +140,16 @@ $openCreate = $labelAnalysis !== null || $hasError;
 
     <?php if ($apiNotice !== null) : ?>
         <p class="card__note"><?= e($apiNotice) ?></p>
+    <?php endif; ?>
+
+    <?php if (!empty($offerRemoteSearch)) : ?>
+        <p class="card__note">
+            ¿No encuentras el que buscas entre estos <?= e((string) count($results)) ?>?
+        </p>
+        <a class="btn btn--secondary btn--sm"
+           href="<?= e(url('/nutricion/alimentos') . '?' . http_build_query(['q' => $query, 'remoto' => '1'])) ?>">
+            <?= icon('search') ?> Buscar más en Open Food Facts
+        </a>
     <?php endif; ?>
 
     <?php if ($query !== '') : ?>

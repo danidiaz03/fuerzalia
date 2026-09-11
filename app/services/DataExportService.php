@@ -685,4 +685,113 @@ final class DataExportService
     {
         return ((int) $value) === 1 ? 'sí' : 'no';
     }
+
+    // =================================================================
+    // Exportación grande en segundo plano (sección "infraestructura")
+    // =================================================================
+    //
+    // Empaquetar el ZIP entero (fotos de progreso incluidas) puede tardar
+    // varios segundos: en vez de hacerlo dentro de la petición web,
+    // ProfileController::export() encola un trabajo 'data_export_zip' y
+    // database/cron/trabajos.php lo procesa aquí. El resultado se deja en
+    // storage/exports/ con un enlace de un solo uso... bueno, de 48 horas,
+    // y se avisa por correo (y por aviso push, si el usuario los tiene
+    // activados) en cuanto está listo.
+
+    /** Horas que el enlace de descarga sigue siendo válido. */
+    public const QUEUED_TTL_HOURS = 48;
+
+    public static function queueDirectory(): string
+    {
+        return BASE_PATH . '/storage/exports';
+    }
+
+    /**
+     * Genera el ZIP de un usuario para la cola y lo dedja listo para
+     * descargar con un token de un solo uso.
+     *
+     * @return array{token: string, path: string, expires_at: string}
+     */
+    public static function generateForQueue(int $userId): array
+    {
+        $dir = self::queueDirectory();
+
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        $token      = bin2hex(random_bytes(20));
+        $tmpPath    = self::zip($userId);
+        $finalPath  = $dir . '/' . $token . '.zip';
+        rename($tmpPath, $finalPath);
+
+        $expiresAt = date('Y-m-d H:i:s', time() + self::QUEUED_TTL_HOURS * 3600);
+
+        file_put_contents(
+            $dir . '/' . $token . '.json',
+            json_encode(['user_id' => $userId, 'created_at' => date('Y-m-d H:i:s'), 'expires_at' => $expiresAt], JSON_UNESCAPED_UNICODE),
+            LOCK_EX
+        );
+
+        return ['token' => $token, 'path' => $finalPath, 'expires_at' => $expiresAt];
+    }
+
+    /**
+     * Resuelve un token de descarga: quién la pidió, dónde está el
+     * archivo y si sigue vigente. Null si el token no existe, ha
+     * caducado o el nombre no tiene el formato esperado.
+     *
+     * @return array{user_id: int, path: string, expires_at: string}|null
+     */
+    public static function resolveQueuedToken(string $token): ?array
+    {
+        if (preg_match('/^[a-f0-9]{40}$/', $token) !== 1) {
+            return null;
+        }
+
+        $dir      = self::queueDirectory();
+        $manifest = $dir . '/' . $token . '.json';
+
+        if (!is_file($manifest)) {
+            return null;
+        }
+
+        $data = json_decode((string) file_get_contents($manifest), true);
+
+        if (!is_array($data) || !isset($data['user_id'], $data['expires_at'])) {
+            return null;
+        }
+
+        if (strtotime((string) $data['expires_at']) < time()) {
+            return null;
+        }
+
+        $zipPath = $dir . '/' . $token . '.zip';
+
+        if (!is_file($zipPath)) {
+            return null;
+        }
+
+        return ['user_id' => (int) $data['user_id'], 'path' => $zipPath, 'expires_at' => (string) $data['expires_at']];
+    }
+
+    /** Borra las exportaciones en cola (ZIP + manifiesto) ya caducadas. Devuelve cuántas. */
+    public static function pruneExpiredQueued(): int
+    {
+        $dir     = self::queueDirectory();
+        $removed = 0;
+
+        foreach (glob($dir . '/*.json') ?: [] as $manifest) {
+            $data = json_decode((string) file_get_contents($manifest), true);
+            $token = basename($manifest, '.json');
+
+            if (!is_array($data) || strtotime((string) ($data['expires_at'] ?? '')) < time()) {
+                @unlink($manifest);
+                @unlink($dir . '/' . $token . '.zip');
+                $removed++;
+            }
+        }
+
+        return $removed;
+    }
 }

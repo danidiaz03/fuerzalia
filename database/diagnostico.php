@@ -143,6 +143,8 @@ try {
         'challenges', 'challenge_participants',
         'coach_clients', 'coach_messages',
         'body_measurements', 'progress_photos',
+        'food_search_cache', 'food_search_stats',
+        'jobs', 'audit_log', 'rate_limits',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);
@@ -265,6 +267,82 @@ check('Driver configurado', true, $driver);
 if ($driver === 'mail') {
     check('Función mail() disponible', function_exists('mail'),
         'con mail() los correos suelen ir a spam; considera SMTP');
+}
+
+// ---------------------------------------------------------------------
+// 8. Cabeceras de seguridad (solo si se pasa una URL a comprobar)
+// ---------------------------------------------------------------------
+// El servidor de pruebas de PHP (php -S, el que se usa en local) no
+// aplica public/.htaccess: esta comprobación solo tiene sentido contra un
+// sitio de verdad servido por Apache. Por eso es opcional y hay que
+// pedirla explícitamente con una URL, en vez de intentarlo siempre.
+echo "\n-- Cabeceras de seguridad --\n";
+
+$urlComprobar = null;
+
+if ($isCli) {
+    foreach ($argv ?? [] as $argumento) {
+        if (str_starts_with($argumento, '--url=')) {
+            $urlComprobar = substr($argumento, strlen('--url='));
+        }
+    }
+} elseif (isset($_GET['url']) && is_string($_GET['url'])) {
+    $urlComprobar = $_GET['url'];
+}
+
+if ($urlComprobar === null || $urlComprobar === '') {
+    nota(
+        'Comprobación de cabeceras',
+        $isCli
+            ? 'pásale una URL de verdad: php database/diagnostico.php --url=https://tudominio.com'
+            : 'añade &url=https://tudominio.com a esta misma dirección'
+    );
+} elseif (!filter_var($urlComprobar, FILTER_VALIDATE_URL) || !str_starts_with($urlComprobar, 'http')) {
+    check('URL válida', false, 'usa una dirección completa, con https://');
+} elseif (!function_exists('curl_init')) {
+    check('Cabeceras HTTP', false, 'cURL no está disponible: no se puede pedir la URL');
+} else {
+    $ch = curl_init($urlComprobar);
+    curl_setopt_array($ch, [
+        CURLOPT_NOBODY         => true, // solo cabeceras: HEAD
+        CURLOPT_HEADER         => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 3,
+        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_SSL_VERIFYPEER => true,
+    ]);
+
+    $respuesta = curl_exec($ch);
+    $error     = curl_error($ch);
+    unset($ch);
+
+    if ($respuesta === false || $error !== '') {
+        check('Se pudo pedir la URL', false, $error);
+    } else {
+        $cabeceras = [];
+        foreach (explode("\r\n", (string) $respuesta) as $linea) {
+            if (str_contains($linea, ':')) {
+                [$nombre, $valor] = explode(':', $linea, 2);
+                $cabeceras[strtolower(trim($nombre))] = trim($valor);
+            }
+        }
+
+        $esHttps = str_starts_with($urlComprobar, 'https://');
+
+        if ($esHttps) {
+            check('Strict-Transport-Security (HSTS)', isset($cabeceras['strict-transport-security']),
+                $cabeceras['strict-transport-security'] ?? 'ausente');
+        } else {
+            nota('Strict-Transport-Security (HSTS)', 'la URL es HTTP: solo hace falta comprobarlo en HTTPS');
+        }
+
+        check('Content-Security-Policy', isset($cabeceras['content-security-policy']),
+            isset($cabeceras['content-security-policy']) ? 'presente' : 'ausente');
+        check('X-Content-Type-Options: nosniff', ($cabeceras['x-content-type-options'] ?? '') === 'nosniff');
+        check('Referrer-Policy', isset($cabeceras['referrer-policy']), $cabeceras['referrer-policy'] ?? 'ausente');
+        check('Cross-Origin-Opener-Policy: same-origin', ($cabeceras['cross-origin-opener-policy'] ?? '') === 'same-origin');
+    }
 }
 
 echo "\n===========================================\n";

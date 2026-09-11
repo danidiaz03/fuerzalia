@@ -20,10 +20,18 @@ final class ShareController extends Controller
         ]);
     }
 
-    /** GET /compartir/semana.png */
+    /**
+     * GET /compartir/semana.png
+     *
+     * La imagen se guarda en caché una hora (storage/share-cards/): si no
+     * está o ha caducado, se encola un trabajo 'share_card' y se procesa
+     * en el momento para no hacer esperar a quien la pidió (la misma cola
+     * que usa database/cron/trabajos.php si hiciera falta reintentarlo).
+     */
     public function image(): void
     {
-        $user = $this->requireAuth();
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
 
         if (!ShareCardService::isAvailable()) {
             http_response_code(501);
@@ -33,13 +41,29 @@ final class ShareController extends Controller
             return;
         }
 
-        $data = ShareCardService::weeklyData((int) $user['id']);
-        $png  = ShareCardService::render($data);
+        if (!ShareCardService::isCacheFresh($userId)) {
+            JobQueue::push('share_card', ['user_id' => $userId]);
+            JobQueue::work('share_card', 1, static function (array $payload): void {
+                ShareCardService::generateAndCache((int) $payload['user_id']);
+            });
+        }
+
+        $path = ShareCardService::cachePath($userId);
 
         header('Content-Type: image/png');
         header('Content-Disposition: inline; filename="fuerzalia-semana.png"');
         // Depende de datos personales que cambian a diario: nunca en caché compartida.
         header('Cache-Control: private, max-age=0, no-store');
-        echo $png;
+
+        if (is_file($path)) {
+            readfile($path);
+
+            return;
+        }
+
+        // Última red de seguridad: si por lo que sea la cola no ha podido
+        // dejar el archivo (disco lleno, permisos...), se genera al vuelo
+        // para no dejar al usuario sin su imagen.
+        echo ShareCardService::render(ShareCardService::weeklyData($userId));
     }
 }
