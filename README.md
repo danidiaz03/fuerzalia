@@ -27,6 +27,10 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Compartir tu semana](#compartir-tu-semana)
 - [Sin conexión](#sin-conexión)
 - [Avisos en el móvil (push)](#avisos-en-el-móvil-push)
+- [Cuerpo: medidas y fotos de progreso](#cuerpo-medidas-y-fotos-de-progreso)
+- [Tu gasto real](#tu-gasto-real)
+- [Mapa de calor anual](#mapa-de-calor-anual)
+- [Importar datos de otras aplicaciones](#importar-datos-de-otras-aplicaciones)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -591,6 +595,117 @@ En **iPhone** las notificaciones web requieren iOS 16.4 o superior y tener la ap
 
 ---
 
+## Cuerpo: medidas y fotos de progreso
+
+`/cuerpo` (desde **Gym → Peso** y desde **Perfil**) es lo que la báscula no
+cuenta: puedes pesar lo mismo en marzo y en junio y tener otro cuerpo.
+
+**Medidas con cinta métrica.** Siete perímetros (cuello, pecho, cintura,
+cadera, brazo, muslo y gemelo), todos opcionales: se anota lo que te
+midas. Un registro por día; si guardas dos veces el mismo día, lo que
+dejes en blanco **no borra** lo que ya hubiera. Debajo, la gráfica de la
+medida que elijas (mismo estilo que la del peso) y el histórico completo.
+
+**Porcentaje de grasa estimado.** Con el cuello y la cintura (más la
+cadera en mujeres) y la altura del perfil se calcula por la fórmula de la
+**Marina de Estados Unidos** (Hodgdon y Beckett, 1984). Se usa el último
+valor de cada medida aunque vengan de días distintos. Es una
+**estimación**: puede desviarse 3 o 4 puntos frente a un DEXA, y así se
+dice en pantalla cada vez que aparece la cifra. Sirve para la tendencia,
+no como dato clínico.
+
+**Fotos de progreso, privadas.** Se suben en `/cuerpo/fotos` y se guardan
+en `public/uploads/progreso/{user_id}/` con un nombre aleatorio de 32
+caracteres y un `.htaccess` que **deniega todo** (ni listado ni acceso
+directo). La única forma de verlas es `/cuerpo/fotos/{id}/ver`, que
+comprueba la sesión y que la foto sea de quien la pide. Al guardarlas se
+reducen a 1600 px de lado mayor y se recomprimen en JPEG al 82 %, lo que
+además elimina los metadatos EXIF (incluida la ubicación). El tipo del
+archivo se deduce de su contenido, no del nombre.
+
+**Comparar.** En `/cuerpo/comparar` eliges dos fechas y las ves lado a
+lado; con JavaScript aparece además un deslizador que funde una sobre
+otra. Sin JavaScript la comparación lado a lado sigue funcionando.
+
+Las fotos entran en la exportación de datos (`fotos.csv` como índice y las
+imágenes en la carpeta `fotos/` del ZIP) y se borran del disco al borrar
+la cuenta.
+
+---
+
+## Tu gasto real
+
+La fórmula de Mifflin-St Jeor por el factor de actividad es una media de
+población: no sabe cuánto te mueves fuera del gimnasio ni cómo es tu
+metabolismo, así que suele fallar por 200 o 300 kcal. Con cuatro semanas
+de datos tuyos se puede medir de verdad:
+
+```
+gasto real = calorías medias comidas - (Δpeso kg × 7700 / días)
+```
+
+`EnergyBalanceService` lo calcula cuando hay **al menos 21 días con
+comidas apuntadas** en las últimas cuatro semanas y **dos pesajes
+separados por 21 días o más**. Los pesajes de los extremos se suavizan con
+la media de los tres más cercanos, porque el peso de un día suelto se
+mueve medio kilo por el agua y la sal de la víspera.
+
+La tarjeta «Tu gasto real» aparece en el **inicio** y en **Perfil**, con
+la cifra, la confianza (alta, media o justa, según los días registrados) y
+la comparación con la teórica. El botón **«Ajustar mi objetivo»** guarda
+esa cifra en `user_profiles.real_tdee_kcal`, marca `use_real_tdee` y
+recalcula calorías y macros desde ahí. Se puede volver a la teórica cuando
+se quiera. La cifra se vuelve a estimar en el servidor al pulsar el botón:
+no se toma del formulario, así que nadie puede fijarse el gasto que le
+apetezca mandando un POST a mano.
+
+---
+
+## Mapa de calor anual
+
+En `/gym/progreso`, un cuadrito por día del último año (53 semanas, de
+lunes a domingo): cuanto más oscuro, más series hiciste ese día. Se ven de
+un vistazo los meses buenos y los parones. Encima, la **racha actual** y
+la **mejor racha** de días seguidos entrenando.
+
+Es un SVG generado en PHP (`TrainingHeatmapService`), sin librería ninguna:
+unos 370 rectángulos, unos pocos kB y funciona sin JavaScript. El texto de
+cada día va en `<title>`, que es lo que enseña el navegador al pasar el
+ratón y lo que lee un lector de pantalla. Los cuatro niveles de color
+salen de variables CSS derivadas del color principal, así que el modo
+oscuro se resuelve solo. En móvil el mapa se desplaza en horizontal y
+arranca por los días recientes.
+
+---
+
+## Importar datos de otras aplicaciones
+
+`/perfil/importar` trae tu historial desde fuera. Admite tres orígenes:
+
+| Origen | Qué se lee |
+| --- | --- |
+| **Apple Salud** (`export.xml` o `export.zip`) | Peso (`HKQuantityTypeIdentifierBodyMass`, con kg, libras, stones o gramos) y entrenos (`HKWorkout`), que entran **sin series** y con el tipo de actividad como título |
+| **Google Fit** (CSV de Takeout) | La columna de peso medio de cada día |
+| **CSV de peso** | Dos columnas: fecha y kilos. Fecha como `2026-03-14` o `14/03/2026`, kilos con coma o con punto |
+
+El XML se lee con `XMLReader`, **nodo a nodo**: el export de Apple de
+alguien con años de datos pasa de 500 MB y con SimpleXML se comería toda
+la memoria del hosting. Si subes el ZIP, el XML se saca a un temporal en
+trozos de 256 kB.
+
+Son **dos pasos**: primero se sube el archivo y se cuenta qué hay dentro
+(cuántos pesos nuevos, cuántos ya tienes, de qué fecha a cuál) y solo al
+confirmar se guarda. Los días que ya tengas anotados **no se tocan**: tus
+datos mandan sobre los que llegan de fuera. Mientras lo revisas, el
+archivo espera en `logs/importaciones/` (carpeta privada, fuera de
+`public/`) y se borra al confirmar, al cancelar o a las seis horas.
+
+El tamaño máximo se configura con `import.max_mb` en `config.php` (60 MB
+por defecto) y **no puede saltarse el límite de PHP**: si necesitas más,
+sube también `upload_max_filesize` y `post_max_size` en hPanel.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -681,6 +796,20 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/historial` | Todas las sesiones, paginadas |
 | `/gym/progreso` | Gráficas de 1RM, volumen semanal y PRs |
 | `/gym/peso` | Registro y evolución del peso corporal |
+| `/gym/progreso` | Además de las gráficas, el mapa de calor anual con la racha actual y la mejor |
+| `/cuerpo` | Medidas con cinta métrica, grasa estimada y acceso a las fotos |
+| `/cuerpo/medidas` | (POST) Guardar las medidas de un día |
+| `/cuerpo/medidas/{id}/borrar` | (POST) Borrar las medidas de un día |
+| `/cuerpo/fotos` | Subir, ver y borrar tus fotos de progreso |
+| `/cuerpo/fotos/{id}/ver` | La foto en sí: única puerta, comprueba sesión y propiedad |
+| `/cuerpo/fotos/{id}/borrar` | (POST) Borrar una foto (archivo incluido) |
+| `/cuerpo/comparar` | Dos fotos lado a lado, con deslizador de fundido |
+| `/api/cuerpo/medidas` | JSON de una medida para la gráfica |
+| `/perfil/gasto-real` | (POST) Ajustar el objetivo calórico al gasto real medido |
+| `/perfil/gasto-real/quitar` | (POST) Volver a la cifra teórica |
+| `/perfil/importar` | Importar peso y entrenos de Apple Salud, Google Fit o un CSV |
+| `/perfil/importar/confirmar` | (POST) Guardar de verdad lo previsualizado |
+| `/perfil/importar/cancelar` | (POST) Descartar el archivo subido |
 
 ### Amigos
 
