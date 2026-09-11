@@ -3934,3 +3934,227 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 }
 .jump-nav a:hover, .jump-nav a:focus-visible { color: var(--color-primary); border-color: var(--color-primary); }
 [id] { scroll-margin-top: 5rem; }
+
+/* === 20. entrenador-y-grupos: chat, programas, check-in y grupos === */
+
+/* --- Chat entrenador–cliente --- */
+.chat-card { display: flex; flex-direction: column; gap: var(--space-md); }
+
+.chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    max-height: 26rem;
+    overflow-y: auto;
+    padding: .25rem;
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+}
+
+.chat-day {
+    align-self: center;
+    margin: .5rem 0 .25rem;
+    font-size: .8125rem;
+    color: var(--color-text-muted);
+}
+.chat-day span {
+    padding: .15rem .6rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+}
+
+.chat-msg {
+    max-width: 85%;
+    padding: .55rem .75rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+.chat-msg--mine {
+    align-self: flex-end;
+    background: var(--color-primary-light);
+    border-color: var(--color-primary-light);
+}
+.chat-msg--theirs { align-self: flex-start; }
+
+.chat-msg__body { margin: 0; overflow-wrap: anywhere; }
+.chat-msg__meta {
+    margin: .25rem 0 0;
+    font-size: .75rem;
+    color: var(--color-text-muted);
+}
+
+.chat-attach {
+    margin-bottom: .5rem;
+    padding: .5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-2);
+}
+.chat-attach__img {
+    display: block;
+    width: 100%;
+    max-width: 14rem;
+    border-radius: var(--radius-xs);
+    margin-bottom: .4rem;
+}
+.chat-attach__title {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin: 0;
+    font-weight: 600;
+    font-size: .9375rem;
+}
+.chat-attach__title .icon { width: 1.1rem; height: 1.1rem; }
+.chat-attach__meta {
+    margin: .15rem 0 0;
+    font-size: .8125rem;
+    color: var(--color-text-muted);
+}
+
+.chat-send { display: flex; flex-direction: column; gap: var(--space-sm); }
+.chat-attach-picker > summary {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--color-text-soft);
+    font-size: .9375rem;
+}
+.chat-attach-picker > summary .icon { width: 1.1rem; height: 1.1rem; }
+
+/* --- Editor de programas --- */
+.program-weeks {
+    display: grid;
+    gap: var(--space-md);
+    grid-template-columns: 1fr;
+}
+.program-week {
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+.program-week .switch { margin-bottom: var(--space-sm); }
+.program-week > .btn { margin-top: var(--space-xs); }
+.program-week__title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0 0 var(--space-sm);
+    font-size: 1rem;
+}
+
+/* --- Check-in semanal --- */
+.checkin-scale__options { display: flex; gap: .5rem; flex-wrap: wrap; }
+.checkin-scale__option { flex: 1 1 3rem; }
+.checkin-scale__option input { position: absolute; opacity: 0; width: 0; height: 0; }
+.checkin-scale__option span {
+    display: block;
+    padding: .55rem 0;
+    text-align: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface);
+    font-weight: 600;
+    cursor: pointer;
+}
+.checkin-scale__option input:checked + span {
+    border-color: var(--color-primary);
+    background: var(--color-primary-light);
+    color: var(--color-primary-dark);
+}
+.checkin-scale__option input:focus-visible + span { box-shadow: var(--focus-ring); }
+
+.checkin-photos {
+    display: grid;
+    gap: .5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.checkin-photo input { position: absolute; opacity: 0; width: 0; height: 0; }
+.checkin-photo span {
+    display: block;
+    padding: .5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface);
+    font-size: .875rem;
+    cursor: pointer;
+}
+.checkin-photo input:checked + span {
+    border-color: var(--color-primary);
+    background: var(--color-primary-light);
+}
+.checkin-photo__date { color: var(--color-text-muted); font-size: .8125rem; }
+
+.checkin-thumbs { display: flex; gap: .4rem; margin-top: .4rem; flex-wrap: wrap; }
+.checkin-thumb {
+    width: 4.5rem;
+    height: 4.5rem;
+    object-fit: cover;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
+}
+
+/* --- Tablón del grupo --- */
+.group-feed { display: flex; flex-direction: column; gap: var(--space-md); }
+
+.group-post {
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+}
+.group-post__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .5rem;
+    margin-bottom: .35rem;
+}
+.group-post__author { font-weight: 600; }
+.group-post__date { font-size: .8125rem; color: var(--color-text-muted); }
+.group-post__body { margin: 0; overflow-wrap: anywhere; }
+.group-post__actions { display: flex; gap: .5rem; margin-top: .6rem; flex-wrap: wrap; }
+
+.group-card {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-top: .6rem;
+    padding: .6rem .75rem;
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-primary);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-2);
+}
+.group-card--pr         { border-left-color: var(--color-warning); }
+.group-card--share_card { border-left-color: var(--color-info); }
+.group-card__icon { color: var(--color-primary); flex: 0 0 auto; }
+.group-card--pr .group-card__icon         { color: var(--color-warning); }
+.group-card--share_card .group-card__icon { color: var(--color-info); }
+.group-card__title { margin: 0; font-weight: 600; }
+.group-card__meta  { margin: .1rem 0 0; font-size: .8125rem; color: var(--color-text-muted); }
+
+/* Separación entre la lista de retos del grupo y el formulario. */
+.group-challenge-new { margin-top: var(--space-lg); }
+
+.group-rank {
+    display: inline-block;
+    min-width: 2rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+}
+.list__item.is-me .group-rank { color: var(--color-primary); }
+
+@media (min-width: 640px) {
+    .program-weeks  { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .checkin-photos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .chat-msg       { max-width: 70%; }
+}
+
+@media (min-width: 900px) {
+    .program-weeks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

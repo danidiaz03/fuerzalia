@@ -322,4 +322,7 @@ $gastoRealCompact = false;
 <?php require VIEWS_PATH . '/partials/dash-logros.php'; ?>
 <?php require VIEWS_PATH . '/partials/dash-compartir.php'; ?>
 
+<?php // entrenador-y-grupos: chat, check-in semanal, programa y grupos ?>
+<?php require VIEWS_PATH . '/partials/dash-chat-programa.php'; ?>
+
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>

@@ -344,4 +344,51 @@ $router->get('/admin/usuarios',                            'AdminController@user
 $router->post('/admin/usuarios/{id}/rol',                  'AdminController@changeRole');
 $router->post('/admin/usuarios/{id}/estado',               'AdminController@toggleActive');
 
+// ---------------------------------------------------------------------
+// entrenador-y-grupos: chat entrenador–cliente, programas y grupos
+//
+// Las rutas literales van ANTES de las que llevan {slug}, y las acciones
+// sobre una publicación cuelgan de /grupos/publicaciones para que no
+// puedan confundirse con el nombre de un grupo.
+// ---------------------------------------------------------------------
+
+// Chat: la misma conversación vista desde los dos lados.
+$router->get('/entrenador/clientes/{id}/chat',  'ChatController@coach');
+$router->get('/mi-entrenador',                  'ChatController@client');
+$router->get('/mi-entrenador/{relacion}',       'ChatController@clientChat');
+$router->post('/chat/{relacion}/enviar',        'ChatController@send');
+$router->get('/chat/{relacion}/foto/{id}',      'ChatController@photo');
+$router->get('/api/chat/{relacion}/desde/{id}', 'ChatController@since');
+
+// Programas de varias semanas.
+$router->get('/entrenador/programas',                 'ProgramController@index');
+$router->post('/entrenador/programas',                'ProgramController@store');
+$router->get('/entrenador/programas/{id}',            'ProgramController@show');
+$router->post('/entrenador/programas/{id}',           'ProgramController@update');
+$router->post('/entrenador/programas/{id}/semana',    'ProgramController@saveWeek');
+$router->post('/entrenador/programas/{id}/asignar',   'ProgramController@assign');
+$router->post('/entrenador/programas/{id}/borrar',    'ProgramController@destroy');
+$router->post('/entrenador/asignaciones/{id}/parar',  'ProgramController@stopAssignment');
+$router->get('/entrenador/checkins/{id}/foto/{fotoId}', 'ProgramController@checkinPhoto');
+
+// Check-in semanal del cliente.
+$router->get('/mi-programa/checkin',  'ProgramController@checkinForm');
+$router->post('/mi-programa/checkin', 'ProgramController@saveCheckin');
+
+// Grupos.
+$router->get('/grupos',                             'GroupController@index');
+$router->post('/grupos',                            'GroupController@store');
+$router->get('/grupos/unirse/{code}',               'GroupController@joinByLink');
+$router->post('/grupos/publicaciones/{id}/gusta',   'GroupController@toggleLike');
+$router->post('/grupos/publicaciones/{id}/borrar',  'GroupController@deletePost');
+$router->get('/grupos/{slug}',                      'GroupController@show');
+$router->post('/grupos/{slug}/publicar',            'GroupController@publish');
+$router->post('/grupos/{slug}/ajustes',             'GroupController@update');
+$router->post('/grupos/{slug}/codigo',              'GroupController@regenerateCode');
+$router->post('/grupos/{slug}/expulsar',            'GroupController@kick');
+$router->post('/grupos/{slug}/ranking',             'GroupController@toggleRanking');
+$router->post('/grupos/{slug}/reto',                'GroupController@createChallenge');
+$router->post('/grupos/{slug}/salir',               'GroupController@leave');
+$router->post('/grupos/{slug}/borrar',              'GroupController@destroy');
+
 $router->dispatch();
