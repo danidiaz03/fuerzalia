@@ -13,9 +13,6 @@ final class CoachMessage extends Model
 {
     protected static string $table = 'coach_messages';
 
-    /** Notas que se guardan por pareja; las más viejas se van borrando. */
-    private const MAX_POR_PAREJA = 20;
-
     /**
      * Deja una nota para el cliente. Devuelve el id de la nota.
      *
@@ -24,28 +21,12 @@ final class CoachMessage extends Model
      */
     public static function send(int $coachId, int $clientId, string $body): int
     {
-        $body = mb_substr(trim($body), 0, 500);
-
-        $id = Database::insert('coach_messages', [
-            'coach_id'  => $coachId,
-            'client_id' => $clientId,
-            'body'      => $body,
-        ]);
-
-        // Poda: nos quedamos con las últimas, que esto no es un archivo.
-        Database::query(
-            'DELETE FROM coach_messages
-             WHERE coach_id = ? AND client_id = ? AND id <= (
-                 SELECT id FROM (
-                     SELECT id FROM coach_messages
-                     WHERE coach_id = ? AND client_id = ?
-                     ORDER BY id DESC LIMIT 1 OFFSET ' . self::MAX_POR_PAREJA . '
-                 ) AS corte
-             )',
-            [$coachId, $clientId, $coachId, $clientId]
-        );
-
-        return $id;
+        // entrenador-y-grupos: desde que esto es una conversación, la nota
+        // es un mensaje más del entrenador. Se delega en sendFrom() para
+        // que quede con su sender_id y, sobre todo, para que no pode el
+        // chat a las últimas veinte notas: ahora el límite es el de la
+        // conversación entera (MAX_CONVERSACION).
+        return self::sendFrom($coachId, $clientId, $coachId, mb_substr(trim($body), 0, 500));
     }
 
     /**
