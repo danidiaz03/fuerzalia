@@ -319,6 +319,50 @@
     }
 
     // -----------------------------------------------------------------
+    // Medidas corporales (/cuerpo)
+    //
+    // Mismo estilo que la gráfica de peso: una línea gruesa con relleno
+    // suave, porque una medida de cinta métrica se lee igual que un peso.
+    // Aquí no hay media móvil: nadie se mide la cintura a diario.
+    // -----------------------------------------------------------------
+    function loadMeasurement() {
+        const select = document.getElementById('chart-measure');
+        if (!select || !document.getElementById('chart-measure-canvas')) {
+            return;
+        }
+
+        const url = '/api/cuerpo/medidas?medida=' + encodeURIComponent(select.value) + '&dias=365';
+
+        window.Fuerzalia.apiFetch(url).then(function (data) {
+            if (!data.labels.length) {
+                showEmpty('chart-measure-canvas', 'Aún no hay registros de esta medida.');
+                return;
+            }
+
+            draw('measure', 'chart-measure-canvas', {
+                type: 'line',
+                data: {
+                    labels: data.labels.map(shortDate),
+                    datasets: [{
+                        label: data.label + ' (cm)',
+                        data: data.series.value,
+                        borderColor: COLORS.primary,
+                        backgroundColor: PRIMARY_FILL,
+                        borderWidth: 3,
+                        tension: .3,
+                        spanGaps: true,
+                        fill: true,
+                        pointRadius: 3
+                    }]
+                },
+                options: baseOptions('cm')
+            });
+        }).catch(function (error) {
+            showEmpty('chart-measure-canvas', error.message);
+        });
+    }
+
+    // -----------------------------------------------------------------
     // Arranque
     // -----------------------------------------------------------------
     function init() {
@@ -331,6 +375,12 @@
         loadWeeklyVolume();
         loadMuscleVolume();
         loadBodyWeight();
+        loadMeasurement();
+
+        const measure = document.getElementById('chart-measure');
+        if (measure) {
+            measure.addEventListener('change', loadMeasurement);
+        }
 
         ['chart-exercise', 'chart-range'].forEach(function (id) {
             const el = document.getElementById(id);

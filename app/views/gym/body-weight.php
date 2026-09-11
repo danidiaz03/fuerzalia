@@ -56,6 +56,11 @@ $renderTrend = static function (?float $value, string $goal): string {
     </div>
 </div>
 
+<div class="actions-row">
+    <a class="btn btn--secondary" href="<?= e(url('/cuerpo')) ?>"><?= icon('list') ?> Medidas y fotos</a>
+    <a class="btn btn--secondary" href="<?= e(url('/perfil/importar')) ?>"><?= icon('cloud-up') ?> Importar peso</a>
+</div>
+
 <section class="card card--compact">
     <div class="stats">
         <div class="stat stat--highlight">

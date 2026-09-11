@@ -30,6 +30,10 @@ final class ProfileController extends Controller
             'age'             => $age,
             'bmi'             => $bmi,
             'bmiLabel'        => NutritionCalculator::bmiLabel($bmi),
+            // Tu gasto real: la tarjeta de recalibración del objetivo.
+            'energy'          => EnergyBalanceService::estimate($userId),
+            'usesRealTdee'    => UserProfile::usesRealTdee($profile),
+
             'aiSettings'      => UserAiSettings::forUser($userId),
             'aiConnection'    => AIService::connectionFor($userId),
             'aiHasSharedKey'  => trim((string) config('ai.api_key', '')) !== '',
@@ -86,6 +90,62 @@ final class ProfileController extends Controller
 
         flash('success', 'Preferencias de avisos guardadas.');
         redirect('/perfil#avisos');
+    }
+
+    // =================================================================
+    // Tu gasto real: recalibrar el objetivo calórico
+    // =================================================================
+
+    /**
+     * POST /perfil/gasto-real
+     *
+     * Pasa a calcular los objetivos desde el gasto MEDIDO con las comidas
+     * y el peso de las últimas cuatro semanas, en vez de desde la fórmula
+     * teórica. La cifra se vuelve a estimar aquí y no se toma del
+     * formulario: así nadie puede fijarse el gasto que le apetezca
+     * mandando un POST a mano.
+     */
+    public function applyRealTdee(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $estimate = EnergyBalanceService::estimate($userId);
+
+        if (!$estimate['ok']) {
+            flash('warning', (string) ($estimate['reason'] ?? 'Todavía no hay datos suficientes para medir tu gasto real.'));
+            redirect('/perfil#gasto-real');
+        }
+
+        $updated = EnergyBalanceService::applyTo($userId, (int) $estimate['real_tdee']);
+
+        if ($updated === null) {
+            flash('error', 'Faltan datos de tu perfil (altura, fecha de nacimiento o peso) para recalcular los objetivos.');
+            redirect('/perfil#gasto-real');
+        }
+
+        Logger::info('Objetivo ajustado al gasto real', [
+            'user_id'   => $userId,
+            'real_tdee' => $estimate['real_tdee'],
+        ]);
+
+        flash('success', sprintf(
+            'Hecho: tu objetivo pasa a %s kcal al día, calculado desde tu gasto real de %s kcal.',
+            format_number((float) $updated['target_kcal'], 0),
+            format_number((float) $estimate['real_tdee'], 0)
+        ));
+        redirect('/perfil#gasto-real');
+    }
+
+    /** POST /perfil/gasto-real/quitar — volver a la cifra teórica */
+    public function revertRealTdee(): void
+    {
+        $user = $this->requireAuth();
+
+        EnergyBalanceService::revert((int) $user['id']);
+
+        flash('success', 'Vuelves a la cifra teórica de la fórmula.');
+        redirect('/perfil#gasto-real');
     }
 
     // =================================================================
@@ -461,6 +521,11 @@ final class ProfileController extends Controller
             ExerciseMediaService::remove($exercise['media_url']);
             ExerciseMediaService::remove($exercise['media_url_alt']);
         }
+
+        // Las fotos de progreso tampoco se borran solas: la fila se va con
+        // el ON DELETE CASCADE, pero el archivo seguiría en el disco. Esto
+        // vacía la carpeta del usuario y la quita.
+        ProgressPhotoService::removeAllFor($userId);
 
         // Borra al usuario: todas las tablas con user_id tienen
         // ON DELETE CASCADE (comprobado en database/schema.sql, incluidas

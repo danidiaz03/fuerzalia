@@ -1,0 +1,14 @@
+# Fotos de progreso: carpeta PRIVADA.
+#
+# Nada de aquí se sirve directamente por HTTP. La única forma de
+# ver una foto es /cuerpo/fotos/{id}/ver, que comprueba la sesión
+# y que la foto sea de quien la pide.
+
+Options -Indexes
+
+Require all denied
+
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
