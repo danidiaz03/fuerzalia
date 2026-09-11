@@ -20,6 +20,8 @@
  * @var string $fastingProtocol
  * @var float|null $fastingTarget
  * @var array<string, mixed>|null $fastingOpen
+ * @var array{order:string[], hidden:string[]} $widgetLayout  (experiencia)
+ * @var bool                      $hasDemoData                (experiencia)
  */
 
 $targetKcal = (int) ($profile['target_kcal'] ?? 0);
@@ -29,6 +31,13 @@ $remaining  = $targetKcal > 0 ? $targetKcal - $eaten : null;
 // Saludo según la hora, que cuesta poco y se agradece.
 $hour     = (int) date('G');
 $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour < 21 ? 'Buenas tardes' : 'Buenas noches'));
+
+// experiencia: cada tarjeta se pinta a un búfer con su clave y al final
+// se colocan todas en el orden que haya elegido la persona. Así se puede
+// reordenar y ocultar sin tocar por dentro ninguna tarjeta.
+/** @var array<string, string> $widgetHtml */
+$widgetHtml   = [];
+$widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
 ?>
 <div class="dash-head">
     <h1 class="page-title"><?= e($greeting) ?>, <?= e($user['name']) ?></h1>
@@ -39,7 +48,15 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
     <?php endif; ?>
 </div>
 
-<p class="card__note dash-date"><?= e(format_date_long(today())) ?></p>
+<div class="dash-date-row">
+    <p class="card__note dash-date"><?= e(format_date_long(today())) ?></p>
+
+    <!-- experiencia: modo edición de las tarjetas. Lo enciende inicio.js;
+         sin JavaScript no aparece y el inicio se ve en su orden normal. -->
+    <button type="button" class="btn btn--ghost btn--sm" data-dash-customize hidden>
+        <?= icon('sliders') ?> Personalizar inicio
+    </button>
+</div>
 
 <?php if (!$profileReady) : ?>
     <div class="alert alert--warning">
@@ -61,9 +78,9 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
     </div>
 <?php endif; ?>
 
-<?php require VIEWS_PATH . '/partials/dash-checklist.php'; ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-checklist.php'; $widgetHtml['checklist'] = trim((string) ob_get_clean()); ?>
 
-<?php require VIEWS_PATH . '/partials/dash-entrenador.php'; ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-entrenador.php'; $widgetHtml['entrenador'] = trim((string) ob_get_clean()); ?>
 
 <!-- Accesos rápidos -->
 <nav class="quick-actions" aria-label="Accesos rápidos">
@@ -84,8 +101,7 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
     </a>
 </nav>
 
-<div class="grid grid--cards">
-
+<?php ob_start(); ?>
     <!-- Calorías de hoy -->
     <section class="card card--compact">
         <div class="card__header">
@@ -142,6 +158,7 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
             <p class="card__note">Completa tu perfil para ver el progreso.</p>
         <?php endif; ?>
     </section>
+<?php $widgetHtml['calorias'] = trim((string) ob_get_clean()); ob_start(); ?>
 
     <!-- Entreno de hoy -->
     <section class="card card--compact">
@@ -180,9 +197,13 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
             <?= e((string) $weekSessions) ?> entreno<?= $weekSessions === 1 ? '' : 's' ?> en los últimos 7 días.
         </p>
     </section>
+<?php $widgetHtml['entreno'] = trim((string) ob_get_clean()); ?>
 
-    <?php require VIEWS_PATH . '/partials/water-card.php'; ?>
+    <?php ob_start(); require VIEWS_PATH . '/partials/water-card.php'; $widgetHtml['agua'] = trim((string) ob_get_clean()); ?>
 
+    <?php ob_start(); require VIEWS_PATH . '/partials/dash-sugerencias.php'; $widgetHtml['sugerencias'] = trim((string) ob_get_clean()); ?>
+
+    <?php ob_start(); ?>
     <!-- Ayuno intermitente: solo si hay un protocolo activo -->
     <?php if ($fastingProtocol !== 'none') : ?>
         <section class="card card--compact">
@@ -208,8 +229,9 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
             <?php endif; ?>
         </section>
     <?php endif; ?>
-</div>
+<?php $widgetHtml['ayuno'] = trim((string) ob_get_clean()); ?>
 
+<?php ob_start(); ?>
 <!-- Plan de dieta de hoy -->
 <?php if ($planToday !== null) : ?>
     <section class="card">
@@ -245,17 +267,19 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
         </form>
     </section>
 <?php endif; ?>
+<?php $widgetHtml['plan'] = trim((string) ob_get_clean()); ?>
 
 <?php
 // Tu gasto real, en versión corta: el detalle completo está en el perfil.
+ob_start();
 $gastoRealCompact = true;
 require VIEWS_PATH . '/partials/gasto-real.php';
 $gastoRealCompact = false;
+$widgetHtml['gasto-real'] = trim((string) ob_get_clean());
 ?>
-<?php require VIEWS_PATH . '/partials/dash-coach.php'; ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-coach.php'; $widgetHtml['coach'] = trim((string) ob_get_clean()); ?>
 
-<div class="grid grid--cards">
-
+<?php ob_start(); ?>
     <!-- Peso -->
     <section class="card card--compact">
         <div class="card__header">
@@ -280,6 +304,7 @@ $gastoRealCompact = false;
             </p>
         <?php endif; ?>
     </section>
+<?php $widgetHtml['peso'] = trim((string) ob_get_clean()); ob_start(); ?>
 
     <!-- Récords -->
     <section class="card card--compact">
@@ -316,10 +341,35 @@ $gastoRealCompact = false;
             </p>
         <?php endif; ?>
     </section>
+<?php $widgetHtml['records'] = trim((string) ob_get_clean()); ?>
+
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-retos.php'; $widgetHtml['retos'] = trim((string) ob_get_clean()); ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-logros.php'; $widgetHtml['logros'] = trim((string) ob_get_clean()); ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-compartir.php'; $widgetHtml['compartir'] = trim((string) ob_get_clean()); ?>
+
+<?php // ---------- experiencia: aquí se colocan todas las tarjetas ---------- ?>
+<div class="grid grid--cards dash-widgets" data-dash-widgets
+     data-dash-save="<?= e(url('/inicio/tarjetas')) ?>">
+    <?php foreach ($widgetLayout['order'] as $widgetKey) : ?>
+        <?php
+        $widgetBody = $widgetHtml[$widgetKey] ?? '';
+
+        // Una tarjeta que no ha pintado nada (no toca, o no hay datos)
+        // no ocupa sitio ni sale en la lista de «Personalizar inicio».
+        if ($widgetBody === '') {
+            continue;
+        }
+
+        $widgetIsHidden = in_array($widgetKey, $widgetLayout['hidden'], true);
+        ?>
+        <div class="dash-widget<?= DashboardWidgets::isWide($widgetKey) ? ' dash-widget--wide' : '' ?><?= $widgetIsHidden ? ' dash-widget--off' : '' ?>"
+             data-widget="<?= e($widgetKey) ?>"
+             data-widget-label="<?= e(DashboardWidgets::label($widgetKey)) ?>"
+             <?= $widgetIsHidden ? 'data-widget-hidden="1"' : '' ?>>
+            <?= $widgetBody ?>
+        </div>
+    <?php endforeach; ?>
 </div>
 
-<?php require VIEWS_PATH . '/partials/dash-retos.php'; ?>
-<?php require VIEWS_PATH . '/partials/dash-logros.php'; ?>
-<?php require VIEWS_PATH . '/partials/dash-compartir.php'; ?>
-
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>
+<script src="<?= e(asset('js/inicio.js')) ?>" defer></script>
