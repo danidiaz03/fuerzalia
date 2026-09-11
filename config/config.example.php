@@ -186,6 +186,19 @@ return [
     ],
 
     // ------------------------------------------------------------------
+    // Importar datos de otras aplicaciones (/perfil/importar)
+    // ------------------------------------------------------------------
+    'import' => [
+        // Tamaño máximo del archivo que se puede subir, en megas. El
+        // export de Apple Salud de varios años ronda los 100-300 MB sin
+        // comprimir y unos 20-40 MB en ZIP, así que lo normal es subir el
+        // ZIP. Ojo: este límite NO puede saltarse el de PHP; si quieres
+        // subir más, sube también upload_max_filesize y post_max_size en
+        // hPanel > PHP > Configuración de PHP.
+        'max_mb' => 60,
+    ],
+
+    // ------------------------------------------------------------------
     // Registro de errores
     // ------------------------------------------------------------------
     'log' => [
