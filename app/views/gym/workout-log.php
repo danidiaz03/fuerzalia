@@ -249,7 +249,9 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
                     </thead>
                     <tbody>
                         <?php foreach ($block['sets'] as $set) : ?>
-                            <tr class="<?= (int) $set['is_warmup'] === 1 ? 'is-warmup' : '' ?>">
+                            <?php /* experiencia: deslizar para borrar en el móvil. */ ?>
+                            <tr class="<?= (int) $set['is_warmup'] === 1 ? 'is-warmup' : '' ?>"
+                                data-swipe-delete="form[data-delete-set]">
                                 <td>
                                     <?= e((string) $set['set_number']) ?>
                                     <?php if ((int) $set['is_warmup'] === 1) : ?>
@@ -426,3 +428,4 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
 <script src="<?= e(asset('js/workout.js')) ?>" defer></script>
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
 <script src="<?= e(asset('js/voz.js')) ?>" defer></script>
+<script src="<?= e(asset('js/gestos.js')) ?>" defer></script>
