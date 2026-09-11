@@ -6,6 +6,9 @@
  *   - el entreno del día, a la hora que cada uno haya elegido
  *   - un aviso a partir de las 20:00 si el diario de comidas está vacío
  *
+ * Los lunes avanza además una semana los programas del entrenador que
+ * estén en marcha (ProgramService::advance).
+ *
  * Como mucho un aviso de cada tipo y persona al día: lo controla la
  * propia tabla push_prefs (last_workout_on y last_meals_on).
  *
@@ -101,6 +104,28 @@ if (!$simular) {
             date('Y-m-d H:i:s'),
             $retos['avisos'],
             $retos['ganadores']
+        );
+    }
+}
+
+// ---------------------------------------------------------------------
+// entrenador-y-grupos: programas de varias semanas.
+//
+// Los lunes se sube una semana a cada programa en marcha, se copia la
+// rutina que toca a la cuenta del cliente y se le avisa. Es idempotente
+// por fecha (`program_assignments.last_advanced_on`), así que da igual
+// que el cron pase cada hora: solo la primera pasada del lunes hace algo.
+// ---------------------------------------------------------------------
+if (!$simular && (int) date('N') === 1) {
+    $programas = ProgramService::advance();
+
+    if (!$silencio || $programas['avanzados'] > 0 || $programas['terminados'] > 0) {
+        printf(
+            "[%s] Programas: %d avanzados · %d terminados · %d cancelados\n",
+            date('Y-m-d H:i:s'),
+            $programas['avanzados'],
+            $programas['terminados'],
+            $programas['cancelados']
         );
     }
 }
