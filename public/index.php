@@ -173,6 +173,35 @@ $router->post('/gym/peso',                      'BodyWeightController@store');
 $router->post('/gym/peso/{id}/borrar',          'BodyWeightController@destroy');
 
 // ---------------------------------------------------------------------
+// Cuerpo y progreso: medidas, fotos privadas e importación
+// ---------------------------------------------------------------------
+$router->get('/cuerpo',                     'BodyController@index');
+$router->post('/cuerpo/medidas',            'BodyController@store');
+$router->post('/cuerpo/medidas/{id}/borrar', 'BodyController@destroy');
+
+// Las rutas literales van ANTES que las de {id}: si no, «comparar»
+// encajaría en el marcador y se tomaría por el id de una foto.
+$router->get('/cuerpo/comparar',            'BodyController@compare');
+$router->get('/cuerpo/fotos',               'BodyController@photos');
+$router->post('/cuerpo/fotos',              'BodyController@uploadPhoto');
+// Única puerta a las fotos: comprueba sesión y propiedad (la carpeta del
+// disco está cerrada con su propio .htaccess).
+$router->get('/cuerpo/fotos/{id}/ver',      'BodyController@showPhoto');
+$router->post('/cuerpo/fotos/{id}/borrar',  'BodyController@deletePhoto');
+
+$router->get('/api/cuerpo/medidas',         'BodyController@series');
+
+// Recalibrar el objetivo con el gasto real medido
+$router->post('/perfil/gasto-real',         'ProfileController@applyRealTdee');
+$router->post('/perfil/gasto-real/quitar',  'ProfileController@revertRealTdee');
+
+// Importar peso y entrenos de otras aplicaciones
+$router->get('/perfil/importar',            'ImportController@form');
+$router->post('/perfil/importar',           'ImportController@preview');
+$router->post('/perfil/importar/confirmar', 'ImportController@confirm');
+$router->post('/perfil/importar/cancelar',  'ImportController@cancel');
+
+// ---------------------------------------------------------------------
 // Logros
 // ---------------------------------------------------------------------
 $router->get('/logros', 'AchievementController@index');

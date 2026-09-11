@@ -41,6 +41,16 @@ final class DataExportService
             'label' => 'Peso corporal',
             'about' => 'Un registro por día: fecha, peso en kg, porcentaje de grasa (si lo anotaste) y notas.',
         ],
+        'medidas' => [
+            'file'  => 'medidas.csv',
+            'label' => 'Medidas corporales',
+            'about' => 'Un registro por día con lo que te mediste con la cinta: cuello, pecho, cintura, cadera, brazo, muslo y gemelo, en centímetros, y las notas.',
+        ],
+        'fotos' => [
+            'file'  => 'fotos.csv',
+            'label' => 'Fotos de progreso',
+            'about' => 'El índice de tus fotos: fecha, pose, notas y el nombre del archivo dentro de la carpeta fotos/ de este ZIP. Las imágenes en sí van en esa carpeta.',
+        ],
         'entrenos' => [
             'file'  => 'entrenos.csv',
             'label' => 'Entrenos',
@@ -131,6 +141,19 @@ final class DataExportService
             $zip->addFromString($meta['file'], (string) self::csv($userId, $key));
         }
 
+        // Las fotos de progreso son archivos, no filas: van en su propia
+        // carpeta, con el nombre que las ordena por fecha. fotos.csv hace
+        // de índice.
+        foreach (self::photoFiles($userId) as $name => $photo) {
+            // Ojo con el nombre de la variable: $path es la ruta del ZIP
+            // que devuelve este método, así que aquí va otra.
+            $file = ProgressPhotoService::absolutePath((string) $photo['path'], $userId);
+
+            if ($file !== null && is_file($file)) {
+                $zip->addFile($file, 'fotos/' . $name);
+            }
+        }
+
         $zip->addFromString('LEEME.txt', self::readme());
         $zip->close();
 
@@ -163,7 +186,8 @@ final class DataExportService
         $lines[] = '    de la IA (cifrada; puedes verla en la consola de tu proveedor).';
         $lines[] = '  - Los alimentos del catálogo común y los de Open Food Facts: no son tuyos.';
         $lines[] = '  - Las imágenes de tus ejercicios propios: son archivos, no filas. Están en';
-        $lines[] = '    Gym > Ejercicios y se descargan desde ahí.';
+        $lines[] = '    Gym > Ejercicios y se descargan desde ahí. (Tus fotos de progreso sí';
+        $lines[] = '    están: van en la carpeta fotos/, con fotos.csv de índice.)';
         $lines[] = '  - Tus amigos: sus datos son suyos. Las rutinas que copiaste sí son tuyas y';
         $lines[] = '    van en rutinas.csv.';
         $lines[] = '';
@@ -184,6 +208,8 @@ final class DataExportService
         return match ($table) {
             'perfil'            => self::profileRows($userId),
             'pesos'             => self::weightRows($userId),
+            'medidas'           => self::measurementRows($userId),
+            'fotos'             => self::photoRows($userId),
             'entrenos'          => self::workoutRows($userId),
             'rutinas'           => self::routineRows($userId),
             'comidas'           => self::mealRows($userId),
@@ -252,6 +278,89 @@ final class DataExportService
         }
 
         return $rows;
+    }
+
+    /**
+     * Medidas de la cinta métrica.
+     *
+     * @return array<int, array<int, string>>
+     */
+    private static function measurementRows(int $userId): array
+    {
+        $rows = [['fecha', 'cuello_cm', 'pecho_cm', 'cintura_cm', 'cadera_cm', 'brazo_cm', 'muslo_cm', 'gemelo_cm', 'notas']];
+
+        foreach (Database::fetchAll(
+            'SELECT measured_on, neck_cm, chest_cm, waist_cm, hips_cm, arm_cm, thigh_cm, calf_cm, notes
+             FROM body_measurements WHERE user_id = ? ORDER BY measured_on ASC',
+            [$userId]
+        ) as $r) {
+            $rows[] = [
+                self::date($r['measured_on']),
+                self::num($r['neck_cm'], 1),
+                self::num($r['chest_cm'], 1),
+                self::num($r['waist_cm'], 1),
+                self::num($r['hips_cm'], 1),
+                self::num($r['arm_cm'], 1),
+                self::num($r['thigh_cm'], 1),
+                self::num($r['calf_cm'], 1),
+                (string) ($r['notes'] ?? ''),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Índice de las fotos de progreso. Los archivos van aparte, en la
+     * carpeta fotos/ del ZIP (ver photoFiles()).
+     *
+     * @return array<int, array<int, string>>
+     */
+    private static function photoRows(int $userId): array
+    {
+        $rows = [['fecha', 'pose', 'archivo', 'notas']];
+
+        foreach (self::photoFiles($userId) as $name => $photo) {
+            $rows[] = [
+                self::date($photo['taken_on']),
+                ProgressPhoto::poseLabel((string) $photo['pose']),
+                (string) $name,
+                (string) ($photo['notes'] ?? ''),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Fotos del usuario con el nombre que tendrán dentro del ZIP.
+     * El nombre se genera aquí (fecha + pose + número) para que se
+     * entienda al abrir la carpeta, en vez del aleatorio del disco.
+     *
+     * @return array<string, array<string, mixed>> nombre => fila
+     */
+    private static function photoFiles(int $userId): array
+    {
+        $files = [];
+        $count = 0;
+
+        foreach (Database::fetchAll(
+            'SELECT taken_on, pose, path, notes FROM progress_photos
+             WHERE user_id = ? ORDER BY taken_on ASC, id ASC',
+            [$userId]
+        ) as $photo) {
+            $count++;
+            $name = sprintf(
+                '%s-%s-%02d.jpg',
+                (string) $photo['taken_on'],
+                (string) $photo['pose'],
+                $count
+            );
+
+            $files[$name] = $photo;
+        }
+
+        return $files;
     }
 
     /** @return array<int, array<int, string>> */

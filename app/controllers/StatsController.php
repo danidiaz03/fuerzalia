@@ -39,6 +39,9 @@ final class StatsController extends Controller
             'sessionsWeek'    => WorkoutSession::countLastDays($userId, 7),
             'sessionsMonth'   => WorkoutSession::countLastDays($userId, 30),
             'totalSessions'   => WorkoutSession::totalFor($userId),
+
+            // Mapa de calor anual de días entrenados, con sus rachas.
+            'heatmap'         => TrainingHeatmapService::build($userId),
         ]);
     }
 

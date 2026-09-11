@@ -34,6 +34,7 @@
     <a class="btn btn--secondary" href="<?= e(url('/gym/peso')) ?>"><?= icon('scale') ?> Anotar peso</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/ejercicios')) ?>"><?= icon('search') ?> Ejercicios</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/progreso')) ?>"><?= icon('chart') ?> Progreso</a>
+    <a class="btn btn--secondary" href="<?= e(url('/cuerpo')) ?>"><?= icon('user') ?> Cuerpo</a>
 </div>
 
 <div class="grid grid--cards">

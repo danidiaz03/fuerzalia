@@ -213,6 +213,11 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 </section>
 
 <!-- ============================================================ -->
+<!-- Tu gasto real: recalibrar el objetivo con datos propios      -->
+<!-- ============================================================ -->
+<?php require VIEWS_PATH . '/partials/gasto-real.php'; ?>
+
+<!-- ============================================================ -->
 <!-- Reparto de macros                                            -->
 <!-- ============================================================ -->
 <section class="card">
@@ -791,9 +796,17 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
         entrenos, rutinas, diario de comidas, alimentos y recetas propios, planes
         de dieta y conversaciones con la IA. Puedes pedirlo cuantas veces quieras.
     </p>
-    <a class="btn btn--secondary" href="<?= e(url('/perfil/exportar')) ?>">
-        <?= icon('download') ?> Descargar mis datos
-    </a>
+    <div class="actions-row">
+        <a class="btn btn--secondary" href="<?= e(url('/perfil/exportar')) ?>">
+            <?= icon('download') ?> Descargar mis datos
+        </a>
+        <a class="btn btn--secondary" href="<?= e(url('/perfil/importar')) ?>">
+            <?= icon('cloud-up') ?> Importar datos
+        </a>
+        <a class="btn btn--secondary" href="<?= e(url('/cuerpo')) ?>">
+            <?= icon('user') ?> Medidas y fotos
+        </a>
+    </div>
 </section>
 
 <!-- ============================================================ -->

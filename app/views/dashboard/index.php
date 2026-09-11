@@ -246,6 +246,12 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
     </section>
 <?php endif; ?>
 
+<?php
+// Tu gasto real, en versión corta: el detalle completo está en el perfil.
+$gastoRealCompact = true;
+require VIEWS_PATH . '/partials/gasto-real.php';
+$gastoRealCompact = false;
+?>
 <?php require VIEWS_PATH . '/partials/dash-coach.php'; ?>
 
 <div class="grid grid--cards">
