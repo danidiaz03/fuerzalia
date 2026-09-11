@@ -22,6 +22,10 @@ final class NutritionController extends Controller
         $userId = (int) $user['id'];
         $date   = $this->requestedDate();
 
+        // comer-mejor: el plan de hoy se vuelca solo la primera vez que
+        // se entra en el día (el cron hace lo mismo de madrugada).
+        MealPlanService::preloadToday($userId);
+
         $profile = UserProfile::forUser($userId);
         $totals  = MealEntry::dayTotals($userId, $date);
         $isToday = $date === today();
@@ -51,6 +55,18 @@ final class NutritionController extends Controller
                 : MealEntry::frequentForMeal($userId, $suggestedMeal, 6),
             'water'         => WaterLog::summaryFor($userId, $date, (int) ($user['water_goal_ml'] ?? 2000)),
             'waterEditable' => $date === today(),
+
+            // --- comer-mejor ---
+            // Porciones reales de los alimentos que se ofrecen de un toque,
+            // el presupuesto semanal (si está activado) y lo registrado de
+            // cafeína y alcohol.
+            'portions'      => FoodPortion::forFoods(array_map(
+                static fn (array $food): int => (int) $food['id'],
+                Food::frequentFor($userId, 8)
+            )),
+            'budget'        => WeeklyBudgetService::forUser($userId, $date),
+            'stimulants'    => StimulantLog::forDay($userId, $date),
+            'planned'       => MealEntry::plannedCount($userId, $date),
         ]);
     }
 
@@ -149,8 +165,18 @@ final class NutritionController extends Controller
             }
 
             MealEntry::addRecipe($userId, $date, $meal, $recipe, $servings);
+
+            // comer-mejor: si había una tanda cocinada, se le descuentan raciones.
+            $discounted = RecipeBatch::consume($recipeId, $userId, $servings);
+
             foreach (AchievementService::check($userId, 'meal') as $achievement) { flash('success', 'Logro conseguido: ' . $achievement['title'] . '.'); }
-            $this->afterChange($userId, $date, 'Receta añadida al diario.');
+            $this->afterChange(
+                $userId,
+                $date,
+                $discounted > 0
+                    ? 'Receta añadida al diario y descontada de lo que tenías cocinado.'
+                    : 'Receta añadida al diario.'
+            );
         }
 
         // --- Alimento ---
@@ -164,18 +190,46 @@ final class NutritionController extends Controller
             $this->respond(false, 'Ese alimento no está disponible.', '/nutricion?fecha=' . $date);
         }
 
-        // Si no se indican gramos, usamos la ración del alimento o 100 g.
-        $grams = $v->float('quantity_g');
+        // comer-mejor: se puede pedir la cantidad «en porciones» («2 ×
+        // 1 rebanada»). Por dentro todo sigue siendo gramos.
+        $portionLabel = null;
+        $portionUnits = null;
+        $portionId    = $v->int('portion_id');
 
-        if ($grams === null || $grams <= 0) {
-            $grams = (float) ($food['serving_g'] ?? 100);
+        if ($portionId !== null && $portionId > 0) {
+            $portion = FoodPortion::findForFood($portionId, (int) $food['id'], $userId);
+
+            if ($portion === null) {
+                $this->respond(false, 'Esa porción no existe para ese alimento.', '/nutricion?fecha=' . $date);
+            }
+
+            $units = $v->float('portion_units') ?? 1.0;
+
+            if ($units <= 0 || $units > 100) {
+                $this->respond(false, 'Indica cuántas porciones (entre 0,1 y 100).', '/nutricion?fecha=' . $date);
+            }
+
+            $grams        = FoodPortion::toGrams((float) $portion['grams'], $units);
+            $portionLabel = (string) $portion['label'];
+            $portionUnits = $units;
+        } else {
+            // Si no se indican gramos, usamos la ración del alimento o 100 g.
+            $grams = $v->float('quantity_g');
+
+            if ($grams === null || $grams <= 0) {
+                $grams = (float) ($food['serving_g'] ?? 100);
+            }
         }
 
         if ($grams <= 0 || $grams > 20000) {
             $this->respond(false, 'La cantidad debe estar entre 0,1 y 20000 g.', '/nutricion?fecha=' . $date);
         }
 
-        MealEntry::addFood($userId, $date, $meal, $food, $grams);
+        $entryId = MealEntry::addFood($userId, $date, $meal, $food, $grams);
+
+        if ($portionLabel !== null) {
+            MealEntry::setPortion($entryId, $portionLabel, $portionUnits);
+        }
         foreach (AchievementService::check($userId, 'meal') as $achievement) { flash('success', 'Logro conseguido: ' . $achievement['title'] . '.'); }
         $this->afterChange($userId, $date, 'Añadido al diario.');
     }
@@ -201,6 +255,10 @@ final class NutritionController extends Controller
         }
 
         MealEntry::updateQuantity((int) $id, $userId, $quantity);
+
+        // comer-mejor: tocar la cantidad de algo planificado es darlo por comido.
+        MealEntry::confirmPlanned((int) $id, $userId);
+
         $this->afterChange($userId, (string) $entry['entry_date'], 'Cantidad actualizada.');
     }
 
@@ -523,6 +581,10 @@ final class NutritionController extends Controller
             'rows'    => MealEntry::totalsBetween($userId, $from, today()),
             'average' => MealEntry::averageLastDays($userId, 7),
             'targets' => $this->targetsFrom($profile),
+
+            // --- comer-mejor ---
+            'budget'     => WeeklyBudgetService::forUser($userId),
+            'stimulants' => StimulantLog::totalsBetween($userId, $from, today()),
         ]);
     }
 
@@ -688,5 +750,113 @@ final class NutritionController extends Controller
 
         flash($ok ? 'success' : 'error', $message);
         redirect($fallbackUrl);
+    }
+
+    // =================================================================
+    // comer-mejor: entradas planificadas y comida estimada
+    // =================================================================
+
+    /**
+     * POST /nutricion/comidas/{id}/comido
+     *
+     * «Lo he comido»: una entrada que venía del planificador pasa a
+     * contar de verdad. Si es una receta, además se descuentan raciones
+     * de lo que hubiera cocinado.
+     */
+    public function confirmEntry(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $entry = MealEntry::findForUser((int) $id, $userId);
+
+        if ($entry === null) {
+            $this->respond(false, 'Esa entrada no existe.', '/nutricion');
+        }
+
+        $result = MealEntry::confirmPlanned((int) $id, $userId);
+
+        if (!$result['ok']) {
+            $this->respond(false, 'Esa entrada ya contaba en el día.', '/nutricion?fecha=' . $entry['entry_date']);
+        }
+
+        $this->afterChange(
+            $userId,
+            (string) $entry['entry_date'],
+            $result['discounted'] > 0
+                ? 'Anotado. Descontado de lo que tenías cocinado.'
+                : 'Anotado: ya cuenta en el día.'
+        );
+    }
+
+    /**
+     * POST /nutricion/comidas/planificadas/borrar
+     *
+     * Quita de golpe todo lo planificado de un día que al final no se ha
+     * comido, para no ir borrando entrada a entrada.
+     */
+    public function discardPlanned(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v    = new Validator($_POST);
+        $date = $v->date('entry_date') ?? today();
+
+        $removed = MealEntry::discardPlanned($userId, $date);
+
+        flash($removed > 0 ? 'success' : 'warning', $removed > 0
+            ? $removed . ' entradas planificadas quitadas del día.'
+            : 'No quedaba nada planificado ese día.');
+
+        redirect('/nutricion?fecha=' . $date);
+    }
+
+    /**
+     * POST /nutricion/comidas/estimacion
+     *
+     * Comida estimada: un plato de restaurante con UN solo número (las
+     * calorías) y, si se sabe, la proteína. Queda marcado como
+     * «estimación» para que se distinga de lo pesado.
+     */
+    public function addEstimate(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $data = is_json_request() && $_POST === [] ? $this->jsonInput() : $_POST;
+        $v    = new Validator($data);
+
+        $date = $v->date('entry_date') ?? today();
+        $meal = (string) $v->value('meal_type', 'lunch');
+        $back = '/nutricion?fecha=' . $date;
+
+        if (!isset(MealEntry::MEAL_TYPES[$meal])) {
+            $meal = $this->mealTypeForNow();
+        }
+
+        $kcal = $v->float('kcal');
+
+        if ($kcal === null || $kcal <= 0 || $kcal > 99999) {
+            $this->respond(false, 'Escribe las calorías que calculas, entre 1 y 99 999.', $back);
+        }
+
+        $protein = $v->float('protein_g');
+        $protein = ($protein === null || $protein < 0) ? 0.0 : min(9999.0, $protein);
+
+        $label = mb_substr($v->string('label'), 0, 180);
+
+        if ($label === '') {
+            $label = 'Comida estimada';
+        }
+
+        MealEntry::addEstimated($userId, $date, $meal, $label, null, [
+            'kcal'      => $kcal,
+            'protein_g' => $protein,
+            'carbs_g'   => 0.0,
+            'fat_g'     => 0.0,
+        ], 'estimate');
+
+        $this->afterChange($userId, $date, 'Apuntado como estimación. Ya cuenta en el día.');
     }
 }

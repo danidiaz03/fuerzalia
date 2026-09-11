@@ -93,6 +93,9 @@ final class DashboardController extends Controller
             // Primeros pasos
             'checklist'      => OnboardingChecklist::forUser($userId, $profile),
 
+            // comer-mejor: presupuesto semanal (null si no está activado)
+            'weeklyBudget'   => WeeklyBudgetService::forUser($userId),
+
             // Agua
             'water'          => WaterLog::summaryFor($userId, today(), (int) ($user['water_goal_ml'] ?? 2000)),
 

@@ -148,6 +148,9 @@ final class MealTemplate extends Model
                     'label'      => (string) $row['label'],
                     'quantity_g' => max(0.1, (float) ($row['quantity_g'] ?? 100)),
                     'servings'   => null,
+                    // comer-mejor: se recuerda la porción con la que se apuntó.
+                    'portion_label' => $row['portion_label'] ?? null,
+                    'portion_units' => $row['portion_units'] ?? null,
                 ];
             } elseif ($row['recipe_id'] !== null) {
                 $items[] = [
@@ -217,7 +220,17 @@ final class MealTemplate extends Model
                     $food = Food::findAvailable((int) $item['food_id'], $userId);
 
                     if ($food !== null) {
-                        MealEntry::addFood($userId, $date, $meal, $food, (float) $item['quantity_g']);
+                        $entryId = MealEntry::addFood($userId, $date, $meal, $food, (float) $item['quantity_g']);
+
+                        // comer-mejor: la plantilla recuerda la porción usada.
+                        if (!empty($item['portion_label'])) {
+                            MealEntry::setPortion(
+                                $entryId,
+                                (string) $item['portion_label'],
+                                $item['portion_units'] === null ? null : (float) $item['portion_units']
+                            );
+                        }
+
                         $added++;
                         continue;
                     }

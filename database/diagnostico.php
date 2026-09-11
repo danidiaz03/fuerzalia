@@ -143,6 +143,8 @@ try {
         'challenges', 'challenge_participants',
         'coach_clients', 'coach_messages',
         'body_measurements', 'progress_photos',
+        // comer-mejor
+        'meal_plan_slots', 'recipe_batches', 'food_portions', 'stimulant_logs',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);

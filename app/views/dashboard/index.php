@@ -23,6 +23,12 @@
  */
 
 $targetKcal = (int) ($profile['target_kcal'] ?? 0);
+
+// comer-mejor: con el presupuesto semanal, el objetivo de hoy no es el
+// fijo del perfil sino el que toca según lo comido estos días.
+if (($weeklyBudget ?? null) !== null) {
+    $targetKcal = (int) $weeklyBudget['day_target'];
+}
 $eaten      = (float) $todayTotals['kcal'];
 $remaining  = $targetKcal > 0 ? $targetKcal - $eaten : null;
 
@@ -124,6 +130,18 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
                     </div>
                 </div>
             </div>
+        <?php endif; ?>
+
+        <?php if (($weeklyBudget ?? null) !== null) : ?>
+            <!-- comer-mejor: presupuesto semanal en vez de objetivo diario fijo -->
+            <p class="budget-line">
+                <?= icon('target') ?>
+                <strong><?= e($weeklyBudget['sentence']) ?></strong>
+                <small>
+                    De lunes a domingo tienes <?= e(format_number((float) $weeklyBudget['budget'], 0)) ?> kcal.
+                    Hoy te tocan <?= e(format_number((float) $weeklyBudget['day_target'], 0)) ?>.
+                </small>
+            </p>
         <?php endif; ?>
 
         <?php if ($targetKcal > 0) : ?>

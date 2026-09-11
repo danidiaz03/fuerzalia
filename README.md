@@ -40,6 +40,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Tu gasto real](#tu-gasto-real)
 - [Mapa de calor anual](#mapa-de-calor-anual)
 - [Importar datos de otras aplicaciones](#importar-datos-de-otras-aplicaciones)
+- [Comer mejor sin pensar tanto](#comer-mejor-sin-pensar-tanto)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -966,6 +967,126 @@ sube también `upload_max_filesize` y `post_max_size` en hPanel.
 
 ---
 
+## Comer mejor sin pensar tanto
+
+Cinco cosas que quitan decisiones del día a día: planificar la semana de
+una vez, cocinar una tanda y que la aplicación lleve la cuenta, registrar
+en porciones en vez de en gramos, repartir las calorías por semana en vez
+de por día, y apuntar café y alcohol sin sermones.
+
+### Planificador semanal (`/nutricion/plan-semanal`)
+
+Un calendario de lunes a domingo por cuatro comidas (desayuno, comida,
+cena, snack). En cada casilla se coloca **una receta**, **una plantilla de
+comida** o **un alimento** con sus gramos. En el móvil se ve como una lista
+de días y se usa el botón **«Añadir aquí»** de cada hueco, que lleva al
+formulario de abajo con el día y la comida ya puestos; en escritorio es una
+rejilla de siete columnas y además se pueden **arrastrar las fichas** de una
+casilla a otra (arrastrar y soltar nativo, sin librerías: `plan-semanal.js`
+llama a la misma ruta que usaría el formulario). Sin JavaScript funciona
+todo igual salvo el arrastrar.
+
+Las casillas viven en `meal_plan_slots` (`user_id`, `plan_date`,
+`meal_type`, uno de `recipe_id` / `template_id` / `food_id`, `servings` o
+`quantity_g`, `position` y `sent_on`). Como mucho ocho por casilla.
+
+Tres botones:
+
+- **«Lista de la compra de la semana»** (`/nutricion/plan-semanal/compra`).
+  Reutiliza `ShoppingListService` tal cual: `MealPlanService::shoppingList()`
+  arma un «plan» con la misma forma que el de la IA (días → comidas →
+  ingredientes en gramos, expandiendo recetas y plantillas hasta sus
+  alimentos) y el servicio suma por alimento y agrupa por pasillos de
+  supermercado. Lo que ya pasó al diario se deja fuera; con `?todo=1` sale
+  la semana entera. Las casillas marcadas en la lista se recuerdan en el
+  navegador, igual que en la lista de un plan de dieta.
+- **«Copiar semana anterior»**: duplica las casillas de los siete días
+  anteriores sobre la semana que estés viendo.
+- **Precarga automática**: cada mañana, las casillas de HOY aparecen en el
+  diario como entradas **«planificado»** (`meal_entries.status = 'planned'`).
+  **No cuentan** en ningún total hasta que pulses «Lo he comido» (o cambies
+  la cantidad, que también las da por comidas). Lo hace el cron
+  `database/cron/avisos.php` en su pasada, y también el primer acceso del
+  día al diario o al planificador — así funciona igual en un hosting sin
+  cron. Cada casilla se vuelca una sola vez (`sent_on`).
+
+Los planes de dieta de la IA tienen un botón **«Enviar al planificador»**
+(`POST /ia/dietas/{id}/al-planificador`): busca cada ingrediente del plan
+por nombre en la base de alimentos, coloca los que encuentra y te dice
+cuántos se han quedado fuera.
+
+### Batch cooking
+
+En el listado de recetas, «Marcar como cocinada» apunta *N raciones el día
+X* en `recipe_batches`. A partir de ahí, cada vez que registras esa receta
+en el diario se descuentan raciones del lote **más antiguo** que siga vivo
+(`RecipeBatch::distribute()`, probado en `tests/Unit/RecipeBatchTest.php`),
+y el listado muestra «Quedan 3 raciones (cocinada el lunes)». A los cuatro
+días el aviso cambia de tono para que le eches un ojo antes de comértela.
+Un lote que llega a cero se borra solo.
+
+### Porciones reales
+
+Nadie pesa un huevo. `food_portions` guarda a cuántos gramos equivale cada
+porción de un alimento («1 huevo M» = 60 g, «1 rebanada» = 30 g):
+
+- Para los alimentos de **Open Food Facts** se precarga la ración que trae
+  el envase (`serving_size` / `serving_quantity`) al cachearlos.
+- Para los **propios**, el usuario las define en el formulario de crear el
+  alimento y en «Porciones de tus alimentos» (`/nutricion/alimentos`).
+- La migración trae un **catálogo inicial** para los alimentos genéricos:
+  huevo, rebanada de pan, cucharada de aceite, plátano, yogur, vaso de
+  leche, lata de atún, puñado de frutos secos…
+
+En el diario, al elegir un alimento aparece el selector **«Cantidad en:
+gramos | porción»** con multiplicadores rápidos (×0,5, ×1, ×2). Por dentro
+**siempre se guardan gramos** (`FoodPortion::toGrams()`); la porción viaja
+aparte (`meal_entries.portion_label` / `portion_units`) solo para poder
+mostrarla y repetirla. Las sugerencias de «sueles tomar a esta hora» y las
+plantillas recuerdan la porción que usaste.
+
+### Objetivo semanal (día flexible)
+
+En **Perfil → Repartir calorías por semana** el objetivo diario fijo se
+sustituye por un **presupuesto semanal** (objetivo × 7, de lunes a
+domingo). El diario y el inicio muestran «Te quedan X kcal esta semana» y
+el objetivo del día se recalcula con lo comido en los días anteriores:
+
+```
+objetivo de hoy = (objetivo × 7 − lo comido los días ya cerrados) / días que quedan
+```
+
+acotado a **±25 %** del objetivo base, para que una comilona del sábado no
+deje el domingo en 600 kcal. Es `WeeklyBudgetService`, probado con casos de
+déficit y de exceso en `tests/Unit/WeeklyBudgetServiceTest.php`.
+
+**Comida estimada**: un plato de restaurante se apunta con **un solo
+número** (las calorías y, si la sabes, la proteína) desde cualquier comida
+del diario. Queda con el origen `estimate` y la etiqueta «estimación», para
+que dentro de un mes sepas que esa cifra era a ojo.
+
+### Cafeína y alcohol
+
+En el diario, una tarjeta con botones de un toque: café solo, café con
+leche, té, energética, refresco de cola; caña, tercio, copa de vino, copa,
+vermut. Se guardan en `stimulant_logs` (mg de cafeína o gramos de alcohol
+puro, más las calorías). **El alcohol suma calorías al diario**: crea
+además su entrada, unida por `meal_entry_id`, así que borrar el registro
+borra también las calorías.
+
+Los avisos son informativos, con su fuente y sin moralizar:
+
+- Cafeína después de las 16:00 → «puede acortar tu sueño profundo esta
+  noche» (Journal of Clinical Sleep Medicine, 2013).
+- Más de 400 mg de cafeína en el día (EFSA, 2015).
+- Alcohol → «esta noche recuperas peor; mañana el peso puede subir por
+  agua, no es grasa».
+
+El resumen semanal (`/nutricion/semana`) añade una tabla con la cafeína y
+el alcohol de cada día.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -1113,6 +1234,26 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/nutricion/ayuno` | Temporizador del ayuno abierto e historial de los últimos 14 |
 | `/nutricion/ayuno/empezar` | (POST) Empezar un ayuno con el protocolo elegido en el perfil |
 | `/nutricion/ayuno/terminar` | (POST) Terminar el ayuno abierto |
+| `/nutricion/plan-semanal` | Planificador semanal: calendario lunes-domingo × 4 comidas |
+| `/nutricion/plan-semanal/compra` | Lista de la compra de la semana planificada |
+| `/nutricion/plan-semanal/casillas` | (POST) Colocar una receta, plantilla o alimento en una casilla |
+| `/nutricion/plan-semanal/casillas/{id}/mover` | (POST) Mover una casilla de día o comida (arrastrar y soltar) |
+| `/nutricion/plan-semanal/casillas/{id}/borrar` | (POST) Quitar una casilla del plan |
+| `/nutricion/plan-semanal/copiar` | (POST) Copiar la semana anterior |
+| `/nutricion/plan-semanal/vaciar` | (POST) Vaciar la semana |
+| `/nutricion/plan-semanal/al-diario` | (POST) Pasar el plan de un día al diario como «planificado» |
+| `/nutricion/comidas/{id}/comido` | (POST) «Lo he comido»: una entrada planificada pasa a contar |
+| `/nutricion/planificadas/borrar` | (POST) Quitar de golpe lo planificado de un día |
+| `/nutricion/estimacion` | (POST) Comida estimada de restaurante, con un solo número |
+| `/nutricion/recetas/{id}/cocinada` | (POST) Batch cooking: N raciones cocinadas el día X |
+| `/nutricion/lotes/{id}/borrar` | (POST) Tirar una tanda cocinada |
+| `/nutricion/alimentos/{id}/porciones` | (POST) Añadir una porción a un alimento propio |
+| `/nutricion/porciones/{id}/borrar` | (POST) Borrar una porción |
+| `/nutricion/estimulantes` | (POST) Apuntar cafeína o alcohol |
+| `/nutricion/estimulantes/{id}/borrar` | (POST) Borrar un registro de cafeína o alcohol |
+| `/api/nutricion/porciones` | Porciones de un alimento (selector gramos/porción) |
+| `/perfil/objetivo-semanal` | (POST) Activar o quitar el presupuesto semanal de calorías |
+| `/ia/dietas/{id}/al-planificador` | (POST) Colocar las comidas de un plan de la IA en la semana |
 
 ### Asistente de IA
 

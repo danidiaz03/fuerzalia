@@ -185,4 +185,47 @@ final class DietPlanController extends Controller
         flash('success', 'Plan eliminado.');
         redirect('/ia/dietas');
     }
+
+    // =================================================================
+    // comer-mejor: enviar un plan al planificador semanal
+    // =================================================================
+
+    /**
+     * POST /ia/dietas/{id}/al-planificador
+     *
+     * Coloca las comidas del plan en las casillas de una semana del
+     * planificador. Cada ingrediente se busca por nombre en la base de
+     * alimentos: lo que no aparezca se cuenta y se avisa, porque el plan
+     * de la IA es texto y no siempre casa con un alimento concreto.
+     */
+    public function sendToPlanner(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+        $plan   = DietPlan::withMeals((int) $id, $userId);
+
+        if ($plan === null) {
+            flash('error', 'Ese plan no existe.');
+            redirect('/ia/dietas');
+        }
+
+        $v      = new Validator($_POST);
+        $monday = MealPlanSlot::mondayOf($v->date('semana') ?? today());
+        $result = MealPlanService::fromDietPlan($userId, $plan, $monday);
+
+        if ($result['placed'] === 0) {
+            flash('warning', 'No he podido colocar nada: los alimentos del plan no están en la base. Búscalos primero en Alimentos.');
+            redirect('/ia/dietas/' . (int) $id);
+        }
+
+        $message = $result['placed'] . ' alimentos colocados en el plan de la semana.';
+
+        if ($result['missing'] > 0) {
+            $message .= ' ' . plural($result['missing'], 'alimento no estaba', 'alimentos no estaban')
+                . ' en la base y se ha quedado fuera.';
+        }
+
+        flash('success', $message);
+        redirect('/nutricion/plan-semanal?semana=' . $monday);
+    }
 }

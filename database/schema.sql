@@ -154,6 +154,10 @@ CREATE TABLE `user_profiles` (
 
     `created_at`        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    -- comer-mejor: 1 = el objetivo diario fijo se sustituye por un
+    -- presupuesto semanal (objetivo x 7) que se reparte solo.
+    `weekly_budget`     TINYINT(1) NOT NULL DEFAULT 0,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_user_profiles_user` (`user_id`),
     CONSTRAINT `fk_user_profiles_user`
@@ -573,9 +577,16 @@ CREATE TABLE `meal_entries` (
     `salt_g`          DECIMAL(6,2) NULL DEFAULT NULL,
     `saturated_fat_g` DECIMAL(6,2) NULL DEFAULT NULL,
 
-    `source`       ENUM('manual','recipe','diet_plan','ai_photo','ai_text','quick') NOT NULL DEFAULT 'manual',
+    `source`       ENUM('manual','recipe','diet_plan','ai_photo','ai_text','quick','estimate') NOT NULL DEFAULT 'manual',
     `created_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    -- comer-mejor: una entrada 'planned' viene del planificador semanal y
+    -- NO cuenta en los totales hasta que el usuario pulsa «Lo he comido».
+    -- La porción (si se usó una) se guarda para poder repetirla tal cual.
+    `status`        ENUM('logged','planned') NOT NULL DEFAULT 'logged',
+    `portion_label` VARCHAR(60)  NULL DEFAULT NULL COMMENT 'Porción usada, p. ej. "1 huevo M"',
+    `portion_units` DECIMAL(6,2) NULL DEFAULT NULL COMMENT 'Cuántas porciones de esas',
     PRIMARY KEY (`id`),
     KEY `idx_meal_entries_user_date` (`user_id`, `entry_date`, `meal_type`),
     KEY `idx_meal_entries_food` (`food_id`),
@@ -629,6 +640,9 @@ CREATE TABLE `meal_template_items` (
     `servings`    DECIMAL(5,2) NULL DEFAULT NULL COMMENT 'Raciones si es receta',
     `position`    TINYINT UNSIGNED NOT NULL DEFAULT 1,
     `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- comer-mejor: la porción con la que se guardó, para repetirla igual.
+    `portion_label` VARCHAR(60)  NULL DEFAULT NULL,
+    `portion_units` DECIMAL(6,2) NULL DEFAULT NULL,
     PRIMARY KEY (`id`),
     KEY `idx_meal_template_items_template` (`template_id`, `position`),
     KEY `idx_meal_template_items_food` (`food_id`),
@@ -1135,6 +1149,126 @@ CREATE TABLE `coach_messages` (
         FOREIGN KEY (`coach_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_coach_messages_client`
         FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+
+-- =====================================================================
+-- comer-mejor: planificador semanal, batch cooking, porciones reales,
+-- cafeína y alcohol.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- meal_plan_slots: el calendario lunes-domingo x (desayuno, comida,
+-- cena, snack). Cada casilla apunta a UNA cosa: una receta, una
+-- plantilla o un alimento. Es un plan, no un registro: hasta que no se
+-- vuelca al diario (y se confirma allí) no cuenta ni una caloría.
+-- sent_on evita que la precarga diaria duplique la casilla.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `meal_plan_slots`;
+CREATE TABLE `meal_plan_slots` (
+    `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`     INT UNSIGNED NOT NULL,
+    `plan_date`   DATE         NOT NULL,
+    `meal_type`   ENUM('breakfast','lunch','dinner','snack') NOT NULL DEFAULT 'lunch',
+    `recipe_id`   INT UNSIGNED NULL DEFAULT NULL,
+    `template_id` INT UNSIGNED NULL DEFAULT NULL,
+    `food_id`     INT UNSIGNED NULL DEFAULT NULL,
+    `label`       VARCHAR(180) NOT NULL COMMENT 'Nombre mostrado, copiado al planificar',
+    `servings`    DECIMAL(5,2) NULL DEFAULT NULL COMMENT 'Raciones si es receta',
+    `quantity_g`  DECIMAL(7,2) NULL DEFAULT NULL COMMENT 'Gramos si es alimento',
+    `position`    TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `sent_on`     DATE NULL DEFAULT NULL COMMENT 'Día en que se volcó al diario',
+    `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_meal_plan_slots_user_date` (`user_id`, `plan_date`, `meal_type`, `position`),
+    KEY `idx_meal_plan_slots_recipe` (`recipe_id`),
+    KEY `idx_meal_plan_slots_template` (`template_id`),
+    KEY `idx_meal_plan_slots_food` (`food_id`),
+    CONSTRAINT `fk_meal_plan_slots_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_meal_plan_slots_recipe`
+        FOREIGN KEY (`recipe_id`) REFERENCES `recipes` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_meal_plan_slots_template`
+        FOREIGN KEY (`template_id`) REFERENCES `meal_templates` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_meal_plan_slots_food`
+        FOREIGN KEY (`food_id`) REFERENCES `foods` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- recipe_batches: batch cooking. «Cocinada: 5 raciones el lunes». Cada
+-- vez que esa receta va al diario se descuentan raciones del lote más
+-- antiguo que quede vivo (lo cocinado antes se come antes).
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `recipe_batches`;
+CREATE TABLE `recipe_batches` (
+    `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`        INT UNSIGNED NOT NULL,
+    `recipe_id`      INT UNSIGNED NOT NULL,
+    `cooked_on`      DATE         NOT NULL,
+    `servings_total` DECIMAL(5,2) NOT NULL DEFAULT 1.00,
+    `servings_left`  DECIMAL(5,2) NOT NULL DEFAULT 1.00,
+    `created_at`     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_recipe_batches_user` (`user_id`, `recipe_id`, `cooked_on`),
+    KEY `idx_recipe_batches_recipe` (`recipe_id`),
+    CONSTRAINT `fk_recipe_batches_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_recipe_batches_recipe`
+        FOREIGN KEY (`recipe_id`) REFERENCES `recipes` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- food_portions: porciones reales de un alimento («1 huevo M» = 60 g).
+-- Nadie pesa un huevo: se registra en porciones y por dentro se guardan
+-- los gramos de siempre. Para los alimentos de Open Food Facts se
+-- precarga serving_size si viene; el resto los define el usuario.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `food_portions`;
+CREATE TABLE `food_portions` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `food_id`    INT UNSIGNED NOT NULL,
+    `label`      VARCHAR(60)  NOT NULL COMMENT 'Ej: "1 huevo M", "1 rebanada"',
+    `grams`      DECIMAL(7,2) NOT NULL DEFAULT 100.00,
+    `is_default` TINYINT(1)   NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_food_portions_label` (`food_id`, `label`),
+    KEY `idx_food_portions_food` (`food_id`, `is_default`),
+    CONSTRAINT `fk_food_portions_food`
+        FOREIGN KEY (`food_id`) REFERENCES `foods` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- stimulant_logs: cafeína y alcohol. El alcohol además crea su entrada
+-- en el diario (7 kcal por gramo), y meal_entry_id las mantiene unidas
+-- para que borrar el registro borre también las calorías.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `stimulant_logs`;
+CREATE TABLE `stimulant_logs` (
+    `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`       INT UNSIGNED NOT NULL,
+    `log_date`      DATE     NOT NULL,
+    `logged_at`     DATETIME NOT NULL,
+    `kind`          ENUM('caffeine','alcohol') NOT NULL DEFAULT 'caffeine',
+    `label`         VARCHAR(60)  NOT NULL,
+    `amount`        DECIMAL(7,2) NOT NULL DEFAULT 0.00 COMMENT 'mg de cafeína o g de alcohol',
+    `unit`          VARCHAR(16)  NOT NULL DEFAULT 'mg',
+    `kcal`          DECIMAL(7,2) NOT NULL DEFAULT 0.00,
+    `meal_entry_id` INT UNSIGNED NULL DEFAULT NULL,
+    `created_at`    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_stimulant_logs_user_date` (`user_id`, `log_date`, `kind`),
+    KEY `idx_stimulant_logs_entry` (`meal_entry_id`),
+    CONSTRAINT `fk_stimulant_logs_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_stimulant_logs_entry`
+        FOREIGN KEY (`meal_entry_id`) REFERENCES `meal_entries` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

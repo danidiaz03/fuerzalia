@@ -344,4 +344,44 @@ $router->get('/admin/usuarios',                            'AdminController@user
 $router->post('/admin/usuarios/{id}/rol',                  'AdminController@changeRole');
 $router->post('/admin/usuarios/{id}/estado',               'AdminController@toggleActive');
 
+// ---------------------------------------------------------------------
+// comer-mejor: planificador semanal, batch cooking, porciones reales,
+// presupuesto semanal, comida estimada, cafeína y alcohol.
+//
+// Las rutas literales van ANTES de las que llevan {id}: gana la primera
+// que casa, y «compra» o «copiar» no deben tomarse por el id de una casilla.
+// ---------------------------------------------------------------------
+$router->get('/nutricion/plan-semanal',                    'MealPlanController@index');
+$router->get('/nutricion/plan-semanal/compra',             'MealPlanController@shoppingList');
+$router->post('/nutricion/plan-semanal/casillas',          'MealPlanController@store');
+$router->post('/nutricion/plan-semanal/casillas/{id}/mover',  'MealPlanController@move');
+$router->post('/nutricion/plan-semanal/casillas/{id}/borrar', 'MealPlanController@destroy');
+$router->post('/nutricion/plan-semanal/copiar',            'MealPlanController@copyPrevious');
+$router->post('/nutricion/plan-semanal/vaciar',            'MealPlanController@clear');
+$router->post('/nutricion/plan-semanal/al-diario',         'MealPlanController@sendToDiary');
+
+// Diario: confirmar lo planificado y apuntar una comida estimada.
+// No cuelgan de /nutricion/comidas/... porque ahí ya manda la ruta
+// /nutricion/comidas/{id}, que está declarada más arriba y casaría antes.
+$router->post('/nutricion/estimacion',                     'NutritionController@addEstimate');
+$router->post('/nutricion/planificadas/borrar',            'NutritionController@discardPlanned');
+$router->post('/nutricion/comidas/{id}/comido',            'NutritionController@confirmEntry');
+
+// Batch cooking
+$router->post('/nutricion/recetas/{id}/cocinada',          'RecipeController@cookBatch');
+$router->post('/nutricion/lotes/{id}/borrar',              'RecipeController@discardBatch');
+
+// Porciones reales
+$router->get('/api/nutricion/porciones',                   'FoodController@portions');
+$router->post('/nutricion/alimentos/{id}/porciones',       'FoodController@addPortion');
+$router->post('/nutricion/porciones/{id}/borrar',          'FoodController@destroyPortion');
+
+// Cafeína y alcohol
+$router->post('/nutricion/estimulantes',                   'StimulantController@store');
+$router->post('/nutricion/estimulantes/{id}/borrar',       'StimulantController@destroy');
+
+// Objetivo semanal (día flexible) y plan de dieta al planificador
+$router->post('/perfil/objetivo-semanal',                  'ProfileController@updateWeeklyBudget');
+$router->post('/ia/dietas/{id}/al-planificador',           'DietPlanController@sendToPlanner');
+
 $router->dispatch();

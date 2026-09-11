@@ -30,6 +30,9 @@ final class RecipeController extends Controller
 
         $this->pageTitle = 'Mis recetas';
         $this->render('nutrition/recipes', [
+            // comer-mejor: raciones que quedan de cada tanda cocinada.
+            'batches'     => RecipeBatch::summaryFor($userId),
+            'today'       => today(),
             'recipes'     => Recipe::listForUser($userId),
             'ingredients' => $ingredients,
             'matches'     => $matches,
@@ -324,7 +327,69 @@ final class RecipeController extends Controller
 
         MealEntry::addRecipe($userId, $date, $meal, $recipe, $servings);
 
-        flash('success', 'Receta añadida al diario.');
+        // comer-mejor: descontar raciones de la tanda cocinada, si la había.
+        $discounted = RecipeBatch::consume((int) $id, $userId, $servings);
+
+        flash('success', $discounted > 0
+            ? 'Receta añadida al diario y descontada de lo que tenías cocinado.'
+            : 'Receta añadida al diario.');
         redirect('/nutricion?fecha=' . $date);
+    }
+
+    // =================================================================
+    // comer-mejor: batch cooking
+    // =================================================================
+
+    /**
+     * POST /nutricion/recetas/{id}/cocinada
+     *
+     * «Cociné N raciones el día X». A partir de ahí, cada vez que la
+     * receta vaya al diario se descuentan raciones de la tanda.
+     */
+    public function cookBatch(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+        $recipe = Recipe::findForUser((int) $id, $userId);
+
+        if ($recipe === null) {
+            flash('error', 'Esa receta no existe.');
+            redirect('/nutricion/recetas');
+        }
+
+        $v        = new Validator($_POST);
+        $cookedOn = $v->date('cooked_on') ?? today();
+        $servings = $v->float('servings_total') ?? (float) $recipe['servings'];
+
+        if ($servings <= 0 || $servings > 99) {
+            flash('error', 'Las raciones cocinadas deben estar entre 0,25 y 99.');
+            redirect('/nutricion/recetas#receta-' . (int) $id);
+        }
+
+        // Cocinar «para la semana que viene» no tiene sentido: se acota a hoy.
+        if ($cookedOn > today()) {
+            $cookedOn = today();
+        }
+
+        RecipeBatch::cook((int) $id, $userId, $cookedOn, $servings);
+
+        flash('success', 'Apuntado: ' . plural($servings, 'ración', 'raciones', $servings == floor($servings) ? 0 : 2)
+            . ' de ' . $recipe['name'] . '. Se irán descontando al registrarla.');
+        redirect('/nutricion/recetas#receta-' . (int) $id);
+    }
+
+    /** POST /nutricion/lotes/{id}/borrar — se acabó o se apuntó mal */
+    public function discardBatch(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        if (!RecipeBatch::discard((int) $id, $userId)) {
+            flash('error', 'Esa tanda ya no está.');
+            redirect('/nutricion/recetas');
+        }
+
+        flash('success', 'Tanda quitada.');
+        redirect('/nutricion/recetas');
     }
 }

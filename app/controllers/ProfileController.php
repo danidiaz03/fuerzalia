@@ -60,6 +60,10 @@ final class ProfileController extends Controller
             'isAdmin'         => (string) ($user['role'] ?? 'user') === 'admin',
             'coachClients'    => CoachClient::countFor($userId),
             'myCoaches'       => CoachClient::coachesOf($userId),
+
+            // --- comer-mejor: objetivo semanal / día flexible ---
+            'weeklyBudget'    => (int) ($profile['weekly_budget'] ?? 0) === 1,
+            'weeklySummary'   => WeeklyBudgetService::forUser($userId),
         ]);
     }
 
@@ -711,5 +715,34 @@ final class ProfileController extends Controller
 
         flash('success', 'Tu cuenta y todos tus datos se han borrado.');
         redirect('/login');
+    }
+
+    // =================================================================
+    // comer-mejor: objetivo semanal (día flexible)
+    // =================================================================
+
+    /**
+     * POST /perfil/objetivo-semanal
+     *
+     * Cambia entre el objetivo diario fijo de toda la vida y un
+     * presupuesto semanal (objetivo × 7) que se reparte solo entre los
+     * días que quedan, con un tope de ±25 % para que ningún día salga
+     * disparatado.
+     */
+    public function updateWeeklyBudget(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v      = new Validator($_POST);
+        $weekly = $v->bool('weekly_budget');
+
+        UserProfile::saveFor($userId, ['weekly_budget' => $weekly ? 1 : 0]);
+
+        flash('success', $weekly
+            ? 'Listo: a partir de ahora repartes las calorías por semana.'
+            : 'Vuelves al objetivo diario fijo.');
+
+        redirect('/perfil#objetivo-semanal');
     }
 }

@@ -212,7 +212,8 @@ $fridgeText = implode(', ', $ingredients);
                 $perKcal   = ((float) $recipe['total_kcal']) / $servings;
                 $perWeight = ((float) $recipe['total_weight_g']) / $servings;
                 ?>
-                <li class="list__item list__item--stacked">
+                <?php $batch = ($batches ?? [])[(int) $recipe['id']] ?? null; ?>
+                <li class="list__item list__item--stacked" id="receta-<?= e((string) $recipe['id']) ?>">
                     <div>
                         <a class="list__title" href="<?= e(url('/nutricion/recetas/' . $recipe['id'])) ?>">
                             <?= e($recipe['name']) ?>
@@ -223,6 +224,44 @@ $fridgeText = implode(', ', $ingredients);
                             · <strong><?= e(format_number($perKcal, 0)) ?> kcal/ración</strong>
                             (<?= e(format_number($perWeight, 0)) ?> g)
                         </p>
+
+                        <!-- comer-mejor: batch cooking -->
+                        <?php if ($batch !== null) : ?>
+                            <p class="batch-note<?= $batch['stale'] ? ' batch-note--stale' : '' ?>">
+                                <?= icon($batch['stale'] ? 'alert' : 'check-circle') ?>
+                                <?= e(RecipeBatch::describe($batch)) ?><?php if ($batch['stale']) : ?>.
+                                    Lleva <?= e(plural((int) $batch['days'], 'día', 'días')) ?> hecha: échale un ojo antes de comértela<?php endif; ?>.
+                            </p>
+                        <?php endif; ?>
+
+                        <details class="batch-form">
+                            <summary class="btn-link"><?= icon('flame') ?> Marcar como cocinada</summary>
+                            <form method="post" action="<?= e(url('/nutricion/recetas/' . $recipe['id'] . '/cocinada')) ?>"
+                                  class="target-form">
+                                <?= csrf_field() ?>
+
+                                <div class="field">
+                                    <label for="batch-serv-<?= e((string) $recipe['id']) ?>">Raciones cocinadas</label>
+                                    <input type="number" id="batch-serv-<?= e((string) $recipe['id']) ?>"
+                                           name="servings_total" min="0.25" max="99" step="0.25" inputmode="decimal"
+                                           value="<?= e(number_value($servings, 2)) ?>">
+                                </div>
+
+                                <div class="field">
+                                    <label for="batch-day-<?= e((string) $recipe['id']) ?>">Día</label>
+                                    <input type="date" id="batch-day-<?= e((string) $recipe['id']) ?>"
+                                           name="cooked_on" value="<?= e($today) ?>" max="<?= e($today) ?>">
+                                </div>
+
+                                <div class="field field--actions">
+                                    <button type="submit" class="btn btn--secondary btn--sm">Guardar tanda</button>
+                                </div>
+
+                                <p class="field__hint">
+                                    Cada vez que registres esta receta en el diario se irán descontando raciones.
+                                </p>
+                            </form>
+                        </details>
                     </div>
 
                     <div class="list__actions">

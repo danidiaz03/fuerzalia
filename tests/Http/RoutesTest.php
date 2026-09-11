@@ -66,6 +66,8 @@ final class RoutesTest extends DbTestCase
             '/cuerpo/fotos/{id}/ver'   => [404],
             '/u/{slug}'                => [404],
             '/u/{slug}/tarjeta.png'    => [404],
+            // comer-mejor: sin ?alimento= no hay alimento que consultar.
+            '/api/nutricion/porciones'  => [404],
         ];
 
         $failures = [];

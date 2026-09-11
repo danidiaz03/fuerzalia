@@ -101,5 +101,74 @@
     <?php endif; ?>
 </section>
 
+<!-- ============================================================ -->
+<!-- comer-mejor: presupuesto semanal, cafeína y alcohol          -->
+<!-- ============================================================ -->
+<?php if (($budget ?? null) !== null) : ?>
+    <section class="card">
+        <h2 class="card__title"><?= icon('target') ?> Presupuesto de la semana</h2>
+
+        <div class="stats">
+            <div class="stat">
+                <span class="stat__label">Presupuesto (lun-dom)</span>
+                <span class="stat__value"><?= e(format_number((float) $budget['budget'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+            <div class="stat">
+                <span class="stat__label">Llevas comidas</span>
+                <span class="stat__value"><?= e(format_number((float) $budget['consumed'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+            <div class="stat stat--highlight">
+                <span class="stat__label">Te quedan</span>
+                <span class="stat__value"><?= e(format_number((float) $budget['remaining'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+            <div class="stat">
+                <span class="stat__label">Objetivo de hoy</span>
+                <span class="stat__value"><?= e(format_number((float) $budget['day_target'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+        </div>
+
+        <p class="card__note">
+            <?= e($budget['sentence']) ?>.
+            Quedan <?= e(plural((int) $budget['days_left'], 'día', 'días')) ?> de semana.
+            <a href="<?= e(url('/perfil')) ?>#objetivo-semanal">Cambiar esta opción</a>
+        </p>
+    </section>
+<?php endif; ?>
+
+<?php if (($stimulants ?? []) !== []) : ?>
+    <section class="card">
+        <h2 class="card__title"><?= icon('bolt') ?> Cafeína y alcohol</h2>
+
+        <table class="sets-table">
+            <thead>
+                <tr>
+                    <th scope="col">Día</th>
+                    <th scope="col">Cafeína (mg)</th>
+                    <th scope="col">Alcohol (g)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($stimulants as $day => $row) : ?>
+                    <tr>
+                        <td><?= e(format_date((string) $day)) ?></td>
+                        <td><?= e(format_number((float) $row['caffeine_mg'], 0)) ?></td>
+                        <td><?= e(format_number((float) $row['alcohol_g'], 0)) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <p class="field__hint">
+            Referencia de la EFSA (2015): hasta 400 mg de cafeína al día no plantean problemas de
+            seguridad en una persona adulta sana. El alcohol ya suma sus calorías en el diario.
+            No es consejo médico.
+        </p>
+    </section>
+<?php endif; ?>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
 <script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>
