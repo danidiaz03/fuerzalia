@@ -235,3 +235,59 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
     <script src="<?= e(asset('js/charts.js')) ?>" defer></script>
 <?php endif; ?>
+
+<!-- ============================================================ -->
+<!-- cardio-y-salud: sueño y cardio                               -->
+<!-- ============================================================ -->
+<section class="card card--compact">
+    <div class="card__header">
+        <h2 class="card__title"><?= icon('moon') ?> Sueño y entrenamiento</h2>
+        <a class="btn btn--ghost btn--sm" href="<?= e(url('/salud/sueno')) ?>">Sueño</a>
+    </div>
+
+    <p class="card__note"><?= e((string) ($sleepVsVolume['message'] ?? '')) ?></p>
+
+    <?php if (!empty($sleepVsVolume['ok'])) : ?>
+        <div class="stats">
+            <div class="stat">
+                <span class="stat__label">Durmiendo bien</span>
+                <span class="stat__value"><?= e(format_number((float) $sleepVsVolume['volume_good'], 0)) ?></span>
+                <span class="stat__unit">kg/semana · <?= e(plural((int) $sleepVsVolume['weeks_good'], 'semana', 'semanas')) ?></span>
+            </div>
+            <div class="stat">
+                <span class="stat__label">Durmiendo poco</span>
+                <span class="stat__value"><?= e(format_number((float) $sleepVsVolume['volume_poor'], 0)) ?></span>
+                <span class="stat__unit">kg/semana · <?= e(plural((int) $sleepVsVolume['weeks_poor'], 'semana', 'semanas')) ?></span>
+            </div>
+        </div>
+        <p class="card__note">
+            Es una comparación de medias, no una ley: hay semanas malas por mil motivos.
+            Pero si la diferencia se repite, dormir es el entrenamiento invisible.
+        </p>
+    <?php endif; ?>
+</section>
+
+<section class="card card--compact">
+    <div class="card__header">
+        <h2 class="card__title"><?= icon('flame') ?> Cardio (28 días)</h2>
+        <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/cardio')) ?>">Cardio</a>
+    </div>
+
+    <div class="stats">
+        <div class="stat stat--highlight">
+            <span class="stat__label">Minutos</span>
+            <span class="stat__value"><?= e((string) (int) ($cardioWeeks['minutes'] ?? 0)) ?></span>
+            <span class="stat__unit">en <?= e(plural((int) ($cardioWeeks['sessions'] ?? 0), 'sesión', 'sesiones')) ?></span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Distancia</span>
+            <span class="stat__value"><?= e(format_number((float) ($cardioWeeks['km'] ?? 0), 1)) ?></span>
+            <span class="stat__unit">km</span>
+        </div>
+        <div class="stat">
+            <span class="stat__label">Calorías</span>
+            <span class="stat__value"><?= e(format_number((float) ($cardioWeeks['kcal'] ?? 0), 0)) ?></span>
+            <span class="stat__unit">kcal estimadas</span>
+        </div>
+    </div>
+</section>

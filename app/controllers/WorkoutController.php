@@ -159,16 +159,22 @@ final class WorkoutController extends Controller
             );
         }
 
+        // cardio-y-salud: cómo has llegado hoy (sueño de anoche y carga de
+        // ayer). Si la recuperación es baja, la sugerencia baja un 5 %.
+        $recovery = RecoveryService::score($userId);
+
         // Carga sugerida para hoy, deducida de la última sesión (sin IA).
         $suggestions = [];
         foreach ($blocks as $block) {
             $last = $lastPerformance[$block['exercise_id']];
 
-            $suggestions[$block['exercise_id']] = $last === null ? null : StrengthCalculator::suggestNextLoad(
+            $suggestion = $last === null ? null : StrengthCalculator::suggestNextLoad(
                 $last['sets'],
                 $block['target'],
                 (string) ($block['muscle_group'] ?? '')
             );
+
+            $suggestions[$block['exercise_id']] = StrengthCalculator::applyRecovery($suggestion, $recovery);
         }
 
         $this->pageTitle = 'Registrar entreno';
@@ -180,6 +186,13 @@ final class WorkoutController extends Controller
             'groupedExercises' => Exercise::groupedForSelect($userId),
             // Las chuletas del usuario («agarre estrecho, banco en 2»).
             'exerciseNotes'    => ExerciseNote::mapForUser($userId),
+
+            // cardio-y-salud: recuperación de hoy y fase del ciclo (si
+            // la persona lo tiene activado), para ajustar expectativas.
+            'recovery'         => $recovery,
+            'cycle'            => CycleLog::isEnabledFor($user)
+                ? CycleService::estimate(today(), CycleLog::listFor($userId, 12))
+                : null,
         ]);
     }
 

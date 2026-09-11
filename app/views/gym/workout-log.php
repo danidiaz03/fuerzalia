@@ -87,6 +87,9 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
     </section>
 <?php endif; ?>
 
+<?php /* cardio-y-salud: cómo llegas hoy (sueño y, si toca, fase del ciclo). */ ?>
+<?php require VIEWS_PATH . '/partials/recuperacion-hoy.php'; ?>
+
 <!-- Bloques de ejercicio -->
 <?php foreach ($blocks as $block) : ?>
     <?php
