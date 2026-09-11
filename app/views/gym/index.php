@@ -34,6 +34,9 @@
     <a class="btn btn--secondary" href="<?= e(url('/gym/peso')) ?>"><?= icon('scale') ?> Anotar peso</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/ejercicios')) ?>"><?= icon('search') ?> Ejercicios</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/progreso')) ?>"><?= icon('chart') ?> Progreso</a>
+    <!-- entrenar-mejor -->
+    <a class="btn btn--secondary" href="<?= e(url('/gym/movilidad')) ?>"><?= icon('timer') ?> Movilidad</a>
+    <a class="btn btn--secondary" href="<?= e(url('/gym/maximos')) ?>"><?= icon('target') ?> Calcular mis máximos</a>
     <a class="btn btn--secondary" href="<?= e(url('/cuerpo')) ?>"><?= icon('user') ?> Cuerpo</a>
 </div>
 

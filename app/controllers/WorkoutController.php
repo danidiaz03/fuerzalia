@@ -171,6 +171,39 @@ final class WorkoutController extends Controller
             );
         }
 
+        // -------------------------------------------------------------
+        // entrenar-mejor: plan de progresión, historial y récords por
+        // rango de repeticiones de cada ejercicio del entreno.
+        // -------------------------------------------------------------
+        $progressions = [];
+        $histories    = [];
+        $repRecords   = [];
+
+        foreach ($blocks as $block) {
+            $exerciseId = (int) $block['exercise_id'];
+
+            $histories[$exerciseId] = ProgressionService::history(
+                $userId,
+                $exerciseId,
+                ProgressionService::HISTORY_SESSIONS,
+                (int) $session['id']
+            );
+
+            $repRecords[$exerciseId] = RepRecordService::forExercise($userId, $exerciseId);
+
+            $target = $block['target'];
+
+            $progressions[$exerciseId] = $target === null || (string) ($target['progression'] ?? 'none') === 'none'
+                ? null
+                : ProgressionService::plan(
+                    (string) $target['progression'],
+                    $target,
+                    ProgressionService::decodeState($target['progression_state'] ?? null),
+                    $histories[$exerciseId],
+                    (string) ($block['muscle_group'] ?? '')
+                );
+        }
+
         $this->pageTitle = 'Registrar entreno';
         $this->render('gym/workout-log', [
             'session'          => $session,
@@ -180,6 +213,11 @@ final class WorkoutController extends Controller
             'groupedExercises' => Exercise::groupedForSelect($userId),
             // Las chuletas del usuario («agarre estrecho, banco en 2»).
             'exerciseNotes'    => ExerciseNote::mapForUser($userId),
+            // entrenar-mejor
+            'progressions'     => $progressions,
+            'histories'        => $histories,
+            'repRecords'       => $repRecords,
+            'mobilityRoutines' => MobilityRoutine::all(),
         ]);
     }
 
@@ -339,6 +377,11 @@ final class WorkoutController extends Controller
         // historial anterior del usuario en cada ejercicio.
         WorkoutSummaryService::detectRecords($userId, (int) $id);
 
+        // entrenar-mejor: récords por rango de repeticiones (1RM, 3RM,
+        // 5RM y 10RM reales) y avance del plan de progresión.
+        RepRecordService::detectForSession($userId, (int) $id);
+        ProgressionService::advanceSession($userId, (int) $id);
+
         redirect('/gym/entrenos/' . (int) $id . '/resumen');
     }
 
@@ -368,6 +411,8 @@ final class WorkoutController extends Controller
         $this->render('gym/workout-summary', [
             'session' => $session,
             'summary' => WorkoutSummaryService::build($userId, $session),
+            // entrenar-mejor: para ofrecer los estiramientos al terminar.
+            'mobilityRoutines' => MobilityRoutine::all(),
         ]);
     }
 

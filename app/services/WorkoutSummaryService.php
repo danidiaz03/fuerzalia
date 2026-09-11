@@ -193,7 +193,8 @@ final class WorkoutSummaryService
                        (SELECT COALESCE(SUM(ws.weight_kg * ws.reps), 0) FROM workout_sets ws
                          WHERE ws.session_id = s.id AND ws.is_warmup = 0) AS volume
                 FROM workout_sessions s
-                WHERE s.user_id = ? AND s.id <> ? AND s.finished_at IS NOT NULL ';
+                WHERE s.user_id = ? AND s.id <> ? AND s.finished_at IS NOT NULL
+                  AND s.kind = ' . "'strength'" . ' ';
 
         $params = [$userId, (int) $session['id']];
 

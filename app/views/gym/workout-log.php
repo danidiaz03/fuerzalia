@@ -11,6 +11,10 @@
  * @var array<int, array|null>            $suggestions      carga sugerida por ejercicio (StrengthCalculator::suggestNextLoad)
  * @var array<string, array<int, array<string, mixed>>> $groupedExercises
  * @var array<int, string>                $exerciseNotes    chuleta del usuario por ejercicio
+ * @var array<int, array|null>            $progressions     entrenar-mejor: plan de progresión por ejercicio
+ * @var array<int, array>                 $histories        entrenar-mejor: últimas 8 sesiones por ejercicio
+ * @var array<int, array>                 $repRecords       entrenar-mejor: récords por rango de repeticiones
+ * @var array<int, array<string, mixed>>  $mobilityRoutines entrenar-mejor: rutinas de movilidad sugeridas
  *
  * Todo lo que necesita workout.js (descanso objetivo, nombre del ejercicio,
  * hora de la última serie, sugerencia) va en atributos data-* de la vista:
@@ -19,6 +23,20 @@
 
 $isFinished = $session['finished_at'] !== null;
 $sessionUrl = url('/gym/entrenos/' . $session['id']);
+
+// entrenar-mejor: la rutina de calentamiento y la de estiramientos que se
+// ofrecen desde aquí. Al terminarlas se vuelve a este mismo entreno.
+$rutinaCalentar = null;
+$rutinaEstirar  = null;
+foreach ($mobilityRoutines ?? [] as $rutinaMovilidad) {
+    if ($rutinaCalentar === null && $rutinaMovilidad['purpose'] === 'warmup') {
+        $rutinaCalentar = $rutinaMovilidad;
+    }
+    if ($rutinaEstirar === null && $rutinaMovilidad['purpose'] === 'stretch') {
+        $rutinaEstirar = $rutinaMovilidad;
+    }
+}
+$volverAqui = '/gym/entrenos/' . $session['id'];
 ?>
 <div class="page-head">
     <div class="page-head__main">
@@ -79,6 +97,24 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
     </div>
 </section>
 
+<?php if (!$isFinished && $rutinaCalentar !== null) : ?>
+    <!-- entrenar-mejor: calentar antes de la primera serie -->
+    <section class="card card--compact mobility-nudge">
+        <p class="mobility-nudge__text">
+            <?= icon('flame') ?>
+            <span>
+                <strong>¿Calentamos?</strong>
+                <?= e((string) $rutinaCalentar['name']) ?>: <?= e(MobilityRoutine::durationLabel((int) $rutinaCalentar['total_sec'])) ?>
+                con temporizador guiado. Volverás aquí al terminar.
+            </span>
+        </p>
+        <a class="btn btn--secondary btn--sm"
+           href="<?= e(url('/gym/movilidad/' . $rutinaCalentar['id'] . '?volver=' . rawurlencode($volverAqui))) ?>">
+            <?= icon('timer') ?> Calentar antes
+        </a>
+    </section>
+<?php endif; ?>
+
 <?php if ($blocks === []) : ?>
     <section class="card">
         <p class="empty-state">
@@ -94,6 +130,15 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
     $last       = $lastPerformance[$exerciseId] ?? null;
     $target     = $block['target'];
     $suggestion = $suggestions[$exerciseId] ?? null;
+
+    // entrenar-mejor: plan de progresión, historial y récords por rango.
+    $plan       = $progressions[$exerciseId] ?? null;
+    $historia   = $histories[$exerciseId] ?? [];
+    $rangos     = $repRecords[$exerciseId] ?? [];
+    $miniGrafica = SparklineService::svg(
+        SparklineService::seriesFromHistory($historia),
+        'Evolución de ' . (string) $block['exercise_name'] . ' en las últimas sesiones'
+    );
 
     // Descanso objetivo para el temporizador: el de la rutina o 90 s.
     $restSec = (int) ($target['target_rest_sec'] ?? 0) > 0 ? (int) $target['target_rest_sec'] : 90;
@@ -213,7 +258,7 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
                 </span>
             </div>
 
-            <?php if (!$isFinished && $suggestion !== null) : ?>
+            <?php if (!$isFinished && $suggestion !== null && $plan === null) : ?>
                 <!-- Progresión sugerida (regla fija, sin IA). El botón «Usar» lo añade workout.js. -->
                 <div class="suggestion suggestion--<?= e($suggestion['action']) ?>" data-suggestion
                      data-weight="<?= e(number_value((float) $suggestion['weight_kg'])) ?>"
@@ -229,6 +274,71 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
             <?php endif; ?>
         <?php else : ?>
             <p class="card__note">Primera vez que registras este ejercicio.</p>
+        <?php endif; ?>
+
+        <!-- =============================================================
+             entrenar-mejor: plan de progresión, mini-gráfica de las
+             últimas sesiones y récords por rango de repeticiones.
+             ============================================================= -->
+        <?php if (!$isFinished && $plan !== null) : ?>
+            <div class="progression<?= $plan['deload'] ? ' progression--deload' : '' ?>" data-progression
+                 data-weight="<?= e(number_value((float) $plan['weight_kg'])) ?>"
+                 data-reps="<?= e((string) $plan['reps']) ?>">
+                <p class="progression__head">
+                    <?= icon($plan['deload'] ? 'shield' : 'target') ?>
+                    <span class="progression__scheme"><?= e((string) $plan['scheme_label']) ?></span>
+                    <?php if ($plan['week'] !== null) : ?>
+                        <span class="tag tag--muted">semana <?= e((string) $plan['week']) ?> de 4</span>
+                    <?php endif; ?>
+                    <?php if ($plan['deload']) : ?>
+                        <span class="tag tag--warning">descarga</span>
+                    <?php endif; ?>
+                </p>
+
+                <p class="progression__text"><?= e((string) $plan['text']) ?></p>
+
+                <?php if ($plan['sets'] !== []) : ?>
+                    <ul class="progression__sets">
+                        <?php foreach ($plan['sets'] as $numero => $serie) : ?>
+                            <li class="progression__set<?= $serie['amrap'] ? ' progression__set--amrap' : '' ?>">
+                                <span class="progression__set-n"><?= e((string) ($numero + 1)) ?>ª</span>
+                                <strong><?= e(format_number((float) $serie['weight_kg'], 1)) ?> kg</strong>
+                                × <?= e((string) $serie['reps']) ?><?= $serie['amrap'] ? '+' : '' ?>
+                                <small><?= e((string) $serie['label']) ?><?= $serie['amrap'] ? ' · a tope' : '' ?></small>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($miniGrafica !== '' || $rangos !== []) : ?>
+            <div class="exercise-history">
+                <?php if ($miniGrafica !== '') : ?>
+                    <div class="exercise-history__chart">
+                        <p class="exercise-history__title">
+                            <?= icon('chart') ?> Últimas <?= e((string) count($historia)) ?> sesiones
+                            <small>mejor serie, en 1RM estimado</small>
+                        </p>
+                        <?= $miniGrafica ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($rangos !== []) : ?>
+                    <div class="exercise-history__records">
+                        <p class="exercise-history__title"><?= icon('trophy') ?> Tus récords</p>
+                        <ul class="rm-list">
+                            <?php foreach ($rangos as $rango) : ?>
+                                <li class="rm-list__item">
+                                    <span class="rm-list__label"><?= e((string) $rango['label']) ?></span>
+                                    <strong><?= e(format_number((float) $rango['value'], 1)) ?> kg</strong>
+                                    <small>a <?= e((string) $rango['reps']) ?> repeticiones o más</small>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
 
         <!-- Series de hoy -->
@@ -414,6 +524,17 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
 
             <button type="submit" class="btn btn--primary">Finalizar entreno</button>
         </form>
+    <?php endif; ?>
+
+    <?php if ($rutinaEstirar !== null) : ?>
+        <!-- entrenar-mejor: estirar al terminar -->
+        <p class="card__note mt-md">
+            Al acabar, cinco minutos de estiramientos ayudan a que mañana no vayas a remolque.
+        </p>
+        <a class="btn btn--secondary"
+           href="<?= e(url('/gym/movilidad/' . $rutinaEstirar['id'] . '?volver=' . rawurlencode($volverAqui))) ?>">
+            <?= icon('timer') ?> Estirar
+        </a>
     <?php endif; ?>
 
     <form method="post" action="<?= e($sessionUrl . '/borrar') ?>" class="mt-md delete-session-form"
