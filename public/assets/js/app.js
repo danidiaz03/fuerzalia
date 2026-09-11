@@ -260,6 +260,35 @@
     }
 
     /**
+     * Perfil: solo enseña el campo de horas cuando el protocolo de ayuno
+     * elegido es «personalizado» (voz-agua-ayuno).
+     */
+    function setupFastingProtocolForm() {
+        const form = document.querySelector('[data-fasting-protocol-form]');
+        if (!form) {
+            return;
+        }
+
+        const radios = form.querySelectorAll('[data-fasting-protocol-option]');
+        const customField = form.querySelector('[data-fasting-custom-field]');
+
+        function refresh() {
+            let value = 'none';
+            radios.forEach(function (radio) {
+                if (radio.checked) {
+                    value = radio.value;
+                }
+            });
+            if (customField) {
+                customField.hidden = value !== 'custom';
+            }
+        }
+
+        radios.forEach(function (radio) { radio.addEventListener('change', refresh); });
+        refresh();
+    }
+
+    /**
      * Registra el service worker (public/sw.js).
      *
      * Se sirve desde la raíz de la instalación para que su ámbito cubra
@@ -335,6 +364,7 @@
         setupMacrosForm();
         setupThemeToggle();
         setupAiSettingsForm();
+        setupFastingProtocolForm();
         autoHideAlerts();
     });
 })();

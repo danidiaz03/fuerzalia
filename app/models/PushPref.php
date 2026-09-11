@@ -25,14 +25,18 @@ final class PushPref extends Model
 
     /** Valores por defecto, alineados con los DEFAULT de la tabla. */
     public const DEFAULTS = [
-        'push_workout'    => 1,
-        'push_meals'      => 1,
-        'push_hour'       => 9,
-        'last_workout_on' => null,
-        'last_meals_on'   => null,
+        'push_workout'         => 1,
+        'push_meals'           => 1,
+        'push_hour'            => 9,
+        'last_workout_on'      => null,
+        'last_meals_on'        => null,
+        'water_reminder'       => 0,
+        'water_reminder_hour'  => 17,
+        'last_water_on'        => null,
+        'fasting_reminder'     => 1,
     ];
 
-    /** Horas a las que se puede pedir el recordatorio de entreno. */
+    /** Horas a las que se puede pedir el recordatorio de entreno o de agua. */
     public const MIN_HOUR = 5;
     public const MAX_HOUR = 22;
 
@@ -59,7 +63,10 @@ final class PushPref extends Model
      */
     public static function saveFor(int $userId, array $data): void
     {
-        $permitidas = ['push_workout', 'push_meals', 'push_hour', 'last_workout_on', 'last_meals_on'];
+        $permitidas = [
+            'push_workout', 'push_meals', 'push_hour', 'last_workout_on', 'last_meals_on',
+            'water_reminder', 'water_reminder_hour', 'last_water_on', 'fasting_reminder',
+        ];
         $data       = array_intersect_key($data, array_flip($permitidas));
 
         if ($data === []) {

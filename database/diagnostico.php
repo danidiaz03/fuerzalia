@@ -139,6 +139,7 @@ try {
         'weekly_reports', 'achievements',
         'push_subscriptions', 'push_prefs',
         'exercise_notes', 'personal_records',
+        'water_logs', 'fasting_windows',
     ];
 
     $existing = array_column(Database::fetchAll('SHOW TABLES'), 0);

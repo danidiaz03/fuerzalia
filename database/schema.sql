@@ -32,6 +32,11 @@ CREATE TABLE `users` (
     -- valor: si deja de coincidir, se cierran solas. Así, cambiar la
     -- contraseña expulsa de verdad a quien tuviera una cookie robada.
     `password_changed_at` DATETIME   NULL DEFAULT NULL,
+    -- Agua: objetivo diario en mililitros (tarjeta de agua en inicio y diario).
+    `water_goal_ml`  INT UNSIGNED    NOT NULL DEFAULT 2000,
+    -- Ayuno intermitente: protocolo elegido. 'custom' usa fasting_custom_hours.
+    `fasting_protocol` ENUM('none','16_8','18_6','20_4','custom') NOT NULL DEFAULT 'none',
+    `fasting_custom_hours` TINYINT UNSIGNED NULL DEFAULT NULL COMMENT 'Horas objetivo cuando fasting_protocol = custom',
     `created_at`     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -830,6 +835,12 @@ CREATE TABLE `push_prefs` (
     `push_hour`        TINYINT UNSIGNED NOT NULL DEFAULT 9 COMMENT 'Hora (0-23) del recordatorio de entreno',
     `last_workout_on`  DATE        NULL DEFAULT NULL COMMENT 'Último día en que se envió el aviso de entreno',
     `last_meals_on`    DATE        NULL DEFAULT NULL COMMENT 'Último día en que se envió el aviso de comidas',
+    -- Agua: aviso «¿Has bebido agua?» si a esa hora llevas menos del 50 % del objetivo.
+    `water_reminder`      TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Recordar beber agua',
+    `water_reminder_hour` TINYINT UNSIGNED NOT NULL DEFAULT 17 COMMENT 'Hora (0-23) del recordatorio de agua',
+    `last_water_on`       DATE       NULL DEFAULT NULL COMMENT 'Último día en que se envió el aviso de agua',
+    -- Ayuno: aviso al cumplir el objetivo de horas de un ayuno abierto.
+    `fasting_reminder`    TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Avisar al cumplir el objetivo de horas de ayuno',
     `created_at`       TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`       TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -860,6 +871,23 @@ CREATE TABLE `exercise_notes` (
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_exercise_notes_exercise`
         FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE
+-- ---------------------------------------------------------------------
+-- water_logs: registros de agua bebida (tarjeta «Agua» en inicio y diario).
+-- Una fila por cada «+250 ml» / «+500 ml»: el botón «deshacer último»
+-- borra la más reciente del día en vez de restar, así el historial es
+-- siempre la suma exacta de lo pulsado.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `water_logs`;
+CREATE TABLE `water_logs` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`    INT UNSIGNED NOT NULL,
+    `log_date`   DATE         NOT NULL,
+    `ml`         SMALLINT UNSIGNED NOT NULL,
+    `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_water_logs_user_date` (`user_id`, `log_date`),
+    CONSTRAINT `fk_water_logs_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -888,6 +916,27 @@ CREATE TABLE `personal_records` (
         FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_personal_records_session`
         FOREIGN KEY (`session_id`) REFERENCES `workout_sessions` (`id`) ON DELETE CASCADE
+-- fasting_windows: ventanas de ayuno intermitente.
+--
+-- Como mucho una fila con ended_at NULL por usuario (el ayuno «abierto»
+-- ahora mismo). target_hours es el objetivo con el que se empezó (según
+-- el protocolo de ese momento), así que cambiar el protocolo después no
+-- reescribe el historial. notified_at marca si el cron ya avisó de que
+-- se cumplió el objetivo, para no repetir el aviso cada hora.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `fasting_windows`;
+CREATE TABLE `fasting_windows` (
+    `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`      INT UNSIGNED NOT NULL,
+    `started_at`   DATETIME     NOT NULL,
+    `ended_at`     DATETIME     NULL DEFAULT NULL,
+    `target_hours` DECIMAL(4,1) NOT NULL,
+    `notified_at`  DATETIME     NULL DEFAULT NULL COMMENT 'Cuándo se avisó de que se cumplió el objetivo',
+    `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_fasting_windows_user` (`user_id`, `started_at`),
+    CONSTRAINT `fk_fasting_windows_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

@@ -1,0 +1,81 @@
+/* =====================================================================
+   Fuerzalia - Tarjeta «Agua» (inicio y diario de nutrición).
+
+   Mejora progresiva: los tres formularios (+250 ml, +500 ml, deshacer)
+   son POST normales; si hay JS y el cliente fetch de app.js está listo,
+   se interceptan y se actualiza la tarjeta sin recargar la página.
+   ===================================================================== */
+
+(function () {
+    'use strict';
+
+    function hasApi() {
+        return !!(window.Fuerzalia && window.Fuerzalia.apiFetch);
+    }
+
+    function api(path, options) {
+        return window.Fuerzalia.apiFetch(path, options);
+    }
+
+    function toPath(url) {
+        const base = (window.Fuerzalia && window.Fuerzalia.baseUrl) || '';
+        return base && url.indexOf(base) === 0 ? url.slice(base.length) : url;
+    }
+
+    /** Actualiza la barra, la cifra y el estado del botón «Deshacer». */
+    function renderWater(card, water) {
+        const fill = card.querySelector('[data-water-fill]');
+        const text = card.querySelector('[data-water-ml]');
+        const undo = card.querySelector('[data-water-undo-btn]');
+
+        const percent = water.goal > 0 ? Math.min(100, (water.ml / water.goal) * 100) : 0;
+
+        if (fill) {
+            fill.style.width = percent.toFixed(1) + '%';
+        }
+        if (text) {
+            text.textContent = String(water.ml);
+        }
+        if (undo) {
+            undo.disabled = !water.has_entries;
+        }
+    }
+
+    function setupForm(form) {
+        form.addEventListener('submit', function (event) {
+            if (!hasApi()) {
+                return; // Sin apiFetch, el navegador envía el formulario tal cual.
+            }
+
+            event.preventDefault();
+
+            const card = form.closest('[data-water-card]');
+            const button = form.querySelector('button[type="submit"]');
+            const data = new FormData(form);
+            const ml = data.get('ml');
+
+            if (button) {
+                button.disabled = true;
+            }
+
+            api(toPath(form.getAttribute('action')), {
+                method: 'POST',
+                body: ml !== null ? { ml: ml } : {}
+            }).then(function (response) {
+                if (card && response.water) {
+                    renderWater(card, response.water);
+                }
+            }).catch(function (error) {
+                window.alert(error.message);
+            }).finally(function () {
+                if (button) {
+                    button.disabled = false;
+                }
+            });
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-water-add], [data-water-undo]').forEach(setupForm);
+    });
+})();

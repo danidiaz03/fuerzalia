@@ -16,6 +16,8 @@
  * @var array<int, array{text:string, tone:string}> $advice avisos suaves de micronutrientes
  * @var string|null $suggestedMeal comida que toca a esta hora (null en un día pasado)
  * @var array<int, array<string, mixed>> $suggestions lo que sueles tomar en esa comida
+ * @var array{ml:int, goal:int, percent:float, has_entries:bool} $water
+ * @var bool $waterEditable
  */
 ?>
 <div class="page-head">
@@ -171,6 +173,7 @@
         </div>
     </section>
 <?php endif; ?>
+<?php require VIEWS_PATH . '/partials/water-card.php'; ?>
 
 <!-- Comidas -->
 <?php foreach ($meals as $mealKey => $meal) : ?>
@@ -507,3 +510,4 @@
 
 <script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>
 <script src="<?= e(asset('js/barcode-scanner.js')) ?>" defer></script>
+<script src="<?= e(asset('js/agua.js')) ?>" defer></script>

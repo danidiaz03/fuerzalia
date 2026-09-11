@@ -317,6 +317,9 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
 
                 <div class="field field--actions">
                     <button type="submit" class="btn btn--primary">Añadir serie</button>
+                    <!-- El botón de micrófono solo lo añade voz.js, y solo si el
+                         navegador tiene Web Speech API (Firefox no la tiene). -->
+                    <span data-voice-slot></span>
                 </div>
 
                 <p class="field__error" data-set-error hidden></p>
@@ -422,3 +425,4 @@ $sessionUrl = url('/gym/entrenos/' . $session['id']);
 
 <script src="<?= e(asset('js/workout.js')) ?>" defer></script>
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
+<script src="<?= e(asset('js/voz.js')) ?>" defer></script>
