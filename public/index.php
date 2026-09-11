@@ -68,7 +68,7 @@ $router->post('/perfil/avisos',   'ProfileController@updateNotifications');
 
 // Enlace de baja del resumen semanal (llega desde el propio correo, sin sesión).
 $router->get('/email/baja', 'EmailController@unsubscribe');
-$router->post('/perfil/avisos',   'ProfileController@updatePushPrefs');
+$router->post('/perfil/avisos-push', 'ProfileController@updatePushPrefs');
 
 // Avisos en el móvil (Web Push). La suscripción la crea el navegador y
 // nos la manda por JSON; aquí solo se guarda, se borra o se prueba.

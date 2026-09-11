@@ -388,7 +388,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
 <section class="card" id="avisos">
     <h2 class="card__title">Avisos</h2>
 
-    <form method="post" action="<?= e(url('/perfil/avisos')) ?>" novalidate>
+    <form method="post" action="<?= e(url('/perfil/avisos-push')) ?>" novalidate>
         <?= csrf_field() ?>
 
         <label class="switch">
@@ -456,7 +456,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
 
         <!-- Las preferencias van por formulario normal: una vez activados
              los avisos, se pueden cambiar sin JavaScript. -->
-        <form method="post" action="<?= e(url('/perfil/avisos')) ?>" class="mt-md" novalidate>
+        <form method="post" action="<?= e(url('/perfil/avisos-push')) ?>" class="mt-md" novalidate>
             <?= csrf_field() ?>
 
             <fieldset class="field">

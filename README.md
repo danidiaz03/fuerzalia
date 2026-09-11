@@ -14,8 +14,10 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Configuración del correo](#configuración-del-correo)
 - [El agente de nutrición](#el-agente-de-nutrición)
 - [Foto, texto y etiqueta](#foto-texto-y-etiqueta)
-- [Foto de una comida](#foto-de-una-comida)
 - [Plantillas de comidas y registro rápido](#plantillas-de-comidas-y-registro-rápido)
+- [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
+- [Primeros pasos (onboarding)](#primeros-pasos-onboarding)
+- [Exportar tus datos](#exportar-tus-datos)
 - [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [En el gimnasio: temporizador, progresión, modo entreno y discos](#en-el-gimnasio-temporizador-progresión-modo-entreno-y-discos)
@@ -23,16 +25,17 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Logros](#logros)
 - [Tendencia de peso](#tendencia-de-peso)
 - [Compartir tu semana](#compartir-tu-semana)
-- [Cómo funciona el buscador de alimentos](#cómo-funciona-el-buscador-de-alimentos)
-- [Primeros pasos (onboarding)](#primeros-pasos-onboarding)
-- [Exportar tus datos](#exportar-tus-datos)
+- [Sin conexión](#sin-conexión)
+- [Avisos en el móvil (push)](#avisos-en-el-móvil-push)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
 - [Seguridad](#seguridad)
 - [Mantenimiento](#mantenimiento)
 - [Resolución de problemas](#resolución-de-problemas)
+- [Vista previa sin instalar nada](#vista-previa-sin-instalar-nada)
 - [Desarrollo en local](#desarrollo-en-local)
+- [Aviso](#aviso)
 
 ---
 
@@ -409,7 +412,9 @@ Si el servidor no tiene la extensión `ZipArchive`, `/perfil/exportar` muestra e
 
 ---
 
-## Estructura del proyecto
+## Amigos y rutinas compartidas
+
+Puedes añadir amigos por su email y compartirles rutinas en modo lectura; ellos pueden copiarlas a su cuenta. Nada más se comparte: ni comidas, ni peso, ni entrenos.
 
 ### Añadir a alguien
 
@@ -553,13 +558,47 @@ El botón «Compartir» usa `navigator.share()` con el archivo generado; en los 
 
 ---
 
+## Sin conexión
+
+La aplicación registra un *service worker* (`public/sw.js`) que guarda en caché los estáticos (CSS, JS, iconos, manifest) y una página de respaldo (`/offline`). El HTML **nunca** se cachea: cada página lleva datos de un usuario y una sesión, y guardarla en el navegador sería dejarla al alcance de cualquiera y mostrar datos viejos. Las peticiones a `/api` y los POST tampoco pasan por caché.
+
+Lo que sí funciona sin red es lo que importa en el gimnasio: si guardas una serie y no hay cobertura, `offline.js` la encola en IndexedDB, te lo dice con una barra («Guardado sin conexión: se enviará al recuperar la red») y la reenvía sola cuando vuelve la conexión, al recargar cualquier página o con *Background Sync* donde exista. Si la sesión ha caducado mientras tanto (419), la cola se conserva y se reintenta tras iniciar sesión.
+
+**Al desplegar una versión nueva, sube la constante `VERSION` de `public/sw.js`** (basta con la fecha): así el navegador vuelve a bajar los estáticos y borra las cachés antiguas.
+
+---
+
+## Avisos en el móvil (push)
+
+Notificaciones Web Push implementadas en PHP puro (`app/services/PushService.php`): VAPID (RFC 8292) y cifrado `aes128gcm` (RFC 8291) con la extensión `openssl`, sin librerías. La implementación está validada contra el vector de prueba del apéndice A del RFC 8291.
+
+### Configuración
+
+1. Genera las claves una sola vez: `php database/generar-vapid.php` (en local; sin SSH, ejecútalo en tu ordenador y copia el resultado) y pégalas en `config.php` bajo `'push'` (`public_key`, `private_key`, `subject` con un `mailto:` real). **No las cambies después**: todas las suscripciones dejarían de valer.
+2. Importa `database/migrations/2026-09-11-avisos-push.sql` en instalaciones existentes.
+3. Programa el cron de los avisos **cada hora**: `php /home/uXXXX/domains/tudominio.com/…/database/cron/avisos.php` o, sin SSH, `curl -s "https://tudominio.com/cron-avisos.php?token=TU_CRON_TOKEN"` (la misma `security.cron_token` que el resumen semanal; sin token responde 404).
+
+### Qué recibe el usuario
+
+Cada persona activa los avisos en **Perfil → Avisos en el móvil** («Activar avisos» pide permiso al navegador y guarda la suscripción; hay un botón de aviso de prueba). Elige la hora y qué quiere recibir:
+
+- **«Hoy toca Día 2 · Empuje»** a la hora elegida, si le toca un día de rutina y aún no ha entrenado.
+- **«¿Qué has comido hoy?»** a partir de las 20:00, si no ha registrado ninguna comida.
+
+Una vez al día por tipo. Las suscripciones que el navegador da de baja (404/410) se borran solas; las que fallan cinco veces seguidas, también.
+
+En **iPhone** las notificaciones web requieren iOS 16.4 o superior y tener la aplicación **añadida a la pantalla de inicio** (desde Safari → Compartir → Añadir a pantalla de inicio); en el navegador normal no funcionan. En Android funcionan en Chrome directamente.
+
+---
+
 ## Estructura del proyecto
 
 ```
 fuerzalia/
 ├── public/              Única carpeta pública (raíz del dominio)
 │   ├── index.php        Front controller: todas las peticiones pasan por aquí
-│   ├── cron.php         Tareas programadas por URL (resumen semanal), con token
+│   ├── cron.php         Resumen semanal por URL, con token
+│   ├── cron-avisos.php  Avisos push por URL, con token
 │   ├── .htaccess        Rutas amigables + cabeceras de seguridad
 │   ├── manifest.webmanifest  Para instalarla en el móvil como app
 │   ├── uploads/         Imágenes de los ejercicios (con su propio .htaccess)
@@ -567,31 +606,30 @@ fuerzalia/
 │       ├── css/main.css     Estilos, mobile-first, tema claro y oscuro
 │       ├── img/             Icono de la app (SVG y PNG)
 │       ├── fonts/           Inter (SIL OFL), para la tarjeta de compartir
-│       └── js/              app.js, theme.js, workout.js, exercises.js,
-│                            nutrition.js, photo.js, charts.js, ai-chat.js,
-│                            shopping-list.js
-│                            barcode-scanner.js
-│                            compartir.js
+│       └── js/              app.js, theme.js, offline.js, push.js, workout.js,
+│                            exercises.js, nutrition.js, photo.js, barcode-scanner.js,
+│                            charts.js, ai-chat.js, shopping-list.js, compartir.js
+│   ├── sw.js            Service worker: estáticos en caché, cola sin conexión y push
 ├── app/
 │   ├── core/            Router, Database, Auth, Session, Csrf, Validator, Logger, helpers
 │   ├── controllers/     Un controlador por módulo
 │   ├── models/          Acceso a datos, un modelo por tabla principal
 │   ├── services/        MailService, NutritionCalculator, StrengthCalculator,
 │   │                    FoodApiService, AIService, ExerciseMediaService,
-│   │                    RoutineService, ShoppingListService
-│   │                    DataExportService, OnboardingChecklist, RoutineTemplateService
-│   │                    WeeklyReportService, AchievementService, ShareCardService
+│   │                    RoutineService, ShoppingListService, DataExportService,
+│   │                    OnboardingChecklist, RoutineTemplateService, WeeklyReportService,
+│   │                    AchievementService, ShareCardService, PushService, PushReminderService
 │   └── views/           Plantillas PHP con layout común
 ├── config/
 │   ├── config.example.php   Plantilla de configuración
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       24 tablas con claves foráneas e índices
-│   ├── schema.sql       Tablas con claves foráneas e índices
+│   ├── schema.sql       28 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
-│   ├── cron/            Tareas programadas por SSH (resumen-semanal.php)
+│   ├── cron/            Tareas programadas por SSH (resumen-semanal.php, avisos.php)
+│   ├── generar-vapid.php  Crea las claves de los avisos push
 │   ├── importar-medios-ejercicios.php  Baja las imágenes del catálogo
 │   └── diagnostico.php  Comprueba que el servidor tiene todo lo necesario
 └── logs/                Registro de errores (no accesible por HTTP)
@@ -616,12 +654,13 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 |---|---|
 | `/login`, `/registro` | Acceso y alta |
 | `/recuperar`, `/restablecer` | Recuperación de contraseña |
-| `/perfil` | Datos, objetivo, macros, clave y modelo de IA, cambio de contraseña, exportar tus datos y borrar la cuenta |
 | `/perfil/exportar` | Descarga el ZIP (o el CSV de `?tabla=...`) con todos tus datos |
 | `/perfil/borrar` | (POST) Borra tu cuenta y todos tus datos, para siempre |
 | `/bienvenida` | Los tres pasos de la bienvenida tras registrarte (o saltarlos) |
 | `/` | Inicio: entreno de hoy, calorías restantes, peso, récords y la checklist «Empieza bien» |
-| `/perfil` | Datos, objetivo, macros, clave y modelo de IA, avisos y cambio de contraseña |
+| `/perfil` | Datos, objetivo, macros, clave y modelo de IA, avisos (email y push), exportar tus datos, borrar la cuenta y contraseña |
+| `/offline` | Página que muestra el service worker cuando no hay conexión |
+| `/api/push/suscribir`, `/api/push/baja`, `/api/push/prueba` | (POST) Alta, baja y aviso de prueba de las notificaciones push |
 | `/` | Inicio: entreno de hoy, calorías restantes, peso, récords y logros |
 | `/logros` | Catálogo completo de logros, conseguidos y pendientes |
 | `/compartir` | Vista previa de la tarjeta de la semana, descargar o compartir |

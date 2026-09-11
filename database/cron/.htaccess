@@ -1,12 +1,8 @@
-<<<<<<< HEAD
-# Carpeta privada: nunca debe servirse por HTTP.
+# Carpeta privada: los scripts se ejecutan solo desde el cron o por SSH,
+# nunca se sirven por HTTP.
 Require all denied
 
 <IfModule !mod_authz_core.c>
     Order allow,deny
     Deny from all
 </IfModule>
-=======
-# Los scripts de esta carpeta se ejecutan solo desde el cron o por SSH.
-Require all denied
->>>>>>> feature/offline-y-push
