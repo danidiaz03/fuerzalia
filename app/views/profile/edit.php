@@ -12,6 +12,7 @@
  * @var string                   $fastingProtocol
  * @var int|null                 $fastingCustomHours
  * @var array<string, mixed>|null $fastingOpen
+ * @var array{accent:string, font_size:string, contrast:bool} $appearance (experiencia)
  */
 
 $weightValue = $latestWeight === null ? '' : rtrim(rtrim((string) $latestWeight['weight_kg'], '0'), '.');
@@ -30,6 +31,7 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
     <a href="#ia">Asistente de IA</a>
     <a href="#avisos">Avisos</a>
     <a href="#ayuno">Ayuno</a>
+    <a href="#apariencia">Apariencia</a>
     <a href="#privacidad">Privacidad</a>
     <a href="#entrenador">Entrenador</a>
     <a href="#contrasena">Contraseña</a>
@@ -607,6 +609,61 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
         </div>
 
         <button type="submit" class="btn btn--primary">Guardar protocolo</button>
+    </form>
+</section>
+
+<!-- ============================================================ -->
+<!-- experiencia: apariencia (acento, tamaño de letra, contraste) -->
+<!-- ============================================================ -->
+<section class="card" id="apariencia">
+    <h2 class="card__title"><?= icon('palette') ?> Apariencia</h2>
+    <p class="card__note mb-md">
+        Cómo se ve Fuerzalia en todos tus dispositivos. El claro y el oscuro se
+        cambian con el botón de la barra de arriba; esto es lo demás.
+    </p>
+
+    <form method="post" action="<?= e(url('/perfil/apariencia')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <fieldset class="field">
+            <legend>Color de acento</legend>
+            <div class="radio-group accent-group">
+                <?php foreach (AppearanceService::ACCENTS as $accentKey => $accentInfo) : ?>
+                    <label class="radio-card accent-card">
+                        <input type="radio" name="accent" value="<?= e($accentKey) ?>"
+                            <?= $appearance['accent'] === $accentKey ? 'checked' : '' ?>>
+                        <span>
+                            <span class="accent-dot" style="background: <?= e($accentInfo['swatch']) ?>" aria-hidden="true"></span>
+                            <?= e($accentInfo['label']) ?>
+                        </span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <p class="field__hint">Tiñe los botones, los enlaces, los anillos y las gráficas.</p>
+        </fieldset>
+
+        <fieldset class="field">
+            <legend>Tamaño de letra</legend>
+            <div class="radio-group">
+                <?php foreach (AppearanceService::FONT_SIZES as $sizeKey => $sizeLabel) : ?>
+                    <label class="radio-card">
+                        <input type="radio" name="font_size" value="<?= e($sizeKey) ?>"
+                            <?= $appearance['font_size'] === $sizeKey ? 'checked' : '' ?>>
+                        <span><?= e($sizeLabel) ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <p class="field__hint">Agranda todo a la vez, sin romper la maquetación.</p>
+        </fieldset>
+
+        <label class="switch">
+            <input type="checkbox" name="contrast" value="1" <?= $appearance['contrast'] ? 'checked' : '' ?>>
+            <span>Alto contraste: bordes y textos más marcados, sin grises flojos.</span>
+        </label>
+
+        <button type="submit" class="btn btn--primary mt-md">
+            <?= icon('check') ?> Guardar apariencia
+        </button>
     </form>
 </section>
 
