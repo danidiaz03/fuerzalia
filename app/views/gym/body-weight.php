@@ -10,6 +10,7 @@
  * @var float|null $bmi
  * @var float|null $trendChange7
  * @var string     $goal
+ * @var array<string, mixed>|null $cycle fase del ciclo, o null si no está activado
  */
 
 /** Pinta una variación de peso con su color y su signo. */
@@ -91,6 +92,12 @@ $renderTrend = static function (?float $value, string $goal): string {
             <span class="stat__unit">kg (media móvil)</span>
         </div>
     </div>
+
+    <?php if (CycleService::affectsWeightTrend($cycle ?? null)) : ?>
+        <p class="card__note">
+            <?= icon('info') ?> <?= e(CycleService::weightTrendNote()) ?>
+        </p>
+    <?php endif; ?>
 
     <?php if ($change90 !== null) : ?>
         <p class="card__note">

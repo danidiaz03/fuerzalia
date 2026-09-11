@@ -103,6 +103,16 @@ final class DashboardController extends Controller
             // Entrenador: invitaciones por contestar y notas que te ha dejado
             'coachInvites'   => CoachClient::pendingInvitesFor($userId),
             'coachNotes'     => $coachNotes,
+
+            // cardio-y-salud: minutos de cardio de la semana, recuperación
+            // de hoy (con el registro rápido de sueño de la mañana) y,
+            // si está activado, la fase del ciclo.
+            'cardioWeekMinutes' => Activity::minutesThisWeek($userId),
+            'recovery'          => RecoveryService::score($userId),
+            'lastNight'         => SleepLog::lastNight($userId),
+            'cycle'             => CycleLog::isEnabledFor($user)
+                ? CycleService::estimate(today(), CycleLog::listFor($userId, 12))
+                : null,
         ]);
     }
 

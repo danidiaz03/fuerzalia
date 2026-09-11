@@ -712,4 +712,31 @@ final class ProfileController extends Controller
         flash('success', 'Tu cuenta y todos tus datos se han borrado.');
         redirect('/login');
     }
+
+    // =================================================================
+    // cardio-y-salud: apartado «Salud» del perfil
+    // =================================================================
+
+    /**
+     * POST /perfil/salud
+     *
+     * De momento solo el interruptor del seguimiento del ciclo
+     * menstrual, que viene APAGADO: es información sensible y solo se
+     * guarda si la persona lo pide. Apagarlo no borra lo anotado; para
+     * eso están los botones de borrar de /salud/ciclo.
+     */
+    public function updateHealth(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $enabled = (new Validator($_POST))->bool('cycle_enabled');
+
+        Database::update('users', ['cycle_enabled' => $enabled ? 1 : 0], ['id' => $userId]);
+
+        flash('success', $enabled
+            ? 'Seguimiento del ciclo activado. Lo verás en el inicio y en el entreno.'
+            : 'Seguimiento del ciclo desactivado. Lo que anotaste sigue guardado.');
+        redirect('/perfil#salud');
+    }
 }

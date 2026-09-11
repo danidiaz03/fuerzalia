@@ -318,6 +318,13 @@ $gastoRealCompact = false;
     </section>
 </div>
 
+<?php /* cardio-y-salud: cardio de la semana, recuperación y ciclo. */ ?>
+<div class="grid grid--cards">
+    <?php require VIEWS_PATH . '/partials/dash-cardio.php'; ?>
+    <?php require VIEWS_PATH . '/partials/dash-recuperacion.php'; ?>
+</div>
+<?php require VIEWS_PATH . '/partials/dash-ciclo.php'; ?>
+
 <?php require VIEWS_PATH . '/partials/dash-retos.php'; ?>
 <?php require VIEWS_PATH . '/partials/dash-logros.php'; ?>
 <?php require VIEWS_PATH . '/partials/dash-compartir.php'; ?>
