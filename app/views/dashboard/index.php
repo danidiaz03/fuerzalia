@@ -278,5 +278,6 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
     </section>
 </div>
 
+<?php require VIEWS_PATH . '/partials/dash-retos.php'; ?>
 <?php require VIEWS_PATH . '/partials/dash-logros.php'; ?>
 <?php require VIEWS_PATH . '/partials/dash-compartir.php'; ?>

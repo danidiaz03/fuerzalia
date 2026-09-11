@@ -505,6 +505,79 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
     <?php endif; ?>
 </section>
 
+<!-- ============================================================ -->
+<!-- Privacidad: perfil público opcional                          -->
+<!-- ============================================================ -->
+<section class="card" id="privacidad">
+    <h2 class="card__title"><?= icon('user') ?> Privacidad</h2>
+    <p class="card__note mb-md">
+        Una página pública de solo lectura, sin necesidad de cuenta, con lo que tú decidas enseñar.
+        Nunca se ve tu peso, tus comidas ni ningún otro dato personal.
+    </p>
+
+    <form method="post" action="<?= e(url('/perfil/privacidad')) ?>" novalidate>
+        <?= csrf_field() ?>
+
+        <label class="switch">
+            <input type="checkbox" name="public_enabled" value="1" id="public_enabled"
+                   <?= (int) ($user['public_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
+            <span>Perfil público</span>
+        </label>
+
+        <div class="field mt-sm">
+            <label for="public_slug">Tu enlace</label>
+            <div class="field__prefix-group">
+                <span class="field__prefix"><?= e(rtrim((string) config('app.url', ''), '/')) ?>/u/</span>
+                <input type="text" id="public_slug" name="public_slug" maxlength="30"
+                       pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="tu-nombre"
+                       value="<?= e(old('public_slug', (string) ($user['public_slug'] ?? ''))) ?>"
+                       class="<?= has_error('public_slug') ? 'has-error' : '' ?>">
+            </div>
+            <?php if (has_error('public_slug')) : ?><p class="field__error"><?= e(error_for('public_slug')) ?></p><?php endif; ?>
+            <p class="field__hint">De 3 a 30 caracteres: minúsculas, números y guiones.</p>
+
+            <?php if ((int) ($user['public_enabled'] ?? 0) === 1 && !empty($user['public_slug'])) : ?>
+                <p class="field__hint">
+                    <strong>Tu página:</strong>
+                    <a href="<?= e(url('/u/' . $user['public_slug'])) ?>" target="_blank" rel="noopener">
+                        <?= e(rtrim((string) config('app.url', ''), '/')) ?>/u/<?= e($user['public_slug']) ?>
+                    </a>
+                </p>
+            <?php endif; ?>
+        </div>
+
+        <fieldset class="field">
+            <legend>Qué se ve en tu página</legend>
+
+            <label class="switch">
+                <input type="checkbox" name="public_show_streak" value="1"
+                       <?= (int) ($user['public_show_streak'] ?? 1) === 1 ? 'checked' : '' ?>>
+                <span>Tu racha de días seguidos y tus entrenos de los últimos 30 días</span>
+            </label>
+
+            <label class="switch mt-sm">
+                <input type="checkbox" name="public_show_prs" value="1"
+                       <?= (int) ($user['public_show_prs'] ?? 1) === 1 ? 'checked' : '' ?>>
+                <span>Tus récords personales (mejor peso y 1RM estimado de cada ejercicio)</span>
+            </label>
+
+            <label class="switch mt-sm">
+                <input type="checkbox" name="public_show_routine" value="1"
+                       <?= (int) ($user['public_show_routine'] ?? 1) === 1 ? 'checked' : '' ?>>
+                <span>Tu rutina activa, en solo lectura</span>
+            </label>
+
+            <label class="switch mt-sm">
+                <input type="checkbox" name="public_indexable" value="1"
+                       <?= (int) ($user['public_indexable'] ?? 1) === 1 ? 'checked' : '' ?>>
+                <span>Permitir que los buscadores la indexen</span>
+            </label>
+        </fieldset>
+
+        <button type="submit" class="btn btn--primary">Guardar</button>
+    </form>
+</section>
+
 <section class="card">
     <h2 class="card__title">Cambiar contraseña</h2>
 

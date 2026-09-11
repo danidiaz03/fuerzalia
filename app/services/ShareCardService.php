@@ -152,6 +152,76 @@ final class ShareCardService
         return $bytes;
     }
 
+    /**
+     * Tarjeta del perfil público (retos-y-perfil-publico): solo nombre y
+     * los datos que el usuario haya marcado como visibles. Nunca lleva
+     * peso ni nutrición, a diferencia de render(): esta la puede ver
+     * cualquiera con el enlace, sin haber iniciado sesión.
+     *
+     * @param array{name:string, streak:int|null, workouts30:int|null, record:array<string, mixed>|null} $data
+     */
+    public static function renderPublic(array $data): string
+    {
+        $img = imagecreatetruecolor(self::WIDTH, self::HEIGHT);
+
+        self::gradient($img, [0xe8, 0x59, 0x0c], [0xa8, 0x3a, 0x05]);
+
+        $white     = imagecolorallocate($img, 255, 255, 255);
+        $whiteSoft = imagecolorallocatealpha($img, 255, 255, 255, 40);
+        $cardBg    = imagecolorallocate($img, 255, 255, 255);
+        $textMuted = imagecolorallocate($img, 120, 100, 90);
+        $accent    = imagecolorallocate($img, 232, 89, 12);
+
+        $margin = 60;
+        $cardX1 = $margin;
+        $cardY1 = 190;
+        $cardX2 = self::WIDTH - $margin;
+        $cardY2 = self::HEIGHT - 60;
+
+        self::roundedRect($img, $cardX1, $cardY1, $cardX2, $cardY2, 36, $cardBg);
+
+        self::text($img, 64, 92, 'Fuerzalia', 40, $white, true);
+        self::text($img, 64, 140, 'Perfil público', 22, $whiteSoft, false);
+
+        $padX = $cardX1 + 56;
+        $y    = $cardY1 + 90;
+
+        self::text($img, $padX, $y, (string) $data['name'], 30, $textMuted, true);
+        $y += 70;
+
+        if ($data['streak'] !== null) {
+            self::statLine($img, $padX, $y, (string) $data['streak'], plural((int) $data['streak'], 'día seguido', 'días seguidos'), $accent, $textMuted);
+            $y += 118;
+        }
+
+        if ($data['workouts30'] !== null) {
+            self::statLine($img, $padX, $y, (string) $data['workouts30'], 'entrenos en los últimos 30 días', $accent, $textMuted);
+            $y += 118;
+        }
+
+        if ($data['record'] !== null) {
+            self::statLine(
+                $img,
+                $padX,
+                $y,
+                number_format((float) $data['record']['best_1rm'], 1, ',', '.') . ' kg',
+                'récord · ' . (string) $data['record']['exercise_name'],
+                $accent,
+                $textMuted
+            );
+        }
+
+        $host = (string) (parse_url((string) config('app.url', ''), PHP_URL_HOST) ?: 'fuerzalia');
+        self::text($img, $padX, $cardY2 - 36, $host, 22, $textMuted, false);
+
+        ob_start();
+        imagepng($img);
+        $bytes = (string) ob_get_clean();
+        imagedestroy($img);
+
+        return $bytes;
+    }
+
     // -----------------------------------------------------------------
     // Dibujo
     // -----------------------------------------------------------------

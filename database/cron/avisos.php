@@ -9,6 +9,12 @@
  * Como mucho un aviso de cada tipo y persona al día: lo controla la
  * propia tabla push_prefs (last_workout_on y last_meals_on).
  *
+ * También aprovecha esta misma pasada (da igual la hora: se controla con
+ * challenge_participants.last_rank_checked_on) para revisar los retos con
+ * amigos activos: avisa por push a quien le hayan adelantado en el
+ * ranking desde la última comprobación, y otorga el logro «Primer reto
+ * ganado» a quien haya quedado primero en uno que acabase hace poco.
+ *
  * CÓMO PROGRAMARLO
  *
  *   Con SSH (recomendado). En hPanel > Avanzado > Trabajos cron,
@@ -79,6 +85,22 @@ if ($resumen['enviados'] > 0 || $resumen['errores'] > 0) {
         'entreno'  => $resumen['entreno'],
         'comidas'  => $resumen['comidas'],
     ]);
+}
+
+// ---------------------------------------------------------------------
+// Retos con amigos: ranking del día y logro del ganador.
+// ---------------------------------------------------------------------
+if (!$simular) {
+    $retos = ChallengeService::runDailyChecks();
+
+    if (!$silencio || $retos['avisos'] > 0 || $retos['ganadores'] > 0) {
+        printf(
+            "[%s] Retos: %d avisos de ranking · %d logros de ganador\n",
+            date('Y-m-d H:i:s'),
+            $retos['avisos'],
+            $retos['ganadores']
+        );
+    }
 }
 
 exit(0);

@@ -97,4 +97,43 @@ final class User extends Model
     {
         Database::update('users', ['name' => mb_substr(trim($name), 0, 100)], ['id' => $userId]);
     }
+
+    // =================================================================
+    // Perfil público opcional (retos-y-perfil-publico)
+    // =================================================================
+
+    /**
+     * Busca un usuario ACTIVO por su slug público, solo si tiene el
+     * perfil público activado. Es la única vía de entrada de /u/{slug}:
+     * si cualquiera de las dos condiciones falla, se trata como si no
+     * existiera (404), nunca como un error.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function findByPublicSlug(string $slug): ?array
+    {
+        return Database::fetch(
+            'SELECT * FROM users WHERE public_slug = ? AND public_enabled = 1 AND is_active = 1 LIMIT 1',
+            [mb_strtolower(trim($slug))]
+        );
+    }
+
+    /** ¿Ese slug ya lo tiene otro usuario? */
+    public static function publicSlugTaken(string $slug, int $excludeUserId): bool
+    {
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM users WHERE public_slug = ? AND id <> ?',
+            [mb_strtolower(trim($slug)), $excludeUserId]
+        ) > 0;
+    }
+
+    /**
+     * Guarda las preferencias de privacidad del perfil público.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function savePrivacy(int $userId, array $data): void
+    {
+        Database::update('users', $data, ['id' => $userId]);
+    }
 }

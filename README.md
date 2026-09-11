@@ -19,10 +19,12 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Primeros pasos (onboarding)](#primeros-pasos-onboarding)
 - [Exportar tus datos](#exportar-tus-datos)
 - [Amigos y rutinas compartidas](#amigos-y-rutinas-compartidas)
+- [Retos con amigos](#retos-con-amigos)
 - [Imágenes de los ejercicios](#imágenes-de-los-ejercicios)
 - [En el gimnasio: temporizador, progresión, modo entreno y discos](#en-el-gimnasio-temporizador-progresión-modo-entreno-y-discos)
 - [Resumen semanal por email](#resumen-semanal-por-email)
 - [Logros](#logros)
+- [Perfil público](#perfil-público)
 - [Tendencia de peso](#tendencia-de-peso)
 - [Compartir tu semana](#compartir-tu-semana)
 - [Sin conexión](#sin-conexión)
@@ -93,7 +95,7 @@ En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa
 
 Ninguno de los dos crea la base de datos: impórtalos **dentro** de la que ya has creado. `seeds.sql` es idempotente, puedes reimportarlo sin duplicar nada.
 
-> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-09-11-comida-por-texto.sql`, que añade el origen `ai_text` a las entradas del diario.
+> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-09-12-retos-y-perfil-publico.sql`, que añade las tablas de retos con amigos y las columnas del perfil público en `users`.
 
 ### 3. Subir los archivos por FTP
 
@@ -440,6 +442,26 @@ Si la rutina usa ejercicios personalizados de su autor (que por definición nadi
 
 ---
 
+## Retos con amigos
+
+En **Retos** te pones una meta con tus amigos aceptados y comparáis el progreso real, calculado a partir de vuestros propios datos: nadie puede tocar un número a mano.
+
+### Crear un reto
+
+Tres plantillas rápidas listas para usar («20 entrenos en 30 días», «Registrar comidas 14 días seguidos», «50.000 kg de volumen en un mes») o uno a medida: eliges qué se mide (entrenos, series, kilos de volumen, días con comidas registradas, pesajes o días de racha), la meta y el periodo. Invitas a quien quieras de tu lista de amigos.
+
+### El ranking
+
+Se calcula al vuelo (`ChallengeService::progress`) sumando los datos reales de cada participante entre la fecha de inicio y la de fin del reto: entrenos, series y volumen salen de tus sesiones de gimnasio; los días con comidas, de tu diario; los pesajes, de tu peso corporal; la racha, de los días seguidos con algo registrado. Cada reto activo muestra la clasificación con una barra de progreso, los días que quedan y, al terminar el periodo, quién ha ganado.
+
+Puedes aceptar o rechazar una invitación, y abandonar un reto en el que ya participabas.
+
+### Avisos
+
+Te llega un aviso push cuando te invitan a un reto, y otro (una vez al día, desde `database/cron/avisos.php`) si alguien te adelanta en el ranking de un reto activo desde la última vez que se comprobó. Ganar tu primer reto desbloquea el logro «Primer reto ganado».
+
+---
+
 ## Imágenes de los ejercicios
 
 Cada ejercicio puede llevar una imagen o un GIF que enseñe el movimiento. Hay dos campos: con **uno** basta (un GIF ya se mueve solo) y con **dos** se alternan cada 1,8 s con una animación CSS, que es como se anima el catálogo global. Sin JavaScript: la Content-Security-Policy del proyecto no admite scripts en línea, y así también funciona con `prefers-reduced-motion` (la animación se para y queda el primer fotograma).
@@ -536,7 +558,21 @@ Sin el token correcto, `public/cron.php` responde 404, igual que `diagnostico.ph
 
 Insignias que se consiguen solas al entrenar, comer o pesarte: primer entreno, 10 y 50 entrenos, un nuevo récord de 1RM estimado, rachas de 7 y 30 días (entreno o comida registrados, la misma racha que ya muestra el inicio), comidas registradas en 7 días distintos, 10 pesajes y completar en 7 días todos los días de tu rutina activa.
 
-Se comprueban justo después de guardar una serie, terminar un entreno, añadir una comida o anotar un peso (`app/services/AchievementService.php`); si se consigue alguno nuevo, aparece como mensaje de éxito. El inicio muestra las últimas conseguidas y un enlace a **/logros** con el catálogo completo, con las pendientes atenuadas.
+Se comprueban justo después de guardar una serie, terminar un entreno, añadir una comida o anotar un peso (`app/services/AchievementService.php`); si se consigue alguno nuevo, aparece como mensaje de éxito. El inicio muestra las últimas conseguidas y un enlace a **/logros** con el catálogo completo, con las pendientes atenuadas. Ganar un reto con amigos añade además «Primer reto ganado».
+
+---
+
+## Perfil público
+
+En **Perfil › Privacidad** puedes activar una página pública de solo lectura, sin necesidad de cuenta: `https://tudominio.com/u/tu-slug`. Eliges el nombre del enlace (de 3 a 30 caracteres, minúsculas, números y guiones) y qué se enseña, con una casilla por bloque:
+
+- Tu racha de días seguidos y tus entrenos de los últimos 30 días.
+- Tus récords personales (mejor peso y 1RM estimado de cada ejercicio).
+- Tu rutina activa, en solo lectura.
+
+**Nunca se enseña tu peso, tu diario de comidas ni ningún otro dato personal**, decidas lo que decidas mostrar. La página tiene su propia cabecera, sin el menú de la aplicación, con las etiquetas Open Graph para que se vea bien al compartir el enlace (incluida una tarjeta en PNG con los mismos datos públicos) y un botón para que quien la vea se cree su propia cuenta. Si desmarcas «Permitir que los buscadores la indexen», la página lleva `noindex`.
+
+Si el perfil está desactivado o el slug no existe, `/u/{slug}` responde 404: no hay forma de distinguir «no existe» de «existe pero está oculto».
 
 ---
 
@@ -689,6 +725,10 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/amigos` | Añadir por email, solicitudes y lista de amigos |
 | `/rutinas-compartidas` | Las que te han pasado y las que has pasado tú |
 | `/rutinas-compartidas/{id}` | Ver una rutina compartida, en solo lectura |
+| `/retos` | Crear retos con amigos (plantillas o a medida), invitaciones, ranking de los activos y ganador de los terminados |
+| `/perfil/privacidad` | (POST) Activar el perfil público, elegir el slug y qué se enseña |
+| `/u/{slug}` | Perfil público de solo lectura, sin sesión |
+| `/u/{slug}/tarjeta.png` | Tarjeta en PNG del perfil público, para la vista previa al compartir el enlace |
 
 ### Nutrición
 
