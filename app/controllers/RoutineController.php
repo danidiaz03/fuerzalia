@@ -249,6 +249,7 @@ final class RoutineController extends Controller
         }
 
         RoutineExercise::addTo($day['id'], $exerciseId, [
+            'superset_group'  => $v->string('superset_group'),
             'target_sets'     => $v->int('target_sets') ?? 3,
             'target_reps_min' => $v->int('target_reps_min') ?? 8,
             'target_reps_max' => $v->int('target_reps_max') ?? 12,
@@ -273,6 +274,7 @@ final class RoutineController extends Controller
         $v = new Validator($_POST);
 
         RoutineExercise::updateTargets((int) $id, (int) $user['id'], [
+            'superset_group'  => $v->string('superset_group'),
             'target_sets'     => $v->int('target_sets') ?? 3,
             'target_reps_min' => $v->int('target_reps_min') ?? 8,
             'target_reps_max' => $v->int('target_reps_max') ?? 12,

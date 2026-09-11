@@ -73,14 +73,26 @@
                 <p class="empty-state">Sin ejercicios en este día.</p>
             <?php else : ?>
                 <ul class="list">
-                    <?php foreach ($day['exercises'] as $exercise) : ?>
-                        <li class="list__item list__item--media">
+                    <?php foreach (RoutineExercise::withSupersetInfo($day['exercises']) as $exercise) : ?>
+                        <?php
+                        $enSuperserie = (int) ($exercise['superset_size'] ?? 0) > 1;
+                        ?>
+                        <li class="list__item list__item--media<?= $enSuperserie ? ' superset-item'
+                            . ($exercise['superset_first'] ? ' superset-item--first' : '')
+                            . ($exercise['superset_last'] ? ' superset-item--last' : '') : '' ?>">
                             <?php
                             $mediaSize = 'sm';
                             require VIEWS_PATH . '/partials/exercise-media.php';
                             ?>
 
                             <div>
+                                <?php if ($enSuperserie) : ?>
+                                    <span class="superset-tag">
+                                        <?= icon('repeat') ?>
+                                        Superserie <?= e((string) $exercise['superset_group']) ?>
+                                        · <?= e((string) $exercise['superset_index']) ?> de <?= e((string) $exercise['superset_size']) ?>
+                                    </span>
+                                <?php endif; ?>
                                 <span class="list__title"><?= e($exercise['name']) ?></span>
                                 <p class="list__meta">
                                     <?= e(Exercise::groupLabel((string) $exercise['muscle_group'])) ?>

@@ -33,6 +33,8 @@ final class StatsController extends Controller
             'trained'         => $trained,
             'selectedId'      => $selectedId,
             'records'         => WorkoutSet::personalRecords($userId, 15),
+            // Los récords anotados al cerrar cada entreno (gym-avanzado).
+            'recentRecords'   => PersonalRecord::recentForUser($userId, 10),
             'muscleVolume'    => WorkoutSet::volumeByMuscleGroup($userId, 28),
             'sessionsWeek'    => WorkoutSession::countLastDays($userId, 7),
             'sessionsMonth'   => WorkoutSession::countLastDays($userId, 30),

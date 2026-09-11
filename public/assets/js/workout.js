@@ -9,7 +9,12 @@
      - temporizador de descanso en una barra fija inferior,
      - «Usar» la carga sugerida por StrengthCalculator (viene en data-*),
      - modo entreno: controles grandes, ±2,5 kg / ±1 rep, repetir serie,
-     - calculadora de discos por lado.
+     - calculadora de discos por lado,
+     - superseries: al guardar una serie salta al siguiente ejercicio del
+       grupo y solo propone descanso al cerrar la vuelta,
+     - calentamiento propuesto (40/60/80 % del peso objetivo) que se
+       registra de golpe como series de calentamiento,
+     - nota propia del ejercicio, guardada por fetch sin recargar.
    Nada de esto existe sin JS; los datos que necesita los pone la vista
    en atributos data-* (la CSP no permite scripts en línea).
    ===================================================================== */
@@ -122,12 +127,53 @@
         return node;
     }
 
+    /**
+     * Iconos de los botones que crea este archivo. Son los mismos trazos
+     * que icon() en PHP (app/core/helpers.php): aquí hacen falta porque
+     * estos botones no existen sin JavaScript y, como el resto de la
+     * interfaz, toda acción va con su icono.
+     */
+    const ICON_PATHS = {
+        flame: 'M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 2-2 3-3 3 0-3-1-6-3-8-1 4-5 6-5 12 0 4 3 7 7 7Z',
+        check: 'M5 12.5 10 17l9-10'
+    };
+
+    /** SVG de un icono, listo para meter dentro de un botón. */
+    function iconSvg(name) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+
+        svg.setAttribute('class', 'icon');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '24');
+        svg.setAttribute('height', '24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.9');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        path.setAttribute('d', ICON_PATHS[name] || '');
+        svg.appendChild(path);
+
+        return svg;
+    }
+
     function button(className, text, attrs) {
         const btn = el('button', className, text);
         btn.type = 'button';
         Object.keys(attrs || {}).forEach(function (name) {
             btn.setAttribute(name, attrs[name]);
         });
+        return btn;
+    }
+
+    /** Botón con icono delante del texto. */
+    function iconButton(className, iconName, text, attrs) {
+        const btn = button(className, null, attrs);
+        btn.appendChild(iconSvg(iconName));
+        btn.appendChild(document.createTextNode(' ' + text));
         return btn;
     }
 
@@ -295,8 +341,16 @@
                         warmup.checked = false;
                     }
 
-                    // Serie guardada: empieza el descanso.
-                    RestTimer.startFor(block);
+                    // Serie guardada. En una superserie toca encadenar con
+                    // el siguiente ejercicio del grupo; el descanso solo se
+                    // propone al cerrar la vuelta.
+                    const next = nextSupersetBlock(block);
+
+                    if (next) {
+                        goToBlock(next);
+                    } else {
+                        RestTimer.startFor(block);
+                    }
                 }).catch(function (error) {
                     showError(form, error.message);
                 }).finally(function () {
@@ -911,6 +965,7 @@
             }
 
             Plates.attach(form);
+            Warmup.attach(form);
         });
     }
 
@@ -1109,8 +1164,328 @@
             render(panel);
         }
 
+        /**
+         * Texto de los discos por lado de un peso, para el calentamiento:
+         * «20 + 10 + 2,5 por lado» o el aviso de que no llega a la barra.
+         */
+        function describe(totalKg) {
+            const result = compute(totalKg);
+
+            if (result === null) {
+                return 'menos que la barra de ' + barKg + ' kg';
+            }
+
+            if (!result.plates.length) {
+                return result.remainderG > 0
+                    ? 'la barra de ' + barKg + ' kg y algo de lastre'
+                    : 'solo la barra de ' + barKg + ' kg';
+            }
+
+            const texto = result.plates.map(plateLabel).join(' + ') + ' por lado';
+
+            return result.remainderG > 0 ? texto + ' (no sale exacto)' : texto;
+        }
+
+        return { attach: attach, describe: describe };
+    })();
+
+    // -----------------------------------------------------------------
+    // Calentamiento propuesto
+    // -----------------------------------------------------------------
+
+    /**
+     * Botón «Calentamiento» junto al formulario de añadir serie.
+     *
+     * A partir del peso objetivo (el que haya escrito el usuario en el
+     * campo de peso o, si está vacío, el sugerido por la progresión)
+     * propone la escalera clásica —40 % × 10, 60 % × 6 y 80 % × 3—
+     * redondeada a 2,5 kg y con los discos por lado, y las registra todas
+     * de una vez marcadas como calentamiento (is_warmup), así que no
+     * cuentan para el volumen ni para los récords.
+     */
+    const Warmup = (function () {
+        /** Porcentaje del peso objetivo y repeticiones de cada escalón. */
+        const STEPS = [
+            { percent: 40, reps: 10 },
+            { percent: 60, reps: 6 },
+            { percent: 80, reps: 3 }
+        ];
+
+        /** Peso objetivo: lo escrito en el campo o, si no hay, lo sugerido. */
+        function targetWeight(form, block) {
+            const input = form.querySelector('input[name="weight_kg"]');
+            const typed = input ? parseFloat(String(input.value).replace(',', '.')) : NaN;
+
+            if (Number.isFinite(typed) && typed > 0) {
+                return typed;
+            }
+
+            const pill = block ? block.querySelector('[data-suggestion]') : null;
+            const suggested = pill ? parseFloat(pill.getAttribute('data-weight')) : NaN;
+
+            return Number.isFinite(suggested) ? suggested : 0;
+        }
+
+        /** Redondeo al múltiplo de 2,5 kg, como StrengthCalculator::roundToPlate. */
+        function roundToPlate(weight) {
+            return Math.round(weight / WEIGHT_STEP) * WEIGHT_STEP;
+        }
+
+        /** Las tres series propuestas para un peso objetivo. */
+        function plan(target) {
+            return STEPS.map(function (step) {
+                return {
+                    percent: step.percent,
+                    reps: step.reps,
+                    weight: roundToPlate((target * step.percent) / 100)
+                };
+            });
+        }
+
+        function render(panel) {
+            const target = targetWeight(panel.warmupForm, panel.warmupBlock);
+            const list = panel.querySelector('[data-warmup-list]');
+            const note = panel.querySelector('[data-warmup-note]');
+            const save = panel.querySelector('[data-warmup-save]');
+
+            list.textContent = '';
+            panel.warmupPlan = [];
+
+            if (!(target > 0)) {
+                note.textContent = 'Escribe primero el peso de la serie fuerte y volvemos a calcularlo.';
+                save.disabled = true;
+                return;
+            }
+
+            panel.warmupPlan = plan(target);
+
+            panel.warmupPlan.forEach(function (row) {
+                const item = el('li', 'warmup__row');
+                item.appendChild(el('span', 'warmup__percent', row.percent + ' %'));
+                item.appendChild(el('span', 'warmup__load', num(row.weight, 1) + ' kg × ' + row.reps));
+                item.appendChild(el('span', 'warmup__plates', Plates.describe(row.weight)));
+                list.appendChild(item);
+            });
+
+            note.textContent = 'Calculado sobre ' + num(target, 1) + ' kg. Se guardan como calentamiento, '
+                + 'así que no suman volumen ni cuentan para los récords.';
+            save.disabled = false;
+        }
+
+        /** Registra las tres series, una detrás de otra. */
+        function saveAll(panel, form, block) {
+            const save = panel.querySelector('[data-warmup-save]');
+            const note = panel.querySelector('[data-warmup-note]');
+            const exerciseId = form.querySelector('input[name="exercise_id"]');
+            const rows = panel.warmupPlan || [];
+
+            if (!rows.length || !exerciseId) {
+                return;
+            }
+
+            save.disabled = true;
+            note.textContent = 'Guardando el calentamiento…';
+
+            let chain = Promise.resolve(null);
+
+            rows.forEach(function (row) {
+                chain = chain.then(function () {
+                    return api(toPath(form.getAttribute('action')), {
+                        method: 'POST',
+                        body: {
+                            exercise_id: exerciseId.value,
+                            weight_kg: row.weight,
+                            reps: row.reps,
+                            rpe: null,
+                            is_warmup: 1
+                        }
+                    });
+                });
+            });
+
+            chain.then(function (response) {
+                if (response && response.sets) {
+                    renderSets(block, response.sets);
+                    refreshSummary();
+                }
+                note.textContent = 'Calentamiento registrado. A por la serie fuerte.';
+                panel.hidden = true;
+                const toggle = panel.warmupToggle;
+                if (toggle) {
+                    toggle.setAttribute('aria-expanded', 'false');
+                    toggle.classList.remove('is-active');
+                }
+            }).catch(function (error) {
+                note.textContent = error.message;
+            }).finally(function () {
+                save.disabled = false;
+            });
+        }
+
+        /** Monta el botón y su panel en un formulario de añadir serie. */
+        function attach(form) {
+            const block = form.closest('.exercise-block');
+            const actions = form.querySelector('.field--actions');
+
+            if (!block || !actions) {
+                return;
+            }
+
+            const toggle = iconButton('btn btn--secondary warmup-toggle', 'flame', 'Calentamiento', {
+                'aria-expanded': 'false',
+                'data-warmup-toggle': ''
+            });
+
+            const panel = el('div', 'warmup');
+            panel.hidden = true;
+            panel.warmupForm = form;
+            panel.warmupBlock = block;
+            panel.warmupToggle = toggle;
+
+            panel.appendChild(el('h3', 'warmup__title', 'Calentamiento propuesto'));
+
+            const list = el('ul', 'warmup__list');
+            list.setAttribute('data-warmup-list', '');
+            panel.appendChild(list);
+
+            const note = el('p', 'warmup__note');
+            note.setAttribute('data-warmup-note', '');
+            panel.appendChild(note);
+
+            const save = iconButton('btn btn--primary btn--sm', 'check', 'Registrar las 3 series', { 'data-warmup-save': '' });
+            panel.appendChild(save);
+
+            actions.insertBefore(toggle, actions.firstChild);
+            form.appendChild(panel);
+
+            toggle.addEventListener('click', function () {
+                const open = panel.hidden;
+                panel.hidden = !open;
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                toggle.classList.toggle('is-active', open);
+                if (open) {
+                    RestTimer.primeAudio();
+                    render(panel);
+                }
+            });
+
+            const weight = form.querySelector('input[name="weight_kg"]');
+            if (weight) {
+                weight.addEventListener('input', function () {
+                    if (!panel.hidden) {
+                        render(panel);
+                    }
+                });
+            }
+
+            save.addEventListener('click', function () {
+                saveAll(panel, form, block);
+            });
+        }
+
         return { attach: attach };
     })();
+
+    // -----------------------------------------------------------------
+    // Superseries
+    // -----------------------------------------------------------------
+
+    /**
+     * Siguiente ejercicio de la misma superserie, o null si este va suelto
+     * o si es el que cierra la vuelta (ahí es donde toca descansar).
+     */
+    function nextSupersetBlock(block) {
+        const group = block ? block.getAttribute('data-superset-group') : null;
+
+        if (!group || block.hasAttribute('data-superset-last')) {
+            return null;
+        }
+
+        let node = block.nextElementSibling;
+
+        while (node) {
+            if (node.classList && node.classList.contains('exercise-block')) {
+                return node.getAttribute('data-superset-group') === group ? node : null;
+            }
+            node = node.nextElementSibling;
+        }
+
+        return null;
+    }
+
+    /** Lleva la vista (y el foco) al siguiente ejercicio de la superserie. */
+    function goToBlock(block) {
+        block.classList.add('is-next-up');
+        window.setTimeout(function () { block.classList.remove('is-next-up'); }, 2500);
+
+        try {
+            block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (error) {
+            block.scrollIntoView();
+        }
+
+        const input = block.querySelector('[data-set-form] input[name="weight_kg"]');
+        if (input) {
+            input.focus({ preventScroll: true });
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Nota del ejercicio
+    // -----------------------------------------------------------------
+
+    /**
+     * Guarda la chuleta del ejercicio sin recargar. Sin JS el formulario
+     * se envía normal y el controlador devuelve a esta misma página.
+     */
+    function setupNoteForms() {
+        document.querySelectorAll('[data-note-form]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!hasApi()) {
+                    return;
+                }
+
+                event.preventDefault();
+
+                const box = form.closest('[data-exercise-note]');
+                const textarea = form.querySelector('textarea[name="note"]');
+                const saved = form.querySelector('[data-note-saved]');
+                const submit = form.querySelector('button[type="submit"]');
+                const value = textarea ? textarea.value : '';
+
+                if (submit) {
+                    submit.disabled = true;
+                }
+
+                api(toPath(form.getAttribute('action')), {
+                    method: 'POST',
+                    body: { note: value }
+                }).then(function (response) {
+                    const text = box ? box.querySelector('[data-note-text]') : null;
+                    const note = String(response.note || '');
+
+                    if (text) {
+                        text.textContent = note === ''
+                            ? 'Sin nota. Apunta aquí lo que no quieras volver a recordar.'
+                            : note;
+                        text.classList.toggle('is-empty', note === '');
+                    }
+
+                    if (saved) {
+                        saved.textContent = note === '' ? 'Nota borrada' : 'Guardada';
+                        saved.hidden = false;
+                        window.setTimeout(function () { saved.hidden = true; }, 2500);
+                    }
+                }).catch(function (error) {
+                    window.alert(error.message);
+                }).finally(function () {
+                    if (submit) {
+                        submit.disabled = false;
+                    }
+                });
+            });
+        });
+    }
 
     // -----------------------------------------------------------------
     // Arranque
@@ -1119,6 +1494,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         setupSetForms();
         setupSetDeletion();
+        setupNoteForms();
 
         // Solo en entrenos en curso: la vista pinta las herramientas ocultas.
         const tools = document.querySelector('[data-workout-tools]');

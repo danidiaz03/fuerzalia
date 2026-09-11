@@ -70,6 +70,7 @@ final class RoutineExercise extends Model
             'routine_day_id'  => $dayId,
             'exercise_id'     => $exerciseId,
             'position'        => $nextPosition,
+            'superset_group'  => self::normalizeGroup($targets['superset_group'] ?? null),
             'target_sets'     => $sets,
             'target_reps_min' => $repsMin,
             'target_reps_max' => $repsMax,
@@ -95,6 +96,7 @@ final class RoutineExercise extends Model
         $rest    = max(0, min(600, (int) ($targets['target_rest_sec'] ?? 90)));
 
         Database::update('routine_exercises', [
+            'superset_group'  => self::normalizeGroup($targets['superset_group'] ?? null),
             'target_sets'     => $sets,
             'target_reps_min' => $repsMin,
             'target_reps_max' => $repsMax,
@@ -105,6 +107,79 @@ final class RoutineExercise extends Model
         ], ['id' => $id]);
 
         return true;
+    }
+
+    /**
+     * Deja la letra de superserie en una sola mayúscula de la A a la H,
+     * o null si viene vacía o con cualquier otra cosa.
+     */
+    public static function normalizeGroup(mixed $value): ?string
+    {
+        $letter = mb_strtoupper(trim((string) $value));
+
+        if ($letter === '' || !preg_match('/^[A-H]$/', $letter)) {
+            return null;
+        }
+
+        return $letter;
+    }
+
+    /**
+     * Marca, sobre una lista ya ordenada de ejercicios de un día, qué
+     * lugar ocupa cada uno dentro de su superserie.
+     *
+     * Solo forman superserie los ejercicios CONSECUTIVOS con la misma
+     * letra: si entre dos «A» hay un ejercicio suelto, son dos grupos
+     * distintos y así se ven. A cada fila se le añaden:
+     *   superset_index  posición dentro del grupo (1, 2, 3…), 0 si va suelto
+     *   superset_size   cuántos ejercicios tiene el grupo, 0 si va suelto
+     *   superset_first  true si abre el grupo
+     *   superset_last   true si lo cierra (ahí es donde toca descansar)
+     *
+     * @param array<int, array<string, mixed>> $items
+     * @return array<int, array<string, mixed>>
+     */
+    public static function withSupersetInfo(array $items): array
+    {
+        $items = array_values($items);
+        $count = count($items);
+        $i     = 0;
+
+        while ($i < $count) {
+            $group = self::normalizeGroup($items[$i]['superset_group'] ?? null);
+
+            if ($group === null) {
+                $items[$i] += [
+                    'superset_index' => 0,
+                    'superset_size'  => 0,
+                    'superset_first' => false,
+                    'superset_last'  => false,
+                ];
+                $i++;
+                continue;
+            }
+
+            // Hasta dónde llega la racha de la misma letra.
+            $end = $i;
+            while ($end + 1 < $count && self::normalizeGroup($items[$end + 1]['superset_group'] ?? null) === $group) {
+                $end++;
+            }
+
+            $size = $end - $i + 1;
+
+            for ($j = $i; $j <= $end; $j++) {
+                // Una letra suelta (sin pareja) no es una superserie.
+                $items[$j]['superset_group'] = $size > 1 ? $group : null;
+                $items[$j]['superset_index'] = $size > 1 ? $j - $i + 1 : 0;
+                $items[$j]['superset_size']  = $size > 1 ? $size : 0;
+                $items[$j]['superset_first'] = $size > 1 && $j === $i;
+                $items[$j]['superset_last']  = $size > 1 && $j === $end;
+            }
+
+            $i = $end + 1;
+        }
+
+        return $items;
     }
 
     /** Mueve un ejercicio arriba o abajo dentro de su día. */
