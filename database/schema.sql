@@ -745,7 +745,12 @@ CREATE TABLE `weekly_reports` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_weekly_reports_user_week` (`user_id`, `week_start`),
     CONSTRAINT `fk_weekly_reports_user`
--- 6. AVISOS EN EL MÓVIL (WEB PUSH)
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- =====================================================================
+-- 7. AVISOS EN EL MÓVIL (WEB PUSH)
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -792,6 +797,11 @@ CREATE TABLE `achievements` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_achievements_user_code` (`user_id`, `code`),
     CONSTRAINT `fk_achievements_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
 -- push_prefs: qué avisos quiere cada persona y a qué hora.
 --
 -- En su propia tabla y no en user_profiles a propósito: user_profiles es

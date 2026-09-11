@@ -259,7 +259,7 @@ final class WorkoutSet extends Model
         $row = Database::fetch(
             'SELECT COUNT(DISTINCT s.id)                  AS sessions,
                     COUNT(DISTINCT s.session_date)        AS days,
-                    COUNT(ws.id)                          AS sets,
+                    COUNT(ws.id)                          AS `sets`,
                     COALESCE(SUM(ws.weight_kg * ws.reps), 0) AS volume
              FROM workout_sessions s
              LEFT JOIN workout_sets ws ON ws.session_id = s.id AND ws.is_warmup = 0
@@ -288,14 +288,14 @@ final class WorkoutSet extends Model
         $rows = Database::fetchAll(
             'SELECT e.muscle_group,
                     COUNT(DISTINCT s.session_date) AS days,
-                    COUNT(*)                       AS sets
+                    COUNT(*)                       AS `sets`
              FROM workout_sets ws
              INNER JOIN exercises e        ON e.id = ws.exercise_id
              INNER JOIN workout_sessions s ON s.id = ws.session_id
              WHERE ws.user_id = ? AND ws.is_warmup = 0
                AND s.session_date >= (CURDATE() - INTERVAL ' . $days . ' DAY)
              GROUP BY e.muscle_group
-             ORDER BY days DESC, sets DESC',
+             ORDER BY days DESC, `sets` DESC',
             [$userId]
         );
 

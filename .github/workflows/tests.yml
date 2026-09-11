@@ -1,0 +1,69 @@
+name: Tests
+
+# No hace falta que nada dependa de este workflow: es un extra por si
+# algún día el repositorio de Fuerzalia acaba en GitHub. La suite entera
+# también corre en local con "php tests/run.php" o "./tests.sh".
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: yes
+          MYSQL_DATABASE: fuerzalia_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, openssl, gd, curl, mbstring
+          coverage: none
+
+      - name: Esperar a que MySQL esté listo
+        run: |
+          for i in $(seq 1 30); do
+            mysqladmin ping -h 127.0.0.1 -P 3306 -uroot --silent && break
+            sleep 2
+          done
+
+      - name: Crear config/config.php de pruebas
+        run: |
+          cp config/config.example.php config/config.php
+          php -r '
+            $path = "config/config.php";
+            $config = require $path;
+            $config["app"]["env"] = "development";
+            $config["db"]["host"] = "127.0.0.1";
+            $config["db"]["user"] = "root";
+            $config["db"]["pass"] = "";
+            $config["db"]["name"] = "fuerzalia_test";
+            $config["security"]["encryption_key"] = bin2hex(random_bytes(32));
+            file_put_contents($path, "<?php\n\nreturn " . var_export($config, true) . ";\n");
+          '
+
+      - name: Comprobar sintaxis de todos los archivos PHP
+        run: |
+          for f in $(git ls-files '*.php'); do php -l "$f" || exit 1; done
+
+      - name: Ejecutar la suite de tests
+        env:
+          FUERZALIA_TEST_DB: fuerzalia_test
+        run: php tests/run.php
