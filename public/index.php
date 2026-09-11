@@ -201,6 +201,12 @@ $router->post('/nutricion/alimentos/{id}/borrar',   'FoodController@destroy');
 // Recetas
 $router->get('/nutricion/recetas',                  'RecipeController@index');
 $router->post('/nutricion/recetas',                 'RecipeController@store');
+
+// --- nutricion-avanzada: recetas con lo que tienes en la nevera ---
+// Van ANTES de /nutricion/recetas/{id}: gana la primera ruta que casa, y
+// «ideas» o «guardar-idea» encajarían también en el marcador {id}.
+$router->post('/nutricion/recetas/ideas',           'RecipeController@aiIdeas');
+$router->post('/nutricion/recetas/guardar-idea',    'RecipeController@saveIdea');
 $router->get('/nutricion/recetas/{id}',             'RecipeController@show');
 $router->post('/nutricion/recetas/{id}',            'RecipeController@update');
 $router->post('/nutricion/recetas/{id}/borrar',     'RecipeController@destroy');
@@ -214,6 +220,9 @@ $router->get('/api/nutricion/alimentos',            'FoodController@search');
 $router->get('/api/nutricion/codigo',               'FoodController@barcode');
 $router->get('/api/nutricion/resumen',              'NutritionController@daySummary');
 $router->get('/api/nutricion/stats/semana',         'NutritionController@weekStats');
+
+// --- nutricion-avanzada: lo que sueles tomar a esta hora ---
+$router->get('/api/nutricion/sugerencias',          'NutritionController@suggestions');
 
 // ---------------------------------------------------------------------
 // Agente nutricional con IA

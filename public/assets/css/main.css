@@ -2819,3 +2819,115 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     .offline-bar,
     .conn-indicator { display: none !important; }
 }
+
+/* =====================================================================
+   18. nutricion-avanzada: micronutrientes, nevera y sugerencias
+
+   Tres bloques pequeños, todos con las variables de color de la
+   sección 1 (nada de colores fijos, así el modo oscuro sale solo):
+
+     .micro-row / .micro-note  micronutrientes del día y avisos suaves
+     .fridge / .idea           «¿qué tienes en la nevera?» e ideas de IA
+     .chip--suggest            atajo de «sueles tomar a esta hora»
+   ===================================================================== */
+
+/* --- Micronutrientes del resumen del día ----------------------------- */
+.micro-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs);
+    margin: var(--space-sm) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.micro {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-xs);
+    padding: .35rem .6rem;
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+    font-size: .8rem;
+}
+.micro__label { color: var(--color-text-muted); }
+.micro__value { color: var(--color-text); font-weight: 600; white-space: nowrap; }
+.micro__value small { color: var(--color-text-muted); font-weight: 400; }
+
+/* Avisos: un aviso, no una alarma. Fondo suave y sin iconos rojos. */
+.micro-note {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    margin: var(--space-sm) 0 0;
+    padding: .5rem .7rem;
+    border-radius: var(--radius-sm);
+    font-size: .85rem;
+    line-height: 1.45;
+    background: var(--color-surface-2);
+    color: var(--color-text-soft);
+}
+.micro-note .icon { width: 1.1em; height: 1.1em; flex: none; margin-top: .15em; }
+.micro-note--over  { background: var(--color-warning-bg); color: var(--color-warning); }
+.micro-note--under { background: var(--color-info-bg);    color: var(--color-info); }
+
+/* --- Sugerencias por franja horaria ---------------------------------- */
+.suggest-card .chip-row { margin-top: var(--space-sm); }
+
+.chip--suggest { gap: 6px; }
+.chip--suggest .icon { width: 1em; height: 1em; vertical-align: -.1em; color: var(--color-primary); }
+.chip--suggest small { white-space: nowrap; }
+
+/* --- ¿Qué tienes en la nevera? --------------------------------------- */
+.fridge__chips { margin-top: var(--space-sm); }
+
+.chip--ingredient { padding-right: .6rem; }
+.chip--ingredient::after {
+    content: '×';
+    margin-left: .35rem;
+    color: var(--color-text-muted);
+    font-size: 1rem;
+    line-height: 1;
+}
+.chip--ingredient:hover::after { color: var(--color-primary); }
+
+.fridge__ai {
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+.fridge__ai .btn .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+
+/* --- Una propuesta de receta de la IA -------------------------------- */
+.idea {
+    margin-top: var(--space-md);
+    padding: var(--space-md);
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+.idea__title { margin: 0; font-size: 1rem; }
+.idea__meta  { margin: .25rem 0 0; font-size: .8rem; color: var(--color-text-soft); }
+.idea__why   { margin: var(--space-xs) 0 0; font-size: .85rem; color: var(--color-text-soft); }
+
+.idea__label {
+    margin: var(--space-sm) 0 .2rem;
+    font-size: .75rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--color-text-muted);
+}
+.idea__list {
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: .85rem;
+    line-height: 1.55;
+    color: var(--color-text);
+}
+.idea form { margin-top: var(--space-sm); }
+.idea .btn .icon { width: 1em; height: 1em; vertical-align: -.15em; }
+
+@media (min-width: 600px) {
+    .micro-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

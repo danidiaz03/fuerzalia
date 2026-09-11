@@ -9,15 +9,142 @@ final class RecipeController extends Controller
 {
     protected string $activeNav = 'nutrition';
 
-    /** GET /nutricion/recetas */
+    /** Cuántos ingredientes admite el buscador «¿Qué tienes en la nevera?». */
+    private const MAX_INGREDIENTS = 20;
+
+    /** GET /nutricion/recetas?tengo=huevo,arroz */
     public function index(): void
     {
-        $user = $this->requireAuth();
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $ingredients = self::parseIngredients((string) input('tengo', ''));
+        $matches     = $ingredients === [] ? [] : Recipe::matchByIngredients($userId, $ingredients, 10);
+
+        // Las ideas de la IA se muestran una sola vez: recargar no repite
+        // la petición (mismo patrón que la foto de una comida).
+        $ideas = Session::get('_recipe_ideas');
+        Session::forget('_recipe_ideas');
+
+        $profile = UserProfile::forUser($userId);
 
         $this->pageTitle = 'Mis recetas';
         $this->render('nutrition/recipes', [
-            'recipes' => Recipe::listForUser((int) $user['id']),
+            'recipes'     => Recipe::listForUser($userId),
+            'ingredients' => $ingredients,
+            'matches'     => $matches,
+            'ideas'       => is_array($ideas) ? $ideas : null,
+            'goal'        => (string) ($profile['goal'] ?? 'maintain'),
+            'aiAvailable' => AIService::isConfigured($userId),
+            'aiReason'    => AIService::unavailableReason($userId),
+            'aiQuota'     => AIService::quota($userId, 'recipes'),
+            'mealTypes'   => MealEntry::MEAL_TYPES,
+            'today'       => today(),
+            'defaultMeal' => MealEntry::mealTypeForHour((int) date('G')),
         ]);
+    }
+
+    /**
+     * POST /nutricion/recetas/ideas
+     *
+     * «Pedir ideas a la IA» con los ingredientes que hay en casa. El
+     * resultado se guarda en la sesión y se vuelve al listado, que lo
+     * pinta con un botón para guardar cada propuesta (POST-Redirect-GET).
+     */
+    public function aiIdeas(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $raw         = (string) input('tengo', '');
+        $ingredients = self::parseIngredients($raw);
+        $back        = '/nutricion/recetas?tengo=' . rawurlencode(implode(', ', $ingredients));
+
+        if ($ingredients === []) {
+            flash('error', 'Escribe antes qué tienes en la nevera.');
+            redirect('/nutricion/recetas');
+        }
+
+        $profile = UserProfile::forUser($userId);
+        $result  = AIService::suggestRecipes($userId, $ingredients, (string) ($profile['goal'] ?? 'maintain'));
+
+        if (!$result['ok']) {
+            flash('error', (string) $result['error']);
+            redirect($back);
+        }
+
+        Session::set('_recipe_ideas', $result['recipes']);
+        redirect($back . '#ideas');
+    }
+
+    /**
+     * POST /nutricion/recetas/guardar-idea
+     *
+     * Guarda una de las propuestas como receta propia. La propuesta viaja
+     * en el formulario en JSON (campo oculto «idea»), no en la sesión:
+     * así se puede guardar más de una sin volver a pedirlas.
+     */
+    public function saveIdea(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $decoded = json_decode((string) ($_POST['idea'] ?? ''), true);
+
+        if (!is_array($decoded)) {
+            flash('error', 'No se ha podido leer la receta propuesta. Vuelve a pedir ideas.');
+            redirect('/nutricion/recetas');
+        }
+
+        // Se revalida con el mismo parser que la respuesta de la IA: lo
+        // que llega del navegador nunca se guarda tal cual.
+        $parsed = AIService::parseRecipeIdeasJson((string) json_encode(['recipes' => [$decoded]]));
+
+        if ($parsed === null) {
+            flash('error', 'Esa receta no tiene ingredientes utilizables, así que no se ha guardado.');
+            redirect('/nutricion/recetas');
+        }
+
+        $recipeId = Recipe::createFromSuggestion($userId, $parsed[0]);
+
+        flash('success', 'Receta guardada. Revisa los ingredientes: las cantidades y los valores son una estimación de la IA.');
+        redirect('/nutricion/recetas/' . $recipeId);
+    }
+
+    /**
+     * Convierte lo que escribe el usuario («huevo, arroz; pollo») en una
+     * lista limpia de ingredientes, sin repetidos ni cadenas vacías.
+     *
+     * @return array<int, string>
+     */
+    private static function parseIngredients(string $raw): array
+    {
+        $parts  = preg_split('/[,;\n]+/u', mb_substr($raw, 0, 500)) ?: [];
+        $clean  = [];
+        $seen   = [];
+
+        foreach ($parts as $part) {
+            $name = mb_substr(trim($part), 0, 60);
+
+            if ($name === '') {
+                continue;
+            }
+
+            $key = normalize_text($name);
+
+            if ($key === '' || isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $clean[]    = $name;
+
+            if (count($clean) >= self::MAX_INGREDIENTS) {
+                break;
+            }
+        }
+
+        return $clean;
     }
 
     /** POST /nutricion/recetas — crear */

@@ -288,6 +288,70 @@ final class Food extends Model
         ];
     }
 
+    /**
+     * Micronutrientes de una cantidad concreta de un alimento.
+     *
+     * A diferencia de los macros, aquí un dato que falta se devuelve como
+     * NULL y no como 0: muchos alimentos de la base no traen fibra ni sal,
+     * y contarlos como cero haría que el resumen del día pareciera mucho
+     * más bajo de lo que es en realidad.
+     *
+     * @param array<string, mixed> $food
+     * @return array{fiber_g:float|null, sugar_g:float|null, salt_g:float|null, saturated_fat_g:float|null}
+     */
+    public static function microsFor(array $food, float $grams): array
+    {
+        $factor = max(0.0, $grams) / 100;
+
+        $scale = static fn (mixed $value): ?float => ($value === null || $value === '')
+            ? null
+            : round(((float) $value) * $factor, 2);
+
+        return [
+            'fiber_g'         => $scale($food['fiber_100g'] ?? null),
+            'sugar_g'         => $scale($food['sugar_100g'] ?? null),
+            'salt_g'          => $scale($food['salt_100g'] ?? null),
+            'saturated_fat_g' => $scale($food['saturated_100g'] ?? null),
+        ];
+    }
+
+    /**
+     * Busca un alimento del usuario (o global) cuyo nombre coincida con el
+     * que se le pasa, comparando sin tildes ni mayúsculas. Se usa al
+     * guardar una receta propuesta por la IA, para no duplicar alimentos
+     * que ya existen («Arroz blanco» y «arroz blanco» son el mismo).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function findByName(int $userId, string $name): ?array
+    {
+        $needle = normalize_text($name);
+
+        if ($needle === '') {
+            return null;
+        }
+
+        // El LIKE acota el conjunto; la comparación fina se hace en PHP
+        // porque normalize_text() no existe en MySQL.
+        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr($name, 0, 40)) . '%';
+
+        $rows = Database::fetchAll(
+            'SELECT * FROM foods
+             WHERE (user_id = ? OR user_id IS NULL) AND name LIKE ?
+             ORDER BY (user_id IS NOT NULL) DESC, CHAR_LENGTH(name) ASC
+             LIMIT 40',
+            [$userId, $like]
+        );
+
+        foreach ($rows as $row) {
+            if (normalize_text((string) $row['name']) === $needle) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
     /** Nombre completo con marca: "Yogur griego (Danone)". */
     public static function fullName(array $food): string
     {

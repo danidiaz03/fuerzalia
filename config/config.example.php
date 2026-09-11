@@ -143,6 +143,8 @@ return [
         'daily_label_limit'   => 10,
         'daily_routine_limit' => 3,
         'daily_coach_limit'   => 2,
+        // Ideas de recetas con los ingredientes que tienes en casa.
+        'daily_recipes_limit' => 5,
     ],
 
     // ------------------------------------------------------------------

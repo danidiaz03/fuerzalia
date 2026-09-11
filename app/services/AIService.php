@@ -155,6 +155,7 @@ final class AIService
             'label'        => (int) config('ai.daily_label_limit', 10),
             'routine'      => (int) config('ai.daily_routine_limit', 3),
             'coach'        => (int) config('ai.daily_coach_limit', 2),
+            'recipes'      => (int) config('ai.daily_recipes_limit', 5),
             default        => (int) config('ai.daily_chat_limit', 20),
         };
 
@@ -2822,4 +2823,377 @@ TXT;
 
         return $value === '' ? 'nada indicado' : mb_substr($value, 0, 500);
     }
+
+    // =================================================================
+    // 18. Nutrición avanzada: ideas de recetas con lo que tienes
+    //
+    // Mismo patrón que el resto: se pide JSON con esquema, se reintenta
+    // por instrucciones si el modelo no admite salida estructurada, y
+    // todo lo que devuelve se valida y se acota antes de usarlo.
+    // =================================================================
+
+    /** Cuántas recetas se piden y límites de lo que puede devolver. */
+    public const RECIPE_SUGGESTION_LIMITS = [
+        'recipes'     => 3,
+        'ingredients' => [1, 12],
+        'steps'       => [1, 8],
+    ];
+
+    /**
+     * Pide tres ideas de receta a partir de los ingredientes que el
+     * usuario dice tener en casa, ajustadas a su objetivo (déficit,
+     * mantenimiento o superávit).
+     *
+     * Devuelve la estructura ya validada; guardarla como receta propia es
+     * cosa de Recipe::createFromSuggestion().
+     *
+     * @param array<int, string> $ingredients lo que hay en la nevera
+     * @param string             $goal        lose_fat | maintain | gain_muscle
+     * @return array{ok:bool, recipes:array<int, array<string, mixed>>|null, conversation_id:int|null, error:string|null}
+     */
+    public static function suggestRecipes(int $userId, array $ingredients, string $goal = 'maintain'): array
+    {
+        $threadId = AiConversation::newThreadId();
+        $failure  = static fn (string $message): array => [
+            'ok' => false, 'recipes' => null, 'conversation_id' => null, 'error' => $message,
+        ];
+
+        $clean = [];
+
+        foreach ($ingredients as $ingredient) {
+            $name = mb_substr(trim((string) $ingredient), 0, 60);
+
+            if ($name !== '' && !in_array($name, $clean, true)) {
+                $clean[] = $name;
+            }
+
+            if (count($clean) >= 20) {
+                break;
+            }
+        }
+
+        if ($clean === []) {
+            return $failure('Escribe al menos un ingrediente de los que tienes en casa.');
+        }
+
+        if (!self::canRequest($userId, 'recipes')) {
+            $quota = self::quota($userId, 'recipes');
+
+            return $failure("Has llegado al límite de {$quota['limit']} peticiones de recetas al día. Vuelve mañana.");
+        }
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return $failure((string) self::unavailableReason($userId));
+        }
+
+        $goal   = in_array($goal, UserProfile::GOALS, true) ? $goal : 'maintain';
+        $system = self::systemPrompt($userId);
+        $prompt = self::recipeIdeasPrompt($clean, $goal);
+
+        $messages  = [['role' => 'user', 'content' => $prompt]];
+        $maxTokens = max(3000, (int) config('ai.max_tokens', 4096));
+
+        $response = self::request($connection, $system, $messages, $maxTokens, self::recipeIdeasSchema());
+
+        if (!$response['ok'] && self::schemaWasRejected()) {
+            Logger::info('El modelo no admite salida estructurada; se reintentan las recetas sin esquema', [
+                'provider' => $connection['provider'],
+                'model'    => $connection['model'],
+            ]);
+            $response = self::request(
+                $connection,
+                $system . "\n\n" . self::recipeIdeasJsonInstructions(),
+                $messages,
+                $maxTokens
+            );
+        }
+
+        if (!$response['ok']) {
+            AiConversation::log($userId, $threadId, 'recipes', 'user', $prompt, [
+                'status'        => 'error',
+                'error_message' => $response['error'],
+            ]);
+
+            return $failure((string) $response['error']);
+        }
+
+        // La llamada ya se ha hecho: cuenta, salga bien o mal el JSON.
+        AiUsage::increment($userId, 'recipes');
+
+        try {
+            $parsed = self::parseRecipeIdeasJson($response['text']);
+        } catch (Throwable $e) {
+            Logger::error('No se pudieron interpretar las recetas de la IA', [
+                'user_id'   => $userId,
+                'thread_id' => $threadId,
+                'excepcion' => $e->getMessage(),
+            ]);
+
+            self::$lastError = 'forma inesperada de la respuesta';
+            $parsed          = null;
+        }
+
+        AiConversation::log($userId, $threadId, 'recipes', 'user', $prompt);
+
+        $extra = [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ];
+
+        if ($parsed === null) {
+            $extra['status']        = 'error';
+            $extra['error_message'] = 'La respuesta no era un JSON válido: ' . self::$lastError;
+            AiConversation::log($userId, $threadId, 'recipes', 'assistant', $response['text'], $extra);
+
+            return $failure(
+                'La IA no ha devuelto las recetas en el formato esperado, así que no se ha guardado nada. '
+                . 'Suele arreglarse volviendo a pedirlas; si se repite, prueba con otro modelo en tu perfil.'
+            );
+        }
+
+        $extra['response_json'] = $parsed;
+        $conversationId         = AiConversation::log($userId, $threadId, 'recipes', 'assistant', $response['text'], $extra);
+
+        return ['ok' => true, 'recipes' => $parsed, 'conversation_id' => $conversationId, 'error' => null];
+    }
+
+    /**
+     * Extrae y valida el JSON de las ideas de receta.
+     *
+     * Se acotan todos los números y se descarta cualquier receta sin
+     * ingredientes utilizables: es preferible enseñar dos buenas que tres
+     * con una rota.
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    public static function parseRecipeIdeasJson(string $text): ?array
+    {
+        self::$lastError = '';
+
+        $decoded = self::extractJson($text);
+
+        if ($decoded === null) {
+            self::$lastError = 'no se pudo decodificar';
+
+            return null;
+        }
+
+        if (!isset($decoded['recipes']) || !is_array($decoded['recipes']) || $decoded['recipes'] === []) {
+            self::$lastError = 'falta la lista de recetas';
+
+            return null;
+        }
+
+        [$minIngredients, $maxIngredients] = self::RECIPE_SUGGESTION_LIMITS['ingredients'];
+        [, $maxSteps]                      = self::RECIPE_SUGGESTION_LIMITS['steps'];
+
+        $recipes = [];
+
+        foreach ($decoded['recipes'] as $raw) {
+            if (!is_array($raw)) {
+                continue;
+            }
+
+            $name = mb_substr(self::text($raw['name'] ?? ''), 0, 180);
+
+            if ($name === '') {
+                continue;
+            }
+
+            $ingredients = [];
+
+            foreach (is_array($raw['ingredients'] ?? null) ? $raw['ingredients'] : [] as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+
+                $itemName = mb_substr(self::text($item['name'] ?? ''), 0, 180);
+                $grams    = self::clamp($item['grams'] ?? 0, 0, 20000);
+
+                if ($itemName === '' || $grams <= 0) {
+                    continue;
+                }
+
+                $ingredients[] = [
+                    'name'         => $itemName,
+                    'grams'        => $grams,
+                    'kcal_100g'    => self::clamp($item['kcal_100g'] ?? 0, 0, 9000),
+                    'protein_100g' => self::clamp($item['protein_100g'] ?? 0, 0, 100),
+                    'carbs_100g'   => self::clamp($item['carbs_100g'] ?? 0, 0, 100),
+                    'fat_100g'     => self::clamp($item['fat_100g'] ?? 0, 0, 100),
+                ];
+
+                if (count($ingredients) >= $maxIngredients) {
+                    break;
+                }
+            }
+
+            if (count($ingredients) < $minIngredients) {
+                continue;
+            }
+
+            $steps = [];
+
+            foreach (is_array($raw['steps'] ?? null) ? $raw['steps'] : [] as $step) {
+                $step = mb_substr(self::text($step), 0, 300);
+
+                if ($step !== '') {
+                    $steps[] = $step;
+                }
+
+                if (count($steps) >= $maxSteps) {
+                    break;
+                }
+            }
+
+            $servings = self::clamp($raw['servings'] ?? 1, 0.25, 99);
+            $servings = $servings > 0 ? $servings : 1.0;
+
+            $recipes[] = [
+                'name'        => $name,
+                'servings'    => $servings,
+                'why'         => mb_substr(self::text($raw['why'] ?? ''), 0, 300),
+                'ingredients' => $ingredients,
+                'steps'       => $steps,
+                'per_serving' => [
+                    'kcal'      => self::clamp($raw['kcal_per_serving'] ?? 0, 0, 9999),
+                    'protein_g' => self::clamp($raw['protein_g_per_serving'] ?? 0, 0, 500),
+                    'carbs_g'   => self::clamp($raw['carbs_g_per_serving'] ?? 0, 0, 500),
+                    'fat_g'     => self::clamp($raw['fat_g_per_serving'] ?? 0, 0, 500),
+                ],
+            ];
+
+            if (count($recipes) >= self::RECIPE_SUGGESTION_LIMITS['recipes']) {
+                break;
+            }
+        }
+
+        if ($recipes === []) {
+            self::$lastError = 'ninguna receta tenía ingredientes utilizables';
+
+            return null;
+        }
+
+        return $recipes;
+    }
+
+    /** Esquema JSON de las ideas de receta. */
+    private static function recipeIdeasSchema(): array
+    {
+        $number = ['type' => 'number'];
+
+        return [
+            'type'       => 'object',
+            'properties' => [
+                'recipes' => [
+                    'type'  => 'array',
+                    'items' => [
+                        'type'       => 'object',
+                        'properties' => [
+                            'name'        => ['type' => 'string'],
+                            'servings'    => $number,
+                            'why'         => ['type' => 'string'],
+                            'ingredients' => [
+                                'type'  => 'array',
+                                'items' => [
+                                    'type'       => 'object',
+                                    'properties' => [
+                                        'name'         => ['type' => 'string'],
+                                        'grams'        => $number,
+                                        'kcal_100g'    => $number,
+                                        'protein_100g' => $number,
+                                        'carbs_100g'   => $number,
+                                        'fat_100g'     => $number,
+                                    ],
+                                    'required'             => ['name', 'grams', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g'],
+                                    'additionalProperties' => false,
+                                ],
+                            ],
+                            'steps'                 => ['type' => 'array', 'items' => ['type' => 'string']],
+                            'kcal_per_serving'      => $number,
+                            'protein_g_per_serving' => $number,
+                            'carbs_g_per_serving'   => $number,
+                            'fat_g_per_serving'     => $number,
+                        ],
+                        'required'             => ['name', 'servings', 'why', 'ingredients', 'steps', 'kcal_per_serving', 'protein_g_per_serving', 'carbs_g_per_serving', 'fat_g_per_serving'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            'required'             => ['recipes'],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** Instrucciones de formato cuando la API no admite esquema. */
+    private static function recipeIdeasJsonInstructions(): string
+    {
+        return <<<'TXT'
+FORMATO DE RESPUESTA OBLIGATORIO
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin vallas de código markdown, con esta estructura exacta:
+
+{
+  "recipes": [
+    {
+      "name": "Arroz con pollo y calabacín",
+      "servings": 2,
+      "why": "Por qué encaja con su objetivo, en una frase.",
+      "ingredients": [
+        {"name": "Pechuga de pollo", "grams": 300, "kcal_100g": 110, "protein_100g": 23, "carbs_100g": 0, "fat_100g": 2}
+      ],
+      "steps": ["Corta el pollo en tiras y sálalo.", "Saltéalo tres minutos a fuego fuerte."],
+      "kcal_per_serving": 480,
+      "protein_g_per_serving": 42,
+      "carbs_g_per_serving": 55,
+      "fat_g_per_serving": 9
+    }
+  ]
+}
+
+Reglas del JSON:
+- Exactamente 3 recetas, entre 1 y 12 ingredientes cada una y entre 1 y 8 pasos.
+- Los valores de cada ingrediente (kcal_100g, protein_100g, carbs_100g, fat_100g) son POR 100 g del alimento crudo, no de la cantidad usada.
+- "grams" son los gramos que lleva la receta ENTERA (no por ración).
+- Los "*_per_serving" son por UNA ración.
+- Todos los valores numéricos son números, no cadenas. Los pasos son frases cortas.
+TXT;
+    }
+
+    /**
+     * Petición de ideas de receta: lo que hay en la nevera, el objetivo y
+     * las reglas de lo que se espera.
+     *
+     * @param array<int, string> $ingredients
+     */
+    private static function recipeIdeasPrompt(array $ingredients, string $goal): string
+    {
+        $goalLine = match ($goal) {
+            'lose_fat'    => 'Está en déficit para perder grasa: raciones saciantes, mucha verdura y proteína, y poco aceite añadido.',
+            'gain_muscle' => 'Está en superávit para ganar músculo: raciones generosas, con hidratos suficientes y proteína alta.',
+            default       => 'Quiere mantener su peso: raciones equilibradas, sin pasarse ni quedarse corto.',
+        };
+
+        $list = '- ' . implode("\n- ", $ingredients);
+
+        return <<<TXT
+Esta persona tiene en casa estos ingredientes:
+
+{$list}
+
+{$goalLine}
+
+Propón EXACTAMENTE 3 recetas caseras y sencillas que usen sobre todo esos ingredientes.
+Puedes añadir como mucho dos o tres básicos de despensa (aceite, sal, especias, ajo, cebolla, huevo)
+y decirlo en "why" si lo haces. Nada de ingredientes raros ni de comprar media lista.
+
+Para cada receta indica: nombre, en cuántas raciones sale, por qué encaja con su objetivo,
+los ingredientes con sus gramos para la receta entera y sus valores por 100 g,
+los pasos en frases cortas, y las calorías y macros estimados de UNA ración.
+TXT;
+    }
+
 }

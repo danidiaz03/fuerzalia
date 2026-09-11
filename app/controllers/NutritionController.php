@@ -24,13 +24,18 @@ final class NutritionController extends Controller
 
         $profile = UserProfile::forUser($userId);
         $totals  = MealEntry::dayTotals($userId, $date);
+        $isToday = $date === today();
+
+        // Comida que toca a esta hora: es la que lleva el bloque
+        // «Sueles tomar a esta hora». En un día pasado no tiene sentido.
+        $suggestedMeal = $isToday ? $this->mealTypeForNow() : null;
 
         $this->pageTitle = 'Diario de comidas';
         $this->render('nutrition/index', [
             'date'          => $date,
             'previousDate'  => date('Y-m-d', strtotime($date . ' -1 day')),
             'nextDate'      => date('Y-m-d', strtotime($date . ' +1 day')),
-            'isToday'       => $date === today(),
+            'isToday'       => $isToday,
             'meals'         => MealEntry::forDay($userId, $date),
             'totals'        => $totals,
             'targets'       => $this->targetsFrom($profile),
@@ -38,6 +43,11 @@ final class NutritionController extends Controller
             'frequentFoods' => Food::frequentFor($userId, 8),
             'recipes'       => Recipe::listForUser($userId),
             'templates'     => MealTemplate::listForUser($userId),
+            'advice'        => NutrientAdvice::forDay($totals, $isToday),
+            'suggestedMeal' => $suggestedMeal,
+            'suggestions'   => $suggestedMeal === null
+                ? []
+                : MealEntry::frequentForMeal($userId, $suggestedMeal, 6),
         ]);
     }
 
@@ -433,14 +443,7 @@ final class NutritionController extends Controller
     /** Comida que toca según la hora, para preseleccionarla. */
     private function mealTypeForNow(): string
     {
-        $hour = (int) date('G');
-
-        return match (true) {
-            $hour < 11  => 'breakfast',
-            $hour < 16  => 'lunch',
-            $hour < 20  => 'snack',
-            default     => 'dinner',
-        };
+        return MealEntry::mealTypeForHour((int) date('G'));
     }
 
     /** GET /nutricion/semana */
@@ -478,6 +481,31 @@ final class NutritionController extends Controller
             'totals'  => MealEntry::dayTotals($userId, $date),
             'targets' => $this->targetsFrom(UserProfile::forUser($userId)),
             'meals'   => MealEntry::forDay($userId, $date),
+        ]);
+    }
+
+    /**
+     * GET /api/nutricion/sugerencias?tipo=breakfast|lunch|dinner|snack
+     *
+     * Lo que el usuario suele tomar en esa comida (los 6 más repetidos de
+     * los últimos 60 días) con la cantidad habitual. Sin «tipo» se usa la
+     * comida que toca según la hora.
+     */
+    public function suggestions(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $meal = (string) input('tipo', '');
+
+        if (!isset(MealEntry::MEAL_TYPES[$meal])) {
+            $meal = $this->mealTypeForNow();
+        }
+
+        $this->jsonOk([
+            'meal_type'  => $meal,
+            'meal_label' => MealEntry::mealLabel($meal),
+            'items'      => MealEntry::frequentForMeal($userId, $meal, 6),
         ]);
     }
 

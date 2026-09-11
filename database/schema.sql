@@ -480,6 +480,14 @@ CREATE TABLE `meal_entries` (
     `carbs_g`      DECIMAL(6,2) NOT NULL DEFAULT 0.00,
     `fat_g`        DECIMAL(6,2) NOT NULL DEFAULT 0.00,
 
+    -- Micronutrientes de ESTA entrada, calculados igual que los macros.
+    -- NULL (no 0) cuando el alimento no trae el dato: así el resumen del
+    -- día puede decir «faltan datos» en vez de dar por buena una suma corta.
+    `fiber_g`         DECIMAL(6,2) NULL DEFAULT NULL,
+    `sugar_g`         DECIMAL(6,2) NULL DEFAULT NULL,
+    `salt_g`          DECIMAL(6,2) NULL DEFAULT NULL,
+    `saturated_fat_g` DECIMAL(6,2) NULL DEFAULT NULL,
+
     `source`       ENUM('manual','recipe','diet_plan','ai_photo','ai_text','quick') NOT NULL DEFAULT 'manual',
     `created_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -563,7 +571,7 @@ CREATE TABLE `ai_conversations` (
     `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `user_id`        INT UNSIGNED NOT NULL,
     `thread_id`      CHAR(36)     NOT NULL COMMENT 'UUID que agrupa una conversación',
-    `type`           ENUM('chat','diet_plan','alternatives','photo','text_meal','label','routine','coach') NOT NULL DEFAULT 'chat',
+    `type`           ENUM('chat','diet_plan','alternatives','photo','text_meal','label','routine','coach','recipes') NOT NULL DEFAULT 'chat',
     `role`           ENUM('user','assistant') NOT NULL,
     `content`        MEDIUMTEXT   NOT NULL,
     `response_json`  JSON         NULL DEFAULT NULL COMMENT 'Payload estructurado si lo hay',
@@ -595,7 +603,7 @@ CREATE TABLE `ai_usage_daily` (
     `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `user_id`    INT UNSIGNED NOT NULL,
     `usage_date` DATE         NOT NULL,
-    `type`       ENUM('chat','diet_plan','alternatives','photo','text_meal','label','routine','coach') NOT NULL,
+    `type`       ENUM('chat','diet_plan','alternatives','photo','text_meal','label','routine','coach','recipes') NOT NULL,
     `requests`   INT UNSIGNED NOT NULL DEFAULT 0,
     `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

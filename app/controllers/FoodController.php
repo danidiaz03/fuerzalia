@@ -41,8 +41,15 @@ final class FoodController extends Controller
         $labelAnalysis = Session::get('_label_analysis');
         Session::forget('_label_analysis');
 
+        // «Sueles tomar a esta hora»: los alimentos y recetas que más
+        // repite el usuario en la comida que toca según el reloj.
+        $suggestedMeal = MealEntry::mealTypeForHour((int) date('G'));
+
         $this->pageTitle = 'Alimentos';
         $this->render('nutrition/foods', [
+            'suggestedMeal' => $suggestedMeal,
+            'suggestions'   => MealEntry::frequentForMeal($userId, $suggestedMeal, 6),
+            'today'         => today(),
             'query'         => $query,
             'results'       => $results,
             'apiNotice'     => $apiNotice,
