@@ -13,3 +13,9 @@ Thumbs.db
 !/public/uploads/**/
 !/public/uploads/**/.htaccess
 !/public/uploads/**/.gitkeep
+
+# Archivos de sesión de scripts de prueba
+mi-cookies.txt
+mi-tok.txt
+login.sh
+cookies.txt
