@@ -157,14 +157,16 @@ final class AchievementService
     private static function evaluate(int $userId, string $code): ?array
     {
         return match ($code) {
-            'primer_entreno'  => WorkoutSession::totalFor($userId) >= 1 ? [] : null,
-            'entrenos_10'     => WorkoutSession::totalFor($userId) >= 10 ? [] : null,
-            'entrenos_50'     => WorkoutSession::totalFor($userId) >= 50 ? [] : null,
+            // experiencia: se cuentan solo los entrenos de verdad; los de
+            // la semana de ejemplo (is_demo = 1) no desbloquean nada.
+            'primer_entreno'  => self::realWorkoutCount($userId) >= 1 ? [] : null,
+            'entrenos_10'     => self::realWorkoutCount($userId) >= 10 ? [] : null,
+            'entrenos_50'     => self::realWorkoutCount($userId) >= 50 ? [] : null,
             'primer_record'   => self::checkNewRecord($userId),
             'racha_7'         => self::currentStreak($userId) >= 7 ? [] : null,
             'racha_30'        => self::currentStreak($userId) >= 30 ? [] : null,
             'comidas_7_dias'  => self::mealDaysCount($userId) >= 7 ? [] : null,
-            'peso_10'         => BodyWeight::countForUser($userId) >= 10 ? [] : null,
+            'peso_10'         => self::realWeightCount($userId) >= 10 ? [] : null,
             'semana_completa' => self::checkFullWeek($userId),
             // El evento ya llega confirmado desde ChallengeService: el
             // llamante solo lo dispara para el usuario que ganó.
@@ -182,9 +184,10 @@ final class AchievementService
     private static function checkNewRecord(int $userId): ?array
     {
         $last = Database::fetch(
-            'SELECT id, exercise_id, estimated_1rm FROM workout_sets
-             WHERE user_id = ? AND is_warmup = 0 AND estimated_1rm IS NOT NULL
-             ORDER BY id DESC LIMIT 1',
+            'SELECT ws.id, ws.exercise_id, ws.estimated_1rm FROM workout_sets ws
+             INNER JOIN workout_sessions s ON s.id = ws.session_id AND s.is_demo = 0
+             WHERE ws.user_id = ? AND ws.is_warmup = 0 AND ws.estimated_1rm IS NOT NULL
+             ORDER BY ws.id DESC LIMIT 1',
             [$userId]
         );
 
@@ -193,9 +196,10 @@ final class AchievementService
         }
 
         $previousBest = Database::value(
-            'SELECT MAX(estimated_1rm) FROM workout_sets
-             WHERE user_id = ? AND exercise_id = ? AND is_warmup = 0
-               AND estimated_1rm IS NOT NULL AND id <> ?',
+            'SELECT MAX(ws.estimated_1rm) FROM workout_sets ws
+             INNER JOIN workout_sessions s ON s.id = ws.session_id AND s.is_demo = 0
+             WHERE ws.user_id = ? AND ws.exercise_id = ? AND ws.is_warmup = 0
+               AND ws.estimated_1rm IS NOT NULL AND ws.id <> ?',
             [$userId, $last['exercise_id'], $last['id']]
         );
 
@@ -223,10 +227,10 @@ final class AchievementService
     {
         $rows = Database::fetchAll(
             'SELECT DISTINCT session_date AS day FROM workout_sessions
-              WHERE user_id = ? AND session_date >= (CURDATE() - INTERVAL 120 DAY)
+              WHERE user_id = ? AND is_demo = 0 AND session_date >= (CURDATE() - INTERVAL 120 DAY)
              UNION
              SELECT DISTINCT entry_date AS day FROM meal_entries
-              WHERE user_id = ? AND entry_date >= (CURDATE() - INTERVAL 120 DAY)',
+              WHERE user_id = ? AND is_demo = 0 AND entry_date >= (CURDATE() - INTERVAL 120 DAY)',
             [$userId, $userId]
         );
 
@@ -254,11 +258,29 @@ final class AchievementService
         return $streak;
     }
 
+    /** Entrenos registrados de verdad (sin los de ejemplo). */
+    private static function realWorkoutCount(int $userId): int
+    {
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM workout_sessions WHERE user_id = ? AND is_demo = 0',
+            [$userId]
+        );
+    }
+
+    /** Pesajes anotados de verdad (sin los de ejemplo). */
+    private static function realWeightCount(int $userId): int
+    {
+        return (int) Database::value(
+            'SELECT COUNT(*) FROM body_weights WHERE user_id = ? AND is_demo = 0',
+            [$userId]
+        );
+    }
+
     /** Número de días distintos con al menos una comida registrada. */
     private static function mealDaysCount(int $userId): int
     {
         return (int) Database::value(
-            'SELECT COUNT(DISTINCT entry_date) FROM meal_entries WHERE user_id = ?',
+            'SELECT COUNT(DISTINCT entry_date) FROM meal_entries WHERE user_id = ? AND is_demo = 0',
             [$userId]
         );
     }
@@ -273,7 +295,7 @@ final class AchievementService
             'SELECT d.routine_id
              FROM workout_sessions s
              INNER JOIN routine_days d ON d.id = s.routine_day_id
-             WHERE s.user_id = ? AND s.routine_day_id IS NOT NULL
+             WHERE s.user_id = ? AND s.is_demo = 0 AND s.routine_day_id IS NOT NULL
              ORDER BY s.session_date DESC, s.id DESC LIMIT 1',
             [$userId]
         );
@@ -297,7 +319,7 @@ final class AchievementService
             'SELECT COUNT(DISTINCT s.routine_day_id)
              FROM workout_sessions s
              INNER JOIN routine_days d ON d.id = s.routine_day_id
-             WHERE s.user_id = ? AND d.routine_id = ?
+             WHERE s.user_id = ? AND s.is_demo = 0 AND d.routine_id = ?
                AND s.session_date >= (CURDATE() - INTERVAL 6 DAY)',
             [$userId, $routineId]
         );
