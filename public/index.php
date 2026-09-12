@@ -125,6 +125,7 @@ $router->post('/gym/ejercicios',                   'ExerciseController@store');
 $router->post('/gym/ejercicios/{id}/borrar',       'ExerciseController@destroy');
 $router->post('/gym/ejercicios/{id}/imagen',       'ExerciseController@updateMedia');
 $router->post('/gym/ejercicios/{id}/imagen/quitar', 'ExerciseController@removeMedia');
+$router->post('/gym/ejercicios/{id}/video',         'ExerciseController@updateVideo');
 
 // Rutinas
 $router->get('/gym/rutinas',                    'RoutineController@index');

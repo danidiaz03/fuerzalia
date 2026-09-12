@@ -226,6 +226,7 @@ CREATE TABLE `exercises` (
     `media_url`     VARCHAR(255) NULL DEFAULT NULL,
     `media_url_alt` VARCHAR(255) NULL DEFAULT NULL,
     `media_credit`  VARCHAR(180) NULL DEFAULT NULL,
+    `video_url`       VARCHAR(255) NULL DEFAULT NULL COMMENT 'Enlace de YouTube o Vimeo con la técnica',
 
     `created_at`    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

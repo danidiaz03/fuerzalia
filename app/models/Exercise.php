@@ -282,4 +282,34 @@ final class Exercise extends Model
     {
         return trim((string) ($exercise['media_url'] ?? '')) !== '';
     }
+
+    // =================================================================
+    // Vídeos de demostración
+    // =================================================================
+
+    /** Cualquier ejercicio por id, sin filtrar por dueño (para administración). */
+    public static function find(int $id): ?array
+    {
+        return Database::fetch('SELECT * FROM exercises WHERE id = ? LIMIT 1', [$id]);
+    }
+
+    /** Guarda (o quita, con null) el enlace del vídeo. */
+    public static function setVideo(int $id, ?string $url): void
+    {
+        Database::update('exercises', ['video_url' => $url], ['id' => $id]);
+    }
+
+    /** @var array<int, string|null> caché por petición para no repetir consultas en el entreno */
+    private static array $videoCache = [];
+
+    /** Enlace del vídeo de un ejercicio, o null. */
+    public static function videoFor(int $id): ?string
+    {
+        if (!array_key_exists($id, self::$videoCache)) {
+            $v = Database::value('SELECT video_url FROM exercises WHERE id = ?', [$id]);
+            self::$videoCache[$id] = ($v === null || $v === '' || $v === false) ? null : (string) $v;
+        }
+
+        return self::$videoCache[$id];
+    }
 }

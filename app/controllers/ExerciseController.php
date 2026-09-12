@@ -294,4 +294,43 @@ final class ExerciseController extends Controller
         flash('success', 'Imagen quitada.');
         redirect('/gym/ejercicios');
     }
+
+    // =================================================================
+    // Vídeo de demostración (enlace de YouTube o Vimeo)
+    // =================================================================
+
+    /** POST /gym/ejercicios/{id}/video — propios, o cualquiera si eres admin */
+    public function updateVideo(string $id): void
+    {
+        $user       = $this->requireAuth();
+        $userId     = (int) $user['id'];
+        $exerciseId = (int) $id;
+        $isAdmin    = (string) ($user['role'] ?? 'user') === 'admin';
+
+        $exercise = $isAdmin ? Exercise::find($exerciseId) : Exercise::findForUser($exerciseId, $userId);
+
+        if ($exercise === null) {
+            flash('error', 'Solo puedes poner vídeo a tus propios ejercicios.');
+            redirect('/gym/ejercicios');
+        }
+
+        $url = trim((string) input('video_url', ''));
+
+        if ($url === '') {
+            Exercise::setVideo($exerciseId, null);
+            flash('success', 'Vídeo quitado de «' . $exercise['name'] . '».');
+            redirect('/gym/ejercicios#ej-' . $exerciseId);
+        }
+
+        $normalized = ExerciseVideoService::normalize($url);
+
+        if ($normalized === null) {
+            flash('error', 'Ese enlace no es de YouTube ni de Vimeo. Copia la dirección del vídeo (youtube.com/watch?v=…, youtu.be/… o vimeo.com/…).');
+            redirect('/gym/ejercicios#ej-' . $exerciseId);
+        }
+
+        Exercise::setVideo($exerciseId, $normalized);
+        flash('success', 'Vídeo guardado para «' . $exercise['name'] . '».');
+        redirect('/gym/ejercicios#ej-' . $exerciseId);
+    }
 }

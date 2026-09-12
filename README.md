@@ -56,6 +56,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Movilidad y estiramientos](#movilidad-y-estiramientos)
 - [Comer mejor sin pensar tanto](#comer-mejor-sin-pensar-tanto)
 - [Infraestructura](#infraestructura)
+- [Vídeos de los ejercicios](#vídeos-de-los-ejercicios)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
@@ -1838,6 +1839,19 @@ Apache de verdad).
 
 ---
 
+## Vídeos de los ejercicios
+
+Cada ejercicio puede llevar un **vídeo de la técnica** (enlace de YouTube o Vimeo). Se ve en el catálogo (`/gym/ejercicios`, desplegable «Ver cómo se hace») y dentro del entreno, bajo el nombre de cada ejercicio.
+
+- **No alojamos vídeo**: solo el enlace. El reproductor se incrusta desde `youtube-nocookie.com` (modo de privacidad) o `player.vimeo.com` con `dnt=1`, y **solo se carga cuando la persona pulsa**: hasta entonces se ve la imagen del ejercicio con un botón de reproducir, y el navegador no habla con Google ni Vimeo. Sin JavaScript, el botón abre el vídeo en una pestaña nueva.
+- Los ejercicios sin vídeo muestran «Buscar vídeo en YouTube» (abre la búsqueda con el nombre del ejercicio).
+- **Quién lo cambia**: cada persona en sus ejercicios propios; un **administrador** también en los del catálogo (para todo el mundo). Formulario en el propio desplegable: pega la dirección (`youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` o `vimeo.com/…`) y guarda; vacío = quitar.
+- Fuentes valoradas: los vídeos de **wger** (CC-BY-SA) son pocos (78) y pesan 30 MB cada uno en HEVC, inviables en un hosting compartido sin transcodificar; **Free Exercise DB** (dominio público) es lo que ya usamos para las imágenes; los conjuntos con GIF «con permiso» no permiten redistribuir. Por eso se enlaza a YouTube en lugar de alojar.
+- La CSP de `public/.htaccess` incluye `frame-src https://www.youtube-nocookie.com https://player.vimeo.com`; si la editas a mano, conserva esa parte.
+- Datos: columna `exercises.video_url` (`database/migrations/2026-09-13-videos-ejercicios.sql`); los vídeos del catálogo se cargan con `2026-09-13-videos-ejercicios-datos.sql`.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -1919,6 +1933,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | Ruta | Qué hace |
 |---|---|
 | `/gym` | Portada del módulo |
+| `/gym/ejercicios/{id}/video` | (POST) Guardar o quitar el vídeo de la técnica |
 | `/gym/ejercicios` | Catálogo global + tus ejercicios propios, con su imagen |
 | `/gym/rutinas` | Listado y creación de rutinas |
 | `/gym/rutinas/ia` | Generar una rutina con IA: objetivo, días, tiempo, nivel y material |

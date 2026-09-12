@@ -113,6 +113,7 @@
             <?php foreach ($exercises as $exercise) : ?>
                 <?php
                 $esPropio  = (int) $exercise['is_custom'] === 1;
+                $esAdmin   = (string) (Auth::user()['role'] ?? 'user') === 'admin';
                 $tieneFoto = Exercise::hasMedia($exercise);
                 $campoId   = (string) $exercise['id'];
                 $nota      = $notes[(int) $exercise['id']] ?? '';
@@ -120,7 +121,7 @@
                 // entrenar-mejor: ficha con los récords por rango de repeticiones.
                 $rangos    = $repRecords[(int) $exercise['id']] ?? [];
                 ?>
-                <li class="list__item list__item--media">
+                <li class="list__item list__item--media" id="ej-<?= e($campoId) ?>">
                     <?php
                     // Miniatura del movimiento, si el ejercicio tiene imagen.
                     $mediaSize = 'sm';
@@ -189,6 +190,29 @@
                             <?php endif; ?>
                         </span>
 
+                        <!-- Vídeo de la técnica: fachada que solo carga el reproductor al pulsar -->
+                        <details class="video-details">
+                            <summary class="details-summary details-summary--sm">
+                                <?= icon('video') ?> <?= ExerciseVideoService::isValid($exercise['video_url'] ?? null) ? 'Ver cómo se hace' : 'Vídeo de la técnica' ?>
+                            </summary>
+                            <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
+
+                            <?php if ($esPropio || $esAdmin) : ?>
+                                <form method="post" class="video-form mt-md"
+                                      action="<?= e(url('/gym/ejercicios/' . $exercise['id'] . '/video')) ?>">
+                                    <?= csrf_field() ?>
+                                    <div class="field">
+                                        <label for="video-<?= e($campoId) ?>">Enlace del vídeo (YouTube o Vimeo)</label>
+                                        <input type="url" id="video-<?= e($campoId) ?>" name="video_url"
+                                               value="<?= e($exercise['video_url'] ?? '') ?>"
+                                               placeholder="https://www.youtube.com/watch?v=…">
+                                        <p class="field__hint">Déjalo vacío y guarda para quitar el vídeo.<?= $esAdmin && !$esPropio ? ' Como administrador cambias el vídeo del catálogo para todo el mundo.' : '' ?></p>
+                                    </div>
+                                    <button type="submit" class="btn btn--secondary btn--sm"><?= icon('check') ?> Guardar vídeo</button>
+                                </form>
+                            <?php endif; ?>
+                        </details>
+
                         <?php if ($esPropio) : ?>
                             <details class="media-editor">
                                 <summary class="details-summary details-summary--sm">
@@ -245,3 +269,4 @@
         </ul>
     <?php endif; ?>
 </section>
+<script src="<?= e(asset('js/video.js')) ?>" defer></script>

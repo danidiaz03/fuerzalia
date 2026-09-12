@@ -198,6 +198,18 @@ $volverAqui = '/gym/entrenos/' . $session['id'];
             <span class="tag tag--muted"><?= e(Exercise::groupLabel($block['muscle_group'])) ?></span>
         </div>
 
+        <?php
+        // Vídeo de la técnica, plegado para no ocupar sitio mientras entrenas.
+        $videoUrl = Exercise::videoFor((int) $block['exercise_id']);
+        if ($videoUrl !== null) :
+            $exercise = ['name' => $block['exercise_name'], 'media_url' => $block['media_url'] ?? null, 'video_url' => $videoUrl];
+        ?>
+            <details class="video-details">
+                <summary class="details-summary details-summary--sm"><?= icon('video') ?> Ver cómo se hace</summary>
+                <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
+            </details>
+        <?php endif; ?>
+
         <!-- Chuleta del ejercicio: se guarda y acompaña a todos los entrenos -->
         <div class="exercise-note" data-exercise-note>
             <p class="exercise-note__text<?= $nota === '' ? ' is-empty' : '' ?>" data-note-text>
@@ -553,3 +565,4 @@ $volverAqui = '/gym/entrenos/' . $session['id'];
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
 <script src="<?= e(asset('js/voz.js')) ?>" defer></script>
 <script src="<?= e(asset('js/gestos.js')) ?>" defer></script>
+<script src="<?= e(asset('js/video.js')) ?>" defer></script>

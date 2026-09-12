@@ -60,7 +60,7 @@ final class WorkoutSession extends Model
         }
 
         $sets = Database::fetchAll(
-            'SELECT ws.*, e.name AS exercise_name, e.muscle_group, e.equipment
+            'SELECT ws.*, e.name AS exercise_name, e.muscle_group, e.equipment, e.media_url
              FROM workout_sets ws
              INNER JOIN exercises e ON e.id = ws.exercise_id
              WHERE ws.session_id = ?
