@@ -119,12 +119,16 @@ En **hPanel → Bases de datos → Bases de datos MySQL**:
 
 En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa la pestaña **Importar**:
 
-1. Primero `database/schema.sql` — crea las 24 tablas.
-2. Después `database/seeds.sql` — 87 ejercicios y 43 alimentos básicos.
+1. Primero `database/schema.sql` — crea las 64 tablas (incluye el catálogo de movilidad).
+2. Después `database/seeds.sql` — el catálogo de ejercicios y una base de alimentos básicos.
+3. Por último, **los tres archivos de datos** que completan el catálogo (por nombre, idempotentes):
+   - `database/migrations/2026-09-10-medios-ejercicios-datos.sql` — imágenes de los ejercicios (Free Exercise DB).
+   - `database/migrations/2026-09-13-comer-mejor.sql` — porciones habituales de los alimentos genéricos («1 huevo M», «1 rebanada»…).
+   - `database/migrations/2026-09-13-videos-ejercicios-datos.sql` — vídeos de la técnica de los 88 ejercicios.
 
-Ninguno de los dos crea la base de datos: impórtalos **dentro** de la que ya has creado. `seeds.sql` es idempotente, puedes reimportarlo sin duplicar nada.
+Ninguno crea la base de datos: impórtalos **dentro** de la que ya has creado. Todos son idempotentes, puedes reimportarlos sin duplicar nada. Con SSH es un solo comando por archivo: `mysql -u USUARIO -p BASE < database/schema.sql`.
 
-> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-09-12-retos-y-perfil-publico.sql`, que añade las tablas de retos con amigos y las columnas del perfil público en `users`.
+> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-09-13-videos-ejercicios-datos.sql`.
 
 ### 3. Subir los archivos por FTP
 
@@ -157,6 +161,21 @@ Copia `config/config.example.php` como `config/config.php` y rellena al menos:
 ],
 ```
 
+Además, para que funcione todo lo que usa el cron y los avisos:
+
+```php
+'security' => [
+    'cron_token'       => 'otra-cadena-larga-y-aleatoria',   // protege /cron*.php
+    'diagnostic_token' => 'otra-más',                         // protege /diagnostico.php si lo copias a public
+],
+'push' => [                     // php database/generar-vapid.php te imprime las tres líneas
+    'public_key'  => '…',
+    'private_key' => '…',
+    'subject'     => 'mailto:tu@email.com',
+],
+'mail' => [ 'driver' => 'smtp', /* datos del SMTP de Hostinger, ver «Configuración del correo» */ ],
+```
+
 `config.php` está en `.gitignore`: nunca se sube a un repositorio.
 
 ### 5. Apuntar el dominio a /public
@@ -185,9 +204,20 @@ Verifica extensiones, conexión, todas las tablas, los seeds, el índice FULLTEX
 
 Sin acceso SSH: añade a `config.php` una clave secreta en `'security' => ['diagnostic_token' => '...']`, copia `diagnostico.php` a `/public`, ábrelo como `/diagnostico.php?token=esa-clave` y **bórralo después**. Sin token la versión web devuelve un 404: aunque no muestra contraseñas, sí revela versiones y rutas.
 
-### 8. Crear tu cuenta
+### 8. Programar las tareas (hPanel → Avanzado → Cron Jobs)
 
-Abre `https://tudominio.com`, pulsa **Crear una cuenta** y completa el perfil para que se calculen tus calorías objetivo.
+Con la misma `security.cron_token`, cuatro tareas (con SSH puedes llamar a los `php database/cron/*.php` en vez de a las URL):
+
+| Cuándo | Comando |
+|---|---|
+| Cada hora | `curl -s "https://tudominio.com/cron-avisos.php?token=TOKEN"` — avisos push, retos, precarga del plan del día, avance de programas (lunes) |
+| Cada 10 min | `curl -s "https://tudominio.com/cron-trabajos.php?token=TOKEN"` — cola de trabajos (tarjetas, exportaciones, emails) |
+| 1 vez al día (p. ej. 4:00) | `curl -s "https://tudominio.com/cron-copia-seguridad.php?token=TOKEN"` — copia de la base de datos, 7 días |
+| Domingos 18:00 | `curl -s "https://tudominio.com/cron.php?tarea=resumen-semanal&token=TOKEN"` — email semanal |
+
+### 9. Crear tu cuenta y hacerte administrador
+
+Abre `https://tudominio.com`, pulsa **Crear una cuenta** y completa el perfil. Después, en phpMyAdmin (o `mysql`): `UPDATE users SET role = 'admin' WHERE email = 'tu@email.com';` y vuelve a entrar: tendrás el apartado **Admin**.
 
 ---
 
