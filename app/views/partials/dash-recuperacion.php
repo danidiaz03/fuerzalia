@@ -55,29 +55,29 @@ $hasSleep = $lastNight !== null;
             <?= csrf_field() ?>
             <input type="hidden" name="sleep_date" value="<?= e(today()) ?>">
 
-            <p class="card__note">¿Cómo has dormido esta noche?</p>
+            <p class="sleep-quick__lead">¿Cómo has dormido esta noche?</p>
 
-            <div class="field-row">
-                <div class="field">
-                    <label for="bedtime">Me acosté</label>
-                    <input type="time" id="bedtime" name="bedtime" value="<?= e(old('bedtime', '23:30')) ?>" required>
-                </div>
-                <div class="field">
-                    <label for="wakeup">Me levanté</label>
-                    <input type="time" id="wakeup" name="wakeup" value="<?= e(old('wakeup', '07:00')) ?>" required>
-                </div>
+            <div class="sleep-quick__times">
+                <label class="sleep-quick__time">
+                    <span><?= icon('moon') ?> Me acosté</span>
+                    <input type="time" name="bedtime" value="<?= e(old('bedtime', '23:30')) ?>" required>
+                </label>
+                <label class="sleep-quick__time">
+                    <span><?= icon('sun') ?> Me levanté</span>
+                    <input type="time" name="wakeup" value="<?= e(old('wakeup', '07:00')) ?>" required>
+                </label>
             </div>
 
-            <fieldset class="field">
-                <legend>Cómo te has levantado</legend>
-                <div class="radio-group radio-group--tight">
-                    <?php foreach (SleepLog::QUALITY_LABELS as $value => $label) : ?>
-                        <label class="radio-card radio-card--sm">
-                            <input type="radio" name="quality" value="<?= e((string) $value) ?>"
-                                   <?= (int) $value === 3 ? 'checked' : '' ?>>
-                            <span><?= e($label) ?></span>
-                        </label>
-                    <?php endforeach; ?>
+            <fieldset class="sleep-quick__quality">
+                <legend class="sleep-quick__legend">Cómo te has levantado</legend>
+                <div class="segmented">
+                <?php foreach (SleepLog::QUALITY_LABELS as $value => $label) : ?>
+                    <label class="segmented__item">
+                        <input type="radio" name="quality" value="<?= e((string) $value) ?>"
+                               <?= (int) $value === 3 ? 'checked' : '' ?>>
+                        <span><?= e($label) ?></span>
+                    </label>
+                <?php endforeach; ?>
                 </div>
             </fieldset>
 

@@ -20,7 +20,11 @@ final class DashboardController extends Controller
 
         $profile      = UserProfile::forUser($userId);
         $todayTotals  = MealEntry::dayTotals($userId, today());
-        $lastSessions = WorkoutSession::history($userId, 1);
+        // Las sesiones de movilidad no son «el último entreno» para la tarjeta de récords.
+        $lastSessions = array_values(array_filter(
+            WorkoutSession::history($userId, 6),
+            static fn (array $s): bool => ($s['kind'] ?? 'strength') !== 'mobility'
+        ));
 
         // Plan de dieta activo: qué día del plan corresponde a hoy.
         $activePlan = DietPlan::activeFor($userId);

@@ -358,7 +358,20 @@
     registerServiceWorker();
 
     // Inicialización
+    /* Hoja «Más» de la barra inferior (revisión de diseño). */
+    function initMoreSheet() {
+        const sheet = document.querySelector('[data-more-sheet]');
+        const opener = document.querySelector('[data-more-open]');
+        if (!sheet || !opener) { return; }
+        function open() { sheet.hidden = false; document.body.classList.add('has-sheet'); opener.setAttribute('aria-expanded', 'true'); const f = sheet.querySelector('a, button'); if (f) { f.focus(); } }
+        function close() { sheet.hidden = true; document.body.classList.remove('has-sheet'); opener.setAttribute('aria-expanded', 'false'); opener.focus(); }
+        opener.addEventListener('click', function () { sheet.hidden ? open() : close(); });
+        sheet.querySelectorAll('[data-more-close]').forEach(function (el) { el.addEventListener('click', close); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) { close(); } });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        initMoreSheet();
         setupConfirmations();
         preventDoubleSubmit();
         setupMacrosForm();

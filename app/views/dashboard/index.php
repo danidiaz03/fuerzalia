@@ -365,6 +365,12 @@ $widgetHtml['gasto-real'] = trim((string) ob_get_clean());
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-logros.php'; $widgetHtml['logros'] = trim((string) ob_get_clean()); ?>
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-compartir.php'; $widgetHtml['compartir'] = trim((string) ob_get_clean()); ?>
 
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-cardio.php'; $widgetHtml['cardio'] = trim((string) ob_get_clean()); ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-recuperacion.php'; $widgetHtml['recuperacion'] = trim((string) ob_get_clean()); ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-ciclo.php'; $widgetHtml['ciclo'] = trim((string) ob_get_clean()); ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-metas.php'; $widgetHtml['metas'] = trim((string) ob_get_clean()); ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-chat-programa.php'; $widgetHtml['programa'] = trim((string) ob_get_clean()); ?>
+
 <?php // ---------- experiencia: aquí se colocan todas las tarjetas ---------- ?>
 <div class="grid grid--cards dash-widgets" data-dash-widgets
      data-dash-save="<?= e(url('/inicio/tarjetas')) ?>">
@@ -388,22 +394,6 @@ $widgetHtml['gasto-real'] = trim((string) ob_get_clean());
         </div>
     <?php endforeach; ?>
 </div>
-
-<?php /* cardio-y-salud: cardio de la semana, recuperación y ciclo. */ ?>
-<div class="grid grid--cards">
-    <?php require VIEWS_PATH . '/partials/dash-cardio.php'; ?>
-    <?php require VIEWS_PATH . '/partials/dash-recuperacion.php'; ?>
-</div>
-<?php require VIEWS_PATH . '/partials/dash-ciclo.php'; ?>
-
-<?php require VIEWS_PATH . '/partials/dash-retos.php'; ?>
-<?php require VIEWS_PATH . '/partials/dash-logros.php'; ?>
-<?php require VIEWS_PATH . '/partials/dash-compartir.php'; ?>
-
-<!-- metas-e-informes -->
-<?php require VIEWS_PATH . '/partials/dash-metas.php'; ?>
-<?php // entrenador-y-grupos: chat, check-in semanal, programa y grupos ?>
-<?php require VIEWS_PATH . '/partials/dash-chat-programa.php'; ?>
 
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>
 <script src="<?= e(asset('js/inicio.js')) ?>" defer></script>

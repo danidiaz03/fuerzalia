@@ -48,6 +48,25 @@ $chatUnread   = CoachMessage::unreadCountFor((int) $user['id']);
 $chatNavKey   = in_array($rol, ['coach', 'admin'], true) ? 'coach' : 'dashboard';
 
 $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
+
+// Revisión de diseño: en el móvil solo caben cinco apartados. Los cuatro
+// del día a día van fijos; el resto (Amigos, Grupos, Clientes, Admin,
+// Perfil) y los accesos secundarios se abren desde «Más». En escritorio
+// se ven todos en la fila, como siempre.
+$primaryKeys   = ['dashboard', 'gym', 'nutrition', 'ai'];
+$secondaryNav  = array_values(array_filter($items, static fn (array $i): bool => !in_array($i['key'], $primaryKeys, true)));
+$moreIsActive  = in_array($activeNav ?? '', array_column($secondaryNav, 'key'), true);
+$moreShortcuts = [
+    ['url' => '/retos',        'label' => 'Retos',        'icon' => 'trophy'],
+    ['url' => '/metas',        'label' => 'Metas',        'icon' => 'target'],
+    ['url' => '/logros',       'label' => 'Logros',       'icon' => 'check-circle'],
+    ['url' => '/cuerpo',       'label' => 'Cuerpo',       'icon' => 'user'],
+    ['url' => '/gym/cardio',   'label' => 'Cardio',       'icon' => 'flame'],
+    ['url' => '/salud/sueno',  'label' => 'Sueño',        'icon' => 'moon'],
+    ['url' => '/gym/movilidad','label' => 'Movilidad',    'icon' => 'timer'],
+    ['url' => '/informes',     'label' => 'Informes',     'icon' => 'file-text'],
+    ['url' => '/compartir',    'label' => 'Compartir',    'icon' => 'share'],
+];
 ?>
 <header class="topbar">
     <a class="brand" href="<?= e(url('/')) ?>">
@@ -81,7 +100,7 @@ $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
     </div>
 </header>
 
-<nav class="mainnav<?= count($items) > 6 ? ' mainnav--dense' : '' ?>" aria-label="Navegación principal">
+<nav class="mainnav" aria-label="Navegación principal">
     <?php foreach ($items as $item) : ?>
         <?php $isActive = ($activeNav ?? '') === $item['key']; ?>
         <?php
@@ -91,7 +110,7 @@ $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
             $badge = $chatUnread;
         }
         ?>
-        <a class="mainnav__link<?= $isActive ? ' is-active' : '' ?>"
+        <a class="mainnav__link<?= $isActive ? ' is-active' : '' ?><?= in_array($item['key'], $primaryKeys, true) ? '' : ' mainnav__link--secondary' ?>"
            href="<?= e(url($item['url'])) ?>"
            <?= $isActive ? 'aria-current="page"' : '' ?>>
             <span class="mainnav__icon">
@@ -107,6 +126,56 @@ $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
             <?php endif; ?>
         </a>
     <?php endforeach; ?>
+
+    <?php $moreBadge = $pendingFriends + ($chatNavKey !== 'dashboard' ? $chatUnread : 0); ?>
+    <button type="button" class="mainnav__link mainnav__more<?= $moreIsActive ? ' is-active' : '' ?>"
+            data-more-open aria-expanded="false" aria-controls="more-sheet">
+        <span class="mainnav__icon">
+            <?= icon('grip') ?>
+            <?php if ($moreBadge > 0) : ?>
+                <span class="mainnav__badge"><?= e((string) min($moreBadge, 9)) ?><?= $moreBadge > 9 ? '+' : '' ?></span>
+            <?php endif; ?>
+        </span>
+        <span class="mainnav__label">Más</span>
+    </button>
 </nav>
+
+<!-- Hoja «Más» del móvil: el resto de apartados y accesos directos -->
+<div class="more-sheet" id="more-sheet" data-more-sheet hidden>
+    <div class="more-sheet__backdrop" data-more-close></div>
+    <div class="more-sheet__panel" role="dialog" aria-modal="true" aria-label="Más apartados">
+        <div class="more-sheet__handle" aria-hidden="true"></div>
+        <div class="more-sheet__head">
+            <a class="more-sheet__user" href="<?= e(url('/perfil')) ?>">
+                <span class="avatar"><?= e($initial !== '' ? $initial : '?') ?></span>
+                <span>
+                    <strong><?= e($user['name']) ?></strong>
+                    <small>Ver mi perfil</small>
+                </span>
+            </a>
+            <button type="button" class="icon-btn" data-more-close aria-label="Cerrar"><?= icon('x') ?></button>
+        </div>
+        <div class="more-sheet__grid">
+            <?php foreach ($secondaryNav as $item) : ?>
+                <?php if ($item['key'] === 'profile') { continue; } ?>
+                <?php $b = $item['key'] === 'friends' ? $pendingFriends : ($item['key'] === $chatNavKey ? $chatUnread : 0); ?>
+                <a class="more-sheet__item<?= ($activeNav ?? '') === $item['key'] ? ' is-active' : '' ?>" href="<?= e(url($item['url'])) ?>">
+                    <span class="more-sheet__icon"><?= icon($item['icon']) ?><?php if ($b > 0) : ?><span class="mainnav__badge"><?= e((string) min($b, 9)) ?></span><?php endif; ?></span>
+                    <span><?= e($item['label']) ?></span>
+                </a>
+            <?php endforeach; ?>
+            <?php foreach ($moreShortcuts as $item) : ?>
+                <a class="more-sheet__item" href="<?= e(url($item['url'])) ?>">
+                    <span class="more-sheet__icon"><?= icon($item['icon']) ?></span>
+                    <span><?= e($item['label']) ?></span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+        <form method="post" action="<?= e(url('/logout')) ?>" class="more-sheet__foot">
+            <?= csrf_field() ?>
+            <button type="submit" class="btn btn--ghost btn--sm"><?= icon('logout') ?> Cerrar sesión</button>
+        </form>
+    </div>
+</div>
 
 <?php require VIEWS_PATH . '/partials/buscador.php'; ?>

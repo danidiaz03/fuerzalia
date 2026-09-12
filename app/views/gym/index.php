@@ -28,7 +28,7 @@
     </div>
 <?php endif; ?>
 
-<div class="actions-row">
+<div class="actions-row actions-row--grid">
     <a class="btn btn--primary" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar entreno</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/rutinas')) ?>"><?= icon('list') ?> Mis rutinas</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/peso')) ?>"><?= icon('scale') ?> Anotar peso</a>
@@ -109,8 +109,14 @@
                     </a>
                     <span class="list__meta">
                         <?= e(format_date($session['session_date'])) ?>
+                        <?php if (($session['kind'] ?? 'strength') === 'mobility') : ?>
+                            · <span class="tag tag--muted">movilidad</span>
+                            <?php $min = WorkoutSession::durationMinutes($session); ?>
+                            <?php if ($min !== null) : ?> · <?= e((string) $min) ?> min<?php endif; ?>
+                        <?php else : ?>
                         · <?= e(plural((int) $session['sets_count'], 'serie', 'series')) ?>
                         · <?= e(format_number((float) $session['volume'], 0)) ?> kg
+                        <?php endif; ?>
                         <?php if ($session['finished_at'] === null) : ?>
                             · <span class="tag tag--warning">sin cerrar</span>
                         <?php endif; ?>

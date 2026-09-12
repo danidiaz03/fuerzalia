@@ -90,9 +90,9 @@
 
         <fieldset class="field">
             <legend>Cómo te has levantado</legend>
-            <div class="radio-group radio-group--tight">
+            <div class="segmented">
                 <?php foreach (SleepLog::QUALITY_LABELS as $value => $label) : ?>
-                    <label class="radio-card radio-card--sm">
+                    <label class="segmented__item">
                         <input type="radio" name="quality" value="<?= e((string) $value) ?>"
                                <?= (int) old('quality', '3') === (int) $value ? 'checked' : '' ?>>
                         <span><?= e($label) ?></span>

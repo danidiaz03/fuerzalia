@@ -5584,3 +5584,154 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     font-size: .78rem;
     opacity: .85;
 }
+
+/* === 21. Revisión de diseño (inicio y recuperación) === */
+/* Una tarjeta del inicio puede pintar varias .card (programa, metas): se apilan. */
+.dash-widget > .card + .card { margin-top: var(--space-md); }
+.dash-widget:has(> .card + .card) > .card { height: auto; }
+.dash-widget > .cycle-line { margin: 0; }
+
+/* Registro rápido de sueño, compacto y sin desbordar en 390 px */
+.sleep-quick__lead { margin: 0 0 .6rem; font-weight: 600; }
+.sleep-quick__times {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .6rem;
+    margin-bottom: .75rem;
+}
+.sleep-quick__time { display: grid; gap: .3rem; font-size: .85rem; color: var(--color-text-muted); }
+.sleep-quick__time > span { display: inline-flex; align-items: center; gap: .3rem; }
+.sleep-quick__time .icon { width: 14px; height: 14px; }
+.sleep-quick__time input[type="time"] { width: 100%; min-width: 0; }
+.sleep-quick__legend { padding: 0; margin: 0 0 .4rem; font-size: .85rem; color: var(--color-text-muted); }
+.sleep-quick .btn { margin-top: .75rem; }
+
+/* Control segmentado: N opciones iguales en una sola fila, sin puntos de radio */
+.segmented {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    overflow: hidden;
+}
+.sleep-quick__quality { margin: 0; padding: 0; border: 0; min-width: 0; }
+.segmented__item { position: relative; display: block; min-width: 0; }
+.segmented__item + .segmented__item { border-left: 1px solid var(--color-border); }
+.segmented__item input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+}
+.segmented__item span {
+    display: block;
+    padding: .55rem .2rem;
+    font-size: .8125rem;
+    font-weight: 500;
+    text-align: center;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.segmented__item input:checked + span {
+    background: var(--color-primary);
+    color: #fff;
+    font-weight: 600;
+}
+.segmented__item input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+/* --- Barra inferior: cinco apartados y hoja «Más» --- */
+@media (max-width: 899px) {
+    .mainnav__link--secondary { display: none; }
+}
+.mainnav__more {
+    background: none;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+}
+@media (min-width: 900px) {
+    .mainnav__more { display: none; }
+}
+.more-sheet { position: fixed; inset: 0; z-index: 60; }
+.more-sheet__backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); }
+.more-sheet__panel {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: .5rem var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px));
+    background: var(--color-surface);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, .25);
+    animation: sheet-up .22s ease-out;
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .more-sheet__panel { animation: none; } }
+.more-sheet__handle { width: 2.5rem; height: 4px; margin: .25rem auto .75rem; border-radius: 999px; background: var(--color-border-strong); }
+.more-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-md); }
+.more-sheet__user { display: flex; align-items: center; gap: .75rem; color: inherit; text-decoration: none; min-width: 0; }
+.more-sheet__user .avatar { width: 2.5rem; height: 2.5rem; font-size: 1rem; }
+.more-sheet__user span:last-child { display: grid; line-height: 1.25; }
+.more-sheet__user small { color: var(--color-text-muted); }
+.more-sheet__grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: .5rem;
+}
+.more-sheet__item {
+    display: grid;
+    justify-items: center;
+    gap: .35rem;
+    padding: .75rem .25rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text);
+    font-size: .75rem;
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+}
+.more-sheet__item:hover { text-decoration: none; background: var(--color-primary-light); color: var(--color-primary); }
+.more-sheet__item.is-active { color: var(--color-primary); box-shadow: inset 0 0 0 1.5px var(--color-primary); }
+.more-sheet__icon { position: relative; display: inline-flex; }
+.more-sheet__icon .icon { width: 1.4rem; height: 1.4rem; }
+.more-sheet__icon .mainnav__badge { right: -.6rem; }
+.more-sheet__foot { margin-top: var(--space-md); display: flex; justify-content: center; }
+body.has-sheet { overflow: hidden; }
+
+/* --- Aviso sanitario plegado --- */
+details.disclaimer { padding: .6rem .9rem; }
+details.disclaimer summary { display: flex; align-items: center; gap: .45rem; cursor: pointer; list-style: none; }
+details.disclaimer summary::-webkit-details-marker { display: none; }
+details.disclaimer summary strong { display: inline; margin: 0; }
+details.disclaimer summary .icon { width: 16px; height: 16px; flex: 0 0 auto; }
+.disclaimer__more { margin-left: auto; font-size: .8rem; text-decoration: underline; white-space: nowrap; }
+details.disclaimer[open] .disclaimer__more { display: none; }
+details.disclaimer p { margin: .5rem 0 0; }
+
+/* --- Fila de acciones en rejilla (gimnasio) --- */
+@media (max-width: 639px) {
+    .actions-row--grid { display: grid; grid-template-columns: 1fr 1fr; }
+    .actions-row--grid .btn { justify-content: flex-start; }
+    .actions-row--grid .btn--primary { grid-column: 1 / -1; justify-content: center; }
+}
+
+/* Los campos de hora y fecha ocupan el ancho del campo, como el resto */
+.field input[type="time"], .field input[type="date"], .field input[type="datetime-local"] { width: 100%; min-width: 0; }
+
+/* Formulario de serie en escritorio: los botones (calentamiento, añadir, voz)
+   caben en su celda y el interruptor no se corta */
+@media (min-width: 640px) {
+    .set-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+    .set-form .field { min-width: 0; }
+    .set-form .field--check .switch { white-space: nowrap; }
+    .set-form .field--actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+}
