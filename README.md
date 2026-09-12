@@ -1848,7 +1848,7 @@ Cada ejercicio puede llevar un **vídeo de la técnica** (enlace de YouTube o Vi
 - **Quién lo cambia**: cada persona en sus ejercicios propios; un **administrador** también en los del catálogo (para todo el mundo). Formulario en el propio desplegable: pega la dirección (`youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` o `vimeo.com/…`) y guarda; vacío = quitar.
 - Fuentes valoradas: los vídeos de **wger** (CC-BY-SA) son pocos (78) y pesan 30 MB cada uno en HEVC, inviables en un hosting compartido sin transcodificar; **Free Exercise DB** (dominio público) es lo que ya usamos para las imágenes; los conjuntos con GIF «con permiso» no permiten redistribuir. Por eso se enlaza a YouTube en lugar de alojar.
 - La CSP de `public/.htaccess` incluye `frame-src https://www.youtube-nocookie.com https://player.vimeo.com`; si la editas a mano, conserva esa parte.
-- Datos: columna `exercises.video_url` (`database/migrations/2026-09-13-videos-ejercicios.sql`); los vídeos del catálogo se cargan con `2026-09-13-videos-ejercicios-datos.sql`.
+- Datos: columna `exercises.video_url` (`database/migrations/2026-09-13-videos-ejercicios.sql`); los 88 vídeos del catálogo (canales en español, verificados con oEmbed) se cargan con `2026-09-13-videos-ejercicios-datos.sql`; la lista con título y canal está en `database/datos/videos-ejercicios.json`.
 
 ---
 
