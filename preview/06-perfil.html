@@ -19,7 +19,7 @@
     
 
     
-    <meta name="csrf-token" content="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+    <meta name="csrf-token" content="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
     <meta name="base-url" content="">
 
     
@@ -542,6 +542,10 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .field input[type="password"],
 .field input[type="number"],
 .field input[type="date"],
+.field input[type="time"],
+.field input[type="datetime-local"],
+.field input[type="tel"],
+.field input[type="url"],
 .field input[type="search"],
 .field select,
 .field textarea {
@@ -1580,8 +1584,8 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 .dash-date {
     margin-top: 2px;
     margin-bottom: var(--space-md);
-    text-transform: capitalize;
 }
+.dash-date::first-letter { text-transform: uppercase; }
 
 .streak {
     display: inline-flex;
@@ -5617,6 +5621,180 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     opacity: .85;
 }
 
+/* === 21. Revisión de diseño (inicio y recuperación) === */
+/* Una tarjeta del inicio puede pintar varias .card (programa, metas): se apilan. */
+.dash-widget > .card + .card { margin-top: var(--space-md); }
+.dash-widget:has(> .card + .card) > .card { height: auto; }
+.dash-widget > .cycle-line { margin: 0; }
+
+/* Registro rápido de sueño, compacto y sin desbordar en 390 px */
+.sleep-quick__lead { margin: 0 0 .6rem; font-weight: 600; }
+.sleep-quick__times {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .6rem;
+    margin-bottom: .75rem;
+}
+.sleep-quick__time { display: grid; gap: .3rem; font-size: .85rem; color: var(--color-text-muted); }
+.sleep-quick__time > span { display: inline-flex; align-items: center; gap: .3rem; }
+.sleep-quick__time .icon { width: 14px; height: 14px; }
+.sleep-quick__time input[type="time"] { width: 100%; min-width: 0; }
+.sleep-quick__legend { padding: 0; margin: 0 0 .4rem; font-size: .85rem; color: var(--color-text-muted); }
+.sleep-quick .btn { margin-top: .75rem; }
+
+/* Control segmentado: N opciones iguales en una sola fila, sin puntos de radio */
+.segmented {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    overflow: hidden;
+}
+.sleep-quick__quality { margin: 0; padding: 0; border: 0; min-width: 0; }
+.segmented__item { position: relative; display: block; min-width: 0; }
+.segmented__item + .segmented__item { border-left: 1px solid var(--color-border); }
+.segmented__item input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+}
+.segmented__item span {
+    display: block;
+    padding: .55rem .2rem;
+    font-size: .8125rem;
+    font-weight: 500;
+    text-align: center;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.segmented__item input:checked + span {
+    background: var(--color-primary);
+    color: #fff;
+    font-weight: 600;
+}
+.segmented__item input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+/* --- Barra inferior: cinco apartados y hoja «Más» --- */
+@media (max-width: 899px) {
+    .mainnav__link--secondary { display: none; }
+}
+.mainnav__more {
+    background: none;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+}
+@media (min-width: 900px) {
+    .mainnav__more { display: none; }
+}
+.more-sheet { position: fixed; inset: 0; z-index: 60; }
+.more-sheet__backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); }
+.more-sheet__panel {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: .5rem var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom, 0px));
+    background: var(--color-surface);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, .25);
+    animation: sheet-up .22s ease-out;
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .more-sheet__panel { animation: none; } }
+.more-sheet__handle { width: 2.5rem; height: 4px; margin: .25rem auto .75rem; border-radius: 999px; background: var(--color-border-strong); }
+.more-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-md); }
+.more-sheet__user { display: flex; align-items: center; gap: .75rem; color: inherit; text-decoration: none; min-width: 0; }
+.more-sheet__user .avatar { width: 2.5rem; height: 2.5rem; font-size: 1rem; }
+.more-sheet__user span:last-child { display: grid; line-height: 1.25; }
+.more-sheet__user small { color: var(--color-text-muted); }
+.more-sheet__grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: .5rem;
+}
+.more-sheet__item {
+    display: grid;
+    justify-items: center;
+    gap: .35rem;
+    padding: .75rem .25rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    color: var(--color-text);
+    font-size: .75rem;
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+}
+.more-sheet__item:hover { text-decoration: none; background: var(--color-primary-light); color: var(--color-primary); }
+.more-sheet__item.is-active { color: var(--color-primary); box-shadow: inset 0 0 0 1.5px var(--color-primary); }
+.more-sheet__icon { position: relative; display: inline-flex; }
+.more-sheet__icon .icon { width: 1.4rem; height: 1.4rem; }
+.more-sheet__icon .mainnav__badge { right: -.6rem; }
+.more-sheet__foot { margin-top: var(--space-md); display: flex; justify-content: center; }
+body.has-sheet { overflow: hidden; }
+
+/* --- Aviso sanitario plegado --- */
+details.disclaimer { padding: .6rem .9rem; }
+details.disclaimer summary { display: flex; align-items: center; gap: .45rem; cursor: pointer; list-style: none; }
+details.disclaimer summary::-webkit-details-marker { display: none; }
+details.disclaimer summary strong { display: inline; margin: 0; }
+details.disclaimer summary .icon { width: 16px; height: 16px; flex: 0 0 auto; }
+.disclaimer__more { margin-left: auto; font-size: .8rem; text-decoration: underline; white-space: nowrap; }
+details.disclaimer[open] .disclaimer__more { display: none; }
+details.disclaimer p { margin: .5rem 0 0; }
+
+/* --- Fila de acciones en rejilla (gimnasio) --- */
+@media (max-width: 639px) {
+    .actions-row--grid { display: grid; grid-template-columns: 1fr 1fr; }
+    .actions-row--grid .btn { justify-content: flex-start; }
+    .actions-row--grid .btn--primary { grid-column: 1 / -1; justify-content: center; }
+}
+
+/* Los campos de hora y fecha ocupan el ancho del campo, como el resto */
+.field input[type="time"], .field input[type="date"], .field input[type="datetime-local"] { width: 100%; min-width: 0; }
+
+/* Formulario de serie en escritorio: los botones (calentamiento, añadir, voz)
+   caben en su celda y el interruptor no se corta */
+@media (min-width: 640px) {
+    .set-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+    .set-form .field { min-width: 0; }
+    .set-form .field--check .switch { white-space: nowrap; }
+    .set-form .field--actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+}
+
+/* Inicio en escritorio: las tarjetas no se estiran a la altura de la vecina */
+.dash-widgets { align-items: start; }
+.dash-widget > .card { height: auto; }
+
+/* Horas del registro rápido de sueño con el mismo aspecto que el resto de campos */
+.sleep-quick__time input[type="time"] {
+    font-size: 16px;
+    color: var(--color-text);
+    padding: .55rem .75rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    min-height: 2.5rem;
+}
+
+/* Planificador en escritorio: columnas con ancho mínimo legible (con
+   desplazamiento horizontal si la pantalla no da) y sin cortar palabras */
+@media (min-width: 62rem) {
+    .plan-grid { grid-template-columns: repeat(7, minmax(122px, 1fr)); gap: var(--space-xs); overflow-x: auto; padding-bottom: .5rem; }
+    .plan-day { font-size: .875rem; }
+    .plan-day * { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+}
+
 </style>
 
     
@@ -5654,14 +5832,14 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
            aria-label="Perfil de Smoke Test">S</a>
 
         <form method="post" action="#/logout" class="inline-form">
-            <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
+            <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="topbar__logout-label">Salir</span>
             </button>
         </form>
     </div>
 </header>
 
-<nav class="mainnav mainnav--dense" aria-label="Navegación principal">
+<nav class="mainnav" aria-label="Navegación principal">
                             <a class="mainnav__link"
            href="#/"
            >
@@ -5690,42 +5868,124 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6M12 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/></svg>                            </span>
             <span class="mainnav__label">IA</span>
                     </a>
-                            <a class="mainnav__link"
+                            <a class="mainnav__link mainnav__link--secondary"
            href="#/amigos"
            >
             <span class="mainnav__icon">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 21v-1a4.5 4.5 0 0 0-4.5-4.5h-4A4.5 4.5 0 0 0 2 20v1M8.5 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1a4.5 4.5 0 0 0-3.4-4.35M16 3.65a4 4 0 0 1 0 7.7"/></svg>                            </span>
             <span class="mainnav__label">Amigos</span>
                     </a>
-                            <a class="mainnav__link"
+                            <a class="mainnav__link mainnav__link--secondary"
            href="#/entrenador"
            >
             <span class="mainnav__icon">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 21v-1a4.5 4.5 0 0 0-4.5-4.5h-4A4.5 4.5 0 0 0 2 20v1M8.5 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1a4.5 4.5 0 0 0-3.4-4.35M16 3.65a4 4 0 0 1 0 7.7"/></svg>                            </span>
             <span class="mainnav__label">Clientes</span>
                     </a>
-                            <a class="mainnav__link"
+                            <a class="mainnav__link mainnav__link--secondary"
            href="#/admin"
            >
             <span class="mainnav__icon">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 4.8-3.4 8.2-8 9-4.6-.8-8-4.2-8-9V6l8-3ZM9 12l2 2 4-4"/></svg>                            </span>
             <span class="mainnav__label">Admin</span>
                     </a>
-                            <a class="mainnav__link"
+                            <a class="mainnav__link mainnav__link--secondary"
            href="#/grupos"
            >
             <span class="mainnav__icon">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3h8v5a4 4 0 0 1-8 0ZM8 4H4v2a4 4 0 0 0 4 4M16 4h4v2a4 4 0 0 1-4 4M9 16h6v3H9ZM7 21h10M12 12v4"/></svg>                            </span>
             <span class="mainnav__label">Grupos</span>
                     </a>
-                            <a class="mainnav__link is-active"
+                            <a class="mainnav__link is-active mainnav__link--secondary"
            href="#/perfil"
            aria-current="page">
             <span class="mainnav__icon">
                 <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>                            </span>
             <span class="mainnav__label">Perfil</span>
                     </a>
-    </nav>
+    
+        <button type="button" class="mainnav__link mainnav__more is-active"
+            data-more-open aria-expanded="false" aria-controls="more-sheet">
+        <span class="mainnav__icon">
+            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></svg>                    </span>
+        <span class="mainnav__label">Más</span>
+    </button>
+</nav>
+
+
+<div class="more-sheet" id="more-sheet" data-more-sheet hidden>
+    <div class="more-sheet__backdrop" data-more-close></div>
+    <div class="more-sheet__panel" role="dialog" aria-modal="true" aria-label="Más apartados">
+        <div class="more-sheet__handle" aria-hidden="true"></div>
+        <div class="more-sheet__head">
+            <a class="more-sheet__user" href="#/perfil">
+                <span class="avatar">S</span>
+                <span>
+                    <strong>Smoke Test</strong>
+                    <small>Ver mi perfil</small>
+                </span>
+            </a>
+            <button type="button" class="icon-btn" data-more-close aria-label="Cerrar"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div class="more-sheet__grid">
+                                                            <a class="more-sheet__item" href="#/amigos">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 21v-1a4.5 4.5 0 0 0-4.5-4.5h-4A4.5 4.5 0 0 0 2 20v1M8.5 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1a4.5 4.5 0 0 0-3.4-4.35M16 3.65a4 4 0 0 1 0 7.7"/></svg></span>
+                    <span>Amigos</span>
+                </a>
+                                                            <a class="more-sheet__item" href="#/entrenador">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 21v-1a4.5 4.5 0 0 0-4.5-4.5h-4A4.5 4.5 0 0 0 2 20v1M8.5 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1a4.5 4.5 0 0 0-3.4-4.35M16 3.65a4 4 0 0 1 0 7.7"/></svg></span>
+                    <span>Clientes</span>
+                </a>
+                                                            <a class="more-sheet__item" href="#/admin">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 4.8-3.4 8.2-8 9-4.6-.8-8-4.2-8-9V6l8-3ZM9 12l2 2 4-4"/></svg></span>
+                    <span>Admin</span>
+                </a>
+                                                            <a class="more-sheet__item" href="#/grupos">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3h8v5a4 4 0 0 1-8 0ZM8 4H4v2a4 4 0 0 0 4 4M16 4h4v2a4 4 0 0 1-4 4M9 16h6v3H9ZM7 21h10M12 12v4"/></svg></span>
+                    <span>Grupos</span>
+                </a>
+                                                        <a class="more-sheet__item" href="#/retos">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3h8v5a4 4 0 0 1-8 0ZM8 4H4v2a4 4 0 0 0 4 4M16 4h4v2a4 4 0 0 1-4 4M9 16h6v3H9ZM7 21h10M12 12v4"/></svg></span>
+                    <span>Retos</span>
+                </a>
+                            <a class="more-sheet__item" href="#/metas">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg></span>
+                    <span>Metas</span>
+                </a>
+                            <a class="more-sheet__item" href="#/logros">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM8 12l3 3 5-6"/></svg></span>
+                    <span>Logros</span>
+                </a>
+                            <a class="more-sheet__item" href="#/cuerpo">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg></span>
+                    <span>Cuerpo</span>
+                </a>
+                            <a class="more-sheet__item" href="#/gym/cardio">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 2-2 3-3 3 0-3-1-6-3-8-1 4-5 6-5 12 0 4 3 7 7 7Z"/></svg></span>
+                    <span>Cardio</span>
+                </a>
+                            <a class="more-sheet__item" href="#/salud/sueno">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></span>
+                    <span>Sueño</span>
+                </a>
+                            <a class="more-sheet__item" href="#/gym/movilidad">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/></svg></span>
+                    <span>Movilidad</span>
+                </a>
+                            <a class="more-sheet__item" href="#/informes">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2h9l5 5v15H6ZM15 2v5h5M8 12h8M8 16h8M8 8h3"/></svg></span>
+                    <span>Informes</span>
+                </a>
+                            <a class="more-sheet__item" href="#/compartir">
+                    <span class="more-sheet__icon"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></span>
+                    <span>Compartir</span>
+                </a>
+                    </div>
+        <form method="post" action="#/logout" class="more-sheet__foot">
+            <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">            <button type="submit" class="btn btn--ghost btn--sm"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg> Cerrar sesión</button>
+        </form>
+    </div>
+</div>
 
 <dialog class="search-dialog" id="buscador-global" aria-label="Buscar en Fuerzalia">
     <form method="dialog" class="search-dialog__head">
@@ -5821,7 +6081,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     <h2 class="card__title">Datos y objetivo</h2>
 
     <form method="post" action="#/perfil" novalidate>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <div class="field">
             <label for="name">Nombre</label>
             <input type="text" id="name" name="name" maxlength="100" required
@@ -5842,7 +6102,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
             <div class="field">
                 <label for="birth_date">Fecha de nacimiento</label>
                 <input type="date" id="birth_date" name="birth_date" required
-                       max="2012-09-11"
+                       max="2012-09-12"
                        value="2003-04-21"
                        class="">
                                     <p class="field__hint">23 años</p>
@@ -5964,7 +6224,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
             </div>
 
             <p class="big-number">
-            2.846<span class="big-number__unit">kcal al día</span>
+            2.773<span class="big-number__unit">kcal al día</span>
         </p>
 
         <div class="stats">
@@ -5974,9 +6234,9 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
                 <span class="stat__unit">kcal</span>
             </div>
             <div class="stat">
-                <span class="stat__label">Peso en 28 días</span>
+                <span class="stat__label">Peso en 27 días</span>
                 <span class="stat__value trend--down">
-                    -2,12                </span>
+                    -1,79                </span>
                 <span class="stat__unit">kg</span>
             </div>
                             <div class="stat">
@@ -5984,25 +6244,25 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
                     <span class="stat__value">2.841</span>
                     <span class="stat__unit">
                         kcal
-                                                    (+5)
+                                                    (-68)
                                             </span>
                 </div>
                     </div>
 
         <p class="card__note">La cifra teórica sale de una fórmula de población y no sabe cuánto te mueves fuera del gimnasio ni cómo es tu metabolismo, así que suele fallar por 200 o 300 kcal; esta se mide con lo que tú comes y lo que marca tu báscula.</p>
         <p class="card__note">
-            25 días con comidas apuntadas y 28 días entre el primer y el último pesaje. Sigue apuntando y en unos días será más exacta.        </p>
+            25 días con comidas apuntadas y 27 días entre el primer y el último pesaje. Sigue apuntando y en unos días será más exacta.        </p>
 
                                     <p class="card__note">
                     Con tu objetivo de Perder grasa,
                     tu meta diaria pasaría de
                     <strong>2.273</strong> a
-                    <strong>2.277 kcal</strong>.
+                    <strong>2.218 kcal</strong>.
                 </p>
             
             <form method="post" action="#/perfil/gasto-real" class="inline-form"
                   data-confirm="¿Ajustar tu objetivo de calorías a tu gasto real? Puedes deshacerlo cuando quieras.">
-                <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">                <button type="submit" class="btn btn--primary">
+                <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">                <button type="submit" class="btn btn--primary">
                     <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg> Ajustar mi objetivo
                 </button>
             </form>
@@ -6016,7 +6276,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     <h2 class="card__title">Reparto de macros</h2>
 
     <form method="post" action="#/perfil/macros" novalidate>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <label class="switch">
             <input type="checkbox" name="macros_manual" value="1" id="macros_manual" >
             <span>Ajustar mis macros a mano</span>
@@ -6072,7 +6332,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
         </div>
     
     <form method="post" action="#/perfil/ia" novalidate data-ai-settings>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <fieldset class="field">
             <legend>Proveedor</legend>
             <div class="radio-group">
@@ -6156,7 +6416,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     <h2 class="card__title">Avisos</h2>
 
     <form method="post" action="#/perfil/avisos-push" novalidate>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <label class="switch">
             <input type="checkbox" name="weekly_email" value="1" id="weekly_email"
                    >
@@ -6211,7 +6471,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 
         
         <form method="post" action="#/perfil/avisos-push" class="mt-md" novalidate>
-            <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+            <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
             <fieldset class="field">
                 <legend>Qué quieres que te recuerde</legend>
 
@@ -6354,7 +6614,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 
     
     <form method="post" action="#/perfil/ayuno" novalidate data-fasting-protocol-form>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <fieldset class="field">
             <legend>Protocolo</legend>
             <div class="radio-group">
@@ -6414,7 +6674,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     </p>
 
     <form method="post" action="#/perfil/apariencia" novalidate>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <fieldset class="field">
             <legend>Color de acento</legend>
             <div class="radio-group accent-group">
@@ -6501,7 +6761,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     </p>
 
     <form method="post" action="#/perfil/privacidad" novalidate>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <label class="switch">
             <input type="checkbox" name="public_enabled" value="1" id="public_enabled"
                    checked>
@@ -6562,7 +6822,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     <h2 class="card__title">Cambiar contraseña</h2>
 
     <form method="post" action="#/perfil/password" novalidate>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <div class="field">
             <label for="current_password">Contraseña actual</label>
             <input type="password" id="current_password" name="current_password" autocomplete="current-password" required
@@ -6593,7 +6853,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     <h2 class="card__title"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 21v-1a4.5 4.5 0 0 0-4.5-4.5h-4A4.5 4.5 0 0 0 2 20v1M8.5 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-1a4.5 4.5 0 0 0-3.4-4.35M16 3.65a4 4 0 0 1 0 7.7"/></svg> Soy entrenador</h2>
 
     <form method="post" action="#/perfil/entrenador" novalidate>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <label class="switch">
             <input type="checkbox" name="is_coach" value="1" id="is_coach"
                    checked                   disabled>
@@ -6666,7 +6926,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     </p>
 
     <form method="post" action="#/perfil/objetivo-semanal">
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <label class="switch">
             <input type="checkbox" name="weekly_budget" value="1" checked>
             <span>Repartir mis calorías por semana (de lunes a domingo)</span>
@@ -6710,10 +6970,10 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     </p>
 
     <form method="post" action="#/perfil/salud" novalidate>
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <label class="switch">
             <input type="checkbox" name="cycle_enabled" value="1"
-                   checked>
+                   >
             <span>Seguir mi ciclo menstrual</span>
         </label>
 
@@ -6725,9 +6985,6 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 
         <div class="actions-row mt-md">
             <button type="submit" class="btn btn--primary"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5 10 17l9-10"/></svg> Guardar</button>
-                            <a class="btn btn--secondary" href="#/salud/ciclo">
-                    <svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v16H4ZM4 10h16M8 3v4M16 3v4"/></svg> Anotar la regla
-                </a>
                     </div>
     </form>
 
@@ -6772,7 +7029,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 
     <form method="post" action="#/perfil/borrar" novalidate
           data-confirm="Esto borra tu cuenta y todos tus datos para siempre. ¿Seguro que quieres continuar?">
-        <input type="hidden" name="_token" value="ae711f7b93bad2a326132836b1321e628133dfcea7be2332fc77d1cee266932b">
+        <input type="hidden" name="_token" value="14862377b41bc290e3756ce7ae3ffce75e390a75d667f52d9c898703aa34788c">
         <div class="field">
             <label for="delete_current_password">Contraseña actual</label>
             <input type="password" id="delete_current_password" name="current_password" autocomplete="current-password" required
@@ -6797,12 +7054,18 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 <section class="card" id="seguridad">
     <h2 class="card__title"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 4.8-3.4 8.2-8 9-4.6-.8-8-4.2-8-9V6l8-3ZM9 12l2 2 4-4"/></svg> Sesiones e inicios recientes</h2>
     <p class="card__note mb-md">
-        Tus últimos 5 eventos de seguridad: inicios de
+        Tus últimos 6 eventos de seguridad: inicios de
         sesión, cambios de contraseña, exportaciones y todo lo relacionado con claves de IA y con tu
         entrenador. Si ves algo que no reconoces, cambia tu contraseña cuanto antes.
     </p>
 
             <ul class="list list--compact">
+                            <li class="list__item">
+                    <span>
+                        Inicio de sesión                        <span class="list__meta">
+                            2026-09-12 16:48:24                            · 127.0.0.1                            · Dispositivo                        </span>
+                    </span>
+                                    </li>
                             <li class="list__item">
                     <span>
                         Inicio de sesión                        <span class="list__meta">
