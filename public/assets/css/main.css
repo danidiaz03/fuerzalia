@@ -53,10 +53,10 @@
     --focus-ring:           0 0 0 3px var(--color-primary-light);
 
     --space-xs:             .5rem;
-    --space-sm:             .75rem;
-    --space-md:             1rem;
-    --space-lg:             1.5rem;
-    --space-xl:             2rem;
+    --space-sm:             .875rem;
+    --space-md:             1.25rem;
+    --space-lg:             1.75rem;
+    --space-xl:             2.5rem;
 
     --nav-height:           3.75rem;
     --topbar-height:        3.5rem;
@@ -5762,3 +5762,38 @@ details.disclaimer p { margin: .5rem 0 0; }
     .plan-day { font-size: .875rem; }
     .plan-day * { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 }
+
+/* === 22. Aire: ritmo vertical más holgado === */
+body { line-height: 1.55; }
+.container { padding: 1.125rem; }
+@media (min-width: 640px) { .container { padding: var(--space-lg); } }
+.card--compact { padding: var(--space-md) var(--space-md) var(--space-lg); }
+.card { padding: var(--space-lg); }
+.card__header { margin-bottom: var(--space-xs); }
+.card__note { margin-top: var(--space-sm); line-height: 1.5; }
+/* Bloques seguidos dentro de una tarjeta se separan aunque no lleven margen propio */
+.card > :is(p, form, ul, ol, table, section, details, .stats, .chip-row, .budget-line, .list, .empty-state, .grid, .alert, .field-row, .actions-row, .kpi-row)
+  + :is(p, form, ul, ol, table, section, details, .stats, .chip-row, .budget-line, .list, .empty-state, .grid, .alert, .field-row, .actions-row, .kpi-row) {
+    margin-top: var(--space-md);
+}
+.budget-line { margin: var(--space-md) 0; }
+.macro-bar + .macro-bar { margin-top: var(--space-sm); }
+.list__item { padding: var(--space-sm) 0; }
+.stat { padding: var(--space-md) var(--space-md); }
+.stats { gap: var(--space-sm); }
+.chip-row { gap: var(--space-xs) var(--space-sm); row-gap: .6rem; }
+.field { margin-bottom: var(--space-md); }
+.field label, .field__label { margin-bottom: .45rem; }
+.field__hint { margin-top: .45rem; line-height: 1.45; }
+.alert { margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-md); }
+.page-head { margin-bottom: var(--space-xl); }
+.page-lead { margin-bottom: var(--space-md); line-height: 1.55; }
+.actions-row { gap: var(--space-sm); margin-bottom: var(--space-xl); }
+.quick-actions { margin-bottom: var(--space-xl); }
+.grid--cards { gap: var(--space-md); margin-bottom: var(--space-xl); }
+.dash-widgets { gap: var(--space-md); }
+.dash-widget > .card + .card { margin-top: var(--space-md); }
+.empty-state { padding: var(--space-lg); }
+.help-details { padding: var(--space-md) 0; }
+.quick-reg, .dash-registro-rapido { margin-top: var(--space-md); padding-top: var(--space-md); }
+.footer { margin-top: var(--space-xl); }
