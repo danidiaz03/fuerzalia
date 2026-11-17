@@ -15,6 +15,7 @@
  * @var array<int, array>                 $histories        entrenar-mejor: últimas 8 sesiones por ejercicio
  * @var array<int, array>                 $repRecords       entrenar-mejor: récords por rango de repeticiones
  * @var array<int, array<string, mixed>>  $mobilityRoutines entrenar-mejor: rutinas de movilidad sugeridas
+ * @var array<string, mixed>              $deload           semana de descarga (DeloadService::status())
  *
  * Todo lo que necesita workout.js (descanso objetivo, nombre del ejercicio,
  * hora de la última serie, sugerencia) va en atributos data-* de la vista:
@@ -124,7 +125,15 @@ $volverAqui = '/gym/entrenos/' . $session['id'];
 <?php endif; ?>
 
 <?php /* cardio-y-salud: cómo llegas hoy (sueño y, si toca, fase del ciclo). */ ?>
-<?php require VIEWS_PATH . '/partials/recuperacion-hoy.php'; ?>
+<?php
+// Semana de descarga: aquí solo el aviso de que está en curso; la
+// propuesta se hace en la portada del gimnasio, no a mitad de entreno.
+if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at'])) {
+    require VIEWS_PATH . '/partials/descarga.php';
+} else {
+    require VIEWS_PATH . '/partials/recuperacion-hoy.php';
+}
+?>
 
 <!-- Bloques de ejercicio -->
 <?php foreach ($blocks as $block) : ?>
@@ -278,7 +287,7 @@ $volverAqui = '/gym/entrenos/' . $session['id'];
                 <div class="suggestion suggestion--<?= e($suggestion['action']) ?>" data-suggestion
                      data-weight="<?= e(number_value((float) $suggestion['weight_kg'])) ?>"
                      data-reps="<?= e((string) $suggestion['reps_min']) ?>">
-                    <?= icon($suggestion['action'] === 'increase' ? 'arrow-up' : 'sparkles') ?>
+                    <?= icon($suggestion['action'] === 'increase' ? 'arrow-up' : ($suggestion['action'] === 'deload' ? 'shield' : 'sparkles')) ?>
                     <span class="suggestion__text">
                         <span class="suggestion__label">Sugerencia:</span>
                         <strong><?= e(format_number((float) $suggestion['weight_kg'], 1)) ?> kg

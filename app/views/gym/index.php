@@ -9,6 +9,7 @@
  * @var int                              $weekSessions
  * @var int                              $totalSessions
  * @var array<string, mixed>|null        $latestWeight
+ * @var array<string, mixed>             $deload        DeloadService::status()
  */
 ?>
 <div class="page-head">
@@ -27,6 +28,8 @@
         </span>
     </div>
 <?php endif; ?>
+
+<?php require VIEWS_PATH . '/partials/descarga.php'; ?>
 
 <div class="actions-row actions-row--grid">
     <a class="btn btn--primary" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar entreno</a>

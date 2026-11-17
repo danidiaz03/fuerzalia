@@ -1892,6 +1892,26 @@ CREATE TABLE `stimulant_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
+-- ---------------------------------------------------------------------
+-- deload_weeks: semanas de descarga (DeloadService). Tras varias semanas
+-- seguidas entrenando, Fuerzalia propone una semana suave; 'active' es una
+-- descarga en curso o pasada y 'skipped' un «ahora no», que solo esconde
+-- la propuesta hasta ends_on. Solo las 'active' reinician la cuenta.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `deload_weeks`;
+CREATE TABLE `deload_weeks` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`    INT UNSIGNED NOT NULL,
+    `starts_on`  DATE NOT NULL,
+    `ends_on`    DATE NOT NULL COMMENT 'Último día incluido',
+    `status`     ENUM('active','skipped') NOT NULL DEFAULT 'active',
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_deload_weeks_user` (`user_id`, `status`, `ends_on`),
+    CONSTRAINT `fk_deload_weeks_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- Fin del esquema.

@@ -24,6 +24,7 @@ final class GymController extends Controller
             'weekSessions'  => WorkoutSession::countLastDays($userId, 7),
             'totalSessions' => WorkoutSession::totalFor($userId),
             'latestWeight'  => BodyWeight::latest($userId),
+            'deload'        => DeloadService::status($userId),
         ]);
     }
 }

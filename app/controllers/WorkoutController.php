@@ -163,6 +163,11 @@ final class WorkoutController extends Controller
         // ayer). Si la recuperación es baja, la sugerencia baja un 5 %.
         $recovery = RecoveryService::score($userId);
 
+        // Semana de descarga: si está en curso, manda sobre todo lo demás
+        // (90 % del peso y la mitad de series). Ver DeloadService.
+        $deload = DeloadService::status($userId);
+        $inDeload = $deload['state'] === 'active';
+
         // Carga sugerida para hoy, deducida de la última sesión (sin IA).
         $suggestions = [];
         foreach ($blocks as $block) {
@@ -174,7 +179,9 @@ final class WorkoutController extends Controller
                 (string) ($block['muscle_group'] ?? '')
             );
 
-            $suggestions[$block['exercise_id']] = StrengthCalculator::applyRecovery($suggestion, $recovery);
+            $suggestions[$block['exercise_id']] = $inDeload
+                ? DeloadService::applyToSuggestion($suggestion)
+                : StrengthCalculator::applyRecovery($suggestion, $recovery);
         }
 
         // -------------------------------------------------------------
@@ -208,6 +215,10 @@ final class WorkoutController extends Controller
                     $histories[$exerciseId],
                     (string) ($block['muscle_group'] ?? '')
                 );
+
+            if ($inDeload) {
+                $progressions[$exerciseId] = DeloadService::applyToPlan($progressions[$exerciseId]);
+            }
         }
 
         $this->pageTitle = 'Registrar entreno';
@@ -223,6 +234,7 @@ final class WorkoutController extends Controller
             // cardio-y-salud: recuperación de hoy y fase del ciclo (si
             // la persona lo tiene activado), para ajustar expectativas.
             'recovery'         => $recovery,
+            'deload'           => $deload,
             'cycle'            => CycleLog::isEnabledFor($user)
                 ? CycleService::estimate(today(), CycleLog::listFor($userId, 12))
                 : null,

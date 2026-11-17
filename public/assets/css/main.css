@@ -5864,3 +5864,35 @@ body { line-height: 1.55; }
 .auth-card__try { margin-top: var(--space-lg); }
 .auth-card__try-hint { margin: var(--space-sm) 0 0; text-align: center; }
 .guest-banner .btn { flex: 0 0 auto; }
+
+/* =====================================================================
+   Semana de descarga (DeloadService): propuesta en el gimnasio y aviso
+   mientras dura, también dentro del entreno.
+   ===================================================================== */
+.deload-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+    margin-bottom: var(--space-lg);
+    border-left: 4px solid var(--color-warning);
+}
+.deload-card__body { display: flex; align-items: flex-start; gap: var(--space-sm); flex: 1 1 20rem; }
+.deload-card__body .card__title { margin: 0 0 .25rem; }
+.deload-card__body .card__note { margin: 0 0 .35rem; }
+.deload-card__icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: var(--color-warning-bg);
+    color: var(--color-warning);
+}
+.deload-card .actions-row { margin: 0; }
+.deload-card--active { border-left-color: var(--color-primary); }
+.deload-card--active .deload-card__icon { background: var(--color-primary-light); color: var(--color-primary); }
+.suggestion--deload { border-color: var(--color-warning); background: var(--color-warning-bg); }
+.suggestion--deload .icon { color: var(--color-warning); }

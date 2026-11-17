@@ -553,6 +553,12 @@ final class ProgressionService
             return 0;
         }
 
+        // Semana de descarga: el plan se queda donde estaba. Una semana
+        // suave no es ni una subida ni un fallo.
+        if (DeloadService::isActive($userId)) {
+            return 0;
+        }
+
         $items = Database::fetchAll(
             'SELECT re.id, re.exercise_id, re.progression, re.progression_state, e.muscle_group
              FROM routine_exercises re

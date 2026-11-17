@@ -415,6 +415,11 @@ $router->get('/gym/movilidad',                'MobilityController@index');
 $router->get('/gym/movilidad/{id}',           'MobilityController@show');
 $router->post('/gym/movilidad/{id}/terminar', 'MobilityController@finish');
 
+// Semana de descarga (DeloadService).
+$router->post('/gym/descarga',          'DeloadController@start');
+$router->post('/gym/descarga/posponer', 'DeloadController@snooze');
+$router->post('/gym/descarga/terminar', 'DeloadController@finish');
+
 // ---------------------------------------------------------------------
 // cardio-y-salud: cardio, sueño, recuperación, ciclo y API de salud
 // ---------------------------------------------------------------------

@@ -119,7 +119,7 @@ En **hPanel → Bases de datos → Bases de datos MySQL**:
 
 En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa la pestaña **Importar**:
 
-1. Primero `database/schema.sql` — crea las 64 tablas (incluye el catálogo de movilidad).
+1. Primero `database/schema.sql` — crea las 65 tablas (incluye el catálogo de movilidad).
 2. Después `database/seeds.sql` — el catálogo de ejercicios y una base de alimentos básicos.
 3. Por último, **los tres archivos de datos** que completan el catálogo (por nombre, idempotentes):
    - `database/migrations/2026-09-10-medios-ejercicios-datos.sql` — imágenes de los ejercicios (Free Exercise DB).
@@ -128,7 +128,7 @@ En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa
 
 Ninguno crea la base de datos: impórtalos **dentro** de la que ya has creado. Todos son idempotentes, puedes reimportarlos sin duplicar nada. Con SSH es un solo comando por archivo: `mysql -u USUARIO -p BASE < database/schema.sql`.
 
-> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-11-17-probar-sin-cuenta.sql`.
+> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-11-17-semana-de-descarga.sql`.
 
 ### 3. Subir los archivos por FTP
 
@@ -1578,6 +1578,29 @@ Todo esto es aritmética, no IA: la regla está escrita en
 `ProgressionService::advanceSession()` avanza el estado de los ejercicios
 que se hayan entrenado de verdad.
 
+### Semana de descarga
+
+La descarga automática de arriba mira un ejercicio. Esta mira el conjunto:
+tras **6 semanas seguidas con al menos 2 entrenos** (o **4** si el RPE
+medio de las dos últimas semanas es de 8,5 o más), la portada del
+gimnasio propone una semana suave y explica por qué. Los datos de
+ejemplo no cuentan, y la semana en curso solo cuenta si ya llega a los
+dos entrenos.
+
+- **«Empezar la descarga»** la activa siete días. Mientras dura, la carga
+  sugerida y el plan de progresión bajan al **90 % del peso**, el plan se
+  queda en **la mitad de series** (sin series «a tope») y, al cerrar el
+  entreno, **el plan no avanza**: una semana suave no cuenta como subida
+  ni como fallo. Si el plan ya era de descarga (semana 4 del 5/3/1), se
+  deja como está. El aviso sale en la portada y dentro del entreno, con
+  un botón para terminarla antes.
+- **«Ahora no»** esconde la propuesta una semana sin reiniciar la cuenta.
+- La cuenta vuelve a cero cuando termina una descarga hecha.
+
+La regla vive en `app/services/DeloadService.php` (`evaluate()` y
+`apply*()` son puras, con sus tests); los datos, en la tabla
+`deload_weeks` (`database/migrations/2026-11-17-semana-de-descarga.sql`).
+
 ---
 
 ## Historial y récords dentro del entreno
@@ -1929,7 +1952,7 @@ fuerzalia/
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       64 tablas con claves foráneas e índices
+│   ├── schema.sql       65 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
 │   ├── cron/            Tareas programadas por SSH (resumen-semanal.php, avisos.php)
@@ -1957,6 +1980,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | Ruta | Qué hace |
 |---|---|
 | `/login`, `/registro` | Acceso y alta |
+| `/probar` | (POST) Probar sin cuenta: entra con una cuenta de invitado de 24 horas; `/probar/guardar` la convierte en normal |
 | `/recuperar`, `/restablecer` | Recuperación de contraseña |
 | `/perfil/exportar` | Descarga el ZIP (o el CSV de `?tabla=...`) con todos tus datos |
 | `/perfil/borrar` | (POST) Borra tu cuenta y todos tus datos, para siempre |
@@ -1994,6 +2018,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/movilidad` | Las cuatro rutinas de movilidad y estiramientos |
 | `/gym/movilidad/{id}` | Una rutina con su temporizador guiado |
 | `/gym/movilidad/{id}/terminar` | (POST) Registrarla como sesión de movilidad |
+| `/gym/descarga` | (POST) Empezar la semana de descarga; `/posponer` la esconde una semana y `/terminar` la acaba antes |
 | `/gym/progreso` | Además de las gráficas, el mapa de calor anual con la racha actual y la mejor |
 | `/cuerpo` | Medidas con cinta métrica, grasa estimada y acceso a las fotos |
 | `/cuerpo/medidas` | (POST) Guardar las medidas de un día |
