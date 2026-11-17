@@ -443,7 +443,7 @@ Para leer el código, `public/assets/js/barcode-scanner.js` prueba dos vías:
 
 En cuanto se lee un código, la cámara se apaga, el código se escribe en el campo de búsqueda y se lanza la misma búsqueda que ya trata las cadenas de 8 a 14 dígitos como código de barras (punto 3 de arriba). Los errores se explican en lenguaje llano — permiso denegado, sin cámara, cámara ocupada, sin conexión para cargar el lector — y siempre terminan invitando a escribir el código a mano.
 
-**Aviso sobre `Permissions-Policy`.** `public/.htaccess` envía `Permissions-Policy: camera=()`, que desactiva la cámara para todo el sitio a nivel de navegador, sin importar el código de esta función. El script lo detecta (`document.permissionsPolicy.allowsFeature('camera')`) y, cuando el navegador expone esa API, oculta el botón «Escanear» en vez de enseñar uno que fallaría siempre. **Para que el escáner funcione de verdad hace falta cambiar esa cabecera a `camera=(self)`** — no se ha tocado en este cambio porque `.htaccess` queda fuera de lo que se puede editar aquí.
+**Aviso sobre `Permissions-Policy`.** `public/.htaccess` envía `Permissions-Policy: camera=(self)`, que permite la cámara solo al propio dominio. Si algún día se cambia a `camera=()`, el navegador la desactiva para todo el sitio; el script lo detecta (`document.permissionsPolicy.allowsFeature('camera')`) y, cuando el navegador expone esa API, oculta el botón «Escanear» en vez de enseñar uno que fallaría siempre.
 
 **Cómo probarlo en el móvil:** el navegador solo concede la cámara en HTTPS (o en `localhost`), así que hace falta servir el sitio por HTTPS para probarlo desde el móvil de verdad. Entra a `/nutricion/alimentos` o al diario, pulsa «Escanear», acepta el permiso de la cámara y encuadra un código de barras real (el envase de cualquier producto envasado sirve).
 
@@ -674,6 +674,10 @@ Notificaciones Web Push implementadas en PHP puro (`app/services/PushService.php
 1. Genera las claves una sola vez: `php database/generar-vapid.php` (en local; sin SSH, ejecútalo en tu ordenador y copia el resultado) y pégalas en `config.php` bajo `'push'` (`public_key`, `private_key`, `subject` con un `mailto:` real). **No las cambies después**: todas las suscripciones dejarían de valer.
 2. Importa `database/migrations/2026-09-11-avisos-push.sql` en instalaciones existentes.
 3. Programa el cron de los avisos **cada hora**: `php /home/uXXXX/domains/tudominio.com/…/database/cron/avisos.php` o, sin SSH, `curl -s "https://tudominio.com/cron-avisos.php?token=TU_CRON_TOKEN"` (la misma `security.cron_token` que el resumen semanal; sin token responde 404).
+
+### Número en el icono de la app
+
+Con la app instalada en la pantalla de inicio, su icono enseña cuántas cosas tienes pendientes: solicitudes de amistad y mensajes del chat sin leer, las mismas que marca el menú (`navigator.setAppBadge()`, en `app.js`). El chat lo actualiza en vivo al leer. Lo entienden Chrome y Edge instalados y Safari en iOS 16.4 o posterior; en el resto la función no existe y no pasa nada.
 
 ### Qué recibe el usuario
 
