@@ -293,6 +293,12 @@
 
             badge.textContent = sinLeer > 9 ? '9+' : String(sinLeer);
             badge.hidden = sinLeer <= 0;
+
+            // Y el número del icono de la app instalada (ver app.js).
+            const nav = document.querySelector('[data-friends-pending]');
+            if (nav && window.Fuerzalia.setAppBadge) {
+                window.Fuerzalia.setAppBadge((parseInt(nav.getAttribute('data-friends-pending'), 10) || 0) + sinLeer);
+            }
         }
 
         /** apiFetch ya pone el prefijo de instalación: aquí se quita. */

@@ -100,7 +100,10 @@ $moreShortcuts = [
     </div>
 </header>
 
-<nav class="mainnav" aria-label="Navegación principal">
+<!-- data-app-badge: lo pendiente (solicitudes de amistad + mensajes sin
+     leer). app.js lo pone como número en el icono de la app instalada. -->
+<nav class="mainnav" aria-label="Navegación principal" data-app-badge="<?= e((string) ($pendingFriends + $chatUnread)) ?>"
+     data-friends-pending="<?= e((string) $pendingFriends) ?>">
     <?php foreach ($items as $item) : ?>
         <?php $isActive = ($activeNav ?? '') === $item['key']; ?>
         <?php
@@ -122,7 +125,9 @@ $moreShortcuts = [
             </span>
             <span class="mainnav__label"><?= e($item['label']) ?></span>
             <?php if ($badge > 0) : ?>
-                <span class="sr-only"><?= e(plural($badge, 'solicitud pendiente', 'solicitudes pendientes')) ?></span>
+                <span class="sr-only">, <?= e($item['key'] === $chatNavKey && $chatUnread > 0
+                    ? plural($badge, 'mensaje sin leer', 'mensajes sin leer')
+                    : plural($badge, 'solicitud pendiente', 'solicitudes pendientes')) ?></span>
             <?php endif; ?>
         </a>
     <?php endforeach; ?>

@@ -370,7 +370,27 @@
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) { close(); } });
     }
 
+    /*
+     * Número en el icono de la app instalada (Badging API): solicitudes de
+     * amistad y mensajes sin leer, los mismos que pinta el menú. Solo lo
+     * entienden las PWA instaladas en Chrome, Edge y Safari (iOS 16.4+);
+     * en el resto no existe la función y no se hace nada.
+     */
+    function setAppBadge(total) {
+        if (!('setAppBadge' in navigator)) { return; }
+        const n = Math.max(0, parseInt(total, 10) || 0);
+        (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () {});
+    }
+
+    function initAppBadge() {
+        const nav = document.querySelector('[data-app-badge]');
+        if (nav) { setAppBadge(nav.getAttribute('data-app-badge')); }
+    }
+
+    window.Fuerzalia.setAppBadge = setAppBadge;
+
     document.addEventListener('DOMContentLoaded', function () {
+        initAppBadge();
         initMoreSheet();
         setupConfirmations();
         preventDoubleSubmit();
