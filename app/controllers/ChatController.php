@@ -89,7 +89,7 @@ final class ChatController extends Controller
     /** POST /chat/{relacion}/enviar */
     public function send(string $relacion): void
     {
-        $user     = $this->requireAuth();
+        $user     = $this->requireRealAccount();
         $userId   = (int) $user['id'];
         $relation = $this->requireRelation((int) $relacion, $userId);
 

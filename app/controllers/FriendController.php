@@ -30,7 +30,7 @@ final class FriendController extends Controller
     /** POST /amigos/solicitar */
     public function sendRequest(): void
     {
-        $user = $this->requireAuth();
+        $user = $this->requireRealAccount();
 
         $v = new Validator($_POST);
         $v->required('email', 'Escribe el email de tu amigo.')->email('email');

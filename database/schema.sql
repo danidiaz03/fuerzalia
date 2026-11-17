@@ -52,9 +52,14 @@ CREATE TABLE `users` (
     `updated_at`     TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     -- cardio-y-salud: seguimiento del ciclo menstrual, opcional y apagado.
     `cycle_enabled`  TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '1 = seguimiento del ciclo menstrual activado',
+    -- Probar sin cuenta: las cuentas de invitado se crean de un botón en
+    -- /login y se borran solas al pasar esta fecha (cron de trabajos).
+    -- NULL = cuenta normal. Al guardarla con email y contraseña vuelve a NULL.
+    `guest_expires_at` DATETIME      NULL DEFAULT NULL COMMENT 'Cuenta de invitado: se borra al pasar esta fecha',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_users_email` (`email`),
-    UNIQUE KEY `uq_users_public_slug` (`public_slug`)
+    UNIQUE KEY `uq_users_public_slug` (`public_slug`),
+    KEY `idx_users_guest_expires` (`guest_expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

@@ -34,4 +34,18 @@
         <a href="<?= e(url('/recuperar')) ?>">He olvidado mi contraseña</a>
         <a href="<?= e(url('/registro')) ?>">Crear una cuenta</a>
     </div>
+
+<?php if (GuestAccountService::isEnabled()) : ?>
+    <!-- Probar sin cuenta: entra con una cuenta de prueba ya llena. -->
+    <div class="auth-card__try">
+        <form method="post" action="<?= e(url('/probar')) ?>">
+            <?= csrf_field() ?>
+            <button type="submit" class="btn btn--secondary btn--block"><?= icon('play') ?> Probar sin cuenta</button>
+        </form>
+        <p class="field__hint auth-card__try-hint">
+            Entras con una semana de entrenos y comidas de ejemplo. Nada de email ni contraseña;
+            se borra sola en <?= e(plural(GuestAccountService::lifetimeHours(), 'hora', 'horas')) ?> salvo que la guardes.
+        </p>
+    </div>
+<?php endif; ?>
 </div>

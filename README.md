@@ -128,7 +128,7 @@ En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa
 
 Ninguno crea la base de datos: impórtalos **dentro** de la que ya has creado. Todos son idempotentes, puedes reimportarlos sin duplicar nada. Con SSH es un solo comando por archivo: `mysql -u USUARIO -p BASE < database/schema.sql`.
 
-> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-09-13-videos-ejercicios-datos.sql`.
+> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-11-17-probar-sin-cuenta.sql`.
 
 ### 3. Subir los archivos por FTP
 
@@ -1026,7 +1026,7 @@ sube también `upload_max_filesize` y `post_max_size` en hPanel.
 
 ## Experiencia de uso: ejemplo, buscador, gestos y apariencia
 
-Cinco detalles que no añaden datos nuevos que registrar, sino que hacen más cómodo lo que ya hay.
+Seis detalles que no añaden datos nuevos que registrar, sino que hacen más cómodo lo que ya hay.
 
 ### Una semana de datos de ejemplo
 
@@ -1039,6 +1039,15 @@ Todo lo que crea lleva la columna `is_demo = 1`, y eso significa tres cosas:
 - Volver a pulsar «Cargar» no duplica nada: si ya hay ejemplo cargado, no hace nada.
 
 Si un día del ejemplo coincide con un peso que ya habías anotado, se respeta el tuyo (`body_weights` solo admite un peso por día).
+
+### Probar sin cuenta
+
+Debajo del formulario de `/login` hay un botón **«Probar sin cuenta»** (`POST /probar`) que crea al momento una cuenta de invitado ya llena —perfil completo con calorías objetivo, la bienvenida dada por hecha y la semana de ejemplo de arriba— y entra con ella. Sin email ni contraseña que inventar (`GuestAccountService`).
+
+- **Caduca sola.** La columna `users.guest_expires_at` marca cuándo: a las 24 horas por defecto (`guest.hours` en `config.php`; `guest.enabled => false` quita el botón). Mientras dura, un aviso en todas las páginas dice cuánto le queda. Al pasar esa fecha `Auth::user()` ya no la acepta, y el cron de trabajos (`database/cron/trabajos.php` o `public/cron-trabajos.php`) la borra entera en su siguiente pasada, archivos incluidos (`AccountDeletionService`, el mismo que usa «Borrar mi cuenta»).
+- **Salir la borra.** La contraseña es aleatoria y nadie la conoce, así que tras «Salir» no se podría volver a entrar: se borra en el acto.
+- **Guardar mi cuenta** (`/probar/guardar`) la convierte en una normal con nombre, email y contraseña. Lo registrado se conserva y se elige si los datos de ejemplo se quedan o se borran.
+- **Límites.** 5 cuentas por hora y por IP. El email es de un dominio reservado (`invitado.invalid`), así que nunca sale un correo hacia ella (ni el resumen semanal). No usa la clave de IA compartida del servidor (sí la suya, si la pega en el perfil) y no puede hacer nada que llegue a otras personas: solicitudes de amistad, perfil público, grupos, chat, tokens de API, cambiar la contraseña ni borrar la cuenta; todo eso lleva a «Guardar mi cuenta» (`Controller::requireRealAccount()`).
 
 ### Buscador global (⌘K / Ctrl+K)
 

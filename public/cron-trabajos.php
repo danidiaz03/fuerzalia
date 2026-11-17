@@ -89,6 +89,10 @@ $resultado = [
     }),
 ];
 
+// Probar sin cuenta: cuentas de invitado caducadas (igual que trabajos.php).
+$invitados                  = GuestAccountService::purgeExpired();
+$resultado['guest_cleanup'] = ['procesados' => $invitados, 'ok' => $invitados, 'fallidos' => 0];
+
 DataExportService::pruneExpiredQueued();
 
 printf("[%s] Cola de trabajos (límite %d por cola):\n", date('Y-m-d H:i:s'), $limite);

@@ -70,7 +70,8 @@ final class WeeklyReportService
             'SELECT u.id, u.name, u.email
              FROM users u
              INNER JOIN user_profiles p ON p.user_id = u.id
-             WHERE u.is_active = 1 AND p.weekly_email = 1'
+             WHERE u.is_active = 1 AND p.weekly_email = 1
+               AND u.guest_expires_at IS NULL'
         );
     }
 

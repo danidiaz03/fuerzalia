@@ -5857,3 +5857,10 @@ body { line-height: 1.55; }
 .video-details { margin-top: var(--space-sm); }
 .video-details > summary { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
 .video-details[open] > summary { margin-bottom: var(--space-sm); }
+
+/* =====================================================================
+   Probar sin cuenta: botón del login y aviso de cuenta de invitado
+   ===================================================================== */
+.auth-card__try { margin-top: var(--space-lg); }
+.auth-card__try-hint { margin: var(--space-sm) 0 0; text-align: center; }
+.guest-banner .btn { flex: 0 0 auto; }

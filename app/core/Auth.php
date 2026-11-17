@@ -59,6 +59,14 @@ final class Auth
             return null;
         }
 
+        // Probar sin cuenta: una cuenta de invitado caducada deja de valer
+        // aunque el cron todavía no haya pasado a borrarla.
+        if (GuestAccountService::isExpired($user)) {
+            self::logout();
+
+            return null;
+        }
+
         // Si la contraseña ha cambiado desde que se abrió esta sesión,
         // la sesión deja de valer. Es lo que hace que cambiar la
         // contraseña expulse de verdad a los demás dispositivos.

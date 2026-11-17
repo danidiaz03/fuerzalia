@@ -90,4 +90,5 @@ $appearanceAttrs = AppearanceService::htmlAttributes($appearance);
 
 <main id="contenido" class="container">
     <?php require VIEWS_PATH . '/partials/flash.php'; ?>
+    <?php require VIEWS_PATH . '/partials/invitado-aviso.php'; ?>
     <?php require VIEWS_PATH . '/partials/demo-aviso.php'; ?>

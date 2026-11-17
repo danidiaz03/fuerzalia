@@ -200,7 +200,7 @@ final class ProfileController extends Controller
     /** POST /perfil/privacidad */
     public function updatePrivacy(): void
     {
-        $user   = $this->requireAuth();
+        $user   = $this->requireRealAccount();
         $userId = (int) $user['id'];
 
         $enabled = (new Validator($_POST))->bool('public_enabled');
@@ -559,7 +559,7 @@ final class ProfileController extends Controller
     /** POST /perfil/password — cambio de contraseña desde dentro */
     public function updatePassword(): void
     {
-        $user = $this->requireAuth();
+        $user = $this->requireRealAccount();
 
         $v = new Validator($_POST);
         $v->required('current_password', 'Escribe tu contraseña actual.');
@@ -696,7 +696,7 @@ final class ProfileController extends Controller
     /** POST /perfil/borrar */
     public function destroyAccount(): void
     {
-        $user   = $this->requireAuth();
+        $user   = $this->requireRealAccount();
         $userId = (int) $user['id'];
 
         $v = new Validator($_POST);
@@ -711,34 +711,10 @@ final class ProfileController extends Controller
             $this->backWithErrors($v->errors(), '/perfil');
         }
 
-        // Los archivos de las imágenes de sus ejercicios propios no se
-        // borran solos: la fila desaparece con el ON DELETE CASCADE de
-        // exercises.user_id, pero el archivo en /public/uploads seguiría
-        // ahí si no lo quitamos primero. remove() ignora las URLs externas
-        // (las de los ejercicios globales, que nunca se tocan).
-        foreach (Database::fetchAll(
-            'SELECT media_url, media_url_alt FROM exercises WHERE user_id = ?',
-            [$userId]
-        ) as $exercise) {
-            ExerciseMediaService::remove($exercise['media_url']);
-            ExerciseMediaService::remove($exercise['media_url_alt']);
-        }
-
-        // Las fotos de progreso tampoco se borran solas: la fila se va con
-        // el ON DELETE CASCADE, pero el archivo seguiría en el disco. Esto
-        // vacía la carpeta del usuario y la quita.
-        ProgressPhotoService::removeAllFor($userId);
-
-        // El registro de auditoría va ANTES de borrar: audit_log.user_id
-        // tiene ON DELETE SET NULL, así que la fila sobrevive (el email va
-        // en meta, porque el user_id ya no servirá para identificar a nadie).
-        Audit::log($userId, $userId, 'account_deleted', 'user', $userId, ['email' => $user['email']]);
-
-        // Borra al usuario: todas las tablas con user_id tienen
-        // ON DELETE CASCADE (comprobado en database/schema.sql, incluidas
-        // las de amigos y rutinas compartidas), así que esta única
-        // instrucción arrastra el resto de sus datos.
-        Database::query('DELETE FROM users WHERE id = ?', [$userId]);
+        // Archivos del disco, auditoría y la fila de users (que arrastra
+        // el resto por ON DELETE CASCADE): todo en AccountDeletionService,
+        // que también usa la limpieza de cuentas de invitado.
+        AccountDeletionService::delete($userId, 'account_deleted', $userId);
 
         Logger::info('Cuenta borrada por el propio usuario', ['user_id' => $userId]);
 

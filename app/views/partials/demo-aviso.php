@@ -9,7 +9,9 @@
  * @var array<string, mixed>|null $user
  */
 
-if (empty($user) || !DemoDataService::hasDemoData((int) $user['id'])) {
+// En una cuenta de invitado ya avisa invitado-aviso.php, que explica lo
+// mismo y además cuándo caduca: dos avisos seguidos serían ruido.
+if (empty($user) || GuestAccountService::isGuest($user) || !DemoDataService::hasDemoData((int) $user['id'])) {
     return;
 }
 ?>

@@ -16,6 +16,8 @@
  *                       (normalmente la encola y procesa copia-seguridad.php
  *                       en la misma pasada; este cron es la red de
  *                       seguridad si por lo que sea quedó pendiente).
+ *   - guest_cleanup:   no es una cola: borra las cuentas de invitado de
+ *                       «Probar sin cuenta» que ya han caducado.
  *
  * Cada trabajo tiene hasta 3 intentos con espera exponencial (2, 8 y 32
  * minutos) antes de darse por fallido de verdad; los fallos definitivos
@@ -105,6 +107,11 @@ function fuerzalia_procesar_cola_de_trabajos(int $limite): array
     $resultado['db_backup'] = JobQueue::work('db_backup', 1, static function (array $payload): void {
         BackupService::run();
     });
+
+    // Probar sin cuenta: borra las cuentas de invitado caducadas. No es
+    // una cola, pero va aquí porque este cron pasa cada 10 minutos.
+    $invitados = GuestAccountService::purgeExpired();
+    $resultado['guest_cleanup'] = ['procesados' => $invitados, 'ok' => $invitados, 'fallidos' => 0];
 
     return $resultado;
 }

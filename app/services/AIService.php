@@ -78,7 +78,9 @@ final class AIService
             }
         }
 
-        if ($connection === null) {
+        // Probar sin cuenta: las cuentas de invitado no gastan la clave
+        // compartida del servidor (se crean de un botón, sin registro).
+        if ($connection === null && !GuestAccountService::isGuestId($userId)) {
             $shared = trim((string) config('ai.api_key', ''));
 
             if ($shared !== '') {

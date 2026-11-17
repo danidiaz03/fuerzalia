@@ -120,6 +120,34 @@ abstract class Controller
     }
 
     /**
+     * Exige una cuenta de verdad, no de invitado (Probar sin cuenta).
+     *
+     * Para todo lo que llega a otras personas o deja algo fuera de la
+     * propia cuenta: solicitudes de amistad, perfil público, grupos,
+     * chat y tokens de API. Una cuenta creada de un botón no debería
+     * poder hacerlo.
+     *
+     * @return array<string, mixed> el usuario autenticado
+     */
+    protected function requireRealAccount(): array
+    {
+        $user = $this->requireAuth();
+
+        if (!GuestAccountService::isGuest($user)) {
+            return $user;
+        }
+
+        $message = 'Esto necesita una cuenta guardada. Ponle email y contraseña y sigue donde estabas.';
+
+        if (is_json_request()) {
+            $this->jsonError($message, 403);
+        }
+
+        flash('warning', $message);
+        redirect('/probar/guardar');
+    }
+
+    /**
      * Exige que el usuario NO tenga sesión (páginas de login y registro).
      */
     protected function requireGuest(): void

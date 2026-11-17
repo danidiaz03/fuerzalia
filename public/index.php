@@ -32,6 +32,11 @@ $router->post('/restablecer',   'AuthController@resetPassword');
 
 $router->post('/logout',        'AuthController@logout');
 
+// Probar sin cuenta: cuenta de invitado de 24 horas con datos de ejemplo.
+$router->post('/probar',         'GuestController@start');
+$router->get('/probar/guardar',  'GuestController@showClaim');
+$router->post('/probar/guardar', 'GuestController@claim');
+
 // Página de respaldo del service worker cuando no hay red. Va sin sesión
 // a propósito: se guarda en la caché del navegador, así que no puede
 // enseñar datos de nadie.

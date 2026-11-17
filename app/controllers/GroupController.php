@@ -35,7 +35,7 @@ final class GroupController extends Controller
     /** POST /grupos */
     public function store(): void
     {
-        $user = $this->requireAuth();
+        $user = $this->requireRealAccount();
 
         $v = new Validator($_POST);
         $v->required('name', 'Ponle nombre al grupo.')->maxLength('name', 80);
@@ -65,7 +65,7 @@ final class GroupController extends Controller
     /** GET /grupos/unirse/{code} — entrar con el enlace de invitación */
     public function joinByLink(string $code): void
     {
-        $user      = $this->requireAuth();
+        $user      = $this->requireRealAccount();
         $resultado = GroupService::joinByCode($code, (int) $user['id']);
 
         flash($resultado['ok'] ? 'success' : 'error', $resultado['message']);
@@ -113,7 +113,7 @@ final class GroupController extends Controller
     /** POST /grupos/{slug}/publicar */
     public function publish(string $slug): void
     {
-        $user   = $this->requireAuth();
+        $user   = $this->requireRealAccount();
         $acceso = $this->requireMember($slug, (int) $user['id']);
 
         $adjunto = (string) input('attached_kind', 'none');

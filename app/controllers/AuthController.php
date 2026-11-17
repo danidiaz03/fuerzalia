@@ -116,6 +116,15 @@ final class AuthController extends Controller
     /** POST /logout */
     public function logout(): void
     {
+        // Probar sin cuenta: nadie conoce la contraseña de una cuenta de
+        // invitado, así que tras salir no se podría volver a entrar. Se
+        // borra ya en vez de esperar a que caduque.
+        $user = Auth::user();
+
+        if (GuestAccountService::isGuest($user)) {
+            AccountDeletionService::delete((int) $user['id'], 'guest_logout', (int) $user['id']);
+        }
+
         Auth::logout();
         redirect('/login');
     }

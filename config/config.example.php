@@ -200,6 +200,17 @@ return [
     ],
 
     // ------------------------------------------------------------------
+    // Probar sin cuenta (botón en /login)
+    // ------------------------------------------------------------------
+    'guest' => [
+        // false = no se ofrece el botón y /probar manda a /registro.
+        'enabled' => true,
+        // Horas que vive una cuenta de invitado antes de que el cron de
+        // trabajos la borre (entre 1 y 168).
+        'hours'   => 24,
+    ],
+
+    // ------------------------------------------------------------------
     // Registro de errores
     // ------------------------------------------------------------------
     'log' => [

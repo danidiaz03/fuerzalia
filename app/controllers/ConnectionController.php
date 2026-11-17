@@ -43,7 +43,7 @@ final class ConnectionController extends Controller
     /** POST /perfil/conexiones/tokens */
     public function store(): void
     {
-        $user   = $this->requireAuth();
+        $user   = $this->requireRealAccount();
         $userId = (int) $user['id'];
 
         $v = new Validator($_POST);
