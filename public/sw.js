@@ -17,16 +17,16 @@
 
    El nombre de la caché sale de VERSION. Al cambiarla, el service worker
    nuevo se instala, vuelve a bajar todos los estáticos y en activate
-   borra las cachés de versiones anteriores. Si no la subes, los
-   navegadores que ya tengan la versión antigua pueden seguir sirviendo
-   el CSS y el JS viejos hasta que la revalidación en segundo plano los
-   alcance (una visita de retraso).
+   borra las cachés de versiones anteriores. Si no la subes, no pasa
+   nada grave: cada copia recuerda su ?v= y, cuando la página pide otro,
+   se baja de la red (ver estaticoDesdeCache). Subirla sirve para que
+   la página /offline y los estáticos precargados también se renueven.
 
    Basta con poner la fecha del despliegue y un número si hay más de uno
    el mismo día.
    ===================================================================== */
 
-const VERSION = '2026-11-17.1';
+const VERSION = '2026-11-17.2';
 const CACHE_ESTATICOS = 'fuerzalia-estaticos-' + VERSION;
 
 /* La aplicación puede estar instalada en un subdirectorio. La raíz sale
@@ -172,36 +172,64 @@ self.addEventListener('fetch', function (event) {
 });
 
 /**
- * Cache-first con revalidación en segundo plano.
+ * Cache-first con revalidación en segundo plano... salvo que la página
+ * pida OTRA versión.
  *
  * Se responde al instante con lo que haya guardado y, en paralelo, se
- * pide la versión de red y se guarda para la próxima vez. Así el CSS y
- * el JS se ven siempre al momento y como mucho van una visita por detrás
- * (y ni eso al desplegar, porque VERSION vacía la caché entera).
+ * pide la versión de red y se guarda para la próxima vez.
+ *
+ * Cada copia guardada recuerda el ?v=… con el que se pidió (cabecera
+ * X-Fuerzalia-Version). Si la página pide un ?v= distinto —el archivo ha
+ * cambiado en el servidor—, se va primero a la red: así, tras desplegar,
+ * el HTML nuevo nunca se pinta con el CSS o el JS de antes aunque se
+ * olvide subir VERSION. Sin red, se sirve lo guardado igualmente.
  */
+const CABECERA_VERSION = 'X-Fuerzalia-Version';
+
 function estaticoDesdeCache(request, url) {
     const clave = claveDeCache(url);
+    const pedida = url.searchParams.get('v');
 
     return caches.open(CACHE_ESTATICOS).then(function (cache) {
         return cache.match(clave).then(function (guardado) {
             const desdeRed = fetch(request).then(function (respuesta) {
                 if (respuesta && respuesta.ok && respuesta.type === 'basic') {
-                    cache.put(clave, respuesta.clone());
+                    guardarConVersion(cache, clave, respuesta.clone(), pedida);
                 }
                 return respuesta;
             }).catch(function () {
                 return null;
             });
 
-            if (guardado) {
+            const mismaVersion = !pedida || (guardado && guardado.headers.get(CABECERA_VERSION) === pedida);
+
+            if (guardado && mismaVersion) {
                 // No se espera a la red: la actualización va por detrás.
                 return guardado;
             }
 
             return desdeRed.then(function (respuesta) {
-                return respuesta || new Response('', { status: 504 });
+                return respuesta || guardado || new Response('', { status: 504 });
             });
         });
+    });
+}
+
+/** Guarda la respuesta apuntando con qué ?v= se pidió. */
+function guardarConVersion(cache, clave, respuesta, version) {
+    if (!version) {
+        return cache.put(clave, respuesta);
+    }
+
+    const cabeceras = new Headers(respuesta.headers);
+    cabeceras.set(CABECERA_VERSION, version);
+
+    return respuesta.blob().then(function (cuerpo) {
+        return cache.put(clave, new Response(cuerpo, {
+            status: respuesta.status,
+            statusText: respuesta.statusText,
+            headers: cabeceras
+        }));
     });
 }
 
