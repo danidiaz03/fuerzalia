@@ -6247,3 +6247,47 @@ main.is-leaving-right { transform: translateX(24px); }
 /* Estado vacío con su siguiente paso: el texto y, debajo, el botón. */
 div.empty-state > p { margin: 0 0 var(--space-sm); }
 div.empty-state > :last-child { margin-bottom: 0; }
+
+/* =====================================================================
+   Confirmación propia (data-confirm, app.js): sustituye a window.confirm.
+   En el móvil sale abajo, a mano del pulgar; en escritorio, centrada.
+   ===================================================================== */
+.confirm-dialog {
+    width: min(26rem, calc(100vw - 2 * var(--space-md)));
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-lg);
+}
+.confirm-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.confirm-dialog[open] { animation: toast-in .2s ease-out; }
+.confirm-dialog__body { padding: var(--space-lg) var(--space-md) var(--space-md); }
+.confirm-dialog__text { margin: 0 0 var(--space-lg); font-size: 1rem; line-height: 1.5; }
+.confirm-dialog__actions { display: flex; gap: var(--space-xs); justify-content: flex-end; flex-wrap: wrap; }
+@media (max-width: 639px) {
+    .confirm-dialog { margin: auto auto var(--space-md); }
+    .confirm-dialog__actions { flex-direction: column-reverse; }
+    .confirm-dialog__actions .btn { width: 100%; justify-content: center; min-height: 3rem; }
+}
+.btn--danger-solid { background: var(--color-error); border-color: var(--color-error); color: var(--color-error-text); }
+.btn--danger-solid:hover { filter: brightness(.95); }
+@media (prefers-reduced-motion: reduce) { .confirm-dialog[open] { animation: none; } }
+
+/* Botón enviando: ruedita a la derecha, sin borrar el icono ni el texto. */
+.btn.is-loading { position: relative; cursor: progress; opacity: .85; }
+.btn.is-loading::after {
+    content: "";
+    width: 1em;
+    height: 1em;
+    margin-left: .4rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: btn-spin .7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn.is-loading::after { animation-duration: 2s; } }
+.toast__undo { flex: 0 0 auto; }
+.toast__undo .btn { min-height: 2.25rem; }

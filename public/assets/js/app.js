@@ -81,26 +81,59 @@
      * Evita el doble envío de un formulario: al enviarlo, el botón se
      * desactiva y cambia de texto.
      */
+    /**
+     * Doble envío y estado de carga. Se desactiva el botón que se ha
+     * pulsado (event.submitter: en un formulario con varios botones, como
+     * «Cambiar ejercicio», el primero no tiene por qué ser el bueno) y se
+     * le pone una ruedita sin borrar su icono. Los formularios lentos
+     * pueden cambiar además el texto con data-submit-text. Si se vuelve
+     * atrás con el navegador (página guardada en caché), se restauran.
+     */
     function preventDoubleSubmit() {
-        document.querySelectorAll('form').forEach(function (form) {
-            form.addEventListener('submit', function (event) {
-                const button = form.querySelector('button[type="submit"]');
-                if (!button || button.disabled) {
+        document.addEventListener('submit', function (event) {
+            const form = event.target;
+            const button = event.submitter || form.querySelector('button[type="submit"], button:not([type])');
+
+            // Los <form method="dialog"> solo cierran una ventana: no se
+            // envía nada y sus botones tienen que seguir funcionando.
+            if ((form.getAttribute('method') || '').toLowerCase() === 'dialog') {
+                return;
+            }
+
+            if (!button || button.disabled || button.tagName !== 'BUTTON') {
+                return;
+            }
+
+            // Se retrasa un tick para no bloquear el envío del formulario.
+            window.setTimeout(function () {
+                // Si otro script canceló el envío (fetch, confirmación
+                // rechazada), no bloqueamos el botón.
+                if (event.defaultPrevented) {
                     return;
                 }
-                // Se retrasa un tick para no bloquear el envío del formulario.
-                window.setTimeout(function () {
-                    // Si otro script canceló el envío (fetch, confirmación
-                    // rechazada), no bloqueamos el botón.
-                    if (event.defaultPrevented) {
-                        return;
-                    }
-                    button.disabled = true;
-                    button.dataset.originalText = button.textContent;
-                    // Los formularios lentos (como generar un plan de dieta)
-                    // pueden poner su propio texto con data-submit-text.
-                    button.textContent = form.dataset.submitText || 'Guardando…';
-                }, 0);
+                button.disabled = true;
+                button.classList.add('is-loading');
+                button.setAttribute('aria-busy', 'true');
+
+                if (form.dataset.submitText) {
+                    button.dataset.originalHtml = button.innerHTML;
+                    button.textContent = form.dataset.submitText;
+                }
+            }, 0);
+        });
+
+        window.addEventListener('pageshow', function (event) {
+            if (!event.persisted) {
+                return;
+            }
+            document.querySelectorAll('button.is-loading').forEach(function (button) {
+                button.disabled = false;
+                button.classList.remove('is-loading');
+                button.removeAttribute('aria-busy');
+                if (button.dataset.originalHtml) {
+                    button.innerHTML = button.dataset.originalHtml;
+                    delete button.dataset.originalHtml;
+                }
             });
         });
     }
@@ -166,14 +199,99 @@
      * o están claramente etiquetadas.
      */
     function setupConfirmations() {
-        document.querySelectorAll('form[data-confirm]').forEach(function (form) {
-            form.addEventListener('submit', function (event) {
+        // Ventana propia en lugar de window.confirm (gris, sin estilo y
+        // con el nombre del sitio en el móvil). Un solo oyente en captura
+        // sobre el documento: cubre también los formularios que se pintan
+        // después y corre antes que los oyentes de cada formulario (fetch,
+        // doble envío), que solo se enteran si se confirma.
+        const supported = typeof HTMLDialogElement === 'function';
+        let dialog = null;
+
+        function build() {
+            dialog = document.createElement('dialog');
+            dialog.className = 'confirm-dialog';
+            dialog.setAttribute('aria-labelledby', 'confirm-dialog-text');
+            dialog.innerHTML =
+                '<form method="dialog" class="confirm-dialog__body">' +
+                '<p class="confirm-dialog__text" id="confirm-dialog-text"></p>' +
+                '<div class="confirm-dialog__actions">' +
+                '<button type="submit" value="cancel" class="btn btn--secondary" data-confirm-cancel>Cancelar</button>' +
+                '<button type="submit" value="ok" class="btn" data-confirm-ok></button>' +
+                '</div></form>';
+            document.body.appendChild(dialog);
+
+            // Tocar fuera de la caja es cancelar.
+            dialog.addEventListener('click', function (event) {
+                if (event.target === dialog) { dialog.close('cancel'); }
+            });
+        }
+
+        function isDestructive(form) {
+            const action = (form.getAttribute('action') || '').toLowerCase();
+            return /(borrar|eliminar|quitar|revocar|abandonar|salir|cancelar|despublicar|retirar)/.test(action);
+        }
+
+        // El botón dice lo que va a pasar: «Sí, borrar», no «Aceptar».
+        function okLabel(form, destructive) {
+            const action = (form.getAttribute('action') || '').toLowerCase();
+            if (/(borrar|eliminar)/.test(action)) { return 'Sí, borrar'; }
+            if (/(quitar|despublicar|retirar|revocar)/.test(action)) { return 'Sí, quitar'; }
+            if (/(salir|abandonar)/.test(action)) { return 'Sí, salir'; }
+            if (/cancelar/.test(action)) { return 'Sí, cancelar'; }
+            return destructive ? 'Sí, continuar' : 'Continuar';
+        }
+
+        function ask(form, submitter) {
+            if (!dialog) { build(); }
+
+            const destructive = isDestructive(form);
+            const ok = dialog.querySelector('[data-confirm-ok]');
+            dialog.querySelector('.confirm-dialog__text').textContent = form.getAttribute('data-confirm');
+            ok.className = 'btn ' + (destructive ? 'btn--danger-solid' : 'btn--primary');
+            ok.textContent = form.getAttribute('data-confirm-ok') || okLabel(form, destructive);
+
+            // Se confirma en el propio clic (no en el evento «close», que
+            // llega en una tarea aparte y algunos navegadores lo retrasan).
+            ok.onclick = function (event) {
+                event.preventDefault();
+                dialog.close('ok');
+                form.dataset.confirmed = '1';
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
+                } else {
+                    form.submit();
+                }
+            };
+
+            dialog.returnValue = '';
+            dialog.showModal();
+            // El foco, en «Cancelar»: lo seguro si se pulsa Intro sin mirar.
+            dialog.querySelector('[data-confirm-cancel]').focus();
+        }
+
+        document.addEventListener('submit', function (event) {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-confirm')) {
+                return;
+            }
+
+            if (form.dataset.confirmed === '1') {
+                delete form.dataset.confirmed;
+                return;
+            }
+
+            if (!supported) {
                 if (!window.confirm(form.getAttribute('data-confirm'))) {
                     event.preventDefault();
                     event.stopImmediatePropagation();
                 }
-            });
-        });
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            ask(form, event.submitter);
+        }, true);
     }
 
     /**

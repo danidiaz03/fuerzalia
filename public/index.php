@@ -251,6 +251,7 @@ $router->post('/nutricion/texto',                   'NutritionController@analyze
 $router->post('/nutricion/comidas',                 'NutritionController@addEntry');
 // Antes de /nutricion/comidas/{id}: si no, «estimada» se tomaría por un id.
 $router->post('/nutricion/comidas/estimada',        'NutritionController@addEstimated');
+$router->post('/nutricion/comidas/deshacer',        'NutritionController@undoDelete');
 $router->post('/nutricion/comidas/{id}',            'NutritionController@updateEntry');
 $router->post('/nutricion/comidas/{id}/borrar',     'NutritionController@deleteEntry');
 $router->post('/nutricion/copiar',                  'NutritionController@copyDay');

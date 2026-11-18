@@ -169,6 +169,17 @@ if (!function_exists('back')) {
     }
 }
 
+if (!function_exists('offer_undo')) {
+    /**
+     * Añade un botón «Deshacer» al aviso de éxito de la siguiente página
+     * (partials/flash.php). $path es la ruta POST que lo deshace.
+     */
+    function offer_undo(string $path, string $label = 'Deshacer'): void
+    {
+        Session::set('_undo_offer', ['path' => $path, 'label' => $label]);
+    }
+}
+
 if (!function_exists('is_json_request')) {
     /**
      * ¿La petición espera una respuesta JSON?
