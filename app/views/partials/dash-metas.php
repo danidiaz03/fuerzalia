@@ -63,7 +63,7 @@ $mainGoal = GoalService::mainGoalFor((int) $user['id']);
             <div class="alert alert--warning">
                 <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
                 <span>
-                    Te estás desviando un <?= e((string) $goalProgress['deviation']['percent']) ?>% de esta meta:
+                    Al ritmo de estas semanas no llegas a tiempo.
                     <?= e($goalProgress['deviation']['suggestion']) ?>
                 </span>
             </div>

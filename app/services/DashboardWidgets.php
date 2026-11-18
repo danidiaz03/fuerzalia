@@ -8,8 +8,11 @@
  *
  *   {"order": ["calorias","entreno",...], "hidden": ["retos"]}
  *
- * Sin JavaScript (o sin nada guardado) se ve el orden por defecto con
- * todas las tarjetas: la personalización es un extra, nunca un requisito.
+ * Sin nada guardado se ve el orden por defecto con las tarjetas del día
+ * a día; las demás (DEFAULT_HIDDEN) empiezan ocultas para que el inicio
+ * no sea un muro de tarjetas, y el pie del inicio dice cuántas hay y
+ * cómo enseñarlas. En cuanto la persona guarda su configuración, manda
+ * lo suyo.
  */
 
 declare(strict_types=1);
@@ -43,6 +46,17 @@ final class DashboardWidgets
         'retos'        => ['label' => 'Retos',                   'wide' => true],
         'logros'       => ['label' => 'Logros',                  'wide' => true],
         'compartir'    => ['label' => 'Compartir tu semana',     'wide' => true],
+    ];
+
+    /**
+     * Tarjetas que empiezan ocultas mientras la persona no haya tocado
+     * nada: útiles, pero no de cada día. Todo lo demás sale de serie.
+     *
+     * @var string[]
+     */
+    public const DEFAULT_HIDDEN = [
+        'recuperacion', 'cardio', 'records', 'sugerencias', 'gasto-real',
+        'coach', 'retos', 'logros', 'compartir',
     ];
 
     /** Claves válidas, en el orden por defecto. @return string[] */
@@ -88,7 +102,8 @@ final class DashboardWidgets
         $data = is_array($data) ? $data : [];
 
         $order  = self::cleanList($data['order'] ?? []);
-        $hidden = self::cleanList($data['hidden'] ?? []);
+        // Sin «hidden» guardado nunca ha personalizado: las de por defecto.
+        $hidden = self::cleanList(array_key_exists('hidden', $data) ? $data['hidden'] : self::DEFAULT_HIDDEN);
 
         // Las tarjetas que no estén en el orden guardado van al final.
         foreach (self::keys() as $key) {

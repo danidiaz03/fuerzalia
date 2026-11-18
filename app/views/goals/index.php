@@ -65,7 +65,7 @@
                 <?php if ($progress['deviation'] !== null) : ?>
                     <div class="alert alert--warning">
                         <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
-                        <span>Desviación del <?= e((string) $progress['deviation']['percent']) ?>%: <?= e($progress['deviation']['suggestion']) ?></span>
+                        <span>Al ritmo de estas semanas no llegas a tiempo. <?= e($progress['deviation']['suggestion']) ?></span>
                     </div>
                 <?php endif; ?>
             </section>

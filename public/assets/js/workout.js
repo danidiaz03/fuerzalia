@@ -1331,7 +1331,9 @@
                 return;
             }
 
-            const toggle = iconButton('btn btn--secondary warmup-toggle', 'flame', 'Calentamiento', {
+            // «Aproximaciones» y no «Calentamiento»: la casilla de al lado
+            // ya se llama así (marca una serie suelta) y se confundían.
+            const toggle = iconButton('btn btn--secondary warmup-toggle', 'flame', 'Aproximaciones', {
                 'aria-expanded': 'false',
                 'data-warmup-toggle': ''
             });
@@ -1342,7 +1344,7 @@
             panel.warmupBlock = block;
             panel.warmupToggle = toggle;
 
-            panel.appendChild(el('h3', 'warmup__title', 'Calentamiento propuesto'));
+            panel.appendChild(el('h3', 'warmup__title', 'Series de aproximación propuestas'));
 
             const list = el('ul', 'warmup__list');
             list.setAttribute('data-warmup-list', '');

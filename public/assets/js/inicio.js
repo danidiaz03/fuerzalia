@@ -123,12 +123,15 @@
 
         contenedor.classList.toggle('is-editing', enEdicion);
         boton.classList.toggle('btn--primary', enEdicion);
-        boton.classList.toggle('btn--ghost', !enEdicion);
+        boton.classList.toggle('btn--secondary', !enEdicion);
         boton.innerHTML = svg(enEdicion ? SVG.hecho : SVG.ajustes);
         boton.appendChild(document.createTextNode(enEdicion ? ' Listo' : ' Personalizar inicio'));
 
         if (enEdicion) {
             tarjetas().forEach(prepararTarjeta);
+            // El botón vive al pie del inicio: al entrar en edición se
+            // sube a las tarjetas, que es lo que se va a tocar.
+            contenedor.scrollIntoView({ behavior: 'smooth', block: 'start' });
             mostrarAviso('Sube, baja u oculta las tarjetas. Se guarda solo.');
         } else if (aviso) {
             aviso.remove();

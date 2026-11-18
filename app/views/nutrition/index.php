@@ -23,9 +23,9 @@
 <div class="page-head">
     <div class="page-head__main">
         <h1 class="page-title">Diario de comidas</h1>
-        <p class="page-lead">Apunta lo que comes por comidas y compáralo con tu objetivo.</p>
     </div>
-    <div class="page-head__actions">
+    <?php // Lo secundario, en una sola fila que se desliza en el móvil. ?>
+    <div class="page-head__actions subnav">
         <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/plan-semanal')) ?>"><?= icon('calendar') ?> Plan semanal</a>
         <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/semana')) ?>"><?= icon('chart') ?> Semana</a>
         <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/alimentos')) ?>"><?= icon('search') ?> Alimentos</a>
@@ -42,8 +42,9 @@
     <form method="get" action="<?= e(url('/nutricion')) ?>" class="day-nav__form">
         <label class="sr-only" for="fecha">Fecha</label>
         <input type="date" id="fecha" name="fecha" value="<?= e($date) ?>"
-               max="<?= e(date('Y-m-d', strtotime('+7 days'))) ?>">
-        <button type="submit" class="btn btn--secondary btn--sm">Ir</button>
+               max="<?= e(date('Y-m-d', strtotime('+7 days'))) ?>" data-autosubmit>
+        <?php // Con JavaScript, elegir la fecha ya cambia de día: sobra el botón. ?>
+        <button type="submit" class="btn btn--secondary btn--sm" data-autosubmit-button>Ir</button>
     </form>
 
     <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion') . '?fecha=' . $nextDate) ?>"
@@ -106,6 +107,8 @@
     $microMissing      = NutrientAdvice::missingCount($totals);
     ?>
     <?php if ((int) $totals['entries'] > 0) : ?>
+        <details class="micro-details">
+        <summary class="details-summary details-summary--sm">Fibra, azúcares, sal y grasa saturada</summary>
         <ul class="micro-row">
             <li class="micro">
                 <span class="micro__label">Fibra</span>
@@ -130,12 +133,6 @@
             </li>
         </ul>
 
-        <?php foreach ($advice as $microNote) : ?>
-            <p class="micro-note micro-note--<?= e($microNote['tone']) ?>">
-                <?= icon('info') ?> <?= e($microNote['text']) ?>
-            </p>
-        <?php endforeach; ?>
-
         <?php if ($microMissing > 0) : ?>
             <p class="field__hint">
                 <?= e(plural($microMissing, 'entrada no trae', 'entradas no traen')) ?> estos datos,
@@ -148,6 +145,13 @@
             (sal menos de 5 g, azúcares menos de 50 g, fibra 25 g y grasa saturada por debajo del 10 % de las calorías).
             No es consejo médico ni nutricional.
         </p>
+        </details>
+
+        <?php foreach ($advice as $microNote) : ?>
+            <p class="micro-note micro-note--<?= e($microNote['tone']) ?>">
+                <?= icon('info') ?> <?= e($microNote['text']) ?>
+            </p>
+        <?php endforeach; ?>
     <?php endif; ?>
 
     <p class="card__note">
@@ -195,8 +199,6 @@
         </div>
     </section>
 <?php endif; ?>
-
-<?php require VIEWS_PATH . '/partials/water-card.php'; ?>
 
 <!-- Comidas -->
 <?php foreach ($meals as $mealKey => $meal) : ?>
@@ -608,6 +610,9 @@
         </details>
     </section>
 <?php endforeach; ?>
+
+<?php // El agua, después de las comidas: lo principal del diario va primero. ?>
+<?php require VIEWS_PATH . '/partials/water-card.php'; ?>
 
 <!-- Copiar otro día -->
 <section class="card">

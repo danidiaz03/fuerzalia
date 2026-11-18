@@ -5665,8 +5665,14 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 .mainnav__more {
     background: none;
     border: 0;
-    font: inherit;
+    /* Solo la familia: «font: inherit» pisaba el tamaño de .mainnav__link
+       y «Más» salía más grande que el resto de la barra. */
+    font-family: inherit;
     cursor: pointer;
+}
+/* En el móvil «Cerrar sesión» vive en la hoja «Más»: arriba solo estorba. */
+@media (max-width: 899px) {
+    .topbar__logout { display: none; }
 }
 @media (min-width: 900px) {
     .mainnav__more { display: none; }
@@ -5989,3 +5995,153 @@ body { line-height: 1.55; }
     font-size: .875rem;
 }
 .swap-note .icon { color: var(--color-info); vertical-align: -2px; }
+
+/* Pie del inicio: tarjetas ocultas y «Personalizar inicio». */
+.dash-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-xs);
+    margin-top: var(--space-lg);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--color-border);
+}
+.dash-foot__text { margin: 0; }
+
+/* =====================================================================
+   Avisos flotantes (partials/flash.php). Antes salían arriba del todo y,
+   cuando la página saltaba al ejercicio o a la comida tras guardar, no
+   se veían. Ahora flotan sobre la barra inferior (o sobre la barra de
+   descanso del entreno) y en escritorio en la esquina.
+   ===================================================================== */
+.toasts {
+    position: fixed;
+    left: var(--space-sm);
+    right: var(--space-sm);
+    bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + var(--space-sm));
+    z-index: 60;
+    display: grid;
+    gap: var(--space-xs);
+    pointer-events: none;
+}
+:root.has-rest-bar .toasts { bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 6rem); }
+.toast {
+    pointer-events: auto;
+    align-items: center;
+    margin: 0;
+    box-shadow: var(--shadow-lg);
+    animation: toast-in .25s ease-out;
+}
+.toast__text { flex: 1 1 auto; }
+.toast__close {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    margin: -.25rem -.4rem -.25rem 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.toast__close:hover { background: rgba(0, 0, 0, .06); }
+.toast__close[hidden] { display: none; }
+@keyframes toast-in {
+    from { opacity: 0; transform: translateY(.5rem); }
+    to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .toast { animation: none; }
+}
+@media (min-width: 900px) {
+    .toasts { left: auto; right: var(--space-lg); bottom: var(--space-lg); width: min(26rem, calc(100vw - 2 * var(--space-lg))); }
+    :root.has-rest-bar .toasts { bottom: 5.5rem; }
+}
+
+/* =====================================================================
+   Herramientas de cada ejercicio en el entreno: una fila de botones
+   pequeños (Cambiar · Técnica · Nota). El que se abre pasa a ocupar todo
+   el ancho, debajo de la fila; la nota solo se ve si tiene texto.
+   ===================================================================== */
+.exercise-extras { margin: 0 0 var(--space-sm); }
+.exercise-extras .exercise-note__text {
+    margin: 0 0 var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+}
+.exercise-extras .exercise-note__text.is-empty { display: none; }
+.exercise-tools { display: flex; flex-wrap: wrap; gap: .4rem; }
+.exercise-tools > .tool { margin: 0; }
+.exercise-tools > .tool[open] { order: 1; flex-basis: 100%; }
+.tool__summary {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 2.25rem;
+    padding: .3rem .75rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text-soft);
+    font-size: .8125rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+}
+.tool__summary::-webkit-details-marker { display: none; }
+.tool__summary .icon { width: 1em; height: 1em; }
+.tool__summary:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.tool[open] > .tool__summary { border-color: var(--color-primary); background: var(--color-primary-light); color: var(--color-primary); margin-bottom: var(--space-xs); }
+.tool[open] { padding-bottom: var(--space-xs); }
+
+/* Accesos secundarios de una página (diario): en el móvil, una sola fila
+   que se desliza en vez de dos o tres filas de botones. */
+@media (max-width: 767px) {
+    .subnav {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        margin: 0 calc(-1 * var(--space-md));
+        padding: 2px var(--space-md) 4px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .subnav::-webkit-scrollbar { display: none; }
+    .subnav > .btn { flex: 0 0 auto; }
+}
+.micro-details { margin-top: var(--space-sm); }
+.micro-details .micro-row { margin-top: 0; }
+
+/* Inicio en el móvil: «Registrar entreno» a todo el ancho y los otros
+   cuatro accesos en 2 × 2 (antes quedaba uno suelto en una tercera fila). */
+@media (max-width: 899px) {
+    .quick-actions .quick-action--primary { grid-column: 1 / -1; }
+}
+@media (min-width: 640px) and (max-width: 899px) {
+    .quick-actions { grid-template-columns: repeat(4, 1fr); }
+}
+.dash-date-row { margin: .25rem 0 var(--space-md); }
+
+/* Barras de macros compactas: calorías a todo el ancho y proteína,
+   hidratos y grasa en tres columnas. El resumen del día pasa de cuatro
+   bloques apilados a dos filas. */
+.bars { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--space-sm); }
+.bars > .bar-row:first-child { grid-column: 1 / -1; }
+.bars > .bar-row:not(:first-child) .bar-row__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+}
+.bars > .bar-row:not(:first-child) .bar-row__label { font-size: .8125rem; }
+.bars > .bar-row:not(:first-child) .bar-row__value { font-size: .8125rem; white-space: nowrap; }
+
+/* Botones de la serie: antes no saltaban de línea y el micrófono se salía
+   de la pantalla (toda la página se desplazaba en horizontal). En el
+   móvil, «Añadir serie» va primero y a todo el ancho: es el botón que
+   más se pulsa de toda la app. */
+.set-form .field--actions { flex-wrap: wrap; }
+@media (max-width: 639px) {
+    .set-form .field--actions > .btn--primary { order: -1; flex: 1 1 100%; min-height: 3rem; font-size: 1rem; }
+}

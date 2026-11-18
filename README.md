@@ -1110,6 +1110,17 @@ El layout los escribe como `data-accent`, `data-font-size` y `data-contrast` en 
 
 `theme.js` guarda una copia en `localStorage` para las pantallas sin sesión (login, registro): ahí no hay perfil que consultar y, sin esa copia, la pantalla de entrada se vería con los colores de serie.
 
+### Usabilidad en el móvil
+
+Criterios que sigue la interfaz, por si se añade algo nuevo:
+
+- **Lo de cada día, primero.** El inicio enseña de serie solo las tarjetas del día a día; las demás (`DashboardWidgets::DEFAULT_HIDDEN`: recuperación, cardio, récords, logros…) empiezan ocultas y el pie del inicio dice cuántas hay y abre «Personalizar inicio». En el diario, el resumen va en dos filas (calorías y, debajo, proteína · hidratos · grasa) y las comidas van antes que el agua y la cafeína.
+- **Los avisos se ven siempre.** Los mensajes de «hecho» o de error flotan sobre la barra inferior (`.toasts`), porque tras guardar la página suele saltar al ejercicio o a la comida y un aviso arriba del todo no se veía.
+- **Una sola fila para lo secundario.** Las herramientas de cada ejercicio del entreno (Cambiar · Técnica · Nota) son botones pequeños en una fila, y los accesos del diario (plan semanal, recetas, plantillas…) se deslizan en una sola línea en el móvil.
+- **El botón que más se pulsa, el más grande.** En el móvil, «Añadir serie» va primero y a todo el ancho.
+- **Sin botones que sobran.** Elegir la fecha del diario ya cambia de día (`data-autosubmit`); «Salir» vive en la hoja «Más» del móvil, no en la barra superior.
+- **Nada se sale de la pantalla.** Revisar `document.documentElement.scrollWidth` a 375 px: un solo elemento que desborda hace que toda la página se desplace de lado.
+
 ### Accesibilidad
 
 Lo que la app cuida para que se pueda usar con teclado, lector de pantalla o poca vista:

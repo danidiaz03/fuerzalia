@@ -18,10 +18,13 @@ $quickMeal      = isset($quickMeal, MealEntry::MEAL_TYPES[$quickMeal]) ? $quickM
 $quickMealLabel = mb_strtolower(MealEntry::mealLabel($quickMeal));
 ?>
 <div class="quick-log">
-    <p class="quick-log__title">
-        <?= icon('bolt') ?> Registro rápido
-        <span class="list__meta">a <?= e($quickMealLabel) ?> · <a href="<?= e(url('/nutricion/plantillas')) ?>">plantillas</a></span>
-    </p>
+    <div class="quick-log__head">
+        <p class="quick-log__title">
+            <?= icon('bolt') ?> Añadir con un toque
+            <span class="list__meta">a <?= e($quickMealLabel) ?>, que es lo que toca ahora</span>
+        </p>
+        <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion/plantillas')) ?>"><?= icon('bookmark') ?> Plantillas</a>
+    </div>
 
     <?php if ($quickTemplates === [] && $quickFoods === []) : ?>
         <p class="card__note">

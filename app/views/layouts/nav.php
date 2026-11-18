@@ -91,7 +91,7 @@ $moreShortcuts = [
         <a class="avatar" href="<?= e(url('/perfil')) ?>" title="<?= e($user['name']) ?> · Perfil"
            aria-label="Perfil de <?= e($user['name']) ?>"><?= e($initial !== '' ? $initial : '?') ?></a>
 
-        <form method="post" action="<?= e(url('/logout')) ?>" class="inline-form">
+        <form method="post" action="<?= e(url('/logout')) ?>" class="inline-form topbar__logout">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
                 <?= icon('logout') ?><span class="topbar__logout-label">Salir</span>
@@ -136,7 +136,7 @@ $moreShortcuts = [
     <button type="button" class="mainnav__link mainnav__more<?= $moreIsActive ? ' is-active' : '' ?>"
             data-more-open aria-expanded="false" aria-controls="more-sheet">
         <span class="mainnav__icon">
-            <?= icon('grip') ?>
+            <?= icon('menu') ?>
             <?php if ($moreBadge > 0) : ?>
                 <span class="mainnav__badge"><?= e((string) min($moreBadge, 9)) ?><?= $moreBadge > 9 ? '+' : '' ?></span>
             <?php endif; ?>

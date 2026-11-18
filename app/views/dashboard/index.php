@@ -56,12 +56,6 @@ $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
 
 <div class="dash-date-row">
     <p class="card__note dash-date"><?= e(format_date_long(today())) ?></p>
-
-    <!-- experiencia: modo edición de las tarjetas. Lo enciende inicio.js;
-         sin JavaScript no aparece y el inicio se ve en su orden normal. -->
-    <button type="button" class="btn btn--ghost btn--sm" data-dash-customize hidden>
-        <?= icon('sliders') ?> Personalizar inicio
-    </button>
 </div>
 
 <?php if (!$profileReady) : ?>
@@ -371,6 +365,13 @@ $widgetHtml['gasto-real'] = trim((string) ob_get_clean());
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-metas.php'; $widgetHtml['metas'] = trim((string) ob_get_clean()); ?>
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-chat-programa.php'; $widgetHtml['programa'] = trim((string) ob_get_clean()); ?>
 
+<?php
+// Tarjetas con contenido que están ocultas: para el pie del inicio.
+$widgetsOcultos = array_values(array_filter(
+    $widgetLayout['order'],
+    static fn (string $key): bool => ($widgetHtml[$key] ?? '') !== '' && in_array($key, $widgetLayout['hidden'], true)
+));
+?>
 <?php // ---------- experiencia: aquí se colocan todas las tarjetas ---------- ?>
 <div class="grid grid--cards dash-widgets" data-dash-widgets
      data-dash-save="<?= e(url('/inicio/tarjetas')) ?>">
@@ -393,6 +394,20 @@ $widgetHtml['gasto-real'] = trim((string) ob_get_clean());
             <?= $widgetBody ?>
         </div>
     <?php endforeach; ?>
+</div>
+
+<!-- Pie del inicio: cuántas tarjetas hay ocultas y el modo edición (lo
+     enciende inicio.js; sin JavaScript el botón no aparece). -->
+<div class="dash-foot">
+    <?php if ($widgetsOcultos !== []) : ?>
+        <p class="card__note dash-foot__text">
+            <?= e(plural(count($widgetsOcultos), 'tarjeta más', 'tarjetas más')) ?> sin mostrar:
+            <?= e(implode(', ', array_map(static fn (string $k): string => mb_strtolower(DashboardWidgets::label($k)), $widgetsOcultos))) ?>.
+        </p>
+    <?php endif; ?>
+    <button type="button" class="btn btn--secondary btn--sm" data-dash-customize hidden>
+        <?= icon('sliders') ?> Personalizar inicio
+    </button>
 </div>
 
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>

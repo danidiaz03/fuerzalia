@@ -227,9 +227,18 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
             </div>
         <?php endif; ?>
 
+        <!-- Herramientas del ejercicio en una fila compacta: cambiarlo, ver
+             la técnica y la nota propia. Lo que importa (anotar la serie)
+             queda arriba, no debajo de tres desplegables. -->
+        <div class="exercise-extras" data-exercise-note>
+            <p class="exercise-note__text<?= $nota === '' ? ' is-empty' : '' ?>" data-note-text>
+                <?= $nota === '' ? 'Sin nota. Apunta aquí lo que no quieras volver a recordar.' : nl2br(e($nota)) ?>
+            </p>
+
+            <div class="exercise-tools">
         <?php if (!$isFinished && $huecoId !== null && $alternativas !== null) : ?>
-            <details class="swap-details">
-                <summary class="details-summary details-summary--sm"><?= icon('repeat') ?> Cambiar ejercicio</summary>
+            <details class="tool swap-details">
+                <summary class="tool__summary"><?= icon('repeat') ?> Cambiar</summary>
 
                 <?php if ($alternativas === []) : ?>
                     <p class="card__note mt-md">No hay otros ejercicios de <?= e(mb_strtolower(Exercise::groupLabel($block['muscle_group']))) ?> en tu catálogo.</p>
@@ -287,22 +296,17 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
         if ($videoUrl !== null) :
             $exercise = ['name' => $block['exercise_name'], 'media_url' => $block['media_url'] ?? null, 'video_url' => $videoUrl];
         ?>
-            <details class="video-details">
-                <summary class="details-summary details-summary--sm"><?= icon('video') ?> Ver cómo se hace</summary>
+            <details class="tool video-details">
+                <summary class="tool__summary"><?= icon('video') ?> Técnica</summary>
                 <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
             </details>
         <?php endif; ?>
 
         <!-- Chuleta del ejercicio: se guarda y acompaña a todos los entrenos -->
-        <div class="exercise-note" data-exercise-note>
-            <p class="exercise-note__text<?= $nota === '' ? ' is-empty' : '' ?>" data-note-text>
-                <?= $nota === '' ? 'Sin nota. Apunta aquí lo que no quieras volver a recordar.' : nl2br(e($nota)) ?>
-            </p>
-
             <?php if (!$isFinished) : ?>
-                <details class="exercise-note__editor">
-                    <summary class="details-summary details-summary--sm">
-                        <?= icon('edit') ?> <?= $nota === '' ? 'Añadir nota' : 'Editar nota' ?>
+                <details class="tool exercise-note__editor">
+                    <summary class="tool__summary">
+                        <?= icon('edit') ?> Nota
                     </summary>
 
                     <form method="post" action="<?= e(url('/gym/ejercicios/' . $exerciseId . '/nota')) ?>"
@@ -327,6 +331,7 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
                     </form>
                 </details>
             <?php endif; ?>
+            </div>
         </div>
 
         <?php if ($target !== null) : ?>

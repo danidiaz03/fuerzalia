@@ -16,6 +16,15 @@ final class DashboardWidgetsTest extends TestCase
         $layout = DashboardWidgets::normalize(null);
 
         $this->assertSame(DashboardWidgets::keys(), $layout['order']);
+        $this->assertSame(DashboardWidgets::DEFAULT_HIDDEN, $layout['hidden'], 'Lo que no es del día a día empieza oculto');
+        $this->assertNotContains('calorias', $layout['hidden']);
+        $this->assertNotContains('entreno', $layout['hidden']);
+    }
+
+    public function testUnaConfiguracionGuardadaSinOcultasLasEnsenaTodas(): void
+    {
+        $layout = DashboardWidgets::normalize('{"order":["agua"],"hidden":[]}');
+
         $this->assertSame([], $layout['hidden']);
     }
 

@@ -336,6 +336,16 @@
     // ratón o el foco estén encima: quien lo está leyendo despacio (o con
     // lector de pantalla y teclado) no lo pierde a media frase.
     function autoHideAlerts() {
+        // Los avisos flotantes se pueden cerrar con su botón (sin
+        // JavaScript no hay botón: se quedan donde están).
+        document.querySelectorAll('[data-toast-close]').forEach(function (btn) {
+            btn.hidden = false;
+            btn.addEventListener('click', function () {
+                const toast = btn.closest('.toast');
+                if (toast) { toast.remove(); }
+            });
+        });
+
         document.querySelectorAll('.alert--success').forEach(function (alert) {
             let timer = null;
             const hide = function () {
@@ -377,6 +387,20 @@
 
             if (control.classList.contains('has-error')) { control.setAttribute('aria-invalid', 'true'); }
             if (ids.length) { control.setAttribute('aria-describedby', ids.join(' ')); }
+        });
+    }
+
+    // Campos que cambian de vista solos al elegir un valor (la fecha del
+    // diario): sobra el botón «Ir», que solo queda para quien no tiene JS.
+    function setupAutoSubmit() {
+        document.querySelectorAll('[data-autosubmit]').forEach(function (input) {
+            const form = input.form;
+            if (!form) { return; }
+
+            form.querySelectorAll('[data-autosubmit-button]').forEach(function (btn) { btn.hidden = true; });
+            input.addEventListener('change', function () {
+                if (input.value) { form.submit(); }
+            });
         });
     }
 
@@ -445,5 +469,6 @@
         autoHideAlerts();
         linkFieldMessages();
         focusFirstInvalid();
+        setupAutoSubmit();
     });
 })();
