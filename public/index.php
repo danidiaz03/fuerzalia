@@ -143,8 +143,17 @@ $router->get('/gym/rutinas/{id}',               'RoutineController@show');
 $router->post('/gym/rutinas/{id}',              'RoutineController@update');
 $router->post('/gym/rutinas/{id}/duplicar',     'RoutineController@duplicate');
 $router->post('/gym/rutinas/{id}/compartir',    'RoutineShareController@share');
+$router->post('/gym/rutinas/{id}/publicar',     'RoutineLibraryController@publish');
+$router->post('/gym/rutinas/{id}/despublicar',  'RoutineLibraryController@unpublish');
 $router->post('/gym/rutinas/{id}/borrar',       'RoutineController@destroy');
 $router->post('/gym/rutinas/{id}/dias',         'RoutineController@addDay');
+
+// Biblioteca pública de rutinas: las de Fuerzalia y las que publica la gente.
+$router->get('/gym/biblioteca',                       'RoutineLibraryController@index');
+$router->post('/gym/biblioteca/plantillas/{key}',     'RoutineLibraryController@copyTemplate');
+$router->get('/gym/biblioteca/{id}',                  'RoutineLibraryController@show');
+$router->post('/gym/biblioteca/{id}/copiar',          'RoutineLibraryController@copy');
+$router->post('/gym/biblioteca/{id}/retirar',         'RoutineLibraryController@withdraw');
 
 // Días de rutina
 $router->post('/gym/dias/{id}/renombrar',       'RoutineController@renameDay');

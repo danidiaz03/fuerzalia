@@ -6,7 +6,12 @@
  * @var array<string, array<int, array<string, mixed>>> $groupedExercises
  * @var array<int, array<string, mixed>> $friends amigos con los que se puede compartir
  * @var array<int, array<string, mixed>> $shares  con quién está compartida ya
+ * @var string|null                      $publishProblem por qué no se puede publicar (null = se puede)
+ * @var string                           $authorName     nombre con el que saldría en la biblioteca
+ * @var bool                             $isGuest
  */
+
+$publicada = !empty($routine['published_at']);
 
 $days      = $routine['days'];
 $lastIndex = count($days) - 1;
@@ -131,6 +136,68 @@ $disponibles  = array_values(array_filter(
                     </li>
                 <?php endforeach; ?>
             </ul>
+        <?php endif; ?>
+    </details>
+</section>
+
+<!-- Biblioteca pública -->
+<section class="card" id="biblioteca">
+    <details<?= $publicada ? ' open' : '' ?>>
+        <summary class="details-summary">
+            <?= icon('globe') ?> Publicar en la biblioteca
+            <?php if ($publicada) : ?>
+                <span class="tag tag--success">publicada</span>
+            <?php endif; ?>
+        </summary>
+
+        <?php if ($publicada) : ?>
+            <p class="card__note mt-md">
+                Está en la <a href="<?= e(url('/gym/biblioteca/' . $routine['id'])) ?>">biblioteca</a>
+                desde el <?= e(format_date(substr((string) $routine['published_at'], 0, 10))) ?>
+                · <?= (int) $routine['library_copies'] === 0
+                    ? 'todavía no la ha copiado nadie'
+                    : e(plural((int) $routine['library_copies'], 'persona la ha copiado', 'personas la han copiado')) ?>.
+                Lo que cambies aquí se ve allí al momento.
+            </p>
+        <?php else : ?>
+            <p class="card__note mt-md">
+                Cualquiera con cuenta podrá verla y copiarla a las suyas; nadie podrá cambiar la tuya.
+                Aparecerás como <strong><?= e($authorName) ?></strong>. No se ve nada más de ti: ni tus entrenos, ni tu peso, ni tu diario.
+            </p>
+        <?php endif; ?>
+
+        <?php if ($isGuest) : ?>
+            <p class="card__note"><a href="<?= e(url('/probar/guardar')) ?>">Guarda tu cuenta</a> para poder publicar rutinas.</p>
+        <?php elseif ($publishProblem !== null && !$publicada) : ?>
+            <p class="card__note"><?= e($publishProblem) ?></p>
+        <?php else : ?>
+            <form method="post" action="<?= e(url('/gym/rutinas/' . $routine['id'] . '/publicar')) ?>" class="mt-md">
+                <?= csrf_field() ?>
+
+                <div class="field">
+                    <label for="library_level">Nivel</label>
+                    <select id="library_level" name="level" required>
+                        <?php foreach (RoutineLibraryService::LEVELS as $value => $label) : ?>
+                            <option value="<?= e($value) ?>" <?= ($routine['library_level'] ?? 'intermediate') === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="field__hint">Para quién es: ayuda a que la encuentre quien la necesita.</p>
+                </div>
+
+                <div class="actions-row">
+                    <button type="submit" class="btn btn--primary">
+                        <?= $publicada ? icon('check') . ' Guardar nivel' : icon('globe') . ' Publicar' ?>
+                    </button>
+                </div>
+            </form>
+        <?php endif; ?>
+
+        <?php if ($publicada) : ?>
+            <form method="post" action="<?= e(url('/gym/rutinas/' . $routine['id'] . '/despublicar')) ?>" class="mt-md"
+                  data-confirm="Dejará de estar en la biblioteca. Las copias que haya hecho la gente siguen siendo suyas. ¿Continuar?">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn--ghost btn--sm"><?= icon('eye-off') ?> Quitar de la biblioteca</button>
+            </form>
         <?php endif; ?>
     </details>
 </section>

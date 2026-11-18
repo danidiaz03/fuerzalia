@@ -34,6 +34,7 @@
 <div class="actions-row actions-row--grid">
     <a class="btn btn--primary" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar entreno</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/rutinas')) ?>"><?= icon('list') ?> Mis rutinas</a>
+    <a class="btn btn--secondary" href="<?= e(url('/gym/biblioteca')) ?>"><?= icon('book') ?> Biblioteca</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/peso')) ?>"><?= icon('scale') ?> Anotar peso</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/ejercicios')) ?>"><?= icon('search') ?> Ejercicios</a>
     <a class="btn btn--secondary" href="<?= e(url('/gym/progreso')) ?>"><?= icon('chart') ?> Progreso</a>

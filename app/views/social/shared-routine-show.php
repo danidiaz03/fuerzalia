@@ -85,7 +85,7 @@
                             require VIEWS_PATH . '/partials/exercise-media.php';
                             ?>
 
-                            <div>
+                            <div class="list__body">
                                 <?php if ($enSuperserie) : ?>
                                     <span class="superset-tag">
                                         <?= icon('repeat') ?>

@@ -266,8 +266,14 @@ CREATE TABLE `routines` (
     `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `is_demo`      TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = datos de ejemplo (experiencia)',
+    -- Biblioteca pública: quien la publica la deja a la vista de todos en
+    -- /gym/biblioteca (solo lectura, copiable). NULL = no publicada.
+    `published_at`   DATETIME NULL DEFAULT NULL COMMENT 'En la biblioteca pública desde esta fecha',
+    `library_level`  ENUM('beginner','intermediate','advanced') NULL DEFAULT NULL COMMENT 'Nivel declarado al publicar',
+    `library_copies` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Personas distintas que la han copiado de la biblioteca',
     PRIMARY KEY (`id`),
     KEY `idx_routines_user` (`user_id`, `is_active`),
+    KEY `idx_routines_published` (`published_at`),
     CONSTRAINT `fk_routines_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_routines_assigned_by`
@@ -835,6 +841,29 @@ CREATE TABLE `friendships` (
         FOREIGN KEY (`requester_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_friendships_addressee`
         FOREIGN KEY (`addressee_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- routine_library_copies: quién ha copiado qué rutina de la biblioteca.
+--
+-- Sirve para dos cosas: contar personas distintas (copiar dos veces no
+-- infla el contador) y decirle a cada cual «ya la copiaste».
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `routine_library_copies`;
+CREATE TABLE `routine_library_copies` (
+    `routine_id` INT UNSIGNED NOT NULL,
+    `user_id`    INT UNSIGNED NOT NULL,
+    `copy_id`    INT UNSIGNED NULL DEFAULT NULL COMMENT 'La copia creada (NULL si ya la borró)',
+    `copied_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`routine_id`, `user_id`),
+    KEY `idx_library_copies_user` (`user_id`),
+    CONSTRAINT `fk_library_copies_routine`
+        FOREIGN KEY (`routine_id`) REFERENCES `routines` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_library_copies_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_library_copies_copy`
+        FOREIGN KEY (`copy_id`) REFERENCES `routines` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

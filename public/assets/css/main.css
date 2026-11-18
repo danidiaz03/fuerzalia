@@ -5896,3 +5896,39 @@ body { line-height: 1.55; }
 .deload-card--active .deload-card__icon { background: var(--color-primary-light); color: var(--color-primary); }
 .suggestion--deload { border-color: var(--color-warning); background: var(--color-warning-bg); }
 .suggestion--deload .icon { color: var(--color-warning); }
+
+/* =====================================================================
+   Biblioteca de rutinas (RoutineLibraryService): plantillas de Fuerzalia
+   en tarjetas y filtros de la comunidad en una fila en escritorio.
+   ===================================================================== */
+.library-templates {
+    display: grid;
+    gap: var(--space-md);
+    margin-top: var(--space-sm);
+}
+.library-template {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+.library-template__head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .35rem;
+}
+.library-template__title { margin: 0; font-size: 1rem; }
+.library-template .list__meta { margin: 0; }
+.library-template__action { margin-top: auto; padding-top: var(--space-xs); }
+
+@media (min-width: 900px) {
+    .library-templates { grid-template-columns: repeat(3, 1fr); }
+    .library-filter.filter-form { grid-template-columns: 2fr 1fr 1fr 1fr auto; }
+}
+/* Una fila de botones al final de una tarjeta no necesita el margen de
+   separación de la portada: el relleno de la tarjeta ya lo da. */
+.card > .actions-row:last-child,
+.card form > .actions-row:last-child { margin-bottom: 0; }

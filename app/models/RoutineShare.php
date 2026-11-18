@@ -175,54 +175,7 @@ final class RoutineShare extends Model
             throw new RuntimeException('Esa rutina ya no está compartida contigo.');
         }
 
-        $result = Database::transaction(static function () use ($shared, $userId): array {
-            $adopted = 0;
-
-            $newId = Database::insert('routines', [
-                'user_id'     => $userId,
-                'name'        => mb_substr($shared['name'] . ' (de ' . $shared['owner_name'] . ')', 0, 120),
-                'description' => $shared['description'],
-                'is_active'   => 1,
-            ]);
-
-            foreach ($shared['days'] as $day) {
-                $newDayId = Database::insert('routine_days', [
-                    'routine_id' => $newId,
-                    'day_order'  => $day['day_order'],
-                    'name'       => $day['name'],
-                    'notes'      => $day['notes'],
-                ]);
-
-                foreach ($day['exercises'] as $exercise) {
-                    $originalId = (int) $exercise['exercise_id'];
-                    $exerciseId = Exercise::adoptForUser($originalId, $userId);
-
-                    // El ejercicio ha desaparecido entre medias: se salta,
-                    // mejor una rutina con un hueco que la copia entera al traste.
-                    if ($exerciseId === 0) {
-                        continue;
-                    }
-
-                    if ($exerciseId !== $originalId) {
-                        $adopted++;
-                    }
-
-                    Database::insert('routine_exercises', [
-                        'routine_day_id'  => $newDayId,
-                        'exercise_id'     => $exerciseId,
-                        'position'        => $exercise['position'],
-                        'superset_group'  => $exercise['superset_group'] ?? null,
-                        'target_sets'     => $exercise['target_sets'],
-                        'target_reps_min' => $exercise['target_reps_min'],
-                        'target_reps_max' => $exercise['target_reps_max'],
-                        'target_rest_sec' => $exercise['target_rest_sec'],
-                        'notes'           => $exercise['notes'],
-                    ]);
-                }
-            }
-
-            return ['routine_id' => $newId, 'adopted' => $adopted];
-        });
+        $result = Routine::cloneFor($shared, $userId, $shared['name'] . ' (de ' . $shared['owner_name'] . ')');
 
         // Dejamos constancia de que ya la copió, para que el dueño lo vea.
         Database::update('routine_shares', ['copied_at' => date('Y-m-d H:i:s')], ['id' => $shareId]);

@@ -151,11 +151,12 @@ final class RoutineTemplateService
      * Crea la rutina de una plantilla para el usuario, con sus días y
      * ejercicios. Todo en una transacción: o se crea entera o nada.
      *
+     * @param string $origin de dónde sale, para la descripción («desde la bienvenida», «desde la biblioteca»)
      * @return array{routine_id:int, skipped:string[]} id de la rutina y
      *         nombres de ejercicios que no estaban en el catálogo
      * @throws InvalidArgumentException si la plantilla no existe
      */
-    public static function create(int $userId, string $key): array
+    public static function create(int $userId, string $key, string $origin = 'desde la bienvenida'): array
     {
         if (!self::exists($key)) {
             throw new InvalidArgumentException('Esa plantilla no existe.');
@@ -165,11 +166,11 @@ final class RoutineTemplateService
         $catalog  = self::catalogIds($template);
         $skipped  = [];
 
-        $routineId = Database::transaction(static function () use ($userId, $template, $catalog, &$skipped): int {
+        $routineId = Database::transaction(static function () use ($userId, $template, $catalog, $origin, &$skipped): int {
             $routineId = Routine::createFor(
                 $userId,
                 $template['name'],
-                $template['summary'] . ' Creada desde la bienvenida: cámbiale lo que quieras.'
+                $template['summary'] . ' Creada ' . $origin . ': cámbiale lo que quieras.'
             );
 
             foreach ($template['days'] as $day) {

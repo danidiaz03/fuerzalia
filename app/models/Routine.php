@@ -110,17 +110,37 @@ final class Routine extends Model
             throw new RuntimeException('Esa rutina no existe.');
         }
 
-        return Database::transaction(static function () use ($original, $userId): int {
-            $newName = mb_substr($original['name'] . ' (copia)', 0, 120);
+        return self::cloneFor($original, $userId, $original['name'] . ' (copia)')['routine_id'];
+    }
+
+    /**
+     * Copia en la cuenta de $userId una rutina ya leída con withDays():
+     * días, ejercicios, objetivos y superseries. Lo usan «Duplicar», las
+     * rutinas compartidas por un amigo y la biblioteca pública.
+     *
+     * Los ejercicios personalizados de otra persona no son visibles para
+     * nadie más, así que se adoptan (se clonan al catálogo de quien copia).
+     * Si un ejercicio ha desaparecido entre medias se salta: mejor una
+     * rutina con un hueco que la copia entera al traste.
+     *
+     * @param array<string, mixed> $source rutina con 'days' y sus 'exercises'
+     * @return array{routine_id:int, adopted:int} la copia y cuántos
+     *                                            ejercicios se han clonado
+     */
+    public static function cloneFor(array $source, int $userId, string $name): array
+    {
+        return Database::transaction(static function () use ($source, $userId, $name): array {
+            // Ejercicios clonados, sin repetir: el mismo en dos días es uno.
+            $adopted = [];
 
             $newId = Database::insert('routines', [
                 'user_id'     => $userId,
-                'name'        => $newName,
-                'description' => $original['description'],
+                'name'        => mb_substr($name, 0, 120),
+                'description' => $source['description'] ?? null,
                 'is_active'   => 1,
             ]);
 
-            foreach ($original['days'] as $day) {
+            foreach ($source['days'] as $day) {
                 $newDayId = Database::insert('routine_days', [
                     'routine_id' => $newId,
                     'day_order'  => $day['day_order'],
@@ -129,11 +149,22 @@ final class Routine extends Model
                 ]);
 
                 foreach ($day['exercises'] as $exercise) {
+                    $originalId = (int) $exercise['exercise_id'];
+                    $exerciseId = Exercise::adoptForUser($originalId, $userId);
+
+                    if ($exerciseId === 0) {
+                        continue;
+                    }
+
+                    if ($exerciseId !== $originalId) {
+                        $adopted[$exerciseId] = true;
+                    }
+
                     Database::insert('routine_exercises', [
                         'routine_day_id'  => $newDayId,
-                        'exercise_id'     => $exercise['exercise_id'],
+                        'exercise_id'     => $exerciseId,
                         'position'        => $exercise['position'],
-                        'superset_group'  => $exercise['superset_group'],
+                        'superset_group'  => $exercise['superset_group'] ?? null,
                         'target_sets'     => $exercise['target_sets'],
                         'target_reps_min' => $exercise['target_reps_min'],
                         'target_reps_max' => $exercise['target_reps_max'],
@@ -143,7 +174,7 @@ final class Routine extends Model
                 }
             }
 
-            return $newId;
+            return ['routine_id' => $newId, 'adopted' => count($adopted)];
         });
     }
 

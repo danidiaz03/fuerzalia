@@ -18,12 +18,18 @@
         <h2 class="card__title">¿No sabes por dónde empezar?</h2>
     </div>
     <p class="card__note">
-        La IA te monta una rutina completa a partir de tu perfil, los días que puedas
-        entrenar y el material que tengas. Luego la editas como cualquier otra.
+        Copia una de la biblioteca (las plantillas de Fuerzalia y las que publica la gente)
+        o deja que la IA te monte una a partir de tu perfil, los días que puedas entrenar
+        y el material que tengas. Luego la editas como cualquier otra.
     </p>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/rutinas/ia')) ?>">
-        <?= icon('target') ?> Generar con IA
-    </a>
+    <div class="actions-row">
+        <a class="btn btn--secondary" href="<?= e(url('/gym/biblioteca')) ?>">
+            <?= icon('book') ?> Biblioteca
+        </a>
+        <a class="btn btn--secondary" href="<?= e(url('/gym/rutinas/ia')) ?>">
+            <?= icon('target') ?> Generar con IA
+        </a>
+    </div>
 </section>
 
 <section class="card">
@@ -46,7 +52,7 @@
             <textarea id="description" name="description" rows="2" maxlength="1000"><?= e(old('description')) ?></textarea>
         </div>
 
-        <button type="submit" class="btn btn--primary">Crear rutina</button>
+        <button type="submit" class="btn btn--primary"><?= icon('plus') ?> Crear rutina</button>
     </form>
 </section>
 
@@ -66,6 +72,9 @@
                         <?php if ((int) $routine['is_active'] !== 1) : ?>
                             <span class="tag tag--muted">inactiva</span>
                         <?php endif; ?>
+                        <?php if (!empty($routine['published_at'])) : ?>
+                            <span class="tag tag--success">en la biblioteca</span>
+                        <?php endif; ?>
 
                         <p class="list__meta">
                             <?= e((string) $routine['days_count']) ?> día<?= (int) $routine['days_count'] === 1 ? '' : 's' ?>
@@ -76,18 +85,18 @@
                     </div>
 
                     <div class="list__actions">
-                        <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/rutinas/' . $routine['id'])) ?>">Editar</a>
+                        <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/rutinas/' . $routine['id'])) ?>"><?= icon('edit') ?> Editar</a>
 
                         <form method="post" action="<?= e(url('/gym/rutinas/' . $routine['id'] . '/duplicar')) ?>" class="inline-form">
                             <?= csrf_field() ?>
-                            <button type="submit" class="btn btn--ghost btn--sm">Duplicar</button>
+                            <button type="submit" class="btn btn--ghost btn--sm"><?= icon('copy') ?> Duplicar</button>
                         </form>
 
                         <form method="post" action="<?= e(url('/gym/rutinas/' . $routine['id'] . '/borrar')) ?>"
                               class="inline-form"
                               data-confirm="Se borrará la rutina «<?= e($routine['name']) ?>» con sus días y ejercicios. Tus entrenos ya registrados se conservan. ¿Continuar?">
                             <?= csrf_field() ?>
-                            <button type="submit" class="btn-link btn-link--danger">Borrar</button>
+                            <button type="submit" class="btn btn--ghost btn--sm"><?= icon('trash') ?> Borrar</button>
                         </form>
                     </div>
                 </li>

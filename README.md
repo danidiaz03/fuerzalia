@@ -119,7 +119,7 @@ En **hPanel → Bases de datos → Bases de datos MySQL**:
 
 En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa la pestaña **Importar**:
 
-1. Primero `database/schema.sql` — crea las 65 tablas (incluye el catálogo de movilidad).
+1. Primero `database/schema.sql` — crea las 66 tablas (incluye el catálogo de movilidad).
 2. Después `database/seeds.sql` — el catálogo de ejercicios y una base de alimentos básicos.
 3. Por último, **los tres archivos de datos** que completan el catálogo (por nombre, idempotentes):
    - `database/migrations/2026-09-10-medios-ejercicios-datos.sql` — imágenes de los ejercicios (Free Exercise DB).
@@ -128,7 +128,7 @@ En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa
 
 Ninguno crea la base de datos: impórtalos **dentro** de la que ya has creado. Todos son idempotentes, puedes reimportarlos sin duplicar nada. Con SSH es un solo comando por archivo: `mysql -u USUARIO -p BASE < database/schema.sql`.
 
-> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-11-17-semana-de-descarga.sql`.
+> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-11-18-biblioteca-de-rutinas.sql`.
 
 ### 3. Subir los archivos por FTP
 
@@ -500,6 +500,17 @@ Puedes dejar de compartirla cuando quieras, y al deshacer una amistad se retiran
 Quien la recibe puede duplicarla en su cuenta con un botón. A partir de ahí la copia es suya y tocarla no afecta al original.
 
 Si la rutina usa ejercicios personalizados de su autor (que por definición nadie más ve), esos ejercicios **se copian también** al catálogo de quien duplica. Sin eso la copia apuntaría a ejercicios que su nuevo dueño no puede ni ver ni elegir, y el editor se quedaría a medias.
+
+### Biblioteca pública de rutinas
+
+Compartir con un amigo es de uno a uno; la **biblioteca** (`/gym/biblioteca`, botón «Biblioteca» del gimnasio) es de uno a todos. Arriba están las tres plantillas de Fuerzalia y debajo las rutinas que ha publicado la gente, con buscador y filtros por días por semana y nivel, ordenadas por las más copiadas o las más recientes.
+
+- **Publicar**: en el editor de la rutina, «Publicar en la biblioteca», eligiendo el nivel (principiante, intermedio o avanzado). Hace falta una cuenta de verdad (no de invitado) y al menos un día con ejercicios; las rutinas de ejemplo y las que asigna un entrenador no se pueden publicar. Se ve la rutina tal y como esté en cada momento, y «Quitar de la biblioteca» la retira cuando quieras.
+- **Quién eres**: el autor aparece solo con su nombre de pila, y con enlace a su perfil público únicamente si lo tiene activado. No se ve nada más: ni entrenos, ni peso, ni diario.
+- **Copiar**: igual que una rutina compartida, con los ejercicios propios del autor adoptados en tu catálogo. Las copias se cuentan por persona (copiar dos veces no infla el contador) y la ficha te dice «ya la copiaste» con un enlace a tu copia.
+- **Moderación**: una cuenta de administración ve «Retirar de la biblioteca» en cada rutina ajena; sale de la biblioteca, se queda en la cuenta de su autor y queda anotado en la auditoría (`routine_withdrawn`).
+
+Columnas `routines.published_at`, `library_level`, `library_copies` y la tabla `routine_library_copies` (`database/migrations/2026-11-18-biblioteca-de-rutinas.sql`).
 
 ---
 
@@ -1952,7 +1963,7 @@ fuerzalia/
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       65 tablas con claves foráneas e índices
+│   ├── schema.sql       66 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
 │   ├── cron/            Tareas programadas por SSH (resumen-semanal.php, avisos.php)
@@ -2019,6 +2030,10 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/movilidad/{id}` | Una rutina con su temporizador guiado |
 | `/gym/movilidad/{id}/terminar` | (POST) Registrarla como sesión de movilidad |
 | `/gym/descarga` | (POST) Empezar la semana de descarga; `/posponer` la esconde una semana y `/terminar` la acaba antes |
+| `/gym/biblioteca` | Biblioteca de rutinas: plantillas de Fuerzalia y rutinas publicadas, con filtros |
+| `/gym/biblioteca/{id}` | Una rutina publicada en solo lectura; `/copiar` (POST) la copia y `/retirar` (POST, administración) la saca |
+| `/gym/biblioteca/plantillas/{key}` | (POST) Copiar una de las plantillas de Fuerzalia |
+| `/gym/rutinas/{id}/publicar` | (POST) Publicar la rutina o cambiar su nivel; `/despublicar` la quita |
 | `/gym/progreso` | Además de las gráficas, el mapa de calor anual con la racha actual y la mejor |
 | `/cuerpo` | Medidas con cinta métrica, grasa estimada y acceso a las fotos |
 | `/cuerpo/medidas` | (POST) Guardar las medidas de un día |

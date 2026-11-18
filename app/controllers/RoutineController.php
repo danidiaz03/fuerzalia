@@ -70,6 +70,10 @@ final class RoutineController extends Controller
             'groupedExercises' => Exercise::groupedForSelect($userId),
             'friends'          => Friendship::friendsOf($userId),
             'shares'           => $shares,
+            // Biblioteca pública
+            'publishProblem'   => RoutineLibraryService::whyNotPublishable($routine),
+            'authorName'       => RoutineLibraryService::authorName((string) $user['name']),
+            'isGuest'          => GuestAccountService::isGuest($user),
         ]);
     }
 
