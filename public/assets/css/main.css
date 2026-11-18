@@ -5939,3 +5939,53 @@ body { line-height: 1.55; }
    separación de la portada: el relleno de la tarjeta ya lo da. */
 .card > .actions-row:last-child,
 .card form > .actions-row:last-child { margin-bottom: 0; }
+
+/* =====================================================================
+   Cambiar ejercicio en mitad del entreno (WorkoutSwapService).
+   ===================================================================== */
+.swap-details { margin-bottom: var(--space-sm); }
+.swap-form { margin-top: var(--space-sm); }
+.swap-options {
+    display: grid;
+    gap: var(--space-xs);
+    margin-top: var(--space-sm);
+}
+@media (min-width: 640px) {
+    .swap-options { grid-template-columns: repeat(2, 1fr); }
+}
+.swap-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .15rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .6rem .8rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.swap-option:hover { border-color: var(--color-primary); background: var(--color-primary-light); }
+.swap-option:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.swap-option__name { font-weight: 600; }
+.swap-option__meta { font-size: .8125rem; color: var(--color-text-muted); }
+.swap-more { display: flex; gap: var(--space-xs); align-items: center; }
+.swap-more select { flex: 1 1 auto; min-width: 0; }
+.swap-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-sm);
+    padding: .5rem .75rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-info-bg);
+    color: var(--color-text);
+    font-size: .875rem;
+}
+.swap-note .icon { color: var(--color-info); vertical-align: -2px; }

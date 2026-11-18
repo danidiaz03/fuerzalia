@@ -172,6 +172,8 @@ $router->post('/gym/entrenar',                  'WorkoutController@create');
 $router->get('/gym/historial',                  'WorkoutController@history');
 $router->get('/gym/entrenos/{id}',              'WorkoutController@log');
 $router->post('/gym/entrenos/{id}/series',      'WorkoutController@addSet');
+$router->post('/gym/entrenos/{id}/cambiar',     'WorkoutController@swapExercise');
+$router->post('/gym/entrenos/{id}/cambiar/deshacer', 'WorkoutController@undoSwap');
 $router->post('/gym/entrenos/{id}/finalizar',   'WorkoutController@finish');
 $router->post('/gym/entrenos/{id}/reabrir',     'WorkoutController@reopen');
 $router->post('/gym/entrenos/{id}/borrar',      'WorkoutController@destroy');

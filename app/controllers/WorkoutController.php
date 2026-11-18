@@ -92,9 +92,8 @@ final class WorkoutController extends Controller
 
         // Ejercicios previstos por la rutina (si el entreno viene de una),
         // ya marcados con la superserie a la que pertenece cada uno.
-        $planned = $session['routine_day_id'] !== null
-            ? RoutineExercise::withSupersetInfo(RoutineExercise::forDay((int) $session['routine_day_id']))
-            : [];
+        // Con los cambios de ejercicio de hoy ya aplicados (WorkoutSwapService).
+        $planned = RoutineExercise::withSupersetInfo(WorkoutSwapService::plannedFor($session));
 
         // Unimos previstos y ya registrados, sin repetir.
         $blocks   = [];
@@ -115,6 +114,10 @@ final class WorkoutController extends Controller
                 'superset_size'  => (int) $item['superset_size'],
                 'superset_first' => (bool) $item['superset_first'],
                 'superset_last'  => (bool) $item['superset_last'],
+                // Cambiar ejercicio: el hueco de la rutina y de qué venía.
+                'routine_exercise_id' => (int) $item['id'],
+                'swapped_from'        => $item['swapped_from'] ?? null,
+                'swapped_from_id'     => $item['swapped_from_id'] ?? null,
             ];
         }
 
@@ -144,6 +147,9 @@ final class WorkoutController extends Controller
                     'superset_size'  => 0,
                     'superset_first' => false,
                     'superset_last'  => false,
+                    'routine_exercise_id' => null,
+                    'swapped_from'        => null,
+                    'swapped_from_id'     => null,
                 ];
                 $seen[$exerciseId] = true;
             }
@@ -221,6 +227,27 @@ final class WorkoutController extends Controller
             }
         }
 
+        // Alternativas para «Cambiar», solo en huecos de la rutina y con el
+        // entreno abierto. El historial se lee una vez para todos.
+        $alternatives = [];
+        if ($session['finished_at'] === null) {
+            $timesDone = WorkoutSwapService::timesDone($userId);
+            $inSession = array_map(static fn (array $b): int => (int) $b['exercise_id'], $blocks);
+
+            foreach ($blocks as $block) {
+                if ($block['routine_exercise_id'] === null) {
+                    continue;
+                }
+
+                $alternatives[(int) $block['exercise_id']] = WorkoutSwapService::alternatives(
+                    $userId,
+                    (int) ($block['swapped_from_id'] ?? $block['exercise_id']),
+                    array_values(array_diff($inSession, [(int) $block['exercise_id']])),
+                    $timesDone
+                );
+            }
+        }
+
         $this->pageTitle = 'Registrar entreno';
         $this->render('gym/workout-log', [
             'session'          => $session,
@@ -243,6 +270,7 @@ final class WorkoutController extends Controller
             'histories'        => $histories,
             'repRecords'       => $repRecords,
             'mobilityRoutines' => MobilityRoutine::all(),
+            'alternatives'     => $alternatives,
         ]);
     }
 
@@ -325,13 +353,7 @@ final class WorkoutController extends Controller
      */
     private function nextInSuperset(array $session, int $exerciseId): ?int
     {
-        if ($session['routine_day_id'] === null) {
-            return null;
-        }
-
-        $planned = RoutineExercise::withSupersetInfo(
-            RoutineExercise::forDay((int) $session['routine_day_id'])
-        );
+        $planned = RoutineExercise::withSupersetInfo(WorkoutSwapService::plannedFor($session));
 
         foreach ($planned as $index => $item) {
             if ((int) $item['exercise_id'] !== $exerciseId) {
@@ -346,6 +368,42 @@ final class WorkoutController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * POST /gym/entrenos/{id}/cambiar — cambiar un ejercicio de la rutina
+     * por otro, hoy o también en la rutina. Ver WorkoutSwapService.
+     */
+    public function swapExercise(string $id): void
+    {
+        $user      = $this->requireAuth();
+        $sessionId = (int) $id;
+
+        $result = WorkoutSwapService::swap(
+            (int) $user['id'],
+            $sessionId,
+            (int) ($_POST['routine_exercise_id'] ?? 0),
+            // Los botones mandan exercise_id; el desplegable «otro de la
+            // lista» manda exercise_id_more con su propio botón.
+            (int) (!empty($_POST['use_more']) ? ($_POST['exercise_id_more'] ?? 0) : ($_POST['exercise_id'] ?? 0)),
+            !empty($_POST['also_routine'])
+        );
+
+        flash($result['ok'] ? 'success' : 'error', $result['message']);
+        redirect('/gym/entrenos/' . $sessionId . (isset($result['exercise_id']) ? '#ej-' . $result['exercise_id'] : ''));
+    }
+
+    /** POST /gym/entrenos/{id}/cambiar/deshacer — vuelve el ejercicio original */
+    public function undoSwap(string $id): void
+    {
+        $user      = $this->requireAuth();
+        $sessionId = (int) $id;
+
+        if (WorkoutSwapService::undo((int) $user['id'], $sessionId, (int) ($_POST['routine_exercise_id'] ?? 0))) {
+            flash('success', 'Vuelve el ejercicio de la rutina.');
+        }
+
+        redirect('/gym/entrenos/' . $sessionId);
     }
 
     /** POST /gym/series/{id}/borrar */

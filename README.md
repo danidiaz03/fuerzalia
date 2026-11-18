@@ -29,6 +29,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Compartir tu semana](#compartir-tu-semana)
 - [Sin conexión](#sin-conexión)
 - [Avisos en el móvil (push)](#avisos-en-el-móvil-push)
+- [Cambiar un ejercicio en mitad del entreno](#cambiar-un-ejercicio-en-mitad-del-entreno)
 - [Superseries, calentamiento, notas y resumen del entreno](#superseries-calentamiento-notas-y-resumen-del-entreno)
 - [Nutrición avanzada: micronutrientes, nevera y sugerencias](#nutrición-avanzada-micronutrientes-nevera-y-sugerencias)
 - [Registro de series por voz](#registro-de-series-por-voz)
@@ -119,7 +120,7 @@ En **hPanel → Bases de datos → Bases de datos MySQL**:
 
 En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa la pestaña **Importar**:
 
-1. Primero `database/schema.sql` — crea las 66 tablas (incluye el catálogo de movilidad).
+1. Primero `database/schema.sql` — crea las 67 tablas (incluye el catálogo de movilidad).
 2. Después `database/seeds.sql` — el catálogo de ejercicios y una base de alimentos básicos.
 3. Por último, **los tres archivos de datos** que completan el catálogo (por nombre, idempotentes):
    - `database/migrations/2026-09-10-medios-ejercicios-datos.sql` — imágenes de los ejercicios (Free Exercise DB).
@@ -128,7 +129,7 @@ En **hPanel → Bases de datos → phpMyAdmin**, entra en tu base de datos y usa
 
 Ninguno crea la base de datos: impórtalos **dentro** de la que ya has creado. Todos son idempotentes, puedes reimportarlos sin duplicar nada. Con SSH es un solo comando por archivo: `mysql -u USUARIO -p BASE < database/schema.sql`.
 
-> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-11-18-biblioteca-de-rutinas.sql`.
+> **¿Ya tenías Fuerzalia instalado?** No reimportes `schema.sql` (borraría tus datos). Importa en su lugar los archivos de `database/migrations/` que no hayas aplicado todavía, en orden de fecha. Cada uno se puede ejecutar más de una vez sin problema. La última es `2026-11-18-cambiar-ejercicio.sql`.
 
 ### 3. Subir los archivos por FTP
 
@@ -704,6 +705,16 @@ Una vez al día por tipo (el de ayuno, una vez por ayuno). Las suscripciones que
 En **iPhone** las notificaciones web requieren iOS 16.4 o superior y tener la aplicación **añadida a la pantalla de inicio** (desde Safari → Compartir → Añadir a pantalla de inicio); en el navegador normal no funcionan. En Android funcionan en Chrome directamente.
 
 ---
+
+## Cambiar un ejercicio en mitad del entreno
+
+¿Máquina ocupada, banco cogido o ese ejercicio hoy molesta? En cada ejercicio de la rutina, dentro del entreno, **«Cambiar ejercicio»** propone otros del mismo grupo muscular: primero los que ya has hecho (los conoces y hay historial para sugerirte peso), después los de otro material que el original (si la máquina está ocupada, la de al lado suele estarlo también) y luego el resto por nombre (`WorkoutSwapService::rank`).
+
+- **Solo hoy** (por defecto): el hueco de la rutina conserva sus series, repeticiones y descanso, y la rutina no cambia; el próximo día vuelve el original. «Volver a…» lo deshace. Se guarda en `workout_swaps`.
+- **También en la rutina**: el hueco pasa a ser el nuevo ejercicio para siempre; el esquema de progresión se queda, pero su estado se reinicia porque era del otro ejercicio.
+- El plan de progresión del original no avanza el día que se cambia (no se ha entrenado) y el sustituto va con la sugerencia de carga de siempre.
+
+Migración: `database/migrations/2026-11-18-cambiar-ejercicio.sql`.
 
 ## Superseries, calentamiento, notas y resumen del entreno
 
@@ -1972,7 +1983,7 @@ fuerzalia/
 │   ├── config.php           Tu configuración real (no versionada)
 │   └── bootstrap.php        Autoloader, errores y arranque de sesión
 ├── database/
-│   ├── schema.sql       66 tablas con claves foráneas e índices
+│   ├── schema.sql       67 tablas con claves foráneas e índices
 │   ├── seeds.sql        Ejercicios y alimentos iniciales
 │   ├── migrations/      Cambios de esquema para instalaciones ya existentes
 │   ├── cron/            Tareas programadas por SSH (resumen-semanal.php, avisos.php)
@@ -2040,6 +2051,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/movilidad/{id}/terminar` | (POST) Registrarla como sesión de movilidad |
 | `/gym/descarga` | (POST) Empezar la semana de descarga; `/posponer` la esconde una semana y `/terminar` la acaba antes |
 | `/gym/biblioteca` | Biblioteca de rutinas: plantillas de Fuerzalia y rutinas publicadas, con filtros |
+| `/gym/entrenos/{id}/cambiar` | (POST) Cambiar un ejercicio de la rutina por otro, hoy o también en la rutina; `/cambiar/deshacer` vuelve al original |
 | `/gym/biblioteca/{id}` | Una rutina publicada en solo lectura; `/copiar` (POST) la copia y `/retirar` (POST, administración) la saca |
 | `/gym/biblioteca/plantillas/{key}` | (POST) Copiar una de las plantillas de Fuerzalia |
 | `/gym/rutinas/{id}/publicar` | (POST) Publicar la rutina o cambiar su nivel; `/despublicar` la quita |

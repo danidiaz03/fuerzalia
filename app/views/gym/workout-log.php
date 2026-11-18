@@ -15,6 +15,7 @@
  * @var array<int, array>                 $histories        entrenar-mejor: últimas 8 sesiones por ejercicio
  * @var array<int, array>                 $repRecords       entrenar-mejor: récords por rango de repeticiones
  * @var array<int, array<string, mixed>>  $mobilityRoutines entrenar-mejor: rutinas de movilidad sugeridas
+ * @var array<int, array<int, array<string, mixed>>> $alternatives alternativas para «Cambiar ejercicio», por ejercicio
  * @var array<string, mixed>              $deload           semana de descarga (DeloadService::status())
  *
  * Todo lo que necesita workout.js (descanso objetivo, nombre del ejercicio,
@@ -206,6 +207,79 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
             <h2 class="card__title"><?= e($block['exercise_name']) ?></h2>
             <span class="tag tag--muted"><?= e(Exercise::groupLabel($block['muscle_group'])) ?></span>
         </div>
+
+        <?php
+        // Cambiar ejercicio (WorkoutSwapService): solo en huecos de la
+        // rutina y con el entreno abierto.
+        $alternativas = $alternatives[$exerciseId] ?? null;
+        $huecoId      = $block['routine_exercise_id'] ?? null;
+        ?>
+        <?php if (!empty($block['swapped_from'])) : ?>
+            <div class="swap-note">
+                <span><?= icon('repeat') ?> Hoy en lugar de <strong><?= e((string) $block['swapped_from']) ?></strong>. La rutina no cambia.</span>
+                <?php if (!$isFinished) : ?>
+                    <form method="post" action="<?= e(url('/gym/entrenos/' . $session['id'] . '/cambiar/deshacer')) ?>" class="inline-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="routine_exercise_id" value="<?= e((string) $huecoId) ?>">
+                        <button type="submit" class="btn btn--ghost btn--sm"><?= icon('arrow-left') ?> Volver a <?= e((string) $block['swapped_from']) ?></button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!$isFinished && $huecoId !== null && $alternativas !== null) : ?>
+            <details class="swap-details">
+                <summary class="details-summary details-summary--sm"><?= icon('repeat') ?> Cambiar ejercicio</summary>
+
+                <?php if ($alternativas === []) : ?>
+                    <p class="card__note mt-md">No hay otros ejercicios de <?= e(mb_strtolower(Exercise::groupLabel($block['muscle_group']))) ?> en tu catálogo.</p>
+                <?php else : ?>
+                    <form method="post" action="<?= e(url('/gym/entrenos/' . $session['id'] . '/cambiar')) ?>" class="swap-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="routine_exercise_id" value="<?= e((string) $huecoId) ?>">
+
+                        <p class="card__note">
+                            ¿Máquina ocupada o hoy molesta? Elige otro de
+                            <?= e(mb_strtolower(Exercise::groupLabel($block['muscle_group']))) ?>.
+                            Se quedan las series y repeticiones objetivo.
+                        </p>
+
+                        <div class="swap-options">
+                            <?php foreach (array_slice($alternativas, 0, WorkoutSwapService::SUGGESTIONS) as $alt) : ?>
+                                <button type="submit" name="exercise_id" value="<?= e((string) $alt['id']) ?>" class="swap-option">
+                                    <span class="swap-option__name"><?= e($alt['name']) ?></span>
+                                    <span class="swap-option__meta">
+                                        <?= e(Exercise::equipmentLabel((string) $alt['equipment'])) ?>
+                                        <?php if ((int) $alt['times_done'] > 0) : ?>
+                                            · lo has hecho <?= e(plural((int) $alt['times_done'], 'vez', 'veces')) ?>
+                                        <?php endif; ?>
+                                    </span>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <?php if (count($alternativas) > WorkoutSwapService::SUGGESTIONS) : ?>
+                            <div class="field mt-md">
+                                <label for="swap-<?= e((string) $huecoId) ?>">Otro de la lista</label>
+                                <div class="swap-more">
+                                    <select id="swap-<?= e((string) $huecoId) ?>" name="exercise_id_more">
+                                        <?php foreach (array_slice($alternativas, WorkoutSwapService::SUGGESTIONS) as $alt) : ?>
+                                            <option value="<?= e((string) $alt['id']) ?>"><?= e($alt['name']) ?> · <?= e(Exercise::equipmentLabel((string) $alt['equipment'])) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <button type="submit" name="use_more" value="1" class="btn btn--secondary btn--sm"><?= icon('repeat') ?> Cambiar</button>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <label class="switch mt-md">
+                            <input type="checkbox" name="also_routine" value="1">
+                            <span>Cambiarlo también en la rutina, para siempre</span>
+                        </label>
+                    </form>
+                <?php endif; ?>
+            </details>
+        <?php endif; ?>
 
         <?php
         // Vídeo de la técnica, plegado para no ocupar sitio mientras entrenas.
