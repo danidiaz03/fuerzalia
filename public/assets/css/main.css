@@ -6145,3 +6145,20 @@ body { line-height: 1.55; }
 @media (max-width: 639px) {
     .set-form .field--actions > .btn--primary { order: -1; flex: 1 1 100%; min-height: 3rem; font-size: 1rem; }
 }
+
+/* Desbordes horizontales en el móvil (revisados a 375 px en todas las
+   pantallas):
+   - Las tablas con scroll propio contienen a sus hijos absolutos: el
+     «Acciones» oculto para lectores de pantalla (.sr-only, absolute) se
+     escapaba del scroll y ensanchaba toda la página.
+   - Una etiqueta larga («Récord: 1RM estimado 140,0 kg · …») puede partirse.
+   - La rejilla de botones del gimnasio no crece con el texto de un botón. */
+.sets-table, .data-table, .table-scroll, .table-wrap { position: relative; }
+.tag { max-width: 100%; white-space: normal; }
+@media (max-width: 639px) {
+    .actions-row--grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .actions-row--grid .btn { min-width: 0; white-space: normal; text-align: left; }
+    /* Con el principal arriba, un número impar de secundarios dejaba el
+       último suelto a media fila: ocupa la fila entera. */
+    .actions-row--grid > .btn:last-child:nth-child(even) { grid-column: 1 / -1; }
+}
