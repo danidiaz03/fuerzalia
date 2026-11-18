@@ -148,7 +148,10 @@
         <h2 class="card__title">Reparto por grupo muscular (28 días)</h2>
 
         <?php if ($muscleVolume === []) : ?>
-            <p class="empty-state">Sin datos en los últimos 28 días.</p>
+            <div class="empty-state">
+                <p>Sin entrenos en los últimos 28 días.</p>
+                <a class="btn btn--secondary btn--sm" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar entreno</a>
+            </div>
         <?php else : ?>
             <div class="chart-wrap chart-wrap--small">
                 <canvas id="chart-muscle" height="240" aria-label="Volumen por grupo muscular"></canvas>

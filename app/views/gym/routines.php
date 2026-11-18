@@ -60,7 +60,10 @@
     <h2 class="card__title">Rutinas guardadas</h2>
 
     <?php if ($routines === []) : ?>
-        <p class="empty-state">Todavía no tienes ninguna rutina.</p>
+        <div class="empty-state">
+            <p>Todavía no tienes ninguna rutina. Crea una arriba o copia una ya hecha.</p>
+            <a class="btn btn--secondary btn--sm" href="<?= e(url('/gym/biblioteca')) ?>"><?= icon('book') ?> Ver la biblioteca</a>
+        </div>
     <?php else : ?>
         <ul class="list">
             <?php foreach ($routines as $routine) : ?>

@@ -150,7 +150,66 @@
         }, { passive: true });
     }
 
+    /* -----------------------------------------------------------------
+       Deslizar para cambiar de día (diario de comidas). Un elemento con
+       data-swipe-nav lleva en data-swipe-prev / data-swipe-next las URL
+       del día anterior y el siguiente. Un deslizamiento horizontal claro
+       (más de 80 px, mucho más de lado que de alto y rápido) navega. No
+       cuenta si empieza en algo que ya se arrastra de lado: una fila de
+       deslizar para borrar, un campo, una tabla o fila con scroll propio,
+       o con un panel inferior abierto.
+       ----------------------------------------------------------------- */
+    const IGNORAR_NAV = '[data-swipe-delete], input, select, textarea, .subnav, .table-scroll, .sets-table, .chip-row, details.sheet[open], [data-no-swipe]';
+
+    function initCambioDeDia() {
+        const nav = document.querySelector('[data-swipe-nav]');
+        if (!nav) {
+            return;
+        }
+
+        let inicio = null;
+
+        document.addEventListener('touchstart', function (evento) {
+            const toque = evento.touches[0];
+            inicio = evento.touches.length === 1 && !evento.target.closest(IGNORAR_NAV)
+                ? { x: toque.clientX, y: toque.clientY, t: Date.now() }
+                : null;
+        }, { passive: true });
+
+        document.addEventListener('touchend', function (evento) {
+            if (!inicio) {
+                return;
+            }
+
+            const toque = evento.changedTouches[0];
+            const dx = toque.clientX - inicio.x;
+            const dy = toque.clientY - inicio.y;
+            const rapido = Date.now() - inicio.t < 700;
+            inicio = null;
+
+            if (!rapido || Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 2) {
+                return;
+            }
+
+            const destino = nav.getAttribute(dx < 0 ? 'data-swipe-next' : 'data-swipe-prev');
+            if (!destino) {
+                return;
+            }
+
+            const main = document.querySelector('main');
+            if (main) {
+                main.classList.add(dx < 0 ? 'is-leaving-left' : 'is-leaving-right');
+            }
+            window.location.href = destino;
+        }, { passive: true });
+    }
+
     document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('DOMContentLoaded', function () {
+        if (esTactil()) {
+            initCambioDeDia();
+        }
+    });
 
     // Por si alguna vista añade filas sin recargar la página: que anuncie
     // este evento y las nuevas quedan también preparadas.

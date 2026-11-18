@@ -103,7 +103,10 @@
     </div>
 
     <?php if ($lastSessions === []) : ?>
-        <p class="empty-state">Aún no has registrado ningún entreno.</p>
+        <div class="empty-state">
+            <p>Aún no has registrado ningún entreno.</p>
+            <a class="btn btn--primary btn--sm" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar el primero</a>
+        </div>
     <?php else : ?>
         <ul class="list">
             <?php foreach ($lastSessions as $session) : ?>

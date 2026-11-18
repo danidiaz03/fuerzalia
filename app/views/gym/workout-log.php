@@ -416,6 +416,18 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
         <?php endif; ?>
 
         <?php if ($miniGrafica !== '' || $rangos !== []) : ?>
+            <?php
+            // Plegado: mientras entrenas lo que importa es la serie de hoy.
+            // En el botón queda a la vista el mejor récord (el primero).
+            $mejorRango = $rangos[0] ?? null;
+            ?>
+            <details class="tool history-details">
+                <summary class="tool__summary">
+                    <?= icon('trophy') ?> Récords e historial
+                    <?php if ($mejorRango !== null) : ?>
+                        <span class="tool__extra">· <?= e(format_number((float) $mejorRango['value'], 1)) ?> kg</span>
+                    <?php endif; ?>
+                </summary>
             <div class="exercise-history">
                 <?php if ($miniGrafica !== '') : ?>
                     <div class="exercise-history__chart">
@@ -442,6 +454,7 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
                     </div>
                 <?php endif; ?>
             </div>
+            </details>
         <?php endif; ?>
 
         <!-- Series de hoy -->

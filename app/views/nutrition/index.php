@@ -35,7 +35,10 @@
 </div>
 
 <!-- Navegación por días -->
-<nav class="day-nav" aria-label="Cambiar de día">
+<?php // data-swipe-nav: en el móvil, deslizar de lado cambia de día (gestos.js). ?>
+<nav class="day-nav" aria-label="Cambiar de día" data-swipe-nav
+     data-swipe-prev="<?= e(url('/nutricion') . '?fecha=' . $previousDate) ?>"
+     data-swipe-next="<?= e(url('/nutricion') . '?fecha=' . $nextDate) ?>">
     <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion') . '?fecha=' . $previousDate) ?>"
        aria-label="Día anterior">&larr;</a>
 
@@ -57,6 +60,7 @@
     <?php if (!$isToday) : ?>
         · <a href="<?= e(url('/nutricion')) ?>">Volver a hoy</a>
     <?php endif; ?>
+    <span class="day-nav__hint">· desliza de lado para cambiar de día</span>
 </p>
 
 <?php if (!$profileReady) : ?>
@@ -222,9 +226,9 @@
             </a>
         </div>
 
-        <?php if ($meal['entries'] === []) : ?>
-            <p class="empty-state empty-state--sm">Nada registrado todavía.</p>
-        <?php else : ?>
+        <?php // Vacía: sin recuadro de «nada registrado»; el botón de añadir
+              // que va justo debajo ya lo dice todo. ?>
+        <?php if ($meal['entries'] !== []) : ?>
             <ul class="list">
                 <?php foreach ($meal['entries'] as $entry) : ?>
                     <?php
@@ -356,8 +360,16 @@
         <?php endif; ?>
 
         <!-- Añadir a esta comida -->
-        <details class="mt-md food-picker" data-meal="<?= e($mealKey) ?>">
-            <summary class="details-summary details-summary--sm">Añadir a <?= e(mb_strtolower($meal['label'])) ?></summary>
+        <?php // En el móvil se abre como panel inferior (.sheet, app.js); en
+              // escritorio se despliega dentro de la página, como siempre. ?>
+        <details class="mt-md food-picker sheet" data-meal="<?= e($mealKey) ?>">
+            <summary class="sheet__trigger btn btn--secondary"><?= icon('plus') ?> Añadir a <?= e(mb_strtolower($meal['label'])) ?></summary>
+
+            <div class="sheet__panel" role="dialog" aria-label="Añadir a <?= e(mb_strtolower($meal['label'])) ?>">
+            <div class="sheet__head">
+                <h3 class="sheet__title">Añadir a <?= e(mb_strtolower($meal['label'])) ?></h3>
+                <button type="button" class="icon-btn" data-sheet-close aria-label="Cerrar"><?= icon('x') ?></button>
+            </div>
 
             <!-- Buscador (se activa con JavaScript; sin él, el enlace de abajo) -->
             <div class="field mt-md">
@@ -607,6 +619,7 @@
                 <a href="<?= e(url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey) ?>">hazle una foto</a>
                 o <a href="<?= e(url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey) ?>#texto">descríbelo con palabras</a>.
             </p>
+            </div>
         </details>
     </section>
 <?php endforeach; ?>

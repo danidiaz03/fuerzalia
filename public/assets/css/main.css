@@ -6103,8 +6103,8 @@ body { line-height: 1.55; }
     .subnav {
         flex-wrap: nowrap;
         overflow-x: auto;
-        margin: 0 calc(-1 * var(--space-md));
-        padding: 2px var(--space-md) 4px;
+        max-width: 100%;
+        padding: 2px 0 4px;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
     }
@@ -6162,3 +6162,88 @@ body { line-height: 1.55; }
        último suelto a media fila: ocupa la fila entera. */
     .actions-row--grid > .btn:last-child:nth-child(even) { grid-column: 1 / -1; }
 }
+
+/* =====================================================================
+   Panel inferior (.sheet): un <details> que en el móvil se abre como hoja
+   que sube desde abajo, con el fondo oscurecido. Sin JavaScript sigue
+   funcionando (se abre y se cierra con su botón); app.js añade cerrar
+   tocando fuera o con Escape, el foco al primer campo y el bloqueo del
+   scroll de la página. En escritorio se despliega en la página.
+   Lo usa «Añadir a desayuno/comida/cena/snacks» del diario.
+   ===================================================================== */
+.sheet > .sheet__trigger { list-style: none; cursor: pointer; }
+.sheet > .sheet__trigger::-webkit-details-marker { display: none; }
+.sheet[open] > .sheet__trigger { margin-bottom: var(--space-sm); }
+.sheet__head { display: none; }
+
+@media (max-width: 767px) {
+    .sheet > .sheet__trigger { width: 100%; justify-content: center; }
+    .sheet[open]::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        background: rgba(0, 0, 0, .45);
+        animation: sheet-fade .2s ease-out;
+    }
+    .sheet[open] > .sheet__panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 71;
+        max-height: 88vh;
+        max-height: 88dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 var(--space-md) calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
+        border-radius: 18px 18px 0 0;
+        background: var(--color-surface);
+        box-shadow: 0 -8px 30px rgba(0, 0, 0, .2);
+        animation: sheet-up .25s ease-out;
+    }
+    .sheet[open] .sheet__head {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-sm);
+        margin: 0 calc(-1 * var(--space-md)) var(--space-sm);
+        padding: var(--space-md) var(--space-md) var(--space-sm);
+        background: var(--color-surface);
+        border-bottom: 1px solid var(--color-border);
+    }
+    .sheet__title { margin: 0; font-size: 1.05rem; }
+    :root.has-open-sheet body { overflow: hidden; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .sheet[open] > .sheet__panel, .sheet[open]::before { animation: none; }
+}
+
+/* Cambio de día deslizando (gestos.js): pista solo en pantallas táctiles
+   y un pequeño desplazamiento de la página mientras carga la otra. */
+.day-nav__hint { display: none; }
+@media (hover: none) and (pointer: coarse) {
+    .day-nav__hint { display: inline; }
+}
+main.is-leaving-left, main.is-leaving-right { transition: transform .18s ease-out, opacity .18s ease-out; opacity: .4; }
+main.is-leaving-left  { transform: translateX(-24px); }
+main.is-leaving-right { transform: translateX(24px); }
+@media (prefers-reduced-motion: reduce) {
+    main.is-leaving-left, main.is-leaving-right { transform: none; transition: none; }
+}
+
+/* Historial y récords del ejercicio, plegados en el entreno. */
+.history-details { margin: var(--space-sm) 0; }
+.history-details > .tool__summary { white-space: nowrap; }
+.history-details[open] > .tool__summary { margin-bottom: var(--space-sm); }
+.tool__extra { font-weight: 500; color: var(--color-text-muted); }
+.tool[open] .tool__extra { color: inherit; }
+
+/* Estado vacío con su siguiente paso: el texto y, debajo, el botón. */
+div.empty-state > p { margin: 0 0 var(--space-sm); }
+div.empty-state > :last-child { margin-bottom: 0; }

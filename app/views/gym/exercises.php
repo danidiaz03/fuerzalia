@@ -107,7 +107,10 @@
 <!-- Listado -->
 <section class="card">
     <?php if ($exercises === []) : ?>
-        <p class="empty-state">No hay ejercicios que coincidan con el filtro.</p>
+        <div class="empty-state">
+            <p>No hay ejercicios que coincidan con el filtro.</p>
+            <a class="btn btn--secondary btn--sm" href="<?= e(url('/gym/ejercicios')) ?>"><?= icon('x') ?> Quitar el filtro</a>
+        </div>
     <?php else : ?>
         <ul class="list">
             <?php foreach ($exercises as $exercise) : ?>

@@ -22,7 +22,10 @@
     <h2 class="card__title">Media diaria</h2>
 
     <?php if ($average['days'] === 0) : ?>
-        <p class="empty-state">Sin registros esta semana.</p>
+        <div class="empty-state">
+            <p>Sin registros esta semana.</p>
+            <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion')) ?>"><?= icon('utensils') ?> Ir al diario</a>
+        </div>
     <?php else : ?>
         <p class="card__note">
             Calculada sobre <?= $average['days'] === 1 ? 'el único día' : 'los ' . e((string) $average['days']) . ' días' ?> con comidas registradas.

@@ -1119,6 +1119,10 @@ Criterios que sigue la interfaz, por si se añade algo nuevo:
 - **Una sola fila para lo secundario.** Las herramientas de cada ejercicio del entreno (Cambiar · Técnica · Nota) son botones pequeños en una fila, y los accesos del diario (plan semanal, recetas, plantillas…) se deslizan en una sola línea en el móvil.
 - **El botón que más se pulsa, el más grande.** En el móvil, «Añadir serie» va primero y a todo el ancho.
 - **Sin botones que sobran.** Elegir la fecha del diario ya cambia de día (`data-autosubmit`); «Salir» vive en la hoja «Más» del móvil, no en la barra superior.
+- **Añadir comida en un panel inferior.** En el móvil, «Añadir a desayuno» (y al resto de comidas) sube como hoja desde abajo (`details.sheet`, `setupSheets()` en `app.js`): fondo oscurecido, el foco ya en el buscador, se cierra tocando fuera, con su botón o con Escape, y la página no se mueve detrás. En escritorio se despliega en la página. Sin JavaScript sigue funcionando como un desplegable.
+- **Deslizar para cambiar de día.** En el diario, un deslizamiento horizontal claro pasa al día anterior o al siguiente (`data-swipe-nav`, `gestos.js`); no cuenta si empieza en una fila de deslizar para borrar, un campo o algo con scroll propio.
+- **Lo que se consulta a veces, plegado.** En el entreno, el historial y los récords de cada ejercicio van en «Récords e historial», con el mejor récord a la vista en el propio botón.
+- **Un vacío propone el siguiente paso.** «Aún no has registrado ningún entreno» lleva su botón para registrarlo; las comidas vacías no pintan recuadro, porque el botón de añadir ya lo dice.
 - **Nada se sale de la pantalla.** Revisar `document.documentElement.scrollWidth` a 375 px: un solo elemento que desborda hace que toda la página se desplace de lado.
 
 ### Accesibilidad

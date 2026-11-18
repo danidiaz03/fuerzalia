@@ -19,7 +19,10 @@
     <h2 class="card__title">Te han compartido</h2>
 
     <?php if ($received === []) : ?>
-        <p class="empty-state">Nadie te ha compartido ninguna rutina todavía.</p>
+        <div class="empty-state">
+            <p>Nadie te ha compartido ninguna rutina todavía. Mientras tanto, en la biblioteca hay rutinas listas para copiar.</p>
+            <a class="btn btn--secondary btn--sm" href="<?= e(url('/gym/biblioteca')) ?>"><?= icon('book') ?> Ver la biblioteca</a>
+        </div>
     <?php else : ?>
         <ul class="list">
             <?php foreach ($received as $share) : ?>

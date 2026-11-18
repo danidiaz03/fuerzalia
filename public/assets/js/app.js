@@ -404,6 +404,54 @@
         });
     }
 
+    // Paneles inferiores (.sheet, un <details>): en el móvil se abren como
+    // hoja que sube desde abajo. Aquí: cerrar tocando el fondo, con su
+    // botón o con Escape; el foco al primer campo; y la página quieta
+    // detrás mientras está abierto.
+    function setupSheets() {
+        const sheets = document.querySelectorAll('details.sheet');
+        if (!sheets.length) { return; }
+
+        const isPhone = function () { return window.matchMedia('(max-width: 767px)').matches; };
+        const syncLock = function () {
+            const anyOpen = isPhone() && document.querySelector('details.sheet[open]') !== null;
+            document.documentElement.classList.toggle('has-open-sheet', anyOpen);
+        };
+
+        sheets.forEach(function (sheet) {
+            sheet.addEventListener('toggle', function () {
+                if (sheet.open) {
+                    // Solo uno abierto a la vez.
+                    sheets.forEach(function (other) { if (other !== sheet) { other.open = false; } });
+                    if (isPhone()) {
+                        const first = sheet.querySelector('.sheet__panel input[type="search"], .sheet__panel input:not([type="hidden"])');
+                        if (first) { window.setTimeout(function () { first.focus(); }, 260); }
+                    }
+                } else {
+                    const trigger = sheet.querySelector('.sheet__trigger');
+                    if (trigger && isPhone() && sheet.contains(document.activeElement)) { trigger.focus(); }
+                }
+                syncLock();
+            });
+
+            // El fondo oscurecido es el ::before del propio <details>: un
+            // toque ahí llega con target === sheet.
+            sheet.addEventListener('click', function (event) {
+                if (event.target === sheet && sheet.open) { sheet.open = false; }
+            });
+
+            sheet.querySelectorAll('[data-sheet-close]').forEach(function (btn) {
+                btn.addEventListener('click', function () { sheet.open = false; });
+            });
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') { return; }
+            const open = document.querySelector('details.sheet[open]');
+            if (open && isPhone()) { open.open = false; }
+        });
+    }
+
     function focusFirstInvalid() {
         const first = document.querySelector('main [aria-invalid="true"]');
         if (first && !document.querySelector('main [autofocus]')) { first.focus(); }
@@ -470,5 +518,6 @@
         linkFieldMessages();
         focusFirstInvalid();
         setupAutoSubmit();
+        setupSheets();
     });
 })();
