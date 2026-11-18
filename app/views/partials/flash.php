@@ -18,7 +18,8 @@ $styles = [
     $style = $styles[$type] ?? $styles['info'];
     foreach ($messages as $message) :
         ?>
-        <div class="alert <?= e($style['class']) ?>" role="alert">
+        <?php // Errores y avisos interrumpen (alert); lo demás se anuncia sin cortar (status). ?>
+        <div class="alert <?= e($style['class']) ?>" role="<?= in_array($type, ['error', 'warning'], true) ? 'alert' : 'status' ?>">
             <span class="alert__icon" aria-hidden="true"><?= icon($style['icon']) ?></span>
             <span><?= e($message) ?></span>
         </div>

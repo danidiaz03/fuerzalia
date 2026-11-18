@@ -19,11 +19,11 @@
     }
 
     const COLORS = {
-        primary: cssVar('--color-primary', '#e8590c'),
+        primary: cssVar('--color-primary', '#c2410c'),
         blue: cssVar('--color-protein', '#1c7ed6'),
         amber: cssVar('--color-carbs', '#f59f00'),
         purple: cssVar('--color-fat', '#ae3ec9'),
-        green: cssVar('--color-success', '#0b8457'),
+        green: cssVar('--color-success', '#087346'),
         grid: cssVar('--color-border', 'rgba(31, 41, 51, .08)'),
         text: cssVar('--color-text-muted', '#52606d')
     };

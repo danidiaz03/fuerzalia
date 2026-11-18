@@ -332,14 +332,57 @@
     }
 
     /** Oculta los mensajes flash de éxito pasados unos segundos. */
+    // Los avisos de «hecho» se van solos a los 6 s, salvo mientras el
+    // ratón o el foco estén encima: quien lo está leyendo despacio (o con
+    // lector de pantalla y teclado) no lo pierde a media frase.
     function autoHideAlerts() {
         document.querySelectorAll('.alert--success').forEach(function (alert) {
-            window.setTimeout(function () {
+            let timer = null;
+            const hide = function () {
                 alert.style.transition = 'opacity .4s ease';
                 alert.style.opacity = '0';
                 window.setTimeout(function () { alert.remove(); }, 400);
-            }, 6000);
+            };
+            const arm = function () { timer = window.setTimeout(hide, 6000); };
+            const hold = function () { window.clearTimeout(timer); };
+
+            alert.addEventListener('mouseenter', hold);
+            alert.addEventListener('focusin', hold);
+            alert.addEventListener('mouseleave', arm);
+            alert.addEventListener('focusout', arm);
+            arm();
         });
+    }
+
+    // Accesibilidad de los formularios, para todas las vistas a la vez:
+    // el mensaje de error y la ayuda de cada campo quedan ligados a él
+    // (aria-describedby), el campo con error se marca aria-invalid y, si
+    // la página vuelve con errores, el foco va al primero. Así el lector
+    // de pantalla dice «Email, no válido, Ese email ya está registrado»
+    // en vez de dejarlo como un texto suelto debajo.
+    let fieldMessageSeq = 0;
+
+    function linkFieldMessages(root) {
+        (root || document).querySelectorAll('.field').forEach(function (field) {
+            const control = field.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea');
+            if (!control) { return; }
+
+            const ids = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+
+            field.querySelectorAll(':scope > .field__error, :scope > .field__hint').forEach(function (msg) {
+                if (!msg.id) { msg.id = 'campo-msg-' + (++fieldMessageSeq); }
+                if (ids.indexOf(msg.id) === -1) { ids.push(msg.id); }
+                if (msg.classList.contains('field__error')) { control.setAttribute('aria-invalid', 'true'); }
+            });
+
+            if (control.classList.contains('has-error')) { control.setAttribute('aria-invalid', 'true'); }
+            if (ids.length) { control.setAttribute('aria-describedby', ids.join(' ')); }
+        });
+    }
+
+    function focusFirstInvalid() {
+        const first = document.querySelector('main [aria-invalid="true"]');
+        if (first && !document.querySelector('main [autofocus]')) { first.focus(); }
     }
 
     // Se expone para los demás módulos (workout.js, nutrition.js,
@@ -350,6 +393,7 @@
         csrfToken: csrfToken,
         baseUrl: baseUrl,
         meta: meta,
+        linkFieldMessages: linkFieldMessages,
         // La rellena registerServiceWorker() en cuanto el registro esté listo.
         swRegistration: null
     };
@@ -399,5 +443,7 @@
         setupAiSettingsForm();
         setupFastingProtocolForm();
         autoHideAlerts();
+        linkFieldMessages();
+        focusFirstInvalid();
     });
 })();

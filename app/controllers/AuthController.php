@@ -177,7 +177,7 @@ final class AuthController extends Controller
             $body = '<p>Hola ' . e($user['name']) . ',</p>'
                 . '<p>Has pedido restablecer tu contraseña de Fuerzalia. Pulsa el botón para elegir una nueva:</p>'
                 . '<p style="margin:24px 0;"><a href="' . e($link) . '" '
-                . 'style="background:#e8590c;color:#fff;padding:12px 22px;border-radius:8px;'
+                . 'style="background:#c2410c;color:#fff;padding:12px 22px;border-radius:8px;'
                 . 'text-decoration:none;display:inline-block;">Restablecer contraseña</a></p>'
                 . '<p style="font-size:13px;color:#52606d;">El enlace caduca en ' . $minutes . ' minutos. '
                 . 'Si no has sido tú, ignora este correo: tu contraseña no cambiará.</p>'

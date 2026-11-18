@@ -1098,6 +1098,15 @@ En **Perfil › Apariencia** se eligen tres cosas, que se guardan en `user_profi
 El layout los escribe como `data-accent`, `data-font-size` y `data-contrast` en `<html>` **antes de pintar**, así que no hay parpadeo. Cada acento solo redefine `--color-primary` y sus derivadas (sección 20 de `main.css`), con su versión clara y su versión oscura: botones, enlaces, anillos y gráficas lo siguen solos, porque `charts.js` lee el color primario del tema activo. Con un acento distinto del de serie, el `theme-color` de la barra del navegador también lo sigue.
 
 `theme.js` guarda una copia en `localStorage` para las pantallas sin sesión (login, registro): ahí no hay perfil que consultar y, sin esa copia, la pantalla de entrada se vería con los colores de serie.
+
+### Accesibilidad
+
+Lo que la app cuida para que se pueda usar con teclado, lector de pantalla o poca vista:
+
+- **Contraste WCAG AA** (4,5:1 en texto normal) en los dos temas y con los cinco acentos. El naranja de los botones y enlaces es `#c2410c`: el naranja vivo de la marca (`#e8590c`) solo daba 3,6:1 con texto blanco, así que se queda en el logo y el icono de la app. El texto sobre color principal o de error usa `--color-primary-text` / `--color-error-text`, que en el tema oscuro es casi negro, nunca un blanco fijo.
+- **Formularios**: `app.js` (`linkFieldMessages`) liga a cada campo su error y su ayuda con `aria-describedby`, marca el campo con `aria-invalid` y, si la página vuelve con errores, pone el foco en el primero. Todas las etiquetas están asociadas a su campo.
+- **Avisos**: los de error y advertencia usan `role="alert"`; los de «hecho», `role="status"`, que se anuncia sin interrumpir. Estos últimos se van solos a los 6 s, pero no mientras el ratón o el foco estén encima.
+- Enlace «Saltar al contenido», foco visible en todo lo que se pulsa, iconos decorativos ocultos al lector, `prefers-reduced-motion` respetado y, en **Perfil › Apariencia**, letra más grande y alto contraste.
 ## Metas
 
 En `/metas` pones una meta explícita con un asistente sencillo: qué

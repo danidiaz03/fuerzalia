@@ -267,7 +267,7 @@ final class MailService
             . '<meta name="viewport" content="width=device-width, initial-scale=1"></head>'
             . '<body style="margin:0;padding:24px;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#1f2933;">'
             . '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">'
-            . '<h1 style="margin:0 0 8px;font-size:20px;color:#e8590c;">' . $appName . '</h1>'
+            . '<h1 style="margin:0 0 8px;font-size:20px;color:#c2410c;">' . $appName . '</h1>'
             . '<h2 style="margin:0 0 16px;font-size:17px;">' . e($title) . '</h2>'
             . $bodyHtml
             . '<hr style="border:none;border-top:1px solid #e4e7eb;margin:24px 0;">'

@@ -322,20 +322,20 @@ $disponibles  = array_values(array_filter(
                                 <?= csrf_field() ?>
 
                                 <div class="field">
-                                    <label>Series</label>
-                                    <input type="number" name="target_sets" min="1" max="20" value="<?= e((string) $item['target_sets']) ?>">
+                                    <label for="target-sets-<?= e((string) $item['id']) ?>">Series</label>
+                                    <input id="target-sets-<?= e((string) $item['id']) ?>" type="number" name="target_sets" min="1" max="20" value="<?= e((string) $item['target_sets']) ?>">
                                 </div>
                                 <div class="field">
-                                    <label>Reps mín.</label>
-                                    <input type="number" name="target_reps_min" min="1" max="100" value="<?= e((string) $item['target_reps_min']) ?>">
+                                    <label for="target-reps-min-<?= e((string) $item['id']) ?>">Reps mín.</label>
+                                    <input id="target-reps-min-<?= e((string) $item['id']) ?>" type="number" name="target_reps_min" min="1" max="100" value="<?= e((string) $item['target_reps_min']) ?>">
                                 </div>
                                 <div class="field">
-                                    <label>Reps máx.</label>
-                                    <input type="number" name="target_reps_max" min="1" max="100" value="<?= e((string) $item['target_reps_max']) ?>">
+                                    <label for="target-reps-max-<?= e((string) $item['id']) ?>">Reps máx.</label>
+                                    <input id="target-reps-max-<?= e((string) $item['id']) ?>" type="number" name="target_reps_max" min="1" max="100" value="<?= e((string) $item['target_reps_max']) ?>">
                                 </div>
                                 <div class="field">
-                                    <label>Descanso (s)</label>
-                                    <input type="number" name="target_rest_sec" min="0" max="600" step="15" value="<?= e((string) $item['target_rest_sec']) ?>">
+                                    <label for="target-rest-sec-<?= e((string) $item['id']) ?>">Descanso (s)</label>
+                                    <input id="target-rest-sec-<?= e((string) $item['id']) ?>" type="number" name="target_rest_sec" min="0" max="600" step="15" value="<?= e((string) $item['target_rest_sec']) ?>">
                                 </div>
                                 <div class="field">
                                     <label for="ss-<?= e((string) $item['id']) ?>">Superserie</label>
@@ -354,8 +354,8 @@ $disponibles  = array_values(array_filter(
                                     </p>
                                 </div>
                                 <div class="field field--wide">
-                                    <label>Notas</label>
-                                    <input type="text" name="notes" maxlength="255" value="<?= e($item['notes'] ?? '') ?>">
+                                    <label for="notes-<?= e((string) $item['id']) ?>">Notas</label>
+                                    <input id="notes-<?= e((string) $item['id']) ?>" type="text" name="notes" maxlength="255" value="<?= e($item['notes'] ?? '') ?>">
                                 </div>
                                 <div class="field field--actions">
                                     <button type="submit" class="btn btn--secondary btn--sm">Guardar</button>
@@ -424,20 +424,20 @@ $disponibles  = array_values(array_filter(
                 </div>
 
                 <div class="field">
-                    <label>Series</label>
-                    <input type="number" name="target_sets" min="1" max="20" value="3">
+                    <label for="target-sets-nuevo-<?= e((string) $day['id']) ?>">Series</label>
+                    <input id="target-sets-nuevo-<?= e((string) $day['id']) ?>" type="number" name="target_sets" min="1" max="20" value="3">
                 </div>
                 <div class="field">
-                    <label>Reps mín.</label>
-                    <input type="number" name="target_reps_min" min="1" max="100" value="8">
+                    <label for="target-reps-min-nuevo-<?= e((string) $day['id']) ?>">Reps mín.</label>
+                    <input id="target-reps-min-nuevo-<?= e((string) $day['id']) ?>" type="number" name="target_reps_min" min="1" max="100" value="8">
                 </div>
                 <div class="field">
-                    <label>Reps máx.</label>
-                    <input type="number" name="target_reps_max" min="1" max="100" value="12">
+                    <label for="target-reps-max-nuevo-<?= e((string) $day['id']) ?>">Reps máx.</label>
+                    <input id="target-reps-max-nuevo-<?= e((string) $day['id']) ?>" type="number" name="target_reps_max" min="1" max="100" value="12">
                 </div>
                 <div class="field">
-                    <label>Descanso (s)</label>
-                    <input type="number" name="target_rest_sec" min="0" max="600" step="15" value="90">
+                    <label for="target-rest-sec-nuevo-<?= e((string) $day['id']) ?>">Descanso (s)</label>
+                    <input id="target-rest-sec-nuevo-<?= e((string) $day['id']) ?>" type="number" name="target_rest_sec" min="0" max="600" step="15" value="90">
                 </div>
                 <div class="field">
                     <label for="ss-nuevo-<?= e((string) $day['id']) ?>">Superserie</label>

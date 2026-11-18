@@ -16,14 +16,18 @@
 :root {
     color-scheme: light;
 
-    --color-primary:        #e8590c;
-    --color-primary-dark:   #c94a06;
+    /* Accesibilidad: el naranja de marca (#e8590c) solo daba 3,6:1 con
+       texto blanco y como color de enlace. Este tono da 5,2:1 sobre
+       blanco y 4,6:1 sobre los fondos claros: cumple WCAG AA. El logo
+       e icono de la app conservan el naranja vivo. */
+    --color-primary:        #c2410c;
+    --color-primary-dark:   #9a3412;
     --color-primary-light:  #fff0e6;
     --color-primary-text:   #ffffff;
 
     --color-text:           #1a222d;
     --color-text-soft:      #4b5563;
-    --color-text-muted:     #6b7280;
+    --color-text-muted:     #5f6673;
 
     --color-bg:             #f4f5f7;
     --color-surface:        #ffffff;
@@ -32,11 +36,12 @@
     --color-border-strong:  #d1d5db;
     --color-track:          #eceef1;
 
-    --color-success:        #0b8457;
+    --color-success:        #087346;
     --color-success-bg:     #e6f6ef;
     --color-error:          #c92a2a;
     --color-error-bg:       #fdecec;
-    --color-warning:        #b26b00;
+    --color-error-text:     #ffffff;
+    --color-warning:        #8f5600;
     --color-warning-bg:     #fff6e5;
     --color-info:           #1864ab;
     --color-info-bg:        #e7f1fb;
@@ -91,6 +96,7 @@
         --color-success-bg:     rgba(76, 211, 154, .14);
         --color-error:          #ff7b7b;
         --color-error-bg:       rgba(255, 123, 123, .14);
+        --color-error-text:     #2a0505;
         --color-warning:        #ffc46b;
         --color-warning-bg:     rgba(255, 196, 107, .14);
         --color-info:           #7db8ff;
@@ -129,6 +135,7 @@
     --color-success-bg:     rgba(76, 211, 154, .14);
     --color-error:          #ff7b7b;
     --color-error-bg:       rgba(255, 123, 123, .14);
+    --color-error-text:     #2a0505;
     --color-warning:        #ffc46b;
     --color-warning-bg:     rgba(255, 196, 107, .14);
     --color-info:           #7db8ff;
@@ -306,7 +313,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
     height: 1.85rem;
     border-radius: 8px;
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-primary-text);
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
@@ -536,7 +543,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
     -webkit-appearance: none;
     appearance: none;
     padding-right: 2.5rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6673' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right .75rem center;
     background-size: 1.1rem;
@@ -1695,7 +1702,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     padding: 0 .22rem;
     border-radius: 999px;
     background: var(--color-error);
-    color: #fff;
+    color: var(--color-error-text);
     font-size: .62rem;
     font-weight: 700;
     line-height: 1rem;
@@ -2182,7 +2189,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     color: var(--color-error);
     border-color: color-mix(in srgb, var(--color-error) 45%, transparent);
 }
-.btn--danger:hover { background: var(--color-error); color: #fff; }
+.btn--danger:hover { background: var(--color-error); color: var(--color-error-text); }
 
 /* Indicador de pasos de la bienvenida (1/3, 2/3, 3/3). */
 .onboard-steps {
@@ -3952,8 +3959,8 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
    disparadores de siempre: preferencia del sistema e interruptor manual.
    --------------------------------------------------------------------- */
 :root[data-accent="verde"] {
-    --color-primary:       #0b8457;
-    --color-primary-dark:  #096b46;
+    --color-primary:       #087346;
+    --color-primary-dark:  #065c38;
     --color-primary-light: #e6f6ef;
     --color-primary-text:  #ffffff;
     --focus-ring:          0 0 0 3px rgba(11, 132, 87, .25);
@@ -4222,7 +4229,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
     border: 0;
     border-radius: var(--radius-sm);
     background: var(--color-error);
-    color: #fff;
+    color: var(--color-error-text);
     font-weight: 700;
     cursor: pointer;
 }
@@ -4879,7 +4886,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     height: 1.6rem;
     border-radius: 50%;
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-primary-text);
     font-size: .8125rem;
     font-weight: 700;
 }
@@ -5018,7 +5025,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
     padding: .05rem .35rem;
     border-radius: var(--radius-xs);
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-primary-text);
     font-size: .6875rem;
     font-weight: 700;
 }
@@ -5646,7 +5653,7 @@ tr.swipe-row.is-open .swipe-row__delete { display: block; }
 }
 .segmented__item input:checked + span {
     background: var(--color-primary);
-    color: #fff;
+    color: var(--color-primary-text);
     font-weight: 600;
 }
 .segmented__item input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: -2px; }

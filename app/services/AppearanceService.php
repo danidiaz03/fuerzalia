@@ -29,8 +29,8 @@ final class AppearanceService
      * @var array<string, array{label:string, swatch:string}>
      */
     public const ACCENTS = [
-        'naranja' => ['label' => 'Naranja', 'swatch' => '#e8590c'],
-        'verde'   => ['label' => 'Verde',   'swatch' => '#0b8457'],
+        'naranja' => ['label' => 'Naranja', 'swatch' => '#c2410c'],
+        'verde'   => ['label' => 'Verde',   'swatch' => '#087346'],
         'azul'    => ['label' => 'Azul',    'swatch' => '#1864ab'],
         'morado'  => ['label' => 'Morado',  'swatch' => '#7048e8'],
         'rosa'    => ['label' => 'Rosa',    'swatch' => '#c2255c'],

@@ -215,7 +215,7 @@ final class WeeklyReportService
         $html = '<p>Hola ' . e($name) . ',</p>'
             . '<p>Este es tu resumen de la semana del ' . e($rangeLabel) . ':</p>';
 
-        $html .= '<h3 style="margin:20px 0 6px;font-size:15px;color:#e8590c;">Entrenos</h3>'
+        $html .= '<h3 style="margin:20px 0 6px;font-size:15px;color:#c2410c;">Entrenos</h3>'
             . '<p style="margin:0 0 4px;">'
             . ($sessions === 0
                 ? 'No registraste ningún entreno esta semana.'
@@ -238,7 +238,7 @@ final class WeeklyReportService
             $html .= '</ul>';
         }
 
-        $html .= '<h3 style="margin:20px 0 6px;font-size:15px;color:#e8590c;">Nutrición</h3>';
+        $html .= '<h3 style="margin:20px 0 6px;font-size:15px;color:#c2410c;">Nutrición</h3>';
 
         if ($mealDays === 0) {
             $html .= '<p style="margin:0;">No registraste ninguna comida esta semana.</p>';
@@ -253,7 +253,7 @@ final class WeeklyReportService
                 . '</p>';
         }
 
-        $html .= '<h3 style="margin:20px 0 6px;font-size:15px;color:#e8590c;">Peso</h3>';
+        $html .= '<h3 style="margin:20px 0 6px;font-size:15px;color:#c2410c;">Peso</h3>';
 
         if ($latestWeight === null) {
             $html .= '<p style="margin:0;">Todavía no has anotado ningún peso.</p>';
@@ -264,7 +264,7 @@ final class WeeklyReportService
                 . '</p>';
         }
 
-        $html .= '<h3 style="margin:20px 0 6px;font-size:15px;color:#e8590c;">La semana que viene</h3>'
+        $html .= '<h3 style="margin:20px 0 6px;font-size:15px;color:#c2410c;">La semana que viene</h3>'
             . '<ul style="margin:4px 0;padding-left:20px;">';
         foreach ($tips as $tip) {
             $html .= '<li>' . e($tip) . '</li>';
@@ -276,12 +276,12 @@ final class WeeklyReportService
         $monthReportUrl = self::monthReportUrlIfMonthEnds($weekEnd, $appUrl);
 
         if ($monthReportUrl !== null) {
-            $html .= '<p style="margin:12px 0 0;"><a href="' . e($monthReportUrl) . '" style="color:#e8590c;">'
+            $html .= '<p style="margin:12px 0 0;"><a href="' . e($monthReportUrl) . '" style="color:#c2410c;">'
                 . 'Ver el informe completo del mes →</a></p>';
         }
 
         $html .= '<p style="margin-top:20px;"><a href="' . e($appUrl . '/') . '" '
-            . 'style="display:inline-block;background:#e8590c;color:#fff;text-decoration:none;'
+            . 'style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;'
             . 'padding:10px 18px;border-radius:8px;font-weight:600;">Abrir Fuerzalia</a></p>';
 
         $html .= '<p style="margin-top:24px;font-size:11px;color:#9aa5b1;">'
