@@ -114,7 +114,11 @@ final class HealthController extends Controller
     {
         $user = $this->requireAuth();
 
-        SleepLog::deleteForUser((int) $id, (int) $user['id']);
+        $row = SleepLog::findForUser((int) $id, (int) $user['id']);
+
+        if ($row !== null && SleepLog::deleteForUser((int) $id, (int) $user['id']) > 0) {
+            UndoService::remember('sleep_logs', $row);
+        }
 
         flash('success', 'Noche borrada.');
         redirect('/salud/sueno');

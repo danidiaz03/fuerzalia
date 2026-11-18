@@ -11,12 +11,6 @@ declare(strict_types=1);
 
 final class NutritionController extends Controller
 {
-    /** Sesión: la última entrada borrada, para «Deshacer». */
-    private const UNDO_KEY = '_undo_meal_entry';
-
-    /** Tiempo para deshacer un borrado. */
-    private const UNDO_SECONDS = 600;
-
     use ReadsImageInput;
 
     protected string $activeNav = 'nutrition';
@@ -283,37 +277,9 @@ final class NutritionController extends Controller
         MealEntry::deleteForUser((int) $id, $userId);
 
         // Sin confirmación previa: en su lugar, «Deshacer» durante un rato.
-        Session::set(self::UNDO_KEY, ['row' => $entry, 'at' => time()]);
-        offer_undo('/nutricion/comidas/deshacer');
+        UndoService::remember('meal_entries', $entry);
 
         $this->afterChange($userId, (string) $entry['entry_date'], 'Entrada eliminada.');
-    }
-
-    /**
-     * POST /nutricion/comidas/deshacer — vuelve a crear la última entrada
-     * borrada, tal cual era (mismo id), si es de esta persona y no han
-     * pasado más de 10 minutos.
-     */
-    public function undoDelete(): void
-    {
-        $user   = $this->requireAuth();
-        $userId = (int) $user['id'];
-        $undo   = Session::get(self::UNDO_KEY);
-        Session::forget(self::UNDO_KEY);
-
-        $row = is_array($undo) ? ($undo['row'] ?? null) : null;
-
-        if (!is_array($row) || (int) ($row['user_id'] ?? 0) !== $userId || time() - (int) $undo['at'] > self::UNDO_SECONDS) {
-            $this->respond(false, 'Ya no se puede deshacer.', '/nutricion');
-        }
-
-        // Si mientras tanto alguien hubiera ocupado ese id, va con uno nuevo.
-        if (MealEntry::find((int) $row['id']) !== null) {
-            unset($row['id']);
-        }
-
-        Database::insert('meal_entries', $row);
-        $this->afterChange($userId, (string) $row['entry_date'], 'Entrada recuperada.');
     }
 
     /** POST /nutricion/copiar — repetir el menú de otro día */

@@ -62,6 +62,7 @@ PHP 8 puro, MySQL 8 y JavaScript vanilla: **sin frameworks, sin Composer y sin h
 - [Mapa de rutas](#mapa-de-rutas)
 - [Decisiones de diseño](#decisiones-de-diseño)
 - [Seguridad](#seguridad)
+- [Velocidad](#velocidad)
 - [Mantenimiento](#mantenimiento)
 - [Resolución de problemas](#resolución-de-problemas)
 - [Vista previa sin instalar nada](#vista-previa-sin-instalar-nada)
@@ -1124,7 +1125,7 @@ Criterios que sigue la interfaz, por si se añade algo nuevo:
 - **Lo que se consulta a veces, plegado.** En el entreno, el historial y los récords de cada ejercicio van en «Récords e historial», con el mejor récord a la vista en el propio botón.
 - **Un vacío propone el siguiente paso.** «Aún no has registrado ningún entreno» lleva su botón para registrarlo; las comidas vacías no pintan recuadro, porque el botón de añadir ya lo dice.
 - **Confirmar con una ventana propia, no la del navegador.** Todo formulario con `data-confirm` abre una ventana de la app (en el móvil, abajo, a mano del pulgar) con el botón diciendo lo que va a pasar («Sí, borrar», «Sí, quitar», «Sí, salir») y el foco en «Cancelar». Funciona también con los formularios que se pintan después por JavaScript; sin `<dialog>`, vuelve a `window.confirm`. `data-confirm-ok` cambia el texto del botón.
-- **Deshacer mejor que preguntar.** Borrar una entrada del diario no pregunta: el aviso trae «Deshacer» durante 10 minutos (`offer_undo()` en `helpers.php`, `POST /nutricion/comidas/deshacer`), y la entrada vuelve tal cual era.
+- **Deshacer mejor que preguntar.** Borrar una entrada del diario, un peso, unas medidas, una actividad de cardio o una noche de sueño no pregunta: el aviso trae «Deshacer» durante 10 minutos y la fila vuelve tal cual era (`UndoService`, `POST /deshacer`). Solo admite las tablas de su lista, solo la fila de quien la borró y una sola vez. Para añadir otro borrado: leer la fila, borrarla y llamar a `UndoService::remember('tabla', $fila)`.
 - **El botón que se pulsa dice que está trabajando.** Al enviar, el botón pulsado (no el primero del formulario) se desactiva y muestra una ruedita sin perder su icono; si se vuelve atrás con el navegador, se restaura.
 - **Nada se sale de la pantalla.** Revisar `document.documentElement.scrollWidth` a 375 px: un solo elemento que desborda hace que toda la página se desplace de lado.
 
@@ -2069,7 +2070,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/gym/movilidad/{id}/terminar` | (POST) Registrarla como sesión de movilidad |
 | `/gym/descarga` | (POST) Empezar la semana de descarga; `/posponer` la esconde una semana y `/terminar` la acaba antes |
 | `/gym/biblioteca` | Biblioteca de rutinas: plantillas de Fuerzalia y rutinas publicadas, con filtros |
-| `/nutricion/comidas/deshacer` | (POST) Recupera la última entrada borrada del diario (10 minutos) |
+| `/deshacer` | (POST) Recupera lo último que se ha borrado (entrada del diario, peso, medidas, actividad o noche de sueño), durante 10 minutos |
 | `/gym/entrenos/{id}/cambiar` | (POST) Cambiar un ejercicio de la rutina por otro, hoy o también en la rutina; `/cambiar/deshacer` vuelve al original |
 | `/gym/biblioteca/{id}` | Una rutina publicada en solo lectura; `/copiar` (POST) la copia y `/retirar` (POST, administración) la saca |
 | `/gym/biblioteca/plantillas/{key}` | (POST) Copiar una de las plantillas de Fuerzalia |
@@ -2326,6 +2327,13 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 **Limitación conocida:** el formulario de registro sí dice si un email ya está en uso. Es un compromiso deliberado — la alternativa (registrar en silencio y avisar por correo) complica bastante el alta para lo que aporta en una aplicación personal. Si vas a abrirla a mucha gente, conviene reconsiderarlo.
 
 ---
+
+## Velocidad
+
+- **Servidor:** las pantallas principales responden en 3–25 ms en local (medido con `curl` sobre inicio, gimnasio, entreno, diario y progreso).
+- **Compresión:** `public/.htaccess` comprime HTML, CSS, JavaScript, JSON y SVG (Brotli si el servidor lo tiene, si no gzip). `main.css` pasa de ~200 KB a ~40 KB por la red y `app.js` de ~26 KB a ~8 KB. Se declaran `text/javascript` y `application/javascript` porque cada servidor usa uno.
+- **Caché:** el CSS y el JavaScript van siempre con `?v=<fecha del archivo>` (helper `asset()`), así que se guardan un año con `immutable` y el navegador ni pregunta; al cambiar un archivo cambia su URL. `sw.js` y `manifest.webmanifest` van con `no-cache` para que las actualizaciones lleguen siempre.
+- Comprobado con un Apache 2.4 local con el `.htaccess` real (cabeceras `Content-Encoding`, `Cache-Control` y `Expires`).
 
 ## Mantenimiento
 

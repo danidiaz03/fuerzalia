@@ -127,7 +127,11 @@ final class BodyController extends Controller
     {
         $user = $this->requireAuth();
 
-        BodyMeasurement::deleteForUser((int) $id, (int) $user['id']);
+        $row = BodyMeasurement::findForUser((int) $id, (int) $user['id']);
+
+        if ($row !== null && BodyMeasurement::deleteForUser((int) $id, (int) $user['id']) > 0) {
+            UndoService::remember('body_measurements', $row);
+        }
 
         flash('success', 'Registro de medidas eliminado.');
         redirect('/cuerpo');

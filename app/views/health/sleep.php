@@ -189,7 +189,7 @@
                         </td>
                         <td class="sets-table__actions">
                             <form method="post" action="<?= e(url('/salud/sueno/' . $night['id'] . '/borrar')) ?>"
-                                  class="inline-form" data-confirm="¿Borrar esta noche?">
+                                  class="inline-form">
                                 <?= csrf_field() ?>
                                 <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar noche">×</button>
                             </form>

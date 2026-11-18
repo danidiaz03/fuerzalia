@@ -199,7 +199,7 @@ $renderChange = static function (?float $value): string {
                             <?php endforeach; ?>
                             <td class="sets-table__actions">
                                 <form method="post" action="<?= e(url('/cuerpo/medidas/' . $entry['id'] . '/borrar')) ?>"
-                                      class="inline-form" data-confirm="¿Borrar las medidas de este día?">
+                                      class="inline-form">
                                     <?= csrf_field() ?>
                                     <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar medidas del <?= e(format_date($entry['measured_on'])) ?>">
                                         <?= icon('trash') ?>

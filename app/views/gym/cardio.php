@@ -233,7 +233,7 @@ $percent = min(100, $meta > 0 ? round(($weekMinutes / $meta) * 100, 1) : 0.0);
                         </td>
                         <td class="sets-table__actions">
                             <form method="post" action="<?= e(url('/gym/cardio/' . $activity['id'] . '/borrar')) ?>"
-                                  class="inline-form" data-confirm="¿Borrar esta actividad?">
+                                  class="inline-form">
                                 <?= csrf_field() ?>
                                 <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar actividad">×</button>
                             </form>

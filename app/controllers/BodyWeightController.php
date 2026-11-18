@@ -97,8 +97,12 @@ final class BodyWeightController extends Controller
         $user   = $this->requireAuth();
         $userId = (int) $user['id'];
 
-        BodyWeight::deleteForUser((int) $id, $userId);
-        UserProfile::recalculate($userId);
+        $row = BodyWeight::findForUser((int) $id, $userId);
+
+        if ($row !== null && BodyWeight::deleteForUser((int) $id, $userId) > 0) {
+            UserProfile::recalculate($userId);
+            UndoService::remember('body_weights', $row);
+        }
 
         flash('success', 'Registro eliminado.');
         redirect('/gym/peso');

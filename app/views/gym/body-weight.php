@@ -195,7 +195,7 @@ $renderTrend = static function (?float $value, string $goal): string {
                         <td><?= e($entry['notes'] ?? '') ?></td>
                         <td class="sets-table__actions">
                             <form method="post" action="<?= e(url('/gym/peso/' . $entry['id'] . '/borrar')) ?>"
-                                  class="inline-form" data-confirm="¿Borrar este registro de peso?">
+                                  class="inline-form">
                                 <?= csrf_field() ?>
                                 <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar registro">×</button>
                             </form>

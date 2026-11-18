@@ -30,6 +30,8 @@ $router->post('/recuperar',     'AuthController@sendResetLink');
 $router->get('/restablecer',    'AuthController@showReset');
 $router->post('/restablecer',   'AuthController@resetPassword');
 
+// «Deshacer» del último borrado (UndoService).
+$router->post('/deshacer',      'UndoController@restore');
 $router->post('/logout',        'AuthController@logout');
 
 // Probar sin cuenta: cuenta de invitado de 24 horas con datos de ejemplo.
@@ -251,7 +253,6 @@ $router->post('/nutricion/texto',                   'NutritionController@analyze
 $router->post('/nutricion/comidas',                 'NutritionController@addEntry');
 // Antes de /nutricion/comidas/{id}: si no, «estimada» se tomaría por un id.
 $router->post('/nutricion/comidas/estimada',        'NutritionController@addEstimated');
-$router->post('/nutricion/comidas/deshacer',        'NutritionController@undoDelete');
 $router->post('/nutricion/comidas/{id}',            'NutritionController@updateEntry');
 $router->post('/nutricion/comidas/{id}/borrar',     'NutritionController@deleteEntry');
 $router->post('/nutricion/copiar',                  'NutritionController@copyDay');

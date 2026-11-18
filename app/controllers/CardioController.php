@@ -107,7 +107,11 @@ final class CardioController extends Controller
     {
         $user = $this->requireAuth();
 
-        Activity::deleteForUser((int) $id, (int) $user['id']);
+        $row = Activity::findForUser((int) $id, (int) $user['id']);
+
+        if ($row !== null && Activity::deleteForUser((int) $id, (int) $user['id']) > 0) {
+            UndoService::remember('activities', $row);
+        }
 
         flash('success', 'Actividad borrada.');
         redirect('/gym/cardio');
