@@ -49,7 +49,7 @@ $initial   = mb_strtoupper(mb_substr((string) $publicUser['name'], 0, 1));
     <div class="public-profile__header">
         <a class="brand" href="<?= e(url('/')) ?>">
             <span class="brand__mark" aria-hidden="true"><?= icon('dumbbell') ?></span>
-            <span class="brand__text">Fit<span class="brand__accent">Track</span></span>
+            <span class="brand__text">Fuerza<span class="brand__accent">lia</span></span>
         </a>
         <a class="btn btn--primary btn--sm" href="<?= e(url('/registro')) ?>">Crear mi cuenta</a>
     </div>

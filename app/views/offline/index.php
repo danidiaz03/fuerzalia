@@ -28,7 +28,7 @@
 <header class="topbar topbar--guest">
     <span class="brand">
         <span class="brand__mark"><?= icon('dumbbell') ?></span>
-        <span class="brand__text">Fit<span class="brand__accent">Track</span></span>
+        <span class="brand__text">Fuerza<span class="brand__accent">lia</span></span>
     </span>
 </header>
 

@@ -146,7 +146,7 @@ final class ShareCardService
         self::statLine($img, $padX, $y, $kcalLine, $kcalNote, $accent, $textMuted);
 
         // --- Pie: el dominio de la app, sin esquema ni barras ---
-        $host = (string) (parse_url((string) config('app.url', ''), PHP_URL_HOST) ?: 'fuerzalia');
+        $host = (string) (parse_url((string) config('app.url', ''), PHP_URL_HOST) ?: 'fuerzalia.com');
         self::text($img, $padX, $cardY2 - 36, $host, 22, $textMuted, false);
 
         if (!self::hasTtfFonts()) {
@@ -223,7 +223,7 @@ final class ShareCardService
             );
         }
 
-        $host = (string) (parse_url((string) config('app.url', ''), PHP_URL_HOST) ?: 'fuerzalia');
+        $host = (string) (parse_url((string) config('app.url', ''), PHP_URL_HOST) ?: 'fuerzalia.com');
         self::text($img, $padX, $cardY2 - 36, $host, 22, $textMuted, false);
 
         ob_start();

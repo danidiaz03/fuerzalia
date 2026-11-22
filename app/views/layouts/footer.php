@@ -12,7 +12,7 @@
     <div class="footer__inner">
         <p class="footer__brand">
             <span class="brand__mark" aria-hidden="true"><?= icon('dumbbell') ?></span>
-            <span>Fit<span class="brand__accent">Track</span> · Seguimiento de entrenamiento y nutrición</span>
+            <span>Fuerza<span class="brand__accent">lia</span> · Seguimiento de entrenamiento y nutrición</span>
         </p>
         <p class="footer__disclaimer">
             La información de esta aplicación es orientativa y no sustituye el consejo

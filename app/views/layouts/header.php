@@ -89,7 +89,7 @@ $focusMode = ($activeNav ?? '') === 'onboarding';
     <header class="topbar topbar--guest">
         <a class="brand" href="<?= e(url('/')) ?>">
             <span class="brand__mark"><?= icon('dumbbell') ?></span>
-            <span class="brand__text">Fit<span class="brand__accent">Track</span></span>
+            <span class="brand__text">Fuerza<span class="brand__accent">lia</span></span>
         </a>
     </header>
 <?php endif; ?>

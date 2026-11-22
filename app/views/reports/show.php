@@ -52,7 +52,7 @@ $goalsAchieved = $report['goals']['achieved'];
     <header class="report__header">
         <span class="brand">
             <span class="brand__mark"><?= icon('dumbbell') ?></span>
-            <span class="brand__text">Fit<span class="brand__accent">Track</span></span>
+            <span class="brand__text">Fuerza<span class="brand__accent">lia</span></span>
         </span>
         <div>
             <h1 class="report__title">Informe de <?= e($report['label']) ?></h1>
