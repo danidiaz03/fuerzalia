@@ -60,7 +60,7 @@
     <?php if (!$isToday) : ?>
         · <a href="<?= e(url('/nutricion')) ?>">Volver a hoy</a>
     <?php endif; ?>
-    <span class="day-nav__hint">· desliza de lado para cambiar de día</span>
+    <span class="day-nav__hint">Desliza de lado para cambiar de día.</span>
 </p>
 
 <?php if (!$profileReady) : ?>

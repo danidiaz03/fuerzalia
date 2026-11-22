@@ -6228,7 +6228,8 @@ body { line-height: 1.55; }
    y un pequeño desplazamiento de la página mientras carga la otra. */
 .day-nav__hint { display: none; }
 @media (hover: none) and (pointer: coarse) {
-    .day-nav__hint { display: inline; }
+    /* En su propia línea: junto a la etiqueta «hoy» se montaban al partir. */
+    .day-nav__hint { display: block; margin-top: .2rem; font-size: .8125rem; }
 }
 main.is-leaving-left, main.is-leaving-right { transition: transform .18s ease-out, opacity .18s ease-out; opacity: .4; }
 main.is-leaving-left  { transform: translateX(-24px); }
@@ -6345,3 +6346,99 @@ div.empty-state > :last-child { margin-bottom: 0; }
 }
 .install-card__share .icon { width: 1em; height: 1em; vertical-align: -.15em; }
 .install-card .actions-row { margin: var(--space-sm) 0 0; }
+
+/* =====================================================================
+   Revisión de responsive (detector de solapes a 320/375/414/768/1280).
+   ===================================================================== */
+
+/* Control segmentado (calidad del sueño): las columnas pueden encoger
+   por debajo del ancho de su texto; antes cinco opciones no cabían a
+   320 px, se pisaban y ensanchaban la página. En pantallas muy estrechas,
+   letra algo menor para que «Regular» quepa entero sin «…». */
+.segmented { grid-auto-columns: minmax(0, 1fr); }
+@media (max-width: 380px) {
+    .segmented__item span { font-size: .72rem; padding-left: .1rem; padding-right: .1rem; }
+}
+
+/* Un botón nunca más ancho que su sitio: si el texto no cabe en una
+   línea, parte en dos («Borrar mi cuenta para siempre» se salía 43 px a
+   320). En una línea sigue siendo lo normal. */
+.btn { max-width: 100%; white-space: normal; text-align: center; }
+.btn .icon { flex-shrink: 0; }
+
+/* Rejillas de cifras: tantas columnas como quepan con un mínimo de
+   6,25rem cada una, en cualquier contenedor y ancho. Antes eran 2/4/5
+   columnas fijas y, en una tarjeta estrecha, cada cifra se quedaba en
+   ~35 px útiles y «15.911» se salía. El número además se ajusta al ancho
+   de su caja (cqi). */
+.stats,
+.stats:has(> :nth-child(5)) { grid-template-columns: repeat(auto-fit, minmax(min(6.25rem, 100%), 1fr)); }
+@media (max-width: 480px) {
+    .stat { padding: var(--space-sm) .75rem; }
+    /* En mayúsculas «METABOLISMO» no cabía y se partía con guion. */
+    .stat__label { text-transform: none; letter-spacing: 0; font-size: .75rem; }
+}
+.stat { container-type: inline-size; min-width: 0; }
+.stat__value { font-size: min(1.5rem, 19cqi); overflow-wrap: anywhere; }
+.stat__value--date { font-size: min(1.05rem, 13cqi); white-space: nowrap; }
+
+/* Un <fieldset> por defecto nunca es más estrecho que su contenido
+   (min-width: min-content): en móvil empujaba las opciones fuera. */
+fieldset { min-width: 0; }
+.radio-card span { overflow-wrap: break-word; }
+
+/* Catálogo de ejercicios: la línea de grupo · material (con «Borrar»)
+   quedaba a 2 px de la etiqueta «propio» de la línea de arriba. */
+.list__body > .list__meta { display: block; margin-top: .35rem; }
+
+/* Interruptores seguidos (avisos, privacidad…): «.field label.switch»
+   les quitaba el margen y quedaban pegados aunque llevaran .mt-sm. */
+.switch + .switch,
+.field .switch + .switch,
+.field label.switch + label.switch { margin-top: .75rem; }
+
+/* Tipos de actividad de cardio: con 8,5rem no cabían radio, icono y
+   «Caminar» a la vez. */
+.kind-group .radio-card { flex-basis: 10rem; }
+
+/* Superserie en las listas: en su propia línea, encima del nombre (antes
+   se montaba sobre él al partir la línea). */
+.list__item .superset-tag { display: flex; margin-bottom: .2rem; }
+
+/* «Peso (kg)» y el botón «Discos» en un campo estrecho: que salte de
+   línea en vez de salirse. */
+.field .field__label--with-action { flex-wrap: wrap; row-gap: .25rem; }
+
+/* Cifras con textos largos en rejillas de 4-5 columnas (tableta). */
+.stat__label { overflow-wrap: break-word; }
+
+/* Plan semanal en escritorio (7 columnas): el día puede partir. */
+.plan-day__title { min-width: 0; overflow-wrap: break-word; }
+
+/* URL de la página pública en el perfil: que parta donde haga falta. */
+.field__hint a { overflow-wrap: anywhere; }
+
+/* Anotar series en tableta táctil: el formulario se queda en dos columnas
+   anchas, como en el móvil y en el modo entreno. Con cuatro columnas
+   estrechas los botones ±2,5 / ±1 se montaban unos sobre otros. */
+@media (hover: none) and (pointer: coarse) {
+    .set-form { grid-template-columns: 1fr 1fr; }
+    .set-form .field--actions { grid-column: 1 / -1; }
+}
+
+/* Accesos rápidos del inicio: columnas que pueden encoger (a 320 px la
+   rejilla se pasaba 20 px). */
+.quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) and (max-width: 899px) { .quick-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .quick-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.quick-action { min-width: 0; }
+@media (min-width: 62rem) {
+    /* Siete columnas: «Miércoles» en negrita rozaba el borde de la ficha. */
+    .plan-day__title { font-size: .8125rem; column-gap: .3rem; }
+}
+/* Pantallas muy estrechas (≤ 360 px): accesos rápidos con menos relleno
+   para que «Preguntar a la IA» quepa junto a su icono. */
+@media (max-width: 360px) {
+    .quick-action { gap: .5rem; padding: var(--space-xs) .6rem; font-size: .85rem; }
+    .quick-action__icon { width: 2rem; height: 2rem; }
+}

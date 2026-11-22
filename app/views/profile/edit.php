@@ -705,7 +705,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
 
             <?php if ((int) ($user['public_enabled'] ?? 0) === 1 && !empty($user['public_slug'])) : ?>
                 <p class="field__hint">
-                    <strong>Tu página:</strong>
+                    <strong>Tu página:</strong><br>
                     <a href="<?= e(url('/u/' . $user['public_slug'])) ?>" target="_blank" rel="noopener">
                         <?= e(rtrim((string) config('app.url', ''), '/')) ?>/u/<?= e($user['public_slug']) ?>
                     </a>
