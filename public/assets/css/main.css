@@ -6462,6 +6462,20 @@ fieldset { min-width: 0; }
     .topbar .icon-btn, .topbar .avatar { width: 40px; height: 40px; }
 }
 
+/* En escritorio la barra va arriba y en fila, con sitio de sobra. El
+   max-width en % de arriba (pensado para el móvil) dentro de un enlace de
+   ancho automático dejaba cada etiqueta en un par de letras: «I…», «G…».
+   Aquí vuelve a ser la barra normal de escritorio, con o sin --dense. */
+@media (min-width: 900px) {
+    .mainnav .mainnav__link { padding-left: var(--space-md); padding-right: var(--space-md); }
+    .mainnav .mainnav__icon { width: auto; }
+    .mainnav .mainnav__label {
+        max-width: none;
+        overflow: visible;
+        font-size: inherit;
+    }
+}
+
 /* Control segmentado (calidad del sueño): si las cinco opciones no caben
    en una fila (letra grande, pantalla estrecha), bajan a una segunda en
    vez de pisarse. Las líneas entre opciones son el hueco de 1 px sobre el
