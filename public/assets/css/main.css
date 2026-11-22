@@ -512,6 +512,17 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .field__optional { font-weight: 400; color: var(--color-text-muted); }
 
+/* Suelo para cualquier campo de texto: Safari en iOS amplía la página al
+   enfocar un campo con letra de menos de 16px y no la devuelve a su sitio.
+   Va dentro de :where() (especificidad cero) para que solo
+   mande donde ninguna otra regla dice nada —un <select> sin clase cogía los
+   13,3px del navegador— y con max() para no encoger la letra «Grande» o
+   «Muy grande». Si das tamaño a un campo en otra regla, que no baje de 16px:
+   tools/revisar-maquetacion.js lo marca como «ZOOM EN IOS». */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"],
+                 [type="submit"], [type="button"], [type="reset"], [type="image"], [type="hidden"]),
+       select, textarea) { font-size: max(16px, 1em); }
+
 .field input[type="text"],
 .field input[type="email"],
 .field input[type="password"],
@@ -1155,7 +1166,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 .data-table--editable input[type="number"] {
     width: 100%;
     min-width: 4.5rem;
-    font-size: .9rem;
+    font-size: 16px;   /* menos de 16px y iOS hace zoom al enfocar */
     padding: .35rem .5rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-xs);
@@ -1297,7 +1308,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 .qty-form input {
     width: 5.5rem;
     padding: .35rem .5rem;
-    font-size: .85rem;
+    font-size: 16px;   /* menos de 16px y iOS hace zoom al enfocar */
     border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-sm);
     background: var(--color-surface);

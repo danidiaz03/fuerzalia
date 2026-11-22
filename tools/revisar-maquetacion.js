@@ -13,6 +13,7 @@
      TEXTO SE SALE texto más ancho que su caja
      TEXTO CORTADO texto recortado sin «…»
      PÁGINA MÁS ANCHA  la página se desplaza de lado
+     ZOOM EN IOS   campo con letra de menos de 16px (iOS amplía al enfocarlo)
    Ignora lo fijo (barra inferior, avisos), lo oculto y el contenido de
    los <details> cerrados. Se usó en la revisión del 22-11-2026.
 
@@ -130,6 +131,15 @@
 
   // 4. La página se sale de lado
   if (doc.documentElement.scrollWidth > W + 1) out.push('PÁGINA MÁS ANCHA: ' + doc.documentElement.scrollWidth + ' > ' + W);
+
+  // 5. Campos con letra de menos de 16px: Safari en iOS amplía la página al
+  //    enfocarlos. Cuenta también los ocultos (hojas, desplegables cerrados):
+  //    cuando se abran tendrán la misma letra.
+  doc.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.tagName === 'INPUT' && /^(hidden|checkbox|radio|range|submit|button|reset|file|color|image)$/.test(el.type)) return;
+    const fs = parseFloat(cs(el).fontSize);
+    if (fs < 16) out.push('ZOOM EN IOS (' + Math.round(fs * 10) / 10 + 'px): ' + name(el));
+  });
 
   return out;
 })
