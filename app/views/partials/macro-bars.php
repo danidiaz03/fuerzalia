@@ -35,11 +35,14 @@ $macroRows = [
             <div class="bar-row__head">
                 <span class="bar-row__label"><?= e($macroRow['label']) ?></span>
                 <span class="bar-row__value">
-                    <strong><?= e(format_number($macroValue, 0)) ?></strong>
+                    <?php /* Número y unidad nunca se separan: en 320 px la línea
+                             parte antes de «/ 140 g», no deja la «g» sola. */ ?>
                     <?php if ($macroTarget > 0) : ?>
-                        / <?= e(format_number($macroTarget, 0)) ?>
+                        <strong><?= e(format_number($macroValue, 0)) ?></strong>
+                        <span class="nowrap">/&nbsp;<?= e(format_number($macroTarget, 0)) ?>&nbsp;<?= e($macroRow['unit']) ?></span>
+                    <?php else : ?>
+                        <span class="nowrap"><strong><?= e(format_number($macroValue, 0)) ?></strong>&nbsp;<?= e($macroRow['unit']) ?></span>
                     <?php endif; ?>
-                    <?= e($macroRow['unit']) ?>
                 </span>
             </div>
 
@@ -52,9 +55,9 @@ $macroRows = [
             <?php if ($macroLeft !== null) : ?>
                 <span class="bar-row__left">
                     <?php if ($macroLeft >= 0) : ?>
-                        Quedan <?= e(format_number($macroLeft, 0)) ?> <?= e($macroRow['unit']) ?>
+                        Quedan <span class="nowrap"><?= e(format_number($macroLeft, 0)) ?>&nbsp;<?= e($macroRow['unit']) ?></span>
                     <?php else : ?>
-                        <span class="text-over"><?= e(format_number(abs($macroLeft), 0)) ?> <?= e($macroRow['unit']) ?> por encima</span>
+                        <span class="text-over"><span class="nowrap"><?= e(format_number(abs($macroLeft), 0)) ?>&nbsp;<?= e($macroRow['unit']) ?></span> por encima</span>
                     <?php endif; ?>
                 </span>
             <?php endif; ?>

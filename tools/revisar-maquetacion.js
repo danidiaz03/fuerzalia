@@ -14,6 +14,8 @@
      TEXTO CORTADO texto recortado sin «…»
      PÁGINA MÁS ANCHA  la página se desplaza de lado
      ZOOM EN IOS   campo con letra de menos de 16px (iOS amplía al enfocarlo)
+     SOBRESALE / SE SALE DE LA PANTALLA  un elemento pasa del borde de su
+                   tarjeta (o caja con fondo o borde) o del de la pantalla
    Ignora lo fijo (barra inferior, avisos), lo oculto y el contenido de
    los <details> cerrados. Se usó en la revisión del 22-11-2026.
 
@@ -141,5 +143,39 @@
     if (fs < 16) out.push('ZOOM EN IOS (' + Math.round(fs * 10) / 10 + 'px): ' + name(el));
   });
 
+
+  // 6. Elementos que sobresalen: de la pantalla, o de su «caja» (el
+  //    antepasado más cercano con fondo o borde: tarjeta, aviso, pastilla,
+  //    barra). Mira toda la página, también cabecera, barra de abajo y pie.
+  //    Lo que está dentro de algo con scroll o recorte se ignora: una fila
+  //    de fichas que se desliza de lado sobresale a propósito.
+  const transparent = c => !c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c);
+  const boxOf = el => {
+    for (let a = el.parentElement; a && a !== doc.body && a !== doc.documentElement; a = a.parentElement) {
+      const s = cs(a);
+      if (s.overflowX !== 'visible') return { a, clip: true };
+      if (!transparent(s.backgroundColor) || parseFloat(s.borderLeftWidth) > 0 || parseFloat(s.borderRightWidth) > 0) return { a, clip: false };
+    }
+    return null;
+  };
+  const scrolls = el => { for (let a = el.parentElement; a && a !== doc.body; a = a.parentElement) if (cs(a).overflowX !== 'visible') return true; return false; };
+  const flagged = new Set();
+  [...doc.body.querySelectorAll('*')].forEach(el => {
+    if ((el.closest('svg') && el.tagName.toLowerCase() !== 'svg') || ['SCRIPT', 'STYLE', 'TEMPLATE', 'OPTION', 'BR'].includes(el.tagName)) return;
+    for (let p = el.parentElement; p; p = p.parentElement) if (flagged.has(p)) return;
+    if (hiddenRoot(el)) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    if (r.right <= 0 || r.left >= W) return; // fuera del todo a propósito (enlace «Saltar al contenido»)
+    if (r.right > W + 1 || r.left < -1) {
+      if (!scrolls(el)) { flagged.add(el); out.push('SE SALE DE LA PANTALLA (' + Math.round(Math.max(r.right - W, -r.left)) + 'px): ' + name(el)); }
+      return;
+    }
+    const b = boxOf(el);
+    if (!b || b.clip) return;
+    const br = b.a.getBoundingClientRect();
+    const d = Math.max(r.right - br.right, br.left - r.left);
+    if (d > 1.5) { flagged.add(el); out.push('SOBRESALE (' + Math.round(d) + 'px) de ' + name(b.a) + ': ' + name(el)); }
+  });
   return out;
 })

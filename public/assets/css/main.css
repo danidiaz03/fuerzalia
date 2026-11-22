@@ -738,7 +738,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 .alert--error   { background: var(--color-error-bg);   border-color: var(--color-error);   color: var(--color-error); }
 .alert--warning { background: var(--color-warning-bg); border-color: var(--color-warning); color: var(--color-warning); }
 .alert--info    { background: var(--color-info-bg);    border-color: var(--color-info);    color: var(--color-info); }
-.alert a { color: inherit; text-decoration: underline; font-weight: 600; }
+.alert a:not(.btn) { color: inherit; text-decoration: underline; font-weight: 600; }   /* un botón dentro del aviso conserva su color y no se subraya */
 
 /* ---------------------------------------------------------------------
    8. Datos y estadísticas
@@ -1701,6 +1701,8 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
    --------------------------------------------------------------------- */
 
 .mt-sm { margin-top: var(--space-sm); }
+/* Cifra y unidad juntas («140 g»): la línea parte antes o después, nunca entre medias. */
+.nowrap { white-space: nowrap; }
 
 /* Aviso de solicitudes pendientes sobre el icono del menú. */
 .mainnav__icon { position: relative; }
@@ -3081,7 +3083,10 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 /* --- Micronutrientes del resumen del día ----------------------------- */
 .micro-row {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Dos columnas solo si cada casilla cabe con su valor al lado
+       («Saturada 0,0 g 0 %»); si no, una columna: en 320–375 px las dos
+       columnas obligaban a bajar el valor y quedaban casillas desiguales. */
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: var(--space-xs);
     margin: var(--space-sm) 0 0;
     padding: 0;
@@ -3090,6 +3095,7 @@ details[open] > .details-summary { margin-bottom: var(--space-sm); }
 
 .micro {
     display: flex;
+    flex-wrap: wrap;   /* en 320 px el valor baja bajo la etiqueta en vez de salirse */
     justify-content: space-between;
     align-items: baseline;
     gap: var(--space-xs);
@@ -5752,6 +5758,20 @@ details.disclaimer p { margin: .5rem 0 0; }
     .actions-row--grid .btn--primary { grid-column: 1 / -1; justify-content: center; }
 }
 
+/* Safari en iPhone dibuja los campos de fecha y hora con un ancho mínimo
+   propio que no respeta min-width: 0 ni el ancho de su caja, y se salen
+   de la tarjeta o empujan los botones de al lado (día anterior/siguiente
+   del diario). Sin el aspecto nativo sí obedecen; el selector de fecha se
+   sigue abriendo al tocarlos. El texto, a la izquierda como en el resto de
+   campos, y con alto mínimo para que el campo vacío no se aplaste. */
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+}
+input::-webkit-date-and-time-value { text-align: left; min-height: 1.5em; }
+
 /* Los campos de hora y fecha ocupan el ancho del campo, como el resto */
 .field input[type="time"], .field input[type="date"], .field input[type="datetime-local"] { width: 100%; min-width: 0; }
 
@@ -6514,7 +6534,7 @@ fieldset { min-width: 0; }
 .details-summary { min-width: 0; overflow-wrap: anywhere; }
 .card__note, .empty-state, .field__hint { overflow-wrap: break-word; }
 .field label, .field legend { overflow-wrap: break-word; hyphens: auto; }
-.tag { overflow-wrap: anywhere; }
+.tag { overflow-wrap: break-word; }   /* «anywhere» dejaba que una tabla encogiera la columna a una letra («CA / L.») */
 .bars > .bar-row:not(:first-child) .bar-row__value { white-space: normal; }
 
 /* Fachada del vídeo: el título y la nota de abajo no se tocan. */
