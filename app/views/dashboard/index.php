@@ -82,6 +82,8 @@ $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
 
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-entrenador.php'; $widgetHtml['entrenador'] = trim((string) ob_get_clean()); ?>
 
+<?php require VIEWS_PATH . '/partials/instalar-app.php'; ?>
+
 <!-- Accesos rápidos -->
 <nav class="quick-actions" aria-label="Accesos rápidos">
     <a class="quick-action quick-action--primary" href="<?= e(url('/gym/entrenar')) ?>">
@@ -412,3 +414,4 @@ $widgetsOcultos = array_values(array_filter(
 
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>
 <script src="<?= e(asset('js/inicio.js')) ?>" defer></script>
+<script src="<?= e(asset('js/instalar.js')) ?>" defer></script>
