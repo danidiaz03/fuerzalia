@@ -15,6 +15,10 @@
  *
  * Seguridad: solo tablas de la lista cerrada TABLES, solo filas cuyo
  * user_id es el de la sesión, y una sola vez.
+ *
+ * Las series de un entreno también: se borran con fetch (sin recargar) y
+ * el aviso «Serie borrada · Deshacer» lo pinta workout.js; al recuperarla
+ * vuelve a su número y las de detrás se corren otra vez (22-11-2026).
  */
 
 declare(strict_types=1);
@@ -28,38 +32,46 @@ final class UndoService
     public const SECONDS = 600;
 
     /**
-     * Tablas que se pueden recuperar: tabla => [mensaje, columna de fecha
-     * para volver al día (o null), ruta de vuelta].
+     * Tablas que se pueden recuperar: tabla => [mensaje, ruta de vuelta].
+     * En la ruta, {columna} se cambia por el valor de la fila (el día del
+     * diario, el entreno de la serie...).
      *
-     * @var array<string, array{0:string, 1:string|null, 2:string}>
+     * @var array<string, array{0:string, 1:string}>
      */
     public const TABLES = [
-        'meal_entries'      => ['Entrada recuperada.', 'entry_date', '/nutricion?fecha='],
-        'body_weights'      => ['Peso recuperado.', null, '/gym/peso'],
-        'body_measurements' => ['Medidas recuperadas.', null, '/cuerpo'],
-        'activities'        => ['Actividad recuperada.', null, '/gym/cardio'],
-        'sleep_logs'        => ['Noche recuperada.', null, '/salud/sueno'],
+        'meal_entries'      => ['Entrada recuperada.', '/nutricion?fecha={entry_date}'],
+        'body_weights'      => ['Peso recuperado.', '/gym/peso'],
+        'body_measurements' => ['Medidas recuperadas.', '/cuerpo'],
+        'activities'        => ['Actividad recuperada.', '/gym/cardio'],
+        'sleep_logs'        => ['Noche recuperada.', '/salud/sueno'],
+        'workout_sets'      => ['Serie recuperada.', '/gym/entrenos/{session_id}#ej-{exercise_id}'],
     ];
 
     /**
      * Recuerda una fila recién borrada y ofrece «Deshacer» en el aviso.
      *
+     * Con $offer = false no se pone el botón en el siguiente aviso: es
+     * para los borrados con fetch, que pintan su propio aviso en la página.
+     *
      * @param array<string, mixed> $row la fila completa, leída antes de borrar
      */
-    public static function remember(string $table, array $row): void
+    public static function remember(string $table, array $row, bool $offer = true): void
     {
         if (!isset(self::TABLES[$table])) {
             throw new InvalidArgumentException('Esa tabla no admite deshacer.');
         }
 
         Session::set(self::KEY, ['table' => $table, 'row' => $row, 'at' => time()]);
-        offer_undo('/deshacer');
+
+        if ($offer) {
+            offer_undo('/deshacer');
+        }
     }
 
     /**
      * Vuelve a insertar la última fila borrada por esta persona.
      *
-     * @return array{ok:bool, message:string, back:string}
+     * @return array{ok:bool, message:string, back:string, table?:string, row?:array<string, mixed>}
      */
     public static function restore(int $userId): array
     {
@@ -78,8 +90,12 @@ final class UndoService
             return ['ok' => false, 'message' => 'Ya no se puede deshacer.', 'back' => '/'];
         }
 
-        [$message, $dateColumn, $back] = self::TABLES[$table];
-        $back .= $dateColumn !== null ? (string) ($row[$dateColumn] ?? today()) : '';
+        [$message, $back] = self::TABLES[$table];
+        $back = (string) preg_replace_callback(
+            '/\{(\w+)\}/',
+            static fn (array $m): string => rawurlencode((string) ($row[$m[1]] ?? '')),
+            $back
+        );
 
         // Si mientras tanto ese id se hubiera ocupado, va con uno nuevo.
         if (isset($row['id']) && Database::value('SELECT COUNT(*) FROM `' . $table . '` WHERE id = ?', [(int) $row['id']]) > 0) {
@@ -87,7 +103,19 @@ final class UndoService
         }
 
         try {
-            Database::insert($table, $row);
+            Database::transaction(static function () use ($table, $row): void {
+                // Una serie vuelve a su sitio: las de detrás se corren un
+                // número (al borrarla se habían renumerado hacia abajo).
+                if ($table === 'workout_sets') {
+                    Database::query(
+                        'UPDATE workout_sets SET set_number = set_number + 1
+                         WHERE session_id = ? AND exercise_id = ? AND set_number >= ?',
+                        [$row['session_id'], $row['exercise_id'], $row['set_number']]
+                    );
+                }
+
+                Database::insert($table, $row);
+            });
         } catch (PDOException $e) {
             // Lo normal: ya hay otro registro para ese día (un peso por día).
             return ['ok' => false, 'message' => 'No se ha podido recuperar: ya hay otro registro en su lugar.', 'back' => $back];
@@ -98,6 +126,6 @@ final class UndoService
             UserProfile::recalculate($userId);
         }
 
-        return ['ok' => true, 'message' => $message, 'back' => $back];
+        return ['ok' => true, 'message' => $message, 'back' => $back, 'table' => $table, 'row' => $row];
     }
 }

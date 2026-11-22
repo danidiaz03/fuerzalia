@@ -362,6 +362,34 @@
         });
     }
 
+    /**
+     * Borrar una serie no pregunta: avisa «Serie borrada» con «Deshacer»
+     * (POST /deshacer, ver UndoService), que la devuelve a su sitio.
+     */
+    function offerUndo(block) {
+        // Sin conexión el borrado va a la cola de offline.js: deshacer
+        // tendría que ir detrás en la misma cola, así que no se ofrece.
+        if (!window.Fuerzalia.toast || navigator.onLine === false) {
+            return;
+        }
+
+        window.Fuerzalia.toast('Serie borrada.', {
+            actionLabel: 'Deshacer',
+            onAction: function () {
+                return api('/deshacer', { method: 'POST' })
+                    .then(function (response) {
+                        if (response.sets) {
+                            renderSets(block, response.sets);
+                            refreshSummary();
+                        }
+                    })
+                    .catch(function (error) {
+                        window.Fuerzalia.toast(error.message, { type: 'error' });
+                    });
+            }
+        });
+    }
+
     /** Borrado de series, tanto las pintadas por PHP como las creadas por JS. */
     function setupSetDeletion() {
         document.addEventListener('click', function (event) {
@@ -379,6 +407,7 @@
                 .then(function (response) {
                     renderSets(block, response.sets);
                     refreshSummary();
+                    offerUndo(block);
                 })
                 .catch(function (error) {
                     window.alert(error.message);
@@ -400,6 +429,7 @@
                     .then(function (response) {
                         renderSets(block, response.sets);
                         refreshSummary();
+                        offerUndo(block);
                     })
                     .catch(function (error) {
                         window.alert(error.message);

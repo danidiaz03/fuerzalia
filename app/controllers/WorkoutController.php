@@ -413,7 +413,7 @@ final class WorkoutController extends Controller
         $userId = (int) $user['id'];
 
         $set = Database::fetch(
-            'SELECT session_id, exercise_id FROM workout_sets WHERE id = ? AND user_id = ? LIMIT 1',
+            'SELECT * FROM workout_sets WHERE id = ? AND user_id = ? LIMIT 1',
             [(int) $id, $userId]
         );
 
@@ -422,6 +422,10 @@ final class WorkoutController extends Controller
         }
 
         WorkoutSet::deleteOwned((int) $id, $userId);
+
+        // Sin «¿seguro?»: se puede deshacer. Con fetch, el aviso lo pinta
+        // workout.js; sin JavaScript, el aviso de la página siguiente.
+        UndoService::remember('workout_sets', $set, !is_json_request());
 
         if (is_json_request()) {
             $sets = WorkoutSet::forSessionExercise(
@@ -436,6 +440,7 @@ final class WorkoutController extends Controller
             ]);
         }
 
+        flash('success', 'Serie borrada.');
         redirect('/gym/entrenos/' . $set['session_id'] . '#ej-' . $set['exercise_id']);
     }
 

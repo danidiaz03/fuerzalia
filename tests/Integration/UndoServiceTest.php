@@ -103,6 +103,37 @@ final class UndoServiceTest extends DbTestCase
         $this->assertSame('/nutricion?fecha=2026-11-12', $result['back']);
     }
 
+    public function testLaSerieVuelveASuNumeroYLasDeDetrasSeCorren(): void
+    {
+        $userId    = $this->makeUser();
+        $sessionId = Database::insert('workout_sessions', [
+            'user_id' => $userId, 'session_date' => '2026-11-20', 'started_at' => '2026-11-20 18:00:00',
+        ]);
+        $exerciseId = Database::insert('exercises', [
+            'user_id' => $userId, 'name' => 'Press de banca', 'muscle_group' => 'chest',
+            'equipment' => 'barbell', 'is_custom' => 1,
+        ]);
+        foreach ([60, 70, 80] as $n => $kg) {
+            Database::insert('workout_sets', [
+                'session_id' => $sessionId, 'exercise_id' => $exerciseId, 'user_id' => $userId,
+                'set_number' => $n + 1, 'weight_kg' => $kg, 'reps' => 8,
+            ]);
+        }
+        $segunda = Database::fetch('SELECT * FROM workout_sets WHERE set_number = 2');
+        WorkoutSet::deleteOwned((int) $segunda['id'], $userId);
+        UndoService::remember('workout_sets', $segunda, false);
+
+        $this->assertNull(Session::get('_undo_offer'));
+
+        $result = UndoService::restore($userId);
+
+        $this->assertTrue($result['ok']);
+        $this->assertSame('/gym/entrenos/' . $sessionId . '#ej-' . $exerciseId, $result['back']);
+        $orden = Database::fetchAll('SELECT set_number, weight_kg FROM workout_sets ORDER BY set_number');
+        $this->assertSame(['60.00', '70.00', '80.00'], array_map(static fn ($r) => (string) $r['weight_kg'], $orden));
+        $this->assertSame([1, 2, 3], array_map(static fn ($r) => (int) $r['set_number'], $orden));
+    }
+
     public function testSoloTablasDeLaLista(): void
     {
         $this->expectException(InvalidArgumentException::class, static function (): void {

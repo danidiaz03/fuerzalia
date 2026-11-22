@@ -651,6 +651,79 @@
 
     window.Fuerzalia.setAppBadge = setAppBadge;
 
+    // Aviso flotante desde JavaScript, igual que los de partials/flash.php,
+    // para las acciones que no recargan (borrar una serie). Con acción
+    // («Deshacer») se queda 10 s; sin ella, 6 s. Pararse encima lo retiene.
+    function svgIcon(d) {
+        return '<svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" ' +
+            'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+            '<path d="' + d + '"/></svg>';
+    }
+
+    function toast(message, options) {
+        const opts = options || {};
+        let region = document.querySelector('[data-toasts]');
+        if (!region) {
+            region = document.createElement('div');
+            region.className = 'toasts';
+            region.setAttribute('data-toasts', '');
+            document.body.appendChild(region);
+        }
+
+        // Uno a la vez del mismo tipo: borrar tres series seguidas no apila tres avisos.
+        region.querySelectorAll('[data-js-toast]').forEach(function (old) { old.remove(); });
+
+        const el = document.createElement('div');
+        const isError = opts.type === 'error';
+        el.className = 'alert toast ' + (isError ? 'alert--error' : 'alert--success');
+        el.setAttribute('role', isError ? 'alert' : 'status');
+        el.setAttribute('data-js-toast', '');
+        el.innerHTML = '<span class="alert__icon" aria-hidden="true">' + svgIcon(isError ? 'M6 6l12 12M18 6 6 18' : 'M5 12.5 10 17l9-10') + '</span>' +
+            '<span class="toast__text"></span>';
+        el.querySelector('.toast__text').textContent = message;
+
+        let timer = null;
+        const close = function () { window.clearTimeout(timer); el.remove(); };
+
+        if (opts.actionLabel && typeof opts.onAction === 'function') {
+            const wrap = document.createElement('span');
+            wrap.className = 'toast__undo';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn--secondary btn--sm';
+            btn.innerHTML = svgIcon('M19 12H5M11 18l-6-6 6-6') + ' ';
+            btn.appendChild(document.createTextNode(opts.actionLabel));
+            btn.addEventListener('click', function () {
+                btn.disabled = true;
+                Promise.resolve(opts.onAction()).finally(close);
+            });
+            wrap.appendChild(btn);
+            el.appendChild(wrap);
+        }
+
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'toast__close';
+        x.setAttribute('aria-label', 'Cerrar aviso');
+        x.innerHTML = svgIcon('M6 6l12 12M18 6 6 18');
+        x.addEventListener('click', close);
+        el.appendChild(x);
+
+        const arm = function () { timer = window.setTimeout(close, opts.actionLabel ? 10000 : 6000); };
+        const hold = function () { window.clearTimeout(timer); };
+        el.addEventListener('mouseenter', hold);
+        el.addEventListener('focusin', hold);
+        el.addEventListener('mouseleave', arm);
+        el.addEventListener('focusout', arm);
+
+        region.appendChild(el);
+        arm();
+
+        return el;
+    }
+
+    window.Fuerzalia.toast = toast;
+
     document.addEventListener('DOMContentLoaded', function () {
         initAppBadge();
         initMoreSheet();
