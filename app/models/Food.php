@@ -57,15 +57,23 @@ final class Food extends Model
         // FULLTEXT en modo booleano: cada palabra con * para buscar prefijos.
         $boolean = self::toBooleanQuery($query);
 
+        // Lo que se llama justo así, y luego lo que empieza así, va delante:
+        // con una sola palabra todos los resultados empatan en puntuación y
+        // el orden alfabético ponía «¡mi fruta! plátano y fresa» o «Actimel
+        // fresa plátano» por encima del «Plátano» de siempre. La collation
+        // _ci ya iguala mayúsculas y tildes («platano» = «Plátano»).
+        $prefix = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $query) . '%';
+
         if ($boolean !== '') {
             $rows = Database::fetchAll(
                 'SELECT *, MATCH(name, brand) AGAINST(? IN BOOLEAN MODE) AS score
                  FROM foods
                  WHERE (user_id IS NULL OR user_id = ?)
                    AND MATCH(name, brand) AGAINST(? IN BOOLEAN MODE)
-                 ORDER BY (user_id IS NOT NULL) DESC, score DESC, name ASC
+                 ORDER BY (user_id IS NOT NULL) DESC, (name = ?) DESC, (name LIKE ?) DESC,
+                          score DESC, CHAR_LENGTH(name) ASC, name ASC
                  LIMIT ' . $limit,
-                [$boolean, $userId, $boolean]
+                [$boolean, $userId, $boolean, $query, $prefix]
             );
 
             if ($rows !== []) {

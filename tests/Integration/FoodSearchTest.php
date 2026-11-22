@@ -26,6 +26,21 @@ final class FoodSearchTest extends DbTestCase
         $this->assertSame('Yogur griego natural', $resultados[0]['name']);
     }
 
+    public function testElNombreExactoYLuegoElQueEmpiezaAsiVanDelante(): void
+    {
+        // Con una sola palabra todos empatan en puntuación: antes mandaba
+        // el orden alfabético y «Actimel fresa plátano» salía primero.
+        $this->makeFood('Actimel fresa plátano', 67, 3, 10, 2);
+        $this->makeFood('¡mi fruta! plátano y fresa', 64, 1, 14, 0);
+        $this->makeFood('Plátano de Canarias', 95, 1, 23, 0);
+        $this->makeFood('Plátano', 89, 1, 23, 0);
+
+        $nombres = array_column(Food::search(1, 'platano', 10), 'name');
+
+        $this->assertSame('Plátano', $nombres[0], 'sin tilde también encuentra el nombre exacto');
+        $this->assertSame('Plátano de Canarias', $nombres[1]);
+    }
+
     public function testSearchAlimentosPropiosSalenAntesQueLosGlobales(): void
     {
         $this->makeFood('Arroz blanco', 130, 2, 28, 0);
