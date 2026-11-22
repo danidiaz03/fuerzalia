@@ -6291,3 +6291,39 @@ div.empty-state > :last-child { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { .btn.is-loading::after { animation-duration: 2s; } }
 .toast__undo { flex: 0 0 auto; }
 .toast__undo .btn { min-height: 2.25rem; }
+
+/* =====================================================================
+   Anotar una serie en el móvil, sin necesidad de «modo entreno»: los
+   botones −2,5 / +2,5 kg y −1 / +1 rep se ven siempre en pantallas
+   táctiles, debajo del número (cada uno a media anchura: el número se
+   lee entero y los botones son fáciles de acertar), y «Repetir última
+   serie» también está a mano. En modo entreno manda su propio diseño.
+   ===================================================================== */
+@media (hover: none) and (pointer: coarse) {
+    :root:not(.is-training-mode) .set-form .stepper {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: .4rem;
+    }
+    :root:not(.is-training-mode) .set-form .stepper input { grid-column: 1 / -1; order: -1; }
+    :root:not(.is-training-mode) .set-form .stepper__btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.75rem;
+        padding: 0;
+        font: inherit;
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--color-text-soft);
+        background: var(--color-surface-2);
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+    :root:not(.is-training-mode) .set-form .stepper__btn:active { background: var(--color-primary-light); color: var(--color-primary); }
+    .repeat-last { display: inline-flex; }
+    /* Sin series todavía no hay nada que repetir: fuera, no deshabilitado. */
+    .repeat-last:disabled { display: none; }
+}
