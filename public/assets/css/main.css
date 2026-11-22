@@ -6575,3 +6575,25 @@ input[type="file"] { max-width: 100%; min-width: 0; }
         white-space: nowrap;
     }
 }
+
+/* =====================================================================
+   Detalles táctiles.
+   ===================================================================== */
+
+/* Casillas de los interruptores: no se encogen junto a un texto largo
+   (en el perfil quedaban de 13 px de ancho, deformadas). */
+.switch input { flex-shrink: 0; }
+
+/* «Discos» junto a «Peso (kg)»: de 26 a 32 px de alto, más fácil de acertar. */
+.field__label--with-action .plates-toggle { min-height: 2rem; padding: .25rem .7rem; margin: 0; }
+
+/* Escribiendo en el móvil (teclado abierto): la barra inferior baja y se
+   esconde para dejar sitio al campo; vuelve al salir de él (app.js pone
+   :root.is-typing). La barra de descanso del entreno baja a su sitio. */
+@media (max-width: 899px) {
+    .mainnav { transition: transform .18s ease-out; }
+    :root.is-typing .mainnav { transform: translateY(110%); }
+    :root.is-typing .rest-bar { bottom: 0; }
+    :root.is-typing .toasts { bottom: var(--space-sm); }
+}
+@media (prefers-reduced-motion: reduce) { .mainnav { transition: none; } }

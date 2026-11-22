@@ -570,6 +570,34 @@
         });
     }
 
+    // Con el teclado del móvil abierto, la barra inferior fija se queda
+    // encima del teclado y quita sitio (o tapa el campo). Mientras se
+    // escribe en un campo de texto o número se esconde; vuelve al salir.
+    // El pequeño retraso evita que parpadee al pasar de un campo a otro.
+    function setupTypingMode() {
+        if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) { return; }
+
+        const TYPING = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=file]):not([type=hidden]), textarea, [contenteditable="true"]';
+        const root = document.documentElement;
+        let timer = null;
+
+        document.addEventListener('focusin', function (event) {
+            if (event.target.matches && event.target.matches(TYPING)) {
+                window.clearTimeout(timer);
+                root.classList.add('is-typing');
+            }
+        });
+        document.addEventListener('focusout', function () {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(function () {
+                const active = document.activeElement;
+                if (!active || !active.matches || !active.matches(TYPING)) {
+                    root.classList.remove('is-typing');
+                }
+            }, 120);
+        });
+    }
+
     function focusFirstInvalid() {
         const first = document.querySelector('main [aria-invalid="true"]');
         if (first && !document.querySelector('main [autofocus]')) { first.focus(); }
@@ -637,5 +665,6 @@
         focusFirstInvalid();
         setupAutoSubmit();
         setupSheets();
+        setupTypingMode();
     });
 })();
