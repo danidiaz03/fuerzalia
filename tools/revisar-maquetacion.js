@@ -21,8 +21,9 @@
          doc.querySelectorAll('details:not(.sheet)').forEach(d => d.open = true)
      - con la letra «Muy grande» de Perfil › Apariencia:
          doc.documentElement.setAttribute('data-font-size', 'muy-grande')
-   Falso positivo conocido: un título que parte en dos líneas «engloba» la
-   etiqueta que va detrás (p. ej. «Sin cerrar» en el historial). */
+   Los textos en línea que parten en varias líneas se comparan línea a
+   línea (getClientRects), así un título partido no «engloba» la etiqueta
+   que va detrás. */
 (function (doc, win) {
   const out = [];
   const W = doc.documentElement.clientWidth;
@@ -46,7 +47,7 @@
   const SEL = 'a.btn, button, input:not([type=hidden]), select, textarea, summary, .tag, .chip, label.switch, .btn-link, .stepper__btn, .tool__summary';
   const atoms = [...main.querySelectorAll(SEL)].filter(el => !hiddenRoot(el) && !fixedRoot(el)).map(el => {
     const r = el.getBoundingClientRect();
-    return { el, r, clip: clipper(el) };
+    return { el, r, rs: [...el.getClientRects()], clip: clipper(el) };
   }).filter(a => a.r.width > 1 && a.r.height > 1);
 
   // Visible dentro de su contenedor con scroll (si lo hay)
@@ -56,9 +57,9 @@
   // Texto: hojas con texto propio
   const texts = [...main.querySelectorAll('*')].filter(el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !hiddenRoot(el) && !fixedRoot(el)).map(el => {
     // Caja real del texto: rects de los nodos de texto
-    const range = doc.createRange(); let r = null;
-    [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).forEach(n => { range.selectNodeContents(n); const b = range.getBoundingClientRect(); if (b.width && b.height) { r = r ? { left: Math.min(r.left, b.left), top: Math.min(r.top, b.top), right: Math.max(r.right, b.right), bottom: Math.max(r.bottom, b.bottom) } : { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; } });
-    return r ? { el, r, clip: clipper(el) } : null;
+    const range = doc.createRange(); let r = null; const rs = [];
+    [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).forEach(n => { range.selectNodeContents(n); const b = range.getBoundingClientRect(); rs.push(...range.getClientRects()); if (b.width && b.height) { r = r ? { left: Math.min(r.left, b.left), top: Math.min(r.top, b.top), right: Math.max(r.right, b.right), bottom: Math.max(r.bottom, b.bottom) } : { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; } });
+    return r ? { el, r, rs, clip: clipper(el) } : null;
   }).filter(Boolean).filter(visibleIn);
 
   const related = (a, b) => a.contains(b) || b.contains(a);
@@ -73,7 +74,19 @@
       if (A.el === B.el || related(A.el, B.el)) continue;
       // Un control que contiene texto ya se descarta con related; label con su input también
       if (A.el.tagName === 'LABEL' && A.el.control === B.el || B.el.tagName === 'LABEL' && B.el.control === A.el) continue;
-      const k = inter(A.r, B.r);
+      let k = inter(A.r, B.r);
+      if (!(k.x > 2 && k.y > 2)) continue;
+      // Un texto o control en línea que parte en varias líneas: su caja
+      // total «engloba» lo que va detrás aunque no se toquen. Se mira
+      // línea a línea (getClientRects) y se queda el mayor solape real.
+      let best = { x: 0, y: 0 };
+      for (const ra of (A.rs && A.rs.length ? A.rs : [A.r])) {
+        for (const rb of (B.rs && B.rs.length ? B.rs : [B.r])) {
+          const q = inter(ra, rb);
+          if (q.x > 2 && q.y > 2 && q.x * q.y > best.x * best.y) best = q;
+        }
+      }
+      k = best;
       if (k.x > 2 && k.y > 2) {
         const key = name(A.el) + ' ⟷ ' + name(B.el);
         if (!seen.has(key)) { seen.add(key); out.push('SOLAPE ' + Math.round(k.x) + '×' + Math.round(k.y) + ': ' + key); }

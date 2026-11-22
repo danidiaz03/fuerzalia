@@ -6524,3 +6524,54 @@ fieldset { min-width: 0; }
 @container (max-width: 280px) {
     .video-facade__note { display: none; }
 }
+
+/* --- Revisión de responsive (3): pantallas de detalle --- */
+
+/* El campo de elegir archivo trae un ancho mínimo propio del navegador
+   que a 320 px se salía (fotos de progreso, importar datos). */
+input[type="file"] { max-width: 100%; min-width: 0; }
+
+/* Auditoría y otras líneas de detalle con emails o códigos largos. */
+.list__meta { overflow-wrap: anywhere; }
+
+/* Guía de Atajos: el texto de cada paso puede encoger junto al número. */
+.step > *, .step__text { min-width: 0; }
+.step__text, .step__title { overflow-wrap: anywhere; }
+
+/* Encabezado del informe mensual: marca y título en filas distintas si no
+   caben juntos (en el móvil «Fuerzalia» se montaba sobre el título). */
+.report__header { flex-wrap: wrap; row-gap: .35rem; }
+.report__header > div { min-width: 0; flex: 1 1 14rem; }
+.report__title { overflow-wrap: break-word; }
+
+/* Etiquetas seguidas (Tú · Administrador): separadas también al partir. */
+.tag + .tag { margin-left: .35rem; }
+.tag { margin-top: .15rem; margin-bottom: .15rem; }
+
+/* Movilidad: el nombre del ejercicio puede partir con letra grande. */
+.mobility-pose__name { overflow-wrap: break-word; min-width: 0; flex-wrap: wrap; }
+
+/* Fotos de progreso: tantas columnas como quepan (con letra grande, menos),
+   para que «Borrar» quepa bajo cada foto. */
+.photo-grid { grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); }
+
+/* =====================================================================
+   Móvil en horizontal (pantallas bajas): la altura es lo que falta. La
+   barra superior deja de ser fija (se va al desplazar) y la inferior se
+   queda en iconos de 44 px; los nombres siguen ahí para el lector de
+   pantalla. El contenido pasa de ~230 px de alto a ~315 en un móvil de
+   360 px tumbado.
+   ===================================================================== */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 899px) {
+    :root { --nav-height: 3rem; }
+    .topbar { position: static; }
+    .mainnav__link { min-height: 44px; padding: 2px; gap: 0; }
+    .mainnav__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}
