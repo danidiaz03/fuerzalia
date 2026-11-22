@@ -6442,3 +6442,85 @@ fieldset { min-width: 0; }
     .quick-action { gap: .5rem; padding: var(--space-xs) .6rem; font-size: .85rem; }
     .quick-action__icon { width: 2rem; height: 2rem; }
 }
+
+/* =====================================================================
+   Letra grande / muy grande (Perfil › Apariencia) en pantallas estrechas.
+   La letra crece; los controles de las barras se quedan en un tamaño
+   táctil fijo (44 px). Antes crecían con la letra y a 320 px la barra
+   superior no cabía: todas las pantallas se desplazaban de lado.
+   ===================================================================== */
+.topbar .icon-btn,
+.topbar .avatar { width: 44px; height: 44px; flex: 0 0 auto; }
+.topbar { gap: .5rem; padding-left: 12px; padding-right: 12px; }
+.brand { font-size: min(1.15rem, 20px); }
+.brand { min-width: 0; }
+.mainnav__icon { width: min(3rem, 100%); }
+.mainnav__link { min-width: 0; }
+.mainnav__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 360px) {
+    .topbar__actions { gap: 4px; }
+    .topbar .icon-btn, .topbar .avatar { width: 40px; height: 40px; }
+}
+
+/* Control segmentado (calidad del sueño): si las cinco opciones no caben
+   en una fila (letra grande, pantalla estrecha), bajan a una segunda en
+   vez de pisarse. Las líneas entre opciones son el hueco de 1 px sobre el
+   fondo de borde, así sirven igual en una fila que en dos. */
+.segmented { display: flex; flex-wrap: wrap; gap: 1px; background: var(--color-border); }
+.segmented__item { flex: 1 1 auto; background: var(--color-surface); }
+.segmented__item + .segmented__item { border-left: 0; }
+.segmented__item span { overflow: visible; text-overflow: clip; padding-left: .35rem; padding-right: .35rem; }
+
+/* Rejillas cuyo número de columnas depende del espacio y de la letra: el
+   mínimo va en rem, así con letra grande hay menos columnas, no texto
+   que se sale. */
+.quick-actions { grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); }
+.actions-row--grid { grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }
+.accent-group { grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); }
+
+/* Formulario de serie: cuatro columnas solo cuando hay sitio de verdad
+   (≥ 900 px); entre 640 y 899 px, dos columnas anchas también con ratón. */
+@media (min-width: 640px) and (max-width: 899px) {
+    .set-form { grid-template-columns: 1fr 1fr; }
+    .set-form .field--actions { grid-column: 1 / -1; }
+}
+
+/* Textos que pueden partir línea en vez de salirse. */
+.details-summary { min-width: 0; overflow-wrap: anywhere; }
+.card__note, .empty-state, .field__hint { overflow-wrap: break-word; }
+.field label, .field legend { overflow-wrap: break-word; hyphens: auto; }
+.tag { overflow-wrap: anywhere; }
+.bars > .bar-row:not(:first-child) .bar-row__value { white-space: normal; }
+
+/* Fachada del vídeo: el título y la nota de abajo no se tocan. */
+.video-facade__play { gap: .65rem; padding-bottom: 1.2rem; }
+
+/* Tabla de récords (/gym/progreso): el nombre del ejercicio parte línea
+   y su grupo muscular va debajo, sin invadir la columna de la cifra. */
+.records-table td:first-child .tag { display: table; margin-top: .25rem; }
+
+/* «Récords e historial · 100 kg»: puede partir línea con letra grande. */
+.history-details > .tool__summary { white-space: normal; flex-wrap: wrap; }
+
+/* Filas de acciones de un campo (Buscar · Escanear…) que saltan de línea
+   cuando no caben, y botones-enlace que parten su texto. */
+.field--actions { flex-wrap: wrap; }
+.btn-link { max-width: 100%; white-space: normal; text-align: left; }
+
+/* Fachada del vídeo: la nota de abajo, fuera del centro. */
+.video-facade__play { padding-bottom: 1.6rem; }
+
+/* Etiquetas de la barra inferior a tamaño fijo, como en las barras de
+   pestañas de iOS/Android: con letra muy grande «Nutrición» salía como
+   «Nutrici…». La letra del contenido sí crece. */
+@media (max-width: 899px) {
+    .mainnav__link { font-size: min(.7rem, 11.5px); }
+}
+
+/* Fachada del vídeo estrecha (catálogo de ejercicios en el móvil): a 16:9
+   no caben botón, título y nota; la nota «YouTube · se carga al pulsar»
+   es secundaria y se quita antes que tocarse con el título. */
+.video-facade { container-type: inline-size; }
+@container (max-width: 280px) {
+    .video-facade__note { display: none; }
+}

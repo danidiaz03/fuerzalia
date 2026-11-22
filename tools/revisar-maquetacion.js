@@ -14,7 +14,15 @@
      TEXTO CORTADO texto recortado sin «…»
      PÁGINA MÁS ANCHA  la página se desplaza de lado
    Ignora lo fijo (barra inferior, avisos), lo oculto y el contenido de
-   los <details> cerrados. Se usó en la revisión del 22-11-2026. */
+   los <details> cerrados. Se usó en la revisión del 22-11-2026.
+
+   Pásalo también en las dos condiciones donde más se rompe la maqueta:
+     - con todos los desplegables abiertos:
+         doc.querySelectorAll('details:not(.sheet)').forEach(d => d.open = true)
+     - con la letra «Muy grande» de Perfil › Apariencia:
+         doc.documentElement.setAttribute('data-font-size', 'muy-grande')
+   Falso positivo conocido: un título que parte en dos líneas «engloba» la
+   etiqueta que va detrás (p. ej. «Sin cerrar» en el historial). */
 (function (doc, win) {
   const out = [];
   const W = doc.documentElement.clientWidth;

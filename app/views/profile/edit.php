@@ -440,6 +440,9 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
 
         <button type="submit" class="btn btn--primary">Guardar</button>
     </form>
+</section>
+
+<!-- ============================================================ -->
 <!-- Avisos en el móvil (Web Push)                                -->
 <!-- ============================================================ -->
 <section class="card" id="avisos-push" data-push-section

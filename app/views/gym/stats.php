@@ -209,7 +209,7 @@
         <?php if ($records === []) : ?>
             <p class="empty-state">Aún no hay récords estimados.</p>
         <?php else : ?>
-            <table class="sets-table">
+            <table class="sets-table sets-table--wrap records-table">
                 <thead>
                     <tr>
                         <th scope="col">Ejercicio</th>
