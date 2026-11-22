@@ -46,7 +46,8 @@ $widgetHtml   = [];
 $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
 ?>
 <div class="dash-head">
-    <h1 class="page-title"><?= e($greeting) ?>, <?= e($user['name']) ?></h1>
+    <?php // Nombre de pila: el completo partía el saludo en dos líneas. ?>
+    <h1 class="page-title"><?= e($greeting) ?>, <?= e(preg_split('/\s+/u', trim((string) $user['name']))[0] ?? '') ?></h1>
     <?php if ($streak > 1) : ?>
         <span class="streak" title="Días seguidos registrando entrenos o comidas">
             <?= icon('flame') ?> <?= e((string) $streak) ?> días seguidos

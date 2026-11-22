@@ -6597,3 +6597,29 @@ input[type="file"] { max-width: 100%; min-width: 0; }
     :root.is-typing .toasts { bottom: var(--space-sm); }
 }
 @media (prefers-reduced-motion: reduce) { .mainnav { transition: none; } }
+
+/* Bienvenida: los cuatro pasos en una sola fila (antes «1 Tus datos 1/3»
+   ocupaba dos filas en el móvil). El actual se estira con su nombre; los
+   demás son solo el número. */
+.onboard-steps { display: flex; flex-wrap: nowrap; gap: .4rem; }
+.onboard-steps__item { flex: 0 0 auto; justify-content: center; min-width: 0; padding: .35rem; }
+.onboard-steps__item--current { flex: 1 1 auto; justify-content: flex-start; padding-right: .8rem; }
+.onboard-steps__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.onboard-steps__label small { font-weight: 500; color: var(--color-text-muted); margin-left: .25rem; }
+
+/* Bienvenida, paso de rutina: la etiqueta «3 días por semana» debajo del
+   nombre de la plantilla, no al lado (lo apretaba en dos líneas). */
+.onboard-template__head { flex-direction: column; align-items: flex-start; gap: .3rem; }
+
+/* «Empieza bien»: lo hecho va al final y en una sola línea (sin la
+   explicación), para que lo pendiente quede arriba y a la vista. */
+.checklist__item--done { padding-top: .35rem; padding-bottom: .35rem; }
+.checklist__item--done .checklist__hint { display: none; }
+/* Si no cabe al lado, el botón de cada paso baja bajo el texto (alineado
+   con él, no con el icono) en vez de apretarlo en una columna estrecha. */
+.checklist__item { flex-wrap: wrap; }
+.checklist__body { flex: 1 1 13rem; }
+.checklist__icon { width: 1.5rem; }
+.checklist__icon .icon { width: 1.5rem; height: 1.5rem; }
+.checklist__item > .btn { margin-left: calc(1.5rem + var(--space-sm)); }
+@media (min-width: 640px) { .checklist__item > .btn { margin-left: 0; } }

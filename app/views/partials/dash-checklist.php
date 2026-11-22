@@ -22,8 +22,13 @@
             </p>
         <?php endif; ?>
 
+        <?php
+        // Primero lo que falta; lo hecho, al final y en una línea.
+        $checklistItems = $checklist['items'];
+        usort($checklistItems, static fn (array $a, array $b): int => (int) ($a['done'] === true) <=> (int) ($b['done'] === true));
+        ?>
         <ul class="checklist">
-            <?php foreach ($checklist['items'] as $item) : ?>
+            <?php foreach ($checklistItems as $item) : ?>
                 <li class="checklist__item <?= $item['done'] === true ? 'checklist__item--done' : '' ?>">
                     <?php if (!empty($item['install'])) : ?>
                         <span class="checklist__icon" aria-hidden="true"><?= icon('smartphone') ?></span>

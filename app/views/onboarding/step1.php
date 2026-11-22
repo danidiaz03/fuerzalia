@@ -9,11 +9,18 @@
  * @var array<string, mixed>    $profile
  */
 require VIEWS_PATH . '/partials/onboarding-steps.php';
+
+// Saludo neutro y con su nombre de pila.
+$nombrePila = preg_split('/\s+/u', trim((string) ($user['name'] ?? '')))[0] ?? '';
+
+// Sin fecha de nacimiento es que aún no ha rellenado sus datos: el sexo
+// no se da por supuesto (la columna trae 'm' por defecto), se elige.
+$sexoElegido = old('sex', empty($profile['birth_date']) ? '' : (string) ($profile['sex'] ?? ''));
 ?>
 <div class="page-head">
     <div class="page-head__main">
-        <h1 class="page-title">¡Bienvenido a Fuerzalia!</h1>
-        <p class="page-lead">Tres pasos rápidos y tendrás calorías, macros y una rutina listos para empezar.</p>
+        <h1 class="page-title">¡Hola<?= $nombrePila !== '' ? ', ' . e($nombrePila) : '' ?>!</h1>
+        <p class="page-lead">Tres pasos rápidos y tendrás tus calorías, tus macros y una rutina listas para empezar.</p>
     </div>
 </div>
 
@@ -27,10 +34,14 @@ require VIEWS_PATH . '/partials/onboarding-steps.php';
         <div class="field-row">
             <div class="field">
                 <label for="sex">Sexo</label>
-                <select id="sex" name="sex">
-                    <option value="m" <?= old('sex', $profile['sex'] ?? 'm') === 'm' ? 'selected' : '' ?>>Hombre</option>
-                    <option value="f" <?= old('sex', $profile['sex'] ?? 'm') === 'f' ? 'selected' : '' ?>>Mujer</option>
+                <select id="sex" name="sex" required class="<?= has_error('sex') ? 'has-error' : '' ?>">
+                    <?php if ($sexoElegido === '') : ?>
+                        <option value="" selected disabled>Elige una opción</option>
+                    <?php endif; ?>
+                    <option value="f" <?= $sexoElegido === 'f' ? 'selected' : '' ?>>Mujer</option>
+                    <option value="m" <?= $sexoElegido === 'm' ? 'selected' : '' ?>>Hombre</option>
                 </select>
+                <?php if (has_error('sex')) : ?><p class="field__error"><?= e(error_for('sex')) ?></p><?php endif; ?>
                 <p class="field__hint">Se usa solo en la fórmula del metabolismo basal.</p>
             </div>
 

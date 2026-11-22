@@ -145,7 +145,8 @@ final class UserProfile extends Model
      */
     public static function validateBody(Validator $v): ?string
     {
-        $v->in('sex', self::SEXES, 'Selecciona una opción válida.');
+        $v->required('sex', 'Elige una opción: se usa en la fórmula del metabolismo.')
+          ->in('sex', self::SEXES, 'Selecciona una opción válida.');
         $v->required('birth_date', 'La fecha de nacimiento es necesaria para calcular tu metabolismo.')
           ->validDate('birth_date');
         $v->required('height_cm')->numericBetween('height_cm', 100, 250, 'La altura debe estar entre 100 y 250 cm.');

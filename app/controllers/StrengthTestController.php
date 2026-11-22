@@ -37,7 +37,7 @@ final class StrengthTestController extends Controller
     {
         $user = $this->requireAuth();
 
-        $this->activeNav = 'dashboard';
+        $this->activeNav = 'onboarding';
         $this->pageTitle = 'Bienvenida · Tu punto de partida';
         $this->render('gym/strength-test', [
             'exercises' => StrengthTestService::exercises((int) $user['id']),

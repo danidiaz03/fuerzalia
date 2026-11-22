@@ -16,7 +16,8 @@ declare(strict_types=1);
 
 final class OnboardingController extends Controller
 {
-    protected string $activeNav = 'dashboard';
+    // 'onboarding' activa el modo concentrado del layout (sin navegación).
+    protected string $activeNav = 'onboarding';
 
     /** GET /bienvenida — punto de entrada: al primer paso, o al inicio si ya está hecha */
     public function start(): void
@@ -134,7 +135,7 @@ final class OnboardingController extends Controller
 
         $this->pageTitle = 'Bienvenida · Tu primera rutina';
         $this->render('onboarding/step3', [
-            'step'      => 3,
+            'step'      => 4,
             'templates' => RoutineTemplateService::TEMPLATES,
         ]);
     }

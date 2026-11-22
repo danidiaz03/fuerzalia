@@ -99,7 +99,7 @@ final class AuthController extends Controller
         $intended = Session::get('_intended');
         Session::forget('_intended');
 
-        flash('success', '¡Bienvenido de nuevo!');
+        flash('success', '¡Hola de nuevo!');
 
         // is_safe_internal_path() rechaza "//otro-dominio.com" y las
         // URLs con esquema: sin eso, esto sería una redirección abierta.

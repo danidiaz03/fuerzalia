@@ -77,7 +77,13 @@ $appearanceAttrs = AppearanceService::htmlAttributes($appearance);
 <body>
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
-<?php if (!empty($user)) : ?>
+<?php
+// Bienvenida: modo concentrado. Solo el logo arriba, sin barra de
+// navegación ni buscador, para que nadie se salga a medias del alta (y
+// se quede sin calorías calculadas). «Lo hago después» sigue en cada paso.
+$focusMode = ($activeNav ?? '') === 'onboarding';
+?>
+<?php if (!empty($user) && !$focusMode) : ?>
     <?php require VIEWS_PATH . '/layouts/nav.php'; ?>
 <?php else : ?>
     <header class="topbar topbar--guest">

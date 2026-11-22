@@ -11,6 +11,11 @@
  */
 
 $accion = $onboard ? url('/bienvenida/fuerza') : url('/gym/maximos');
+
+if ($onboard) {
+    $step = 3;
+    require VIEWS_PATH . '/partials/onboarding-steps.php';
+}
 ?>
 <div class="page-head">
     <div class="page-head__main">
