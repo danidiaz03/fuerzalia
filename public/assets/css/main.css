@@ -83,7 +83,7 @@
 
         --color-text:           #e6e9ee;
         --color-text-soft:      #b3bcc9;
-        --color-text-muted:     #8792a2;
+        --color-text-muted:     #a7b0bc;
 
         --color-bg:             #0f141b;
         --color-surface:        #171d26;
@@ -122,7 +122,7 @@
 
     --color-text:           #e6e9ee;
     --color-text-soft:      #b3bcc9;
-    --color-text-muted:     #8792a2;
+    --color-text-muted:     #a7b0bc;
 
     --color-bg:             #0f141b;
     --color-surface:        #171d26;
@@ -6623,3 +6623,26 @@ input[type="file"] { max-width: 100%; min-width: 0; }
 .checklist__icon .icon { width: 1.5rem; height: 1.5rem; }
 .checklist__item > .btn { margin-left: calc(1.5rem + var(--space-sm)); }
 @media (min-width: 640px) { .checklist__item > .btn { margin-left: 0; } }
+
+/* Vídeo de técnica sin miniatura: fondo oscuro, como cuando hay foto, para
+   que «Ver cómo se hace» (blanco) se lea; sobre el gris claro de antes
+   quedaba a 1,1:1, prácticamente invisible. */
+.video-facade:has(.video-facade__poster--empty) { background: #1f2733; }
+.video-facade__poster--empty { color: #8792a2; }
+
+/* Opción elegida (radio-card): su explicación pasa al gris secundario.
+   Sobre el doble tinte del acento en oscuro, el gris apagado se quedaba
+   en 4,0–4,4:1 (verde, azul, morado, rosa). */
+.radio-card:has(input:checked) .radio-card__text,
+.radio-card:has(input:checked) .radio-card__meta { color: var(--color-text-soft); }
+
+/* Vídeo con miniatura: un velo oscuro bajo el texto blanco, para que se
+   lea también sobre una miniatura clara. */
+.video-facade::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0, 0, 0, .55), rgba(0, 0, 0, .2) 60%, rgba(0, 0, 0, .1));
+    pointer-events: none;
+}
+.video-facade__play, .video-facade__note { z-index: 2; }
