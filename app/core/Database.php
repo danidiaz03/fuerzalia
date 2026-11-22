@@ -50,6 +50,15 @@ final class Database
                     PDO::ATTR_STRINGIFY_FETCHES  => false,
                 ]
             );
+
+            // La misma hora en PHP y en MySQL. PHP escribe fechas con date()
+            // en app.timezone (Europe/Madrid) y muchas consultas comparan con
+            // NOW() o CURDATE(); en Hostinger el servidor de base de datos va
+            // en UTC, así que sin esto un trabajo encolado «para ya» no estaba
+            // disponible hasta una o dos horas después. Se usa el desfase
+            // (+01:00 / +02:00) y no el nombre de la zona porque MariaDB no
+            // siempre tiene cargadas las tablas de zonas horarias.
+            self::$pdo->exec("SET time_zone = '" . date('P') . "'");
         } catch (PDOException $e) {
             Logger::error('No se pudo conectar a la base de datos: ' . $e->getMessage());
 

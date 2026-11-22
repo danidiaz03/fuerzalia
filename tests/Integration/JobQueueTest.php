@@ -130,4 +130,16 @@ final class JobQueueTest extends DbTestCase
         $this->assertCount(1, $fallos);
         $this->assertSame('cola-c', $fallos[0]['queue']);
     }
+
+    public function testLaBaseDeDatosVaALaMismaHoraQuePhp(): void
+    {
+        // En Hostinger MariaDB va en UTC: sin igualar la zona de la conexión,
+        // un trabajo encolado con date() no estaba disponible para NOW().
+        $mysql = strtotime((string) Database::pdo()->query('SELECT NOW()')->fetchColumn());
+
+        $this->assertLessThan(5, abs($mysql - time()), 'NOW() de MySQL y la hora de PHP no coinciden');
+
+        JobQueue::push('reloj', []);
+        $this->assertNotNull(JobQueue::reserve('reloj'), 'un trabajo recién encolado tiene que estar disponible ya');
+    }
 }
