@@ -6691,3 +6691,596 @@ input[type="file"] { max-width: 100%; min-width: 0; }
     pointer-events: none;
 }
 .video-facade__play, .video-facade__note { z-index: 2; }
+
+/* =====================================================================
+   «Hoy»: la tarjeta de arriba del inicio (TodayService + partials/hoy.php)
+
+   Arriba, en naranja, una sola cosa que hacer y un botón grande. Debajo,
+   la semana (lunes a domingo, con los días entrenados marcados) y los tres
+   objetivos del día como anillos que se llenan al abrir la página. El
+   naranja y el blanco no cambian con el tema oscuro: el blanco sobre el
+   naranja pasa AA en los dos (5,2:1 y más con el degradado).
+   ===================================================================== */
+@property --pct {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+}
+
+.hoy {
+    margin: 0 0 var(--space-md);
+    border-radius: calc(var(--radius) + 4px);
+    overflow: hidden;
+    background-color: #a63a0c;
+    background-image: linear-gradient(140deg, #c2410c 0%, #a63a0c 55%, #8a2f0b 100%);
+    color: #fff;
+    box-shadow: var(--shadow-lg);
+}
+.hoy__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    padding: var(--space-md) var(--space-md) 0;
+}
+.hoy__date { margin: 0; font-size: .85rem; opacity: .9; }
+.hoy__streak {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .25rem .65rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .18);
+    font-size: .85rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.hoy__streak .icon { width: 1rem; height: 1rem; color: #ffd8a8; }
+
+.hoy__main { padding: var(--space-sm) var(--space-md) var(--space-md); }
+.hoy__kicker {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    margin: 0;
+    font-size: .9rem;
+    font-weight: 600;
+    opacity: .92;
+}
+.hoy__kicker .icon { width: 1.1rem; height: 1.1rem; }
+.hoy__title {
+    margin: .15rem 0 .35rem;
+    font-size: clamp(1.5rem, 6.5vw, 2rem);
+    line-height: 1.15;
+    letter-spacing: -.01em;
+    color: #fff;
+    overflow-wrap: break-word;
+}
+.hoy__meta { margin: 0; font-size: .95rem; opacity: .95; }
+.hoy__list { margin: .35rem 0 0; font-size: .9rem; opacity: .85; }
+.hoy__progress {
+    height: .55rem;
+    margin: .5rem 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .25);
+    overflow: hidden;
+}
+.hoy__progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #fff;
+    transition: width .6s ease;
+}
+
+.hoy__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-md);
+    margin-top: var(--space-md);
+}
+.hoy__cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    flex: 1 1 100%;
+    min-height: 3.25rem;
+    padding: .75rem 1.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: #fff;
+    color: #9a3412;
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .18);
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+.hoy__cta .icon { width: 1.25rem; height: 1.25rem; }
+.hoy__cta:hover { text-decoration: none; color: #7c2d12; }
+.hoy__cta:active { transform: scale(.97); box-shadow: 0 3px 8px rgba(0, 0, 0, .18); }
+.hoy__cta:focus-visible { outline: 3px solid #ffd8a8; outline-offset: 2px; }
+.hoy__alt {
+    color: #fff;
+    font-size: .9rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    padding: .35rem 0;
+}
+.hoy__alt:hover { color: #fff; }
+@media (min-width: 640px) {
+    .hoy__cta { flex: 0 1 auto; min-width: 15rem; }
+}
+
+/* La semana */
+.hoy__week {
+    padding: var(--space-md) var(--space-md) var(--space-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+.hoy__week-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-xs);
+    font-size: .9rem;
+    color: var(--color-text-soft);
+}
+.hoy__week-head strong { color: var(--color-text); font-size: .95rem; }
+.hoy__week-note { margin: .5rem 0 0; font-size: .85rem; color: var(--color-text-muted); }
+
+.week-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: .25rem;
+    margin: .65rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.week-strip__day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .3rem;
+    position: relative;
+}
+.week-strip__letter { font-size: .75rem; font-weight: 600; color: var(--color-text-muted); }
+.week-strip__dot {
+    display: grid;
+    place-items: center;
+    width: min(2.25rem, 100%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--color-surface-2);
+    border: 2px solid transparent;
+    color: #fff;
+    transition: transform .2s ease;
+}
+.week-strip__dot .icon { width: 1.05rem; height: 1.05rem; stroke-width: 3; }
+.week-strip__day.is-trained .week-strip__dot { background: var(--color-primary); color: var(--color-primary-text); }
+.week-strip__day.is-today .week-strip__letter { color: var(--color-primary); }
+.week-strip__day.is-today .week-strip__dot { border-color: var(--color-primary); }
+.week-strip__day.is-today.is-trained .week-strip__dot { box-shadow: 0 0 0 3px var(--color-primary-light); }
+.week-strip__day.is-future .week-strip__dot { background: transparent; border: 2px dashed var(--color-border-strong); }
+/* Un punto pequeño debajo: ese día apuntaste comida. */
+.week-strip__day.is-logged::after {
+    content: "";
+    width: .3rem;
+    height: .3rem;
+    border-radius: 50%;
+    background: var(--color-success);
+}
+.week-strip__day:not(.is-logged)::after { content: ""; height: .3rem; }
+
+/* Los tres anillos del día */
+.day-rings {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-xs);
+    margin: 0;
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+    list-style: none;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+}
+.day-ring {
+    --ring-color: var(--color-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .2rem;
+    min-width: 0;
+    padding: .35rem .15rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    text-align: center;
+    text-decoration: none;
+}
+.day-ring:hover { text-decoration: none; background: var(--color-surface-2); }
+.day-ring--comida { --ring-color: var(--color-success); }
+.day-ring--agua   { --ring-color: var(--color-info); }
+.day-ring__circle {
+    display: grid;
+    place-items: center;
+    width: 3.6rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, var(--color-surface) 76%, transparent 78%),
+        conic-gradient(var(--ring-color) calc(var(--pct) * 1%), var(--color-track) 0);
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--color-text-soft);
+    animation: ring-fill 1s cubic-bezier(.2, .8, .2, 1) both;
+}
+.day-ring.is-full .day-ring__circle { color: var(--ring-color); }
+.day-ring__circle .icon { width: 1.4rem; height: 1.4rem; stroke-width: 3; }
+.day-ring__label { font-size: .85rem; font-weight: 700; }
+.day-ring__value {
+    font-size: .75rem;
+    color: var(--color-text-muted);
+    line-height: 1.25;
+    overflow-wrap: break-word;
+    max-width: 100%;
+}
+@keyframes ring-fill { from { --pct: 0; } }
+
+/* Apuntar rápido: cuatro iconos en una fila, debajo de «Hoy» */
+.quick-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-xs);
+    margin: 0 0 var(--space-md);
+}
+.quick-row__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .35rem;
+    min-width: 0;
+    padding: .7rem .25rem;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: var(--shadow);
+    color: var(--color-text);
+    font-size: .85rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    transition: transform .12s ease;
+}
+.quick-row__item:hover { text-decoration: none; color: var(--color-primary); }
+.quick-row__item:active { transform: scale(.96); }
+.quick-row__icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+}
+.quick-row__icon .icon { width: 1.25rem; height: 1.25rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .day-ring__circle { animation: none; }
+    .hoy__cta, .quick-row__item, .week-strip__dot, .hoy__progress span { transition: none; }
+}
+
+/* =====================================================================
+   Entreno como lista de series (gym/workout-log.php + workout.js)
+
+   Arriba, pegada bajo la cabecera, la barra «6 de 14 series». En cada
+   ejercicio, las series hechas como filas con ✓ (es la misma tabla que
+   leen offline.js y «Repetir última serie», solo cambia el aspecto) y
+   las que faltan en gris. El ejercicio que toca lleva el borde naranja;
+   el terminado, ✓ en el título.
+   ===================================================================== */
+.workout-progress {
+    position: sticky;
+    top: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
+    z-index: 6;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .35rem var(--space-sm);
+    margin: 0 0 var(--space-md);
+    padding: .7rem var(--space-md);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+}
+.workout-progress__text { display: flex; flex-direction: column; min-width: 0; }
+.workout-progress__text strong { font-size: 1.05rem; }
+.workout-progress__sub { font-size: .8rem; color: var(--color-text-muted); }
+.workout-progress__bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: .5rem;
+    border-radius: 999px;
+    background: var(--color-track);
+    overflow: hidden;
+}
+.workout-progress__bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--color-primary), #f97316);
+    transition: width .5s cubic-bezier(.2, .8, .2, 1);
+}
+.workout-progress.is-all-done .workout-progress__bar span { background: var(--color-success); }
+.workout-progress.is-all-done .workout-progress__finish {
+    background: var(--color-success);
+    border-color: var(--color-success);
+    color: #fff;
+}
+.workout-progress__finish { white-space: nowrap; }
+
+.exercise-target { margin: 0 0 var(--space-xs); color: var(--color-text-soft); font-size: .9rem; }
+
+/* El ejercicio que toca y los terminados */
+.exercise-block { transition: box-shadow .25s ease, opacity .25s ease; }
+.exercise-block.is-current { box-shadow: inset 4px 0 0 var(--color-primary), var(--shadow); }
+.exercise-block__head .card__title { display: flex; align-items: center; gap: .45rem; }
+.exercise-block__check {
+    display: none;
+    place-items: center;
+    flex: none;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--color-success);
+    color: #fff;
+}
+.exercise-block__check .icon { width: 1rem; height: 1rem; stroke-width: 3; }
+.exercise-block.is-complete .exercise-block__check { display: grid; }
+.exercise-block.just-completed .exercise-block__check { animation: check-pop .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes check-pop {
+    0%   { transform: scale(0); }
+    70%  { transform: scale(1.25); }
+    100% { transform: scale(1); }
+}
+
+/* Series hechas: la tabla de siempre, con aspecto de lista con ✓ */
+.sets-table--check { margin: var(--space-xs) 0 0; }
+.sets-table--check thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sets-table--check tbody tr { background: var(--color-success-bg); }
+.sets-table--check tbody tr.is-warmup { background: var(--color-surface-2); }
+.sets-table--check td { border-bottom: 2px solid var(--color-surface); padding: .55rem .45rem; font-weight: 600; }
+.sets-table--check td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); white-space: nowrap; }
+.sets-table--check td:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.sets-table__tick {
+    display: inline-grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-right: .3rem;
+    border-radius: 50%;
+    background: var(--color-success);
+    color: #fff;
+    vertical-align: -.3rem;
+}
+.sets-table__tick .icon { width: .85rem; height: .85rem; stroke-width: 3; }
+tr.is-warmup .sets-table__tick { background: var(--color-text-muted); }
+/* En el móvil, esfuerzo y fuerza estimada estorban: se quedan en el DOM
+   (los leen los scripts) pero no se ven. */
+@media (max-width: 639px) {
+    .sets-table--check th:nth-child(4), .sets-table--check td:nth-child(4),
+    .sets-table--check th:nth-child(5), .sets-table--check td:nth-child(5) { display: none; }
+}
+
+/* Series que faltan */
+.sets-pending { margin: .25rem 0 var(--space-sm); padding: 0; list-style: none; }
+.sets-pending:empty { display: none; }
+.sets-pending__row {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    padding: .5rem .45rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font-size: .95rem;
+}
+.sets-pending__row.is-next { background: var(--color-primary-light); color: var(--color-text); font-weight: 600; }
+.sets-pending__circle {
+    flex: none;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    border: 2px dashed var(--color-border-strong);
+}
+.sets-pending__row.is-next .sets-pending__circle { border: 2px solid var(--color-primary); }
+.sets-pending__plan { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* Botón grande de serie hecha y opciones plegadas */
+.set-done-btn { gap: .45rem; min-height: 3rem; font-size: 1rem; }
+.set-done-btn .icon { width: 1.2rem; height: 1.2rem; stroke-width: 2.6; }
+.set-more { grid-column: 1 / -1; }
+.set-more__summary {
+    cursor: pointer;
+    color: var(--color-text-soft);
+    font-size: .9rem;
+    font-weight: 600;
+    padding: .35rem 0;
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+}
+.set-more__body { display: grid; gap: var(--space-sm); padding-top: .25rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .workout-progress__bar span, .exercise-block { transition: none; }
+    .exercise-block.just-completed .exercise-block__check { animation: none; }
+}
+
+/* Con la lista de series a la vista, «Sin series todavía» sobra. */
+.exercise-block:not([data-target-sets="0"]) [data-sets-container] > .empty-state { display: none; }
+.sets-table.sets-table--check { display: table; width: 100%; overflow: visible; }
+.sets-table--check td:nth-child(3)::after { content: " rep."; font-weight: 500; color: var(--color-text-soft); }
+.sets-table--check td.sets-table__actions { width: 1%; text-align: right; }
+
+/* Ejercicio completo: fuera el formulario (solo con JavaScript, que es
+   quien pone «＋ Otra serie» para volver a abrirlo). */
+.has-set-list .exercise-block.is-complete:not(.is-reopened) .set-form,
+.has-set-list .exercise-block.is-complete:not(.is-reopened) .exercise-target { display: none; }
+.add-more-set { margin-top: var(--space-xs); }
+
+/* Celebración al terminar un entreno (gym/workout-summary.php): mismo
+   naranja que «Hoy» en el inicio, ✓ que aparece con rebote y confeti
+   (workout-summary.js, nunca con «menos movimiento»). */
+.celebrate {
+    position: relative;
+    overflow: hidden;
+    margin: 0 0 var(--space-md);
+    padding: var(--space-lg) var(--space-md) var(--space-md);
+    border-radius: calc(var(--radius) + 4px);
+    background-color: #a63a0c;
+    background-image: linear-gradient(140deg, #c2410c 0%, #a63a0c 55%, #8a2f0b 100%);
+    color: #fff;
+    text-align: center;
+    box-shadow: var(--shadow-lg);
+}
+.celebrate__badge {
+    display: inline-grid;
+    place-items: center;
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 50%;
+    background: #fff;
+    color: #087346;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .2);
+    animation: check-pop .7s cubic-bezier(.2, 1.6, .4, 1) .15s both;
+}
+.celebrate__badge .icon { width: 2.4rem; height: 2.4rem; stroke-width: 3; }
+.celebrate__title { margin: var(--space-sm) 0 .2rem; font-size: clamp(1.5rem, 7vw, 2.1rem); color: #fff; }
+.celebrate__lead { margin: 0; opacity: .9; font-size: .95rem; }
+.celebrate__week { margin: var(--space-md) 0 0; font-size: 1rem; }
+.celebrate__streak {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    margin: var(--space-sm) 0 0;
+    padding: .3rem .8rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .18);
+    font-weight: 700;
+}
+.celebrate__streak .icon { width: 1.1rem; height: 1.1rem; color: #ffd8a8; }
+.celebrate__actions { display: flex; justify-content: center; margin-top: var(--space-md); }
+.celebrate .hoy__cta { flex: 0 1 auto; min-width: min(100%, 15rem); }
+.celebrate .confetti { z-index: 0; }
+.celebrate > :not(.confetti) { position: relative; z-index: 1; }
+
+/* La semana sobre fondo naranja */
+.week-strip--light { max-width: 22rem; margin-left: auto; margin-right: auto; }
+.week-strip--light .week-strip__letter { color: rgba(255, 255, 255, .85); }
+.week-strip--light .week-strip__dot { background: rgba(255, 255, 255, .16); }
+.week-strip--light .is-trained .week-strip__dot { background: #fff; color: #c2410c; }
+.week-strip--light .is-today .week-strip__letter { color: #fff; }
+.week-strip--light .is-today .week-strip__dot { border-color: #fff; }
+.week-strip--light .is-future .week-strip__dot { background: transparent; border-color: rgba(255, 255, 255, .4); }
+.week-strip--light .week-strip__day::after { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .celebrate__badge { animation: none; }
+}
+
+/* Bienvenida: dos caminos grandes («Soy principiante» / «Sí, apuntar mis
+   pesos») en vez de un formulario de 14 campos de entrada. */
+.onboard-fork { display: grid; gap: var(--space-sm); margin: 0 0 var(--space-md); }
+.onboard-fork__option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-sm);
+    width: 100%;
+    padding: var(--space-md);
+    border: 1.5px solid var(--color-border-strong);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: border-color .15s ease, transform .12s ease;
+}
+.onboard-fork__option:hover { border-color: var(--color-primary); text-decoration: none; }
+.onboard-fork__option:active { transform: scale(.98); }
+.onboard-fork__option strong { display: block; font-size: 1.05rem; }
+.onboard-fork__option small { display: block; color: var(--color-text-muted); font-size: .875rem; }
+.onboard-fork__option > .icon { width: 1.2rem; height: 1.2rem; color: var(--color-text-muted); }
+.onboard-fork__option[aria-expanded="true"] > .icon { transform: rotate(180deg); }
+.onboard-fork__option--main { border-color: var(--color-primary); background: var(--color-primary-light); }
+.onboard-fork__icon {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-primary-text);
+}
+.onboard-fork__icon .icon { width: 1.3rem; height: 1.3rem; }
+.onboard-fork__option:not(.onboard-fork__option--main) .onboard-fork__icon { background: var(--color-surface-2); color: var(--color-primary); }
+
+/* Sexo en dos botones grandes y nivel de actividad en tarjetas */
+.onboard-choice .radio-card { flex: 1 1 8rem; padding: .95rem 1rem; font-size: 1rem; }
+.radio-card .radio-card__meta { -webkit-hyphens: manual; hyphens: manual; }
+
+/* Herramientas del gimnasio: baldosas con icono y una línea de ayuda,
+   dos por fila en el móvil y cinco en escritorio. */
+.tool-group { margin: 0 0 var(--space-md); }
+.tool-group__title {
+    margin: 0 0 var(--space-xs);
+    font-size: 1rem;
+    color: var(--color-text-soft);
+}
+.tool-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-xs);
+}
+.tool-tile {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-width: 0;
+    min-height: 4rem;
+    padding: .7rem .75rem;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: var(--shadow);
+    color: var(--color-text);
+    text-decoration: none;
+    transition: transform .12s ease, box-shadow .12s ease;
+}
+.tool-tile:hover { text-decoration: none; box-shadow: var(--shadow-lg); }
+.tool-tile:active { transform: scale(.97); }
+.tool-tile__icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 12px;
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+}
+.tool-tile__icon .icon { width: 1.2rem; height: 1.2rem; }
+.tool-tile__text { display: flex; flex-direction: column; min-width: 0; }
+.tool-tile__text strong { font-size: .95rem; line-height: 1.2; }
+.tool-tile__text small { color: var(--color-text-muted); font-size: .78rem; line-height: 1.25; }
+@media (min-width: 900px) {
+    .tool-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .tool-tile { transition: none; } }
+@media (max-width: 374px) {
+    .tool-tile { flex-direction: column; align-items: flex-start; gap: .4rem; }
+}

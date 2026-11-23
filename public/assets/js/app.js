@@ -724,6 +724,36 @@
 
     window.Fuerzalia.toast = toast;
 
+    /**
+     * Mostrar algo al pulsar: <button data-reveal="#id"> abre y cierra el
+     * elemento con data-reveal-target. Sin JavaScript el contenido se ve
+     * siempre (lo oculta este script al arrancar), así nunca se pierde.
+     */
+    function setupReveal() {
+        document.querySelectorAll('[data-reveal]').forEach(function (btn) {
+            const target = document.querySelector(btn.getAttribute('data-reveal'));
+            if (!target) {
+                return;
+            }
+            // Si vuelve con errores del formulario, se queda abierto.
+            const open = !!target.querySelector('.has-error, .field__error');
+            target.hidden = !open;
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            btn.addEventListener('click', function () {
+                const show = target.hidden;
+                target.hidden = !show;
+                btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+                if (show) {
+                    const first = target.querySelector('input, select, textarea');
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    if (first) {
+                        window.setTimeout(function () { first.focus({ preventScroll: true }); }, 350);
+                    }
+                }
+            });
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         initAppBadge();
         initMoreSheet();
@@ -739,5 +769,6 @@
         setupAutoSubmit();
         setupSheets();
         setupTypingMode();
+        setupReveal();
     });
 })();

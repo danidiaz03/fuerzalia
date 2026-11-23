@@ -13,8 +13,8 @@ require VIEWS_PATH . '/partials/onboarding-steps.php';
 ?>
 <div class="page-head">
     <div class="page-head__main">
-        <h1 class="page-title">Tu objetivo</h1>
-        <p class="page-lead">Puedes cambiarlo cuando quieras desde tu perfil.</p>
+        <h1 class="page-title">¿Qué quieres conseguir?</h1>
+        <p class="page-lead">Con esto ajustamos lo que te toca comer cada día. Lo puedes cambiar cuando quieras.</p>
     </div>
 </div>
 
@@ -30,7 +30,7 @@ require VIEWS_PATH . '/partials/onboarding-steps.php';
         <?= csrf_field() ?>
 
         <fieldset class="field">
-            <legend>Elige uno</legend>
+            <legend class="sr-only">Tu objetivo</legend>
             <div class="radio-group onboard-goals">
                 <?php foreach (NutritionCalculator::GOAL_LABELS as $value => $label) : ?>
                     <label class="radio-card">
@@ -42,11 +42,11 @@ require VIEWS_PATH . '/partials/onboarding-steps.php';
 
                             <?php if (isset($previews[$value])) : ?>
                                 <span class="onboard-goal-preview">
-                                    <strong><?= e(format_number((float) $previews[$value]['target_kcal'], 0)) ?> kcal</strong>
+                                    <strong><?= e(format_number((float) $previews[$value]['target_kcal'], 0)) ?> kcal al día</strong>
                                     <span class="onboard-goal-preview__macros">
-                                        P <?= e((string) $previews[$value]['target_protein_g']) ?> g ·
-                                        HC <?= e((string) $previews[$value]['target_carbs_g']) ?> g ·
-                                        G <?= e((string) $previews[$value]['target_fat_g']) ?> g
+                                        Proteína <?= e((string) $previews[$value]['target_protein_g']) ?> g ·
+                                        hidratos <?= e((string) $previews[$value]['target_carbs_g']) ?> g ·
+                                        grasa <?= e((string) $previews[$value]['target_fat_g']) ?> g
                                     </span>
                                 </span>
                             <?php endif; ?>

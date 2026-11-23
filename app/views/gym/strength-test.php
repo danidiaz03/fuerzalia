@@ -25,15 +25,39 @@ if ($onboard) {
             <?= back_link('/gym', 'Gimnasio') ?>
         <?php endif; ?>
 
-        <h1 class="page-title"><?= $onboard ? 'Tu punto de partida' : 'Calcular mis máximos' ?></h1>
+        <h1 class="page-title"><?= $onboard ? '¿Ya entrenas con pesas?' : 'Calcular mis máximos' ?></h1>
+        <?php if ($onboard) : ?>
+        <p class="page-lead">
+            Si sabes cuánto levantas en algún ejercicio, lo apuntas y tu rutina empieza con tus pesos.
+            Si no, no pasa nada: empiezas suave y la aplicación te va diciendo cuándo subir.
+        </p>
+        <?php else : ?>
         <p class="page-lead">
             Elige entre <?= e((string) StrengthTestService::MIN_EXERCISES) ?> y
             <?= e((string) StrengthTestService::MAX_EXERCISES) ?> ejercicios y dinos, en cada uno,
             un peso que puedas levantar y cuántas veces seguidas. Con eso calculamos tu máximo
             y ponemos los pesos de arranque de tu rutina, para que no tengas que adivinarlos.
         </p>
+        <?php endif; ?>
     </div>
 </div>
+
+<?php if ($onboard) : ?>
+    <!-- Bienvenida: dos caminos claros. El de principiante no pide nada. -->
+    <div class="onboard-fork">
+        <a class="onboard-fork__option onboard-fork__option--main" href="<?= e(url('/bienvenida/rutina')) ?>">
+            <span class="onboard-fork__icon"><?= icon('sparkles') ?></span>
+            <span><strong>Soy principiante</strong><small>Empiezo suave, sin apuntar nada</small></span>
+            <?= icon('arrow-right') ?>
+        </a>
+        <button type="button" class="onboard-fork__option" data-reveal="#test-fuerza" aria-expanded="false">
+            <span class="onboard-fork__icon"><?= icon('dumbbell') ?></span>
+            <span><strong>Sí, apuntar mis pesos</strong><small>Un minuto: peso y repeticiones de 3 ejercicios</small></span>
+            <?= icon('chevron') ?>
+        </button>
+    </div>
+    <div id="test-fuerza" class="onboard-fork__form" data-reveal-target>
+<?php endif; ?>
 
 <div class="alert alert--info">
     <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
@@ -91,17 +115,16 @@ if ($onboard) {
         <section class="card">
             <div class="actions-row">
                 <button type="submit" class="btn btn--primary">
-                    <?= icon('check') ?> Calcular mis máximos
+                    <?= icon('check') ?> <?= $onboard ? 'Guardar y seguir' : 'Calcular mis máximos' ?>
                 </button>
 
-                <?php if ($onboard) : ?>
-                    <a class="btn btn--ghost" href="<?= e(url('/bienvenida/rutina')) ?>">
-                        <?= icon('arrow-right') ?> Saltar este paso
-                    </a>
-                <?php endif; ?>
             </div>
         </section>
     </form>
+<?php endif; ?>
+
+<?php if ($onboard) : ?>
+    </div>
 <?php endif; ?>
 
 <?php if ($records !== []) : ?>

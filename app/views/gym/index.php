@@ -15,56 +15,51 @@
 <div class="page-head">
     <div class="page-head__main">
         <h1 class="page-title">Gimnasio</h1>
-        <p class="page-lead">Rutinas por días, registro de series con lo que hiciste la última vez, y tu progreso.</p>
     </div>
 </div>
 
-<?php if ($openSession !== null) : ?>
-    <div class="alert alert--info">
-        <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
-        <span>
-            Tienes un entreno de hoy sin cerrar.
-            <a href="<?= e(url('/gym/entrenos/' . $openSession['id'])) ?>">Continuar</a>
-        </span>
-    </div>
-<?php endif; ?>
+<?php require VIEWS_PATH . '/partials/hoy.php'; ?>
 
 <?php require VIEWS_PATH . '/partials/descarga.php'; ?>
 
-<div class="actions-row actions-row--grid">
-    <a class="btn btn--primary" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar entreno</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/rutinas')) ?>"><?= icon('list') ?> Mis rutinas</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/biblioteca')) ?>"><?= icon('book') ?> Biblioteca</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/peso')) ?>"><?= icon('scale') ?> Anotar peso</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/ejercicios')) ?>"><?= icon('search') ?> Ejercicios</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/progreso')) ?>"><?= icon('chart') ?> Progreso</a>
-    <!-- entrenar-mejor -->
-    <a class="btn btn--secondary" href="<?= e(url('/gym/movilidad')) ?>"><?= icon('timer') ?> Movilidad</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/maximos')) ?>"><?= icon('target') ?> Mis máximos</a>
-    <a class="btn btn--secondary" href="<?= e(url('/cuerpo')) ?>"><?= icon('user') ?> Cuerpo</a>
-    <a class="btn btn--secondary" href="<?= e(url('/gym/cardio')) ?>"><?= icon('flame') ?> Cardio</a>
-</div>
-
-<div class="grid grid--cards">
-    <section class="card card--compact">
-        <h2 class="card__title">Esta semana</h2>
-        <p class="big-number"><?= e((string) $weekSessions) ?><span class="big-number__unit">entrenos</span></p>
-        <p class="card__note"><?= e(plural((int) $totalSessions, 'sesión registrada', 'sesiones registradas')) ?> en total</p>
+<?php
+// Herramientas en dos grupos, como iconos de aplicación con una línea que
+// dice para qué sirven. Antes eran diez botones iguales seguidos.
+$gymTools = [
+    'Entrenar' => [
+        ['/gym/rutinas',    'list',     'Mis rutinas',  'Tus días de entreno'],
+        ['/gym/biblioteca', 'book',     'Rutinas listas', 'Elige una y empieza'],
+        ['/gym/ejercicios', 'video',    'Ejercicios',   'Cómo se hace cada uno'],
+        ['/gym/movilidad',  'timer',    'Movilidad',    'Calentar y estirar'],
+        ['/gym/cardio',     'flame',    'Cardio',       'Correr, bici, nadar…'],
+    ],
+    'Tu progreso' => [
+        ['/gym/progreso',   'chart',    'Progreso',     'Gráficas y récords'],
+        ['/gym/historial',  'calendar', 'Historial',    'Todos tus entrenos'],
+        ['/gym/maximos',    'target',   'Mis máximos',  'Cuánto levantas'],
+        ['/cuerpo',         'user',     'Cuerpo',       'Medidas y fotos'],
+        ['/gym/peso',       'scale',    'Peso',         'Anota y mira la tendencia'],
+    ],
+];
+?>
+<?php $toolIndex = 0; ?>
+<?php foreach ($gymTools as $toolGroup => $toolList) : ?>
+    <?php $toolIndex++; ?>
+    <section class="tool-group" aria-labelledby="tg-<?= e((string) $toolIndex) ?>">
+        <h2 class="tool-group__title" id="tg-<?= e((string) $toolIndex) ?>"><?= e($toolGroup) ?></h2>
+        <div class="tool-tiles">
+            <?php foreach ($toolList as [$toolHref, $toolIcon, $toolLabel, $toolHint]) : ?>
+                <a class="tool-tile" href="<?= e(url($toolHref)) ?>">
+                    <span class="tool-tile__icon"><?= icon($toolIcon) ?></span>
+                    <span class="tool-tile__text">
+                        <strong><?= e($toolLabel) ?></strong>
+                        <small><?= e($toolHint) ?></small>
+                    </span>
+                </a>
+            <?php endforeach; ?>
+        </div>
     </section>
-
-    <section class="card card--compact">
-        <h2 class="card__title">Peso corporal</h2>
-        <p class="big-number">
-            <?= $latestWeight === null ? '—' : e(format_number((float) $latestWeight['weight_kg'], 1)) ?>
-            <span class="big-number__unit">kg</span>
-        </p>
-        <p class="card__note">
-            <?= $latestWeight === null
-                ? 'Aún no has anotado ningún peso.'
-                : 'Medido el ' . e(format_date($latestWeight['measured_on'])) ?>
-        </p>
-    </section>
-</div>
+<?php endforeach; ?>
 
 <!-- Rutinas -->
 <section class="card">
@@ -149,7 +144,7 @@
                 <li class="list__item">
                     <span><?= e($record['exercise_name']) ?></span>
                     <span class="list__meta">
-                        <strong><?= e(format_number((float) $record['estimated_1rm'], 1)) ?> kg</strong> 1RM est.
+                        <strong><?= e(format_number((float) $record['estimated_1rm'], 1)) ?> kg</strong> de fuerza estimada
                         · <?= e(format_number((float) $record['weight_kg'], 1)) ?> kg × <?= e((string) $record['reps']) ?>
                         · <?= e(format_date($record['session_date'])) ?>
                     </span>

@@ -43,7 +43,7 @@ $volverAqui = '/gym/entrenos/' . $session['id'];
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/gym/historial', 'Historial') ?>
-        <h1 class="page-title"><?= e($session['title'] ?: 'Entreno') ?></h1>
+        <h1 class="page-title"><?= e(trim((string) ($session['day_name'] ?? '')) !== '' ? $session['day_name'] : ($session['title'] ?: 'Entreno')) ?></h1>
         <p class="page-lead">
             <?= e(format_date_long($session['session_date'])) ?>
             <?php if (!empty($session['routine_name'])) : ?>
@@ -66,37 +66,46 @@ $volverAqui = '/gym/entrenos/' . $session['id'];
                 <input type="checkbox" data-rest-auto checked>
                 <span><?= icon('clock') ?> Temporizador automático</span>
             </label>
-            <button type="button" class="btn btn--secondary btn--sm" data-training-toggle aria-pressed="false">
-                <?= icon('bolt') ?> <span data-training-label>Modo entreno</span>
-            </button>
+            <?php /* El antiguo «Modo entreno» (botones grandes, menos ruido) ya
+                     es como se ve siempre la lista de series: sin interruptor. */ ?>
         </div>
     <?php endif; ?>
 </div>
 
-<!-- Resumen -->
-<section class="card card--compact">
-    <div class="stats">
-        <div class="stat">
-            <span class="stat__label">Series</span>
-            <span class="stat__value" data-summary="sets"><?= e((string) $session['summary']['sets']) ?></span>
-        </div>
-        <div class="stat">
-            <span class="stat__label">Repeticiones</span>
-            <span class="stat__value" data-summary="reps"><?= e((string) $session['summary']['reps']) ?></span>
-        </div>
-        <div class="stat stat--highlight">
-            <span class="stat__label">Volumen</span>
-            <span class="stat__value" data-summary="volume"><?= e(format_number($session['summary']['volume'], 0)) ?></span>
-            <span class="stat__unit">kg</span>
-        </div>
-        <div class="stat">
-            <span class="stat__label">Mejor 1RM est.</span>
-            <span class="stat__value" data-summary="best_1rm">
-                <?= $session['summary']['best_1rm'] === null ? '—' : e(format_number($session['summary']['best_1rm'], 1)) ?>
-            </span>
-            <span class="stat__unit">kg</span>
-        </div>
+<?php
+// Series previstas en total (las de la rutina) y hechas, sin calentamiento:
+// es lo que llena la barra de arriba. workout.js la actualiza al guardar.
+$plannedSets = 0;
+$doneSets    = 0;
+foreach ($blocks as $countBlock) {
+    $plannedSets += max(0, (int) ($countBlock['target']['target_sets'] ?? 0));
+    foreach ($countBlock['sets'] as $countSet) {
+        $doneSets += (int) $countSet['is_warmup'] === 1 ? 0 : 1;
+    }
+}
+$plannedSets = max($plannedSets, $doneSets);
+$progressPct = $plannedSets > 0 ? min(100, $doneSets / $plannedSets * 100) : 0;
+?>
+<!-- Progreso del entreno: lo único que hace falta ver arriba mientras entrenas -->
+<section class="workout-progress<?= $isFinished ? ' is-finished' : '' ?>" data-workout-progress
+         data-planned="<?= e((string) $plannedSets) ?>">
+    <div class="workout-progress__text">
+        <strong>
+            <span data-summary="sets"><?= e((string) $session['summary']['sets']) ?></span><?php if ($plannedSets > 0) : ?>
+                de <span data-progress-planned><?= e((string) $plannedSets) ?></span><?php endif; ?> series
+        </strong>
+        <span class="workout-progress__sub">
+            <span data-summary="volume"><?= e(format_number($session['summary']['volume'], 0)) ?></span> kg levantados
+        </span>
     </div>
+    <?php if ($plannedSets > 0) : ?>
+        <div class="workout-progress__bar" aria-hidden="true">
+            <span data-progress-bar style="width: <?= e((string) round($progressPct, 1)) ?>%"></span>
+        </div>
+    <?php endif; ?>
+    <?php if (!$isFinished) : ?>
+        <a class="btn btn--secondary btn--sm workout-progress__finish" href="#terminar"><?= icon('check') ?> Terminar</a>
+    <?php endif; ?>
 </section>
 
 <?php if (!$isFinished && $rutinaCalentar !== null) : ?>
@@ -177,8 +186,19 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
     }
 
     $nota = $exerciseNotes[$exerciseId] ?? '';
+
+    // Lista de series: las hechas (sin calentamiento) frente a las previstas.
+    $targetSets = max(0, (int) ($target['target_sets'] ?? 0));
+    $blockDone  = 0;
+    foreach ($block['sets'] as $blockSet) {
+        $blockDone += (int) $blockSet['is_warmup'] === 1 ? 0 : 1;
+    }
+    if ($targetSets > 0 && $blockDone >= $targetSets) {
+        $clasesBloque .= ' is-complete';
+    }
     ?>
     <section class="<?= e($clasesBloque) ?>" id="ej-<?= e((string) $exerciseId) ?>"
+             data-target-sets="<?= e((string) $targetSets) ?>"
              data-exercise-id="<?= e((string) $exerciseId) ?>"
              data-exercise-name="<?= e($block['exercise_name']) ?>"
              data-rest="<?= e((string) $restSec) ?>"
@@ -203,8 +223,11 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
             </p>
         <?php endif; ?>
 
-        <div class="card__header">
-            <h2 class="card__title"><?= e($block['exercise_name']) ?></h2>
+        <div class="card__header exercise-block__head">
+            <h2 class="card__title">
+                <span class="exercise-block__check" aria-hidden="true"><?= icon('check') ?></span>
+                <?= e($block['exercise_name']) ?>
+            </h2>
             <span class="tag tag--muted"><?= e(Exercise::groupLabel($block['muscle_group'])) ?></span>
         </div>
 
@@ -335,10 +358,16 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
         </div>
 
         <?php if ($target !== null) : ?>
-            <p class="card__note">
-                Objetivo: <?= e((string) $target['target_sets']) ?> ×
-                <?= e((string) $target['target_reps_min']) ?>-<?= e((string) $target['target_reps_max']) ?> reps
-                · descanso <?= e((string) $target['target_rest_sec']) ?> s
+            <?php
+            $repsMin  = (int) $target['target_reps_min'];
+            $repsMax  = (int) $target['target_reps_max'];
+            $repsText = $repsMax > $repsMin ? $repsMin . ' a ' . $repsMax : (string) $repsMin;
+            $restTxt  = (int) $target['target_rest_sec'];
+            $restTxt  = $restTxt >= 60 ? intdiv($restTxt, 60) . ':' . str_pad((string) ($restTxt % 60), 2, '0', STR_PAD_LEFT) . ' min' : $restTxt . ' s';
+            ?>
+            <p class="exercise-target">
+                <?= e(plural((int) $target['target_sets'], 'serie', 'series')) ?> de <?= e($repsText) ?> repeticiones
+                · descansa <?= e($restTxt) ?>
                 <?php if (!empty($target['notes'])) : ?>
                     · <?= e($target['notes']) ?>
                 <?php endif; ?>
@@ -462,7 +491,7 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
             <?php if ($block['sets'] === []) : ?>
                 <p class="empty-state empty-state--sm">Sin series todavía.</p>
             <?php else : ?>
-                <table class="sets-table">
+                <table class="sets-table sets-table--check">
                     <thead>
                         <tr>
                             <th scope="col">#</th>
@@ -479,6 +508,7 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
                             <tr class="<?= (int) $set['is_warmup'] === 1 ? 'is-warmup' : '' ?>"
                                 data-swipe-delete="form[data-delete-set]">
                                 <td>
+                                    <span class="sets-table__tick" aria-hidden="true"><?= icon('check') ?></span>
                                     <?= e((string) $set['set_number']) ?>
                                     <?php if ((int) $set['is_warmup'] === 1) : ?>
                                         <span class="tag tag--muted">cal.</span>
@@ -511,7 +541,24 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
             $reference = $block['sets'] !== [] ? end($block['sets']) : ($last['sets'][0] ?? null);
             $prefWeight = $reference === null ? '' : rtrim(rtrim(number_format((float) $reference['weight_kg'], 2, '.', ''), '0'), '.');
             $prefReps   = $reference === null ? ($target['target_reps_min'] ?? '') : $reference['reps'];
+
+            // Las que faltan, en gris: «Serie 3 · 80 kg × 6». workout.js las
+            // vuelve a pintar al guardar cada serie.
+            $pendingSets = max(0, $targetSets - $blockDone);
             ?>
+            <ol class="sets-pending" data-sets-pending aria-label="Series que faltan">
+                <?php for ($k = 1; $k <= $pendingSets; $k++) : ?>
+                    <li class="sets-pending__row<?= $k === 1 ? ' is-next' : '' ?>">
+                        <span class="sets-pending__circle" aria-hidden="true"></span>
+                        <span>Serie <?= e((string) ($blockDone + $k)) ?></span>
+                        <?php if ($prefWeight !== '' || $prefReps !== '') : ?>
+                            <span class="sets-pending__plan">
+                                <?= $prefWeight !== '' ? e(format_number((float) $prefWeight, 1)) . ' kg × ' : '' ?><?= e((string) $prefReps) ?>
+                            </span>
+                        <?php endif; ?>
+                    </li>
+                <?php endfor; ?>
+            </ol>
             <form method="post" action="<?= e($sessionUrl . '/series') ?>" class="set-form" data-set-form>
                 <?= csrf_field() ?>
                 <input type="hidden" name="exercise_id" value="<?= e((string) $exerciseId) ?>">
@@ -530,21 +577,33 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
                            value="<?= e((string) $prefReps) ?>">
                 </div>
 
-                <div class="field">
-                    <label for="rpe-<?= e((string) $exerciseId) ?>">RPE</label>
-                    <input type="number" id="rpe-<?= e((string) $exerciseId) ?>" name="rpe"
-                           min="1" max="10" step="0.5" inputmode="decimal" placeholder="—">
-                </div>
+                <details class="set-more">
+                    <summary class="set-more__summary">Más opciones</summary>
+                    <div class="set-more__body">
+                        <div class="field">
+                            <label for="rpe-<?= e((string) $exerciseId) ?>">Esfuerzo (1 a 10)</label>
+                            <input type="number" id="rpe-<?= e((string) $exerciseId) ?>" name="rpe"
+                                   min="1" max="10" step="0.5" inputmode="decimal" placeholder="—"
+                                   aria-describedby="rpe-hint-<?= e((string) $exerciseId) ?>">
+                            <p class="field__hint" id="rpe-hint-<?= e((string) $exerciseId) ?>">10 = no podías hacer ni una más. Opcional.</p>
+                        </div>
 
-                <div class="field field--check">
-                    <label class="switch">
-                        <input type="checkbox" name="is_warmup" value="1">
-                        <span>Calentamiento</span>
-                    </label>
-                </div>
+                        <div class="field field--check">
+                            <label class="switch">
+                                <input type="checkbox" name="is_warmup" value="1">
+                                <span>Es de calentamiento (no cuenta)</span>
+                            </label>
+                        </div>
+                    </div>
+                </details>
 
                 <div class="field field--actions">
-                    <button type="submit" class="btn btn--primary">Añadir serie</button>
+                    <button type="submit" class="btn btn--primary set-done-btn">
+                        <?= icon('check') ?>
+                        <span data-set-label><?= $targetSets > 0 && $blockDone < $targetSets
+                            ? 'Hecha · serie ' . e((string) ($blockDone + 1)) . ' de ' . e((string) $targetSets)
+                            : 'Guardar serie' ?></span>
+                    </button>
                     <!-- El botón de micrófono solo lo añade voz.js, y solo si el
                          navegador tiene Web Speech API (Firefox no la tiene). -->
                     <span data-voice-slot></span>
@@ -552,6 +611,10 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
 
                 <p class="field__error" data-set-error hidden></p>
             </form>
+            <?php // Con el ejercicio completo el formulario se pliega (workout.js); esto lo vuelve a abrir. ?>
+            <button type="button" class="btn btn--secondary btn--sm add-more-set" data-add-more hidden>
+                <?= icon('plus') ?> Otra serie
+            </button>
         <?php endif; ?>
     </section>
 <?php endforeach; ?>
@@ -607,7 +670,7 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
 <?php endif; ?>
 
 <!-- Cerrar el entreno -->
-<section class="card finish-card">
+<section class="card finish-card" id="terminar">
     <?php if ($isFinished) : ?>
         <h2 class="card__title">Entreno finalizado</h2>
 

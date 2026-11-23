@@ -20,30 +20,33 @@ $sexoElegido = old('sex', empty($profile['birth_date']) ? '' : (string) ($profil
 <div class="page-head">
     <div class="page-head__main">
         <h1 class="page-title">¡Hola<?= $nombrePila !== '' ? ', ' . e($nombrePila) : '' ?>!</h1>
-        <p class="page-lead">Tres pasos rápidos y tendrás tus calorías, tus macros y una rutina listas para empezar.</p>
+        <p class="page-lead">En un minuto tendrás lo que te toca comer cada día y una rutina para empezar.</p>
     </div>
 </div>
 
 <section class="card">
-    <h2 class="card__title">Tus datos</h2>
-    <p class="card__note mb-md">Con esto calculamos tu metabolismo basal y tu gasto calórico diario.</p>
+    <h2 class="card__title">Cuéntanos de ti</h2>
+    <p class="card__note mb-md">Con esto calculamos cuánta energía gastas al día.</p>
 
     <form method="post" action="<?= e(url('/bienvenida/datos')) ?>" novalidate>
         <?= csrf_field() ?>
 
         <div class="field-row">
-            <div class="field">
-                <label for="sex">Sexo</label>
-                <select id="sex" name="sex" required class="<?= has_error('sex') ? 'has-error' : '' ?>">
-                    <?php if ($sexoElegido === '') : ?>
-                        <option value="" selected disabled>Elige una opción</option>
-                    <?php endif; ?>
-                    <option value="f" <?= $sexoElegido === 'f' ? 'selected' : '' ?>>Mujer</option>
-                    <option value="m" <?= $sexoElegido === 'm' ? 'selected' : '' ?>>Hombre</option>
-                </select>
+            <fieldset class="field">
+                <legend>Sexo</legend>
+                <div class="radio-group radio-group--tight onboard-choice">
+                    <label class="radio-card">
+                        <input type="radio" name="sex" value="f" required <?= $sexoElegido === 'f' ? 'checked' : '' ?>>
+                        <span>Mujer</span>
+                    </label>
+                    <label class="radio-card">
+                        <input type="radio" name="sex" value="m" <?= $sexoElegido === 'm' ? 'checked' : '' ?>>
+                        <span>Hombre</span>
+                    </label>
+                </div>
                 <?php if (has_error('sex')) : ?><p class="field__error"><?= e(error_for('sex')) ?></p><?php endif; ?>
-                <p class="field__hint">Se usa solo en la fórmula del metabolismo basal.</p>
-            </div>
+                <p class="field__hint">Solo cambia el cálculo de calorías.</p>
+            </fieldset>
 
             <div class="field">
                 <label for="birth_date">Fecha de nacimiento</label>
@@ -74,16 +77,25 @@ $sexoElegido = old('sex', empty($profile['birth_date']) ? '' : (string) ($profil
             </div>
         </div>
 
-        <div class="field">
-            <label for="activity_level">Nivel de actividad</label>
-            <select id="activity_level" name="activity_level">
+        <fieldset class="field">
+            <legend>¿Cuánto te mueves?</legend>
+            <div class="radio-group radio-group--stacked onboard-activity">
                 <?php foreach (NutritionCalculator::ACTIVITY_LABELS as $value => $label) : ?>
-                    <option value="<?= e($value) ?>" <?= old('activity_level', $profile['activity_level'] ?? 'moderate') === $value ? 'selected' : '' ?>>
-                        <?= e($label) ?>
-                    </option>
+                    <?php
+                    // «Ligero (1-3 entrenos por semana)» → título y detalle.
+                    [$actTitle, $actMeta] = array_pad(explode(' (', rtrim($label, ')'), 2), 2, '');
+                    ?>
+                    <label class="radio-card">
+                        <input type="radio" name="activity_level" value="<?= e($value) ?>"
+                            <?= old('activity_level', $profile['activity_level'] ?? 'moderate') === $value ? 'checked' : '' ?>>
+                        <span>
+                            <?= e($actTitle) ?>
+                            <?php if ($actMeta !== '') : ?><span class="radio-card__meta"><?= e(mb_strtoupper(mb_substr($actMeta, 0, 1)) . mb_substr($actMeta, 1)) ?></span><?php endif; ?>
+                        </span>
+                    </label>
                 <?php endforeach; ?>
-            </select>
-        </div>
+            </div>
+        </fieldset>
 
         <div class="onboard-actions">
             <button type="submit" class="btn btn--primary">Continuar <?= icon('arrow-right') ?></button>
@@ -96,10 +108,8 @@ $sexoElegido = old('sex', empty($profile['birth_date']) ? '' : (string) ($profil
     <section class="card card--muted">
         <h2 class="card__title"><?= icon('sparkles') ?> ¿Prefieres verlo con datos?</h2>
         <p class="card__note mb-md">
-            Te cargamos una semana de ejemplo (una rutina, cinco entrenos, siete días de
-            comidas, pesos, agua y un ayuno) para que veas cómo queda todo funcionando.
-            Sale un aviso arriba mientras la tengas puesta y la borras con un botón cuando
-            quieras. No cuenta para tus logros ni para tus retos.
+            Te cargamos una semana de ejemplo para que veas cómo queda todo. La borras con un botón
+            cuando quieras y no cuenta para tus logros.
         </p>
         <form method="post" action="<?= e(url('/demo/cargar')) ?>">
             <?= csrf_field() ?>

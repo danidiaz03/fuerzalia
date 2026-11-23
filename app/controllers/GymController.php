@@ -17,6 +17,9 @@ final class GymController extends Controller
 
         $this->pageTitle = 'Gimnasio';
         $this->render('gym/index', [
+            // «Hoy toca» arriba, como en el inicio (sin los anillos del día).
+            'today'         => ['workout' => TodayService::workout($userId), 'week' => TodayService::week($userId), 'rings' => []],
+            'streak'        => AchievementService::streakFor($userId),
             'routines'      => Routine::listForUser($userId),
             'openSession'   => WorkoutSession::openToday($userId),
             'lastSessions'  => WorkoutSession::history($userId, 5),

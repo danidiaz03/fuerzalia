@@ -55,7 +55,9 @@
         const card = document.querySelector('[data-summary-card]');
         const container = document.querySelector('[data-confetti]');
 
-        if (!card || !container || card.getAttribute('data-has-records') !== '1') {
+        // Confeti al terminar el entreno de hoy (y siempre que haya récord).
+        if (!card || !container ||
+            (card.getAttribute('data-has-records') !== '1' && card.getAttribute('data-celebrate') !== '1')) {
             return;
         }
 

@@ -499,6 +499,11 @@ final class WorkoutController extends Controller
         $this->render('gym/workout-summary', [
             'session' => $session,
             'summary' => WorkoutSummaryService::build($userId, $session),
+            // La semana y la racha, para celebrar con contexto.
+            'week'    => TodayService::week($userId),
+            'streak'  => AchievementService::streakFor($userId),
+            // Celebración grande solo si el entreno es de hoy (no al revisar uno viejo).
+            'fresh'   => (string) $session['session_date'] === today(),
             // entrenar-mejor: para ofrecer los estiramientos al terminar.
             'mobilityRoutines' => MobilityRoutine::all(),
         ]);

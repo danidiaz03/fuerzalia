@@ -56,21 +56,63 @@ $comparativa = static function (?array $change): string {
         . ($sube ? '↑' : '↓') . ' ' . e($texto) . '</span>';
 };
 ?>
+<?php
+$week   = $week ?? null;
+$streak = (int) ($streak ?? 0);
+$fresh  = (bool) ($fresh ?? false);
+$nombreEntreno = trim((string) ($session['day_name'] ?? '')) !== '' ? $session['day_name'] : ($session['title'] ?: 'Entreno');
+?>
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/gym/entrenos/' . $session['id'], 'Ver el entreno') ?>
-        <h1 class="page-title">¡Entreno guardado!</h1>
-        <p class="page-lead">
-            <?= e($session['title'] ?: 'Entreno') ?>
-            · <?= e(format_date_long($session['session_date'])) ?>
-        </p>
     </div>
 </div>
 
+<!-- Celebración: lo primero que se ve al terminar -->
+<section class="celebrate" aria-labelledby="celebrate-title">
+    <div class="confetti" data-confetti aria-hidden="true"></div>
+    <span class="celebrate__badge" aria-hidden="true"><?= icon('check') ?></span>
+    <h1 id="celebrate-title" class="celebrate__title">
+        <?= $records !== [] ? '¡Entreno con récord!' : '¡Entreno completado!' ?>
+    </h1>
+    <p class="celebrate__lead">
+        <?= e($nombreEntreno) ?> · <?= e(format_date_long($session['session_date'])) ?>
+    </p>
+
+    <?php if ($week !== null) : ?>
+        <?php $quedan = max(0, (int) $week['goal'] - (int) $week['trained']); ?>
+        <p class="celebrate__week">
+            <?php if ($quedan === 0) : ?>
+                <strong>Semana cumplida:</strong> <?= e(plural((int) $week['trained'], 'entreno', 'entrenos')) ?> de <?= e((string) $week['goal']) ?>.
+            <?php else : ?>
+                Llevas <strong><?= e((string) $week['trained']) ?> de <?= e(plural((int) $week['goal'], 'entreno', 'entrenos')) ?></strong> esta semana.
+                <?= $quedan === 1 ? 'Te queda uno.' : 'Te quedan ' . e((string) $quedan) . '.' ?>
+            <?php endif; ?>
+        </p>
+        <ol class="week-strip week-strip--light" aria-label="Días entrenados esta semana">
+            <?php foreach ($week['days'] as $dia) : ?>
+                <li class="week-strip__day<?= $dia['trained'] ? ' is-trained' : '' ?><?= $dia['today'] ? ' is-today' : '' ?><?= $dia['future'] ? ' is-future' : '' ?>"
+                    aria-label="<?= e(format_date((string) $dia['date']) . ($dia['trained'] ? ': entrenaste' : '')) ?>">
+                    <span class="week-strip__letter" aria-hidden="true"><?= e($dia['letter']) ?></span>
+                    <span class="week-strip__dot" aria-hidden="true"><?= $dia['trained'] ? icon('check') : '' ?></span>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+    <?php endif; ?>
+
+    <?php if ($streak > 1) : ?>
+        <p class="celebrate__streak"><?= icon('flame') ?> <?= e((string) $streak) ?> días seguidos. ¡No la rompas!</p>
+    <?php endif; ?>
+
+    <div class="celebrate__actions">
+        <a class="hoy__cta" href="<?= e(url('/')) ?>"><?= icon('home') ?> Volver al inicio</a>
+    </div>
+</section>
+
 <!-- Cifras del día -->
 <section class="card summary-card" data-summary-card
-         data-has-records="<?= $records === [] ? '0' : '1' ?>">
-    <div class="confetti" data-confetti aria-hidden="true"></div>
+         data-has-records="<?= $records === [] ? '0' : '1' ?>"
+         data-celebrate="<?= $fresh ? '1' : '0' ?>">
 
     <div class="stats">
         <div class="stat">
@@ -86,13 +128,13 @@ $comparativa = static function (?array $change): string {
             <?= $comparativa($summary['changes']['sets'] ?? null) ?>
         </div>
         <div class="stat stat--highlight">
-            <span class="stat__label">Volumen</span>
+            <span class="stat__label">Kilos levantados</span>
             <span class="stat__value"><?= e(format_number($summary['volume'], 0)) ?></span>
             <span class="stat__unit">kg</span>
             <?= $comparativa($summary['changes']['volume'] ?? null) ?>
         </div>
         <div class="stat">
-            <span class="stat__label">Mejor 1RM est.</span>
+            <span class="stat__label">Fuerza estimada</span>
             <span class="stat__value">
                 <?= $summary['best_1rm'] === null ? '—' : e(format_number($summary['best_1rm'], 1)) ?>
             </span>
@@ -103,7 +145,8 @@ $comparativa = static function (?array $change): string {
     <p class="card__note">
         <?= e(plural($summary['exercises'], 'ejercicio', 'ejercicios')) ?>
         · <?= e(plural($summary['reps'], 'repetición', 'repeticiones')) ?> en total.
-        El volumen es la suma de peso × repeticiones, sin contar el calentamiento.
+        Kilos levantados = peso × repeticiones de cada serie, sin el calentamiento.
+        Fuerza estimada: el peso que podrías mover una vez, calculado con tu mejor serie.
     </p>
 </section>
 
@@ -134,7 +177,7 @@ $comparativa = static function (?array $change): string {
             <tbody>
                 <?php
                 $filas = [
-                    'volume' => ['Volumen (kg)', 0],
+                    'volume' => ['Kilos levantados', 0],
                     'sets'   => ['Series', 0],
                     'reps'   => ['Repeticiones', 0],
                 ];

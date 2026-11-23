@@ -13,7 +13,7 @@
  */
 $waterEditable = $waterEditable ?? true;
 ?>
-<section class="card card--compact water-card" data-water-card>
+<section class="card card--compact water-card" id="agua" data-water-card>
     <div class="card__header">
         <h2 class="card__title"><?= icon('droplet') ?> Agua</h2>
         <a class="btn btn--ghost btn--sm" href="<?= e(url('/perfil#datos')) ?>">Objetivo</a>

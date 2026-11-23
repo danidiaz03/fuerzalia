@@ -45,19 +45,9 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
 $widgetHtml   = [];
 $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
 ?>
-<div class="dash-head">
-    <?php // Nombre de pila: el completo partía el saludo en dos líneas. ?>
-    <h1 class="page-title"><?= e($greeting) ?>, <?= e(preg_split('/\s+/u', trim((string) $user['name']))[0] ?? '') ?></h1>
-    <?php if ($streak > 1) : ?>
-        <span class="streak" title="Días seguidos registrando entrenos o comidas">
-            <?= icon('flame') ?> <?= e((string) $streak) ?> días seguidos
-        </span>
-    <?php endif; ?>
-</div>
+<h1 class="sr-only"><?= e($greeting) ?>, <?= e(preg_split('/\s+/u', trim((string) $user['name']))[0] ?? '') ?></h1>
 
-<div class="dash-date-row">
-    <p class="card__note dash-date"><?= e(format_date_long(today())) ?></p>
-</div>
+<?php require VIEWS_PATH . '/partials/hoy.php'; ?>
 
 <?php if (!$profileReady) : ?>
     <div class="alert alert--warning">
@@ -69,38 +59,25 @@ $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
     </div>
 <?php endif; ?>
 
-<?php if ($openSession !== null) : ?>
-    <div class="alert alert--info">
-        <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
-        <span>
-            Tienes un entreno de hoy sin cerrar.
-            <a href="<?= e(url('/gym/entrenos/' . $openSession['id'])) ?>">Continuar</a>
-        </span>
-    </div>
-<?php endif; ?>
-
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-checklist.php'; $widgetHtml['checklist'] = trim((string) ob_get_clean()); ?>
 
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-entrenador.php'; $widgetHtml['entrenador'] = trim((string) ob_get_clean()); ?>
 
 <?php require VIEWS_PATH . '/partials/instalar-app.php'; ?>
 
-<!-- Accesos rápidos -->
-<nav class="quick-actions" aria-label="Accesos rápidos">
-    <a class="quick-action quick-action--primary" href="<?= e(url('/gym/entrenar')) ?>">
-        <span class="quick-action__icon"><?= icon('dumbbell') ?></span> Registrar entreno
+<!-- Apuntar algo en un toque: lo de todos los días, con iconos -->
+<nav class="quick-row" aria-label="Apuntar rápido">
+    <a class="quick-row__item" href="<?= e(url('/nutricion')) ?>">
+        <span class="quick-row__icon"><?= icon('utensils') ?></span> Comida
     </a>
-    <a class="quick-action" href="<?= e(url('/nutricion')) ?>">
-        <span class="quick-action__icon"><?= icon('utensils') ?></span> Añadir comida
+    <a class="quick-row__item" href="<?= e(url('/nutricion/foto')) ?>">
+        <span class="quick-row__icon"><?= icon('camera') ?></span> Foto
     </a>
-    <a class="quick-action" href="<?= e(url('/nutricion/foto')) ?>">
-        <span class="quick-action__icon"><?= icon('camera') ?></span> Foto de comida
+    <a class="quick-row__item" href="<?= e(url('/gym/peso')) ?>">
+        <span class="quick-row__icon"><?= icon('scale') ?></span> Peso
     </a>
-    <a class="quick-action" href="<?= e(url('/gym/peso')) ?>">
-        <span class="quick-action__icon"><?= icon('scale') ?></span> Anotar peso
-    </a>
-    <a class="quick-action" href="<?= e(url('/ia')) ?>">
-        <span class="quick-action__icon"><?= icon('sparkles') ?></span> Preguntar a la IA
+    <a class="quick-row__item" href="<?= e(url('/ia')) ?>">
+        <span class="quick-row__icon"><?= icon('sparkles') ?></span> Preguntar
     </a>
 </nav>
 
@@ -212,7 +189,7 @@ $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
             <?= e((string) $weekSessions) ?> entreno<?= $weekSessions === 1 ? '' : 's' ?> en los últimos 7 días.
         </p>
     </section>
-<?php $widgetHtml['entreno'] = trim((string) ob_get_clean()); ?>
+<?php ob_get_clean(); $widgetHtml['entreno'] = ''; // ya lo dice la tarjeta «Hoy» ?>
 
     <?php ob_start(); require VIEWS_PATH . '/partials/water-card.php'; $widgetHtml['agua'] = trim((string) ob_get_clean()); ?>
 

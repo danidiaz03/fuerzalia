@@ -204,6 +204,7 @@
         if (!sets.length) {
             container.innerHTML = '<p class="empty-state empty-state--sm">Sin series todavía.</p>';
             refreshRepeatButton(block);
+            afterSetsChanged(block);
             return;
         }
 
@@ -213,7 +214,8 @@
             const oneRm = set.estimated_1rm === null ? '—' : num(set.estimated_1rm, 1);
 
             return '<tr class="' + (isWarmup ? 'is-warmup' : '') + '">' +
-                '<td>' + escapeHtml(set.set_number) + (isWarmup ? ' <span class="tag tag--muted">cal.</span>' : '') + '</td>' +
+                '<td><span class="sets-table__tick" aria-hidden="true">' + iconSvg('check').outerHTML + '</span>' +
+                    escapeHtml(set.set_number) + (isWarmup ? ' <span class="tag tag--muted">cal.</span>' : '') + '</td>' +
                 '<td>' + num(set.weight_kg, 1) + ' kg</td>' +
                 '<td>' + escapeHtml(set.reps) + '</td>' +
                 '<td>' + rpe + '</td>' +
@@ -226,13 +228,161 @@
         }).join('');
 
         container.innerHTML =
-            '<table class="sets-table"><thead><tr>' +
+            '<table class="sets-table sets-table--check"><thead><tr>' +
             '<th scope="col">#</th><th scope="col">Peso</th><th scope="col">Reps</th>' +
             '<th scope="col">RPE</th><th scope="col">1RM est.</th>' +
             '<th scope="col"><span class="sr-only">Acciones</span></th>' +
             '</tr></thead><tbody>' + rows + '</tbody></table>';
 
         refreshRepeatButton(block);
+        afterSetsChanged(block);
+    }
+
+    // -----------------------------------------------------------------
+    // Lista de series y progreso del entreno
+    //
+    // Cada ejercicio con series objetivo enseña las que faltan en gris
+    // («Serie 3 · 80 kg × 6») y el botón dice cuál toca («Hecha · serie 2
+    // de 3»). Al completar un ejercicio se marca con ✓ y se resalta el
+    // siguiente; al completar todas, aviso con «Terminar». Todo se deduce
+    // de la tabla pintada, que es el estado que ya leen offline.js y
+    // «Repetir última serie».
+    // -----------------------------------------------------------------
+
+    function blockCounts(block) {
+        let done = 0;
+        block.querySelectorAll('[data-sets-container] tbody tr').forEach(function (row) {
+            if (!row.classList.contains('is-warmup')) {
+                done += 1;
+            }
+        });
+        return { done: done, target: parseInt(block.getAttribute('data-target-sets'), 10) || 0 };
+    }
+
+    function updateBlockState(block, celebrate) {
+        const counts = blockCounts(block);
+        const wasComplete = block.classList.contains('is-complete');
+        const complete = counts.target > 0 && counts.done >= counts.target;
+
+        block.classList.toggle('is-complete', complete);
+
+        const form = block.querySelector('[data-set-form]');
+        const list = block.querySelector('[data-sets-pending]');
+
+        if (list) {
+            const weight = form ? form.querySelector('input[name="weight_kg"]') : null;
+            const reps = form ? form.querySelector('input[name="reps"]') : null;
+            const w = weight && weight.value !== '' ? num(textToNumber(weight.value), 1) + ' kg × ' : '';
+            const r = reps ? reps.value : '';
+            let html = '';
+
+            for (let k = 1; k <= Math.max(0, counts.target - counts.done); k++) {
+                html += '<li class="sets-pending__row' + (k === 1 ? ' is-next' : '') + '">' +
+                    '<span class="sets-pending__circle" aria-hidden="true"></span>' +
+                    '<span>Serie ' + (counts.done + k) + '</span>' +
+                    (w || r ? '<span class="sets-pending__plan">' + escapeHtml(w + r) + '</span>' : '') +
+                    '</li>';
+            }
+            list.innerHTML = html;
+        }
+
+        const label = block.querySelector('[data-set-label]');
+        if (label) {
+            label.textContent = counts.target > 0 && counts.done < counts.target
+                ? 'Hecha · serie ' + (counts.done + 1) + ' de ' + counts.target
+                : 'Guardar serie';
+        }
+
+        // Completo: el formulario se pliega y queda «＋ Otra serie».
+        const more = block.querySelector('[data-add-more]');
+        if (more) {
+            if (!complete) {
+                block.classList.remove('is-reopened');
+            }
+            more.hidden = !complete || block.classList.contains('is-reopened');
+        }
+
+        if (celebrate && complete && !wasComplete) {
+            block.classList.add('just-completed');
+            window.setTimeout(function () { block.classList.remove('just-completed'); }, 1400);
+            return true;
+        }
+        return false;
+    }
+
+    function updateProgress(celebrate) {
+        const blocks = Array.prototype.slice.call(document.querySelectorAll('.exercise-block'));
+        const box = document.querySelector('[data-workout-progress]');
+        const live = !!document.querySelector('[data-set-form]');
+        let done = 0;
+        let target = 0;
+
+        blocks.forEach(function (block) {
+            const counts = blockCounts(block);
+            done += counts.done;
+            target += counts.target;
+            block.classList.remove('is-current');
+        });
+
+        if (live) {
+            const current = blocks.filter(function (block) {
+                return !block.classList.contains('is-complete') &&
+                    (parseInt(block.getAttribute('data-target-sets'), 10) || 0) > 0;
+            })[0];
+            if (current) {
+                current.classList.add('is-current');
+            }
+        }
+
+        if (!box) {
+            return;
+        }
+
+        const planned = Math.max(target, done);
+        const plannedEl = box.querySelector('[data-progress-planned]');
+        const bar = box.querySelector('[data-progress-bar]');
+
+        if (plannedEl) {
+            plannedEl.textContent = String(planned);
+        }
+        if (bar && planned > 0) {
+            bar.style.width = Math.min(100, done / planned * 100).toFixed(1) + '%';
+        }
+
+        const allDone = target > 0 && done >= target;
+        if (celebrate && live && allDone && !box.classList.contains('is-all-done')) {
+            const api = window.Fuerzalia || {};
+            if (typeof api.toast === 'function') {
+                api.toast('¡Todas las series hechas! Ya puedes terminar el entreno.', {
+                    type: 'success',
+                    actionLabel: 'Terminar',
+                    onAction: function () {
+                        const finish = document.getElementById('terminar');
+                        if (finish) {
+                            finish.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    }
+                });
+            }
+        }
+        box.classList.toggle('is-all-done', allDone);
+    }
+
+    function afterSetsChanged(block) {
+        const justDone = block ? updateBlockState(block, true) : false;
+        updateProgress(true);
+
+        // Ejercicio recién completado: se baja al siguiente que toca (en una
+        // superserie ya lo hace el propio encadenado).
+        if (justDone && !block.hasAttribute('data-superset-group')) {
+            const next = document.querySelector('.exercise-block.is-current');
+            if (next && next !== block) {
+                window.setTimeout(function () {
+                    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    next.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+                }, 700);
+            }
+        }
     }
 
     /** Escribe un valor en una de las cifras del resumen. */
@@ -1527,6 +1677,39 @@
         setupSetForms();
         setupSetDeletion();
         setupNoteForms();
+
+        document.documentElement.classList.add('has-set-list');
+
+        // Estado inicial de la lista de series y de la barra (sin celebrar:
+        // es lo que ya estaba hecho al abrir la página).
+        document.querySelectorAll('.exercise-block').forEach(function (block) {
+            updateBlockState(block, false);
+
+            const more = block.querySelector('[data-add-more]');
+            if (more) {
+                more.addEventListener('click', function () {
+                    block.classList.add('is-reopened');
+                    more.hidden = true;
+                    const weight = block.querySelector('[data-set-form] input[name="weight_kg"]');
+                    if (weight) {
+                        weight.focus();
+                    }
+                });
+            }
+
+            // Al tocar peso o repeticiones, las series que faltan lo reflejan.
+            const form = block.querySelector('[data-set-form]');
+            if (form) {
+                const refresh = function () { updateBlockState(block, false); };
+                form.addEventListener('input', refresh);
+                form.addEventListener('click', function (event) {
+                    if (event.target.closest('.stepper__btn, [data-repeat-last], [data-suggestion] button')) {
+                        window.setTimeout(refresh, 0);
+                    }
+                });
+            }
+        });
+        updateProgress(false);
 
         // Solo en entrenos en curso: la vista pinta las herramientas ocultas.
         const tools = document.querySelector('[data-workout-tools]');

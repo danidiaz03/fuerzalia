@@ -41,9 +41,11 @@ final class NutritionCalculator
 
     /** Qué implica cada objetivo, para que la elección sea informada. */
     public const GOAL_DESCRIPTIONS = [
-        'lose_fat'    => 'Déficit del 20 % y más proteína (2,2 g/kg) para conservar músculo',
-        'maintain'    => 'Comes lo que gastas; 1,8 g/kg de proteína',
-        'gain_muscle' => 'Superávit del 12 % y 2 g/kg de proteína',
+        // En palabras de calle: los porcentajes y los g/kg están en el
+        // README y en el perfil, no en la primera pantalla.
+        'lose_fat'    => 'Comes algo menos de lo que gastas, con mucha proteína para no perder músculo.',
+        'maintain'    => 'Comes lo que gastas. Para ganar fuerza y forma sin cambiar de peso.',
+        'gain_muscle' => 'Comes algo más de lo que gastas para construir músculo.',
     ];
 
     /** Ajuste calórico sobre el gasto total según el objetivo. */

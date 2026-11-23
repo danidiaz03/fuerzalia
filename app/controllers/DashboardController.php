@@ -58,8 +58,15 @@ final class DashboardController extends Controller
             CoachMessage::markRead($userId);
         }
 
+        // «Hoy»: el entreno que toca, la semana y los anillos del día.
+        $weeklyBudget = WeeklyBudgetService::forUser($userId);
+        $water        = WaterLog::summaryFor($userId, today(), (int) ($user['water_goal_ml'] ?? 2000));
+        $targetKcal   = $weeklyBudget !== null ? (int) $weeklyBudget['day_target'] : (int) ($profile['target_kcal'] ?? 0);
+
         $this->pageTitle = 'Inicio';
         $this->render('dashboard/index', [
+            'today'          => TodayService::forUser($userId, $targetKcal, $todayTotals, $water),
+
             // Perfil y objetivos
             'profile'        => $profile,
             'profileReady'   => UserProfile::isComplete($profile),
@@ -98,10 +105,10 @@ final class DashboardController extends Controller
             'checklist'      => OnboardingChecklist::forUser($userId, $profile),
 
             // comer-mejor: presupuesto semanal (null si no está activado)
-            'weeklyBudget'   => WeeklyBudgetService::forUser($userId),
+            'weeklyBudget'   => $weeklyBudget,
 
             // Agua
-            'water'          => WaterLog::summaryFor($userId, today(), (int) ($user['water_goal_ml'] ?? 2000)),
+            'water'          => $water,
 
             // Ayuno intermitente (solo si el usuario tiene un protocolo activo)
             'fastingProtocol' => (string) ($user['fasting_protocol'] ?? 'none'),
