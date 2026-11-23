@@ -7429,3 +7429,218 @@ tr.is-warmup .sets-table__tick { background: var(--color-text-muted); }
 .fold__body { padding-top: var(--space-xs); }
 @media (prefers-reduced-motion: reduce) { .fold__chevron { transition: none; } }
 .fold .card__header > .card__title { flex: 1 1 auto; min-width: 0; }
+
+/* =====================================================================
+   Entreno «un ejercicio cada vez» (entreno-foco.js)
+
+   Con JavaScript, solo se ve el ejercicio que toca. Sus series son filas
+   SERIE · ANTES · KG · REP. · ✓ con las que faltan ya rellenas; arriba,
+   el cronómetro y las fichas de los ejercicios. Lo demás del ejercicio
+   (nota, cambiar, técnica, plan completo, discos, esfuerzo…) vive en
+   «Más opciones del ejercicio».
+   ===================================================================== */
+.foco .exercise-block:not(.is-shown) { display: none; }
+.foco .exercise-block.is-current { box-shadow: var(--shadow); }
+.foco .exercise-block:not(.foco-more) > .exercise-extras,
+.foco .exercise-block:not(.foco-more) > .exercise-target,
+.foco .exercise-block:not(.foco-more) > .last-time,
+.foco .exercise-block:not(.foco-more) > .suggestion,
+.foco .exercise-block:not(.foco-more) > .progression,
+.foco .exercise-block:not(.foco-more) > .history-details,
+.foco .exercise-block:not(.foco-more) > .card__note,
+.foco .exercise-block:not(.foco-more) > .set-form,
+.foco .exercise-block > [data-sets-container],
+.foco .exercise-block > .sets-pending,
+.foco .exercise-block > .add-more-set,
+.foco .exercise-block > .exercise-target { display: none !important; }
+/* En «Más», el formulario completo (esfuerzo, calentamiento, discos, voz)
+   para quien quiera apuntar algo especial. */
+.foco .exercise-block.foco-more > .set-form { display: grid !important; }
+
+.foco-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
+.foco-panel > * { min-width: 0; }
+.foco-more .foco-panel { margin-bottom: var(--space-md); padding-bottom: var(--space-sm); border-bottom: 1px solid var(--color-border); }
+.foco-meta { margin: -.25rem 0 0; color: var(--color-text-soft); font-size: .9rem; }
+.foco-plan {
+    margin: 0;
+    padding: .4rem .65rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-primary-light);
+    color: var(--color-text);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.foco-sets { display: grid; gap: .35rem; }
+.foco-row {
+    display: grid;
+    grid-template-columns: 1.4rem minmax(0, 1fr) minmax(3.6rem, 4.3rem) minmax(3rem, 3.5rem) 2.75rem;
+    align-items: center;
+    gap: .4rem;
+    padding: .3rem .35rem;
+    border-radius: var(--radius-sm);
+}
+.foco-row--head { padding-top: 0; padding-bottom: 0; }
+.foco-row--head .foco-cell {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+}
+.foco-row--head .foco-cell:nth-child(3),
+.foco-row--head .foco-cell:nth-child(4) { text-align: center; }
+.foco-cell { min-width: 0; }
+.foco-cell--n { font-weight: 700; text-align: center; }
+.foco-cell--before { color: var(--color-text-muted); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foco-cell--val { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.foco-cell--act { display: flex; align-items: center; justify-content: flex-end; gap: .15rem; }
+
+.foco-input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .3rem .2rem;
+    border: 1.5px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+}
+.foco-input::-webkit-outer-spin-button,
+.foco-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.foco-input:focus { border-color: var(--color-primary); box-shadow: var(--focus-ring); outline: none; }
+.foco-cell.is-amrap { position: relative; }
+.foco-cell.is-amrap::after { content: "+"; position: absolute; right: .3rem; top: 50%; transform: translateY(-50%); font-weight: 800; color: var(--color-primary); }
+
+.foco-tick {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex: none;
+    border: 2px solid var(--color-border-strong);
+    border-radius: 12px;
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: transform .12s ease, background-color .15s ease;
+}
+.foco-tick svg { width: 1.4rem; height: 1.4rem; }
+.foco-row--todo.is-next .foco-tick { border-color: var(--color-primary); color: var(--color-primary); }
+.foco-tick:active { transform: scale(.9); }
+.foco-tick.is-done { border-color: var(--color-success); background: var(--color-success); color: var(--color-surface); width: 2.1rem; height: 2.1rem; border-radius: 10px; }
+.foco-tick.is-done svg { width: 1.1rem; height: 1.1rem; }
+
+.foco-row--done { background: var(--color-success-bg); }
+.foco-row--done.is-warmup { background: var(--color-surface-2); }
+.foco-row--done.is-warmup .foco-tick.is-done { background: var(--color-text-muted); border-color: var(--color-text-muted); }
+.foco-row--todo.is-next { background: var(--color-primary-light); }
+.foco-row.is-saving { opacity: .6; }
+.foco-row.is-fresh { animation: foco-fresh .6s ease; }
+@keyframes foco-fresh { from { transform: scale(.97); background: var(--color-success); } }
+.foco-del {
+    width: 1.75rem;
+    height: 2.75rem;
+    border: 0;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 1.2rem;
+    cursor: pointer;
+}
+.foco-del:hover { color: var(--color-error); }
+.foco-empty { margin: 0; color: var(--color-text-muted); font-size: .9rem; }
+
+.foco-add {
+    justify-self: stretch;
+    min-height: 2.75rem;
+    border: 1.5px dashed var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-soft);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.foco-add:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.foco-nav { display: flex; gap: var(--space-xs); justify-content: space-between; flex-wrap: wrap; }
+.foco-nav .foco-next { margin-left: auto; }
+.foco-more-toggle {
+    justify-self: center;
+    min-height: 2.75rem;
+    padding: 0 .75rem;
+    border: 0;
+    background: none;
+    color: var(--color-text-soft);
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+/* Fichas de ejercicios en la barra de progreso */
+.foco-chips {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: .35rem;
+    margin: .15rem -.25rem 0;
+    padding: .1rem .25rem .2rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.foco-chips::-webkit-scrollbar { display: none; }
+.foco-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    flex: none;
+    max-width: 11rem;
+    min-height: 2.5rem;
+    padding: .25rem .65rem .25rem .3rem;
+    border: 1.5px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text-soft);
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.foco-chip__n {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    flex: none;
+    border-radius: 50%;
+    background: var(--color-surface-2);
+    font-size: .78rem;
+}
+.foco-chip__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foco-chip.is-current { border-color: var(--color-primary); color: var(--color-text); background: var(--color-primary-light); }
+.foco-chip.is-current .foco-chip__n { background: var(--color-primary); color: var(--color-primary-text); }
+.foco-chip.is-done .foco-chip__n { background: var(--color-success); color: var(--color-surface); }
+.foco-clock { font-size: .8rem; color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+    .foco-tick { transition: none; }
+    .foco-row.is-fresh { animation: none; }
+}
+.foco.foco-started .mobility-nudge { display: none; }
+.foco-tools { margin-bottom: var(--space-sm); }
+
+/* ✓ sobre verde: el color de la superficie (blanco en claro, casi negro en
+   oscuro, donde el verde es claro y el blanco no se leía). */
+.exercise-block__check, .sets-table__tick { color: var(--color-surface); }
+/* En 320 px no cabe «Antes» sin pisar el peso: fuera (está en «Más»). */
+@media (max-width: 359px) {
+    .foco-row { grid-template-columns: 1.4rem minmax(0, 1fr) minmax(0, 1fr) 2.75rem; gap: .35rem; }
+    .foco-row .foco-cell--before { display: none; }
+}

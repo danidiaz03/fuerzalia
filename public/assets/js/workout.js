@@ -374,7 +374,8 @@
 
         // Ejercicio recién completado: se baja al siguiente que toca (en una
         // superserie ya lo hace el propio encadenado).
-        if (justDone && !block.hasAttribute('data-superset-group')) {
+        if (justDone && !block.hasAttribute('data-superset-group') &&
+            !document.documentElement.classList.contains('foco')) {
             const next = document.querySelector('.exercise-block.is-current');
             if (next && next !== block) {
                 window.setTimeout(function () {
@@ -1597,6 +1598,8 @@
 
     /** Lleva la vista (y el foco) al siguiente ejercicio de la superserie. */
     function goToBlock(block) {
+        // entreno-foco.js enseña este ejercicio si está en «uno cada vez».
+        block.dispatchEvent(new CustomEvent('fuerzalia:goto-block', { bubbles: true }));
         block.classList.add('is-next-up');
         window.setTimeout(function () { block.classList.remove('is-next-up'); }, 2500);
 

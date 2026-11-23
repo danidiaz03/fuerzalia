@@ -26,7 +26,7 @@
    el mismo día.
    ===================================================================== */
 
-const VERSION = '2026-11-23.3';
+const VERSION = '2026-11-23.4';
 const CACHE_ESTATICOS = 'fuerzalia-estaticos-' + VERSION;
 
 /* La aplicación puede estar instalada en un subdirectorio. La raíz sale
@@ -54,6 +54,7 @@ const PRECACHE = [
     BASE + 'assets/js/offline.js',
     BASE + 'assets/js/push.js',
     BASE + 'assets/js/workout.js',
+    BASE + 'assets/js/entreno-foco.js',
     BASE + 'assets/js/nutrition.js',
     BASE + 'assets/js/exercises.js',
     BASE + 'assets/js/photo.js',

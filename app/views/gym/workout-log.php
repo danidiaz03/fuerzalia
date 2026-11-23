@@ -78,7 +78,10 @@ $volverAqui = '/gym/entrenos/' . $session['id'];
 $plannedSets = 0;
 $doneSets    = 0;
 foreach ($blocks as $countBlock) {
-    $plannedSets += max(0, (int) ($countBlock['target']['target_sets'] ?? 0));
+    $countPlan    = $progressions[(int) $countBlock['exercise_id']] ?? null;
+    $plannedSets += $countPlan !== null && !empty($countPlan['sets'])
+        ? count($countPlan['sets'])
+        : max(0, (int) ($countBlock['target']['target_sets'] ?? 0));
     foreach ($countBlock['sets'] as $countSet) {
         $doneSets += (int) $countSet['is_warmup'] === 1 ? 0 : 1;
     }
@@ -88,7 +91,8 @@ $progressPct = $plannedSets > 0 ? min(100, $doneSets / $plannedSets * 100) : 0;
 ?>
 <!-- Progreso del entreno: lo único que hace falta ver arriba mientras entrenas -->
 <section class="workout-progress<?= $isFinished ? ' is-finished' : '' ?>" data-workout-progress
-         data-planned="<?= e((string) $plannedSets) ?>">
+         data-planned="<?= e((string) $plannedSets) ?>"
+         data-started-at="<?= e((string) (strtotime((string) ($session['started_at'] ?? '')) ?: '')) ?>">
     <div class="workout-progress__text">
         <strong>
             <span data-summary="sets"><?= e((string) $session['summary']['sets']) ?></span><?php if ($plannedSets > 0) : ?>
@@ -188,7 +192,10 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
     $nota = $exerciseNotes[$exerciseId] ?? '';
 
     // Lista de series: las hechas (sin calentamiento) frente a las previstas.
-    $targetSets = max(0, (int) ($target['target_sets'] ?? 0));
+    // Con plan de progresión (5/3/1, lineal…) manda el número de series del plan.
+    $targetSets = $plan !== null && !empty($plan['sets'])
+        ? count($plan['sets'])
+        : max(0, (int) ($target['target_sets'] ?? 0));
     $blockDone  = 0;
     foreach ($block['sets'] as $blockSet) {
         $blockDone += (int) $blockSet['is_warmup'] === 1 ? 0 : 1;
@@ -196,9 +203,30 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
     if ($targetSets > 0 && $blockDone >= $targetSets) {
         $clasesBloque .= ' is-complete';
     }
+
+    // Datos para el registro «un ejercicio cada vez» (entreno-foco.js): lo
+    // que se hizo la última vez, el plan de progresión y la sugerencia, para
+    // prellenar cada fila sin tener que leerlos del texto.
+    $focoData = [
+        'target'  => $targetSets,
+        'repsMin' => (int) ($target['target_reps_min'] ?? 0),
+        'repsMax' => (int) ($target['target_reps_max'] ?? 0),
+        'rest'    => $restSec,
+        'group'   => Exercise::groupLabel($block['muscle_group']),
+        'last'    => array_map(static fn (array $ls): array => ['w' => (float) $ls['weight_kg'], 'r' => (int) $ls['reps']], $last['sets'] ?? []),
+        'plan'    => $plan !== null ? array_map(static fn (array $ps): array => ['w' => (float) $ps['weight_kg'], 'r' => (int) $ps['reps'], 'amrap' => (bool) $ps['amrap']], $plan['sets'] ?? []) : [],
+        'planText' => $plan !== null
+            ? trim((string) ($plan['scheme_label'] ?? '')
+                . ($plan['week'] !== null ? ' · semana ' . $plan['week'] . ' de 4' : '')
+                . (!empty(array_filter($plan['sets'] ?? [], static fn (array $ps): bool => (bool) $ps['amrap'])) ? ' · la del «+», todas las que puedas' : '')
+                . (!empty($plan['deload']) ? ' · semana suave' : ''))
+            : '',
+        'suggest' => $suggestion !== null && $plan === null ? ['w' => (float) $suggestion['weight_kg'], 'r' => (int) $suggestion['reps_min'], 'action' => (string) $suggestion['action']] : null,
+    ];
     ?>
     <section class="<?= e($clasesBloque) ?>" id="ej-<?= e((string) $exerciseId) ?>"
              data-target-sets="<?= e((string) $targetSets) ?>"
+             data-foco="<?= e((string) json_encode($focoData, JSON_UNESCAPED_UNICODE)) ?>"
              data-exercise-id="<?= e((string) $exerciseId) ?>"
              data-exercise-name="<?= e($block['exercise_name']) ?>"
              data-rest="<?= e((string) $restSec) ?>"
@@ -725,6 +753,7 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
 </section>
 
 <script src="<?= e(asset('js/workout.js')) ?>" defer></script>
+<script src="<?= e(asset('js/entreno-foco.js')) ?>" defer></script>
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
 <script src="<?= e(asset('js/voz.js')) ?>" defer></script>
 <script src="<?= e(asset('js/gestos.js')) ?>" defer></script>
