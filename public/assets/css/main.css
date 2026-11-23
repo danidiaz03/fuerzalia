@@ -7284,3 +7284,5 @@ tr.is-warmup .sets-table__tick { background: var(--color-text-muted); }
 @media (max-width: 374px) {
     .tool-tile { flex-direction: column; align-items: flex-start; gap: .4rem; }
 }
+/* En escritorio la semana no se estira a todo el ancho de la tarjeta. */
+.hoy .week-strip { max-width: 26rem; }
