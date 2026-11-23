@@ -119,7 +119,7 @@ final class RepRecordServiceTest extends TestCase
 
     public function testEtiquetasYTiposDeRango(): void
     {
-        $this->assertSame('5RM real', RepRecordService::label('rm5'));
+        $this->assertSame('Máximo a 5 repeticiones', RepRecordService::label('rm5'));
         $this->assertTrue(RepRecordService::isRangeKind('rm10'));
         $this->assertFalse(RepRecordService::isRangeKind('e1rm'));
         $this->assertFalse(RepRecordService::isRangeKind('volume'));

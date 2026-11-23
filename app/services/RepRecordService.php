@@ -29,10 +29,10 @@ final class RepRecordService
 
     /** Etiquetas para la interfaz. */
     public const LABELS = [
-        'rm1'  => '1RM real',
-        'rm3'  => '3RM real',
-        'rm5'  => '5RM real',
-        'rm10' => '10RM real',
+        'rm1'  => 'Máximo a 1 repetición',
+        'rm3'  => 'Máximo a 3 repeticiones',
+        'rm5'  => 'Máximo a 5 repeticiones',
+        'rm10' => 'Máximo a 10 repeticiones',
     ];
 
     /**

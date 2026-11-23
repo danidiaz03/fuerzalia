@@ -20,7 +20,7 @@ final class AiController extends Controller
 
         $profile = UserProfile::forUser($userId);
 
-        $this->pageTitle = 'Asistente de nutrición';
+        $this->pageTitle = 'Tu asistente';
         $this->render('ai/index', [
             'available'    => AIService::isConfigured($userId),
             'reason'       => AIService::unavailableReason($userId),

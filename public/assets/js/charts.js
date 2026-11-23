@@ -137,7 +137,7 @@
                     labels: data.labels.map(shortDate),
                     datasets: [
                         {
-                            label: '1RM estimado (kg)',
+                            label: 'Fuerza estimada (kg)',
                             data: data.series.best_1rm,
                             borderColor: COLORS.primary,
                             backgroundColor: PRIMARY_FILL,
@@ -183,7 +183,7 @@
                 data: {
                     labels: data.labels,
                     datasets: [{
-                        label: 'Volumen (kg)',
+                        label: 'Kilos levantados',
                         data: data.series.volume,
                         backgroundColor: PRIMARY_BAR,
                         borderRadius: 4

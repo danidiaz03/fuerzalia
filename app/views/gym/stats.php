@@ -18,9 +18,32 @@
     <div class="page-head__main">
         <?= back_link('/gym', 'Gimnasio') ?>
         <h1 class="page-title">Progreso</h1>
-        <p class="page-lead">1RM estimado por ejercicio, volumen semanal y reparto por grupo muscular.</p>
+        <p class="page-lead">Cuánto entrenas, cuánta fuerza ganas y qué músculos trabajas.</p>
     </div>
 </div>
+
+<?php if (($gains ?? []) !== []) : ?>
+    <?php $mejor = $gains[0]; ?>
+    <!-- Lo más motivador primero: cuánto más fuerte eres que el primer día -->
+    <section class="gain-hero" aria-labelledby="gain-title">
+        <p class="gain-hero__kicker"><?= icon('arrow-up') ?> Tu mayor avance</p>
+        <h2 class="gain-hero__title" id="gain-title"><?= e($mejor['name']) ?></h2>
+        <p class="gain-hero__numbers">
+            <span><?= e(format_number($mejor['from'], 1)) ?> kg</span>
+            <?= icon('arrow-right') ?>
+            <strong><?= e(format_number($mejor['to'], 1)) ?> kg</strong>
+            <span class="gain-hero__pct">+<?= e(format_number($mejor['percent'], 0)) ?> %</span>
+        </p>
+        <p class="gain-hero__note">Fuerza estimada desde tu primer día con este ejercicio (<?= e(format_date($mejor['since'])) ?>).</p>
+        <?php if (count($gains) > 1) : ?>
+            <ul class="gain-hero__more">
+                <?php foreach (array_slice($gains, 1) as $otro) : ?>
+                    <li><?= e($otro['name']) ?> <strong>+<?= e(format_number($otro['percent'], 0)) ?> %</strong></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
 
 <section class="card card--compact">
     <div class="stats">
@@ -127,25 +150,25 @@
         </div>
 
         <div class="chart-wrap">
-            <canvas id="chart-progress" height="260" aria-label="Evolución del 1RM estimado y el peso máximo"></canvas>
+            <canvas id="chart-progress" height="260" aria-label="Evolución de la fuerza estimada y el peso máximo"></canvas>
         </div>
         <p class="card__note">
-            El 1RM estimado usa la fórmula de Epley y solo se calcula en series de hasta 15 repeticiones.
+            Fuerza estimada: el peso que podrías levantar una sola vez, calculado con tus series de hasta 15 repeticiones.
         </p>
     </section>
 
     <!-- Volumen semanal -->
     <section class="card">
-        <h2 class="card__title">Volumen semanal</h2>
+        <h2 class="card__title">Kilos levantados por semana</h2>
         <div class="chart-wrap">
-            <canvas id="chart-volume" height="240" aria-label="Volumen total levantado por semana"></canvas>
+            <canvas id="chart-volume" height="240" aria-label="Kilos levantados por semana"></canvas>
         </div>
-        <p class="card__note">Volumen = suma de peso × repeticiones, sin contar series de calentamiento.</p>
+        <p class="card__note">Peso × repeticiones de todas tus series, sin el calentamiento. Si sube, estás haciendo más trabajo.</p>
     </section>
 
     <!-- Reparto por grupo muscular -->
     <section class="card">
-        <h2 class="card__title">Reparto por grupo muscular (28 días)</h2>
+        <h2 class="card__title">Qué músculos trabajas (últimas 4 semanas)</h2>
 
         <?php if ($muscleVolume === []) : ?>
             <div class="empty-state">
@@ -154,7 +177,7 @@
             </div>
         <?php else : ?>
             <div class="chart-wrap chart-wrap--small">
-                <canvas id="chart-muscle" height="240" aria-label="Volumen por grupo muscular"></canvas>
+                <canvas id="chart-muscle" height="240" aria-label="Kilos levantados por grupo muscular"></canvas>
             </div>
 
             <ul class="list list--compact">
@@ -213,7 +236,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Ejercicio</th>
-                        <th scope="col">1RM est.</th>
+                        <th scope="col">Fuerza est.</th>
                         <th scope="col">Peso máx.</th>
                         <th scope="col">Último</th>
                     </tr>

@@ -141,4 +141,28 @@ final class WorkoutSetTest extends DbTestCase
 
         $this->assertFalse(WorkoutSet::deleteOwned($id, $intruso));
     }
+
+    public function testBiggestGainsComparaElPrimerDiaConLoMejorDeSiempre(): void
+    {
+        $userId = $this->makeUser();
+        $banca  = $this->makeExercise('Press de banca', 'chest', 'barbell');
+        $remo   = $this->makeExercise('Remo con barra', 'back', 'barbell');
+
+        $primero = $this->makeWorkoutSession($userId, '2026-01-05');
+        WorkoutSet::add($primero, $userId, $banca, 60.0, 1);   // fuerza estimada 60
+        WorkoutSet::add($primero, $userId, $remo, 50.0, 1);    // 50
+
+        $despues = $this->makeWorkoutSession($userId, '2026-03-02');
+        WorkoutSet::add($despues, $userId, $banca, 75.0, 1);   // 75 → +25 %
+        WorkoutSet::add($despues, $userId, $remo, 50.0, 1);    // igual: no sale
+
+        $gains = WorkoutSet::biggestGains($userId, 3);
+
+        $this->assertCount(1, $gains);
+        $this->assertSame('Press de banca', $gains[0]['name']);
+        $this->assertEquals(60.0, $gains[0]['from']);
+        $this->assertEquals(75.0, $gains[0]['to']);
+        $this->assertEquals(25.0, $gains[0]['percent']);
+        $this->assertSame('2026-01-05', $gains[0]['since']);
+    }
 }

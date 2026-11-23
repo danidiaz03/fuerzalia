@@ -110,6 +110,56 @@ final class WorkoutSet extends Model
     }
 
     /**
+     * Lo que más has mejorado: por ejercicio, la mejor fuerza estimada del
+     * primer día que lo hiciste frente a la mejor de siempre. Es lo que
+     * enseña «Tu mayor avance» en Progreso.
+     *
+     * @return array<int, array{exercise_id:int, name:string, from:float, to:float, since:string, percent:float}>
+     */
+    public static function biggestGains(int $userId, int $limit = 3): array
+    {
+        $rows = Database::fetchAll(
+            'SELECT ws.exercise_id, e.name, MAX(ws.estimated_1rm) AS best, MIN(s.session_date) AS since
+             FROM workout_sets ws
+             INNER JOIN workout_sessions s ON s.id = ws.session_id
+             INNER JOIN exercises e ON e.id = ws.exercise_id
+             WHERE ws.user_id = ? AND ws.is_warmup = 0 AND ws.estimated_1rm IS NOT NULL
+             GROUP BY ws.exercise_id, e.name',
+            [$userId]
+        );
+
+        $gains = [];
+
+        foreach ($rows as $row) {
+            $first = (float) Database::value(
+                'SELECT MAX(ws.estimated_1rm)
+                 FROM workout_sets ws INNER JOIN workout_sessions s ON s.id = ws.session_id
+                 WHERE ws.user_id = ? AND ws.exercise_id = ? AND ws.is_warmup = 0
+                   AND ws.estimated_1rm IS NOT NULL AND s.session_date = ?',
+                [$userId, (int) $row['exercise_id'], (string) $row['since']]
+            );
+            $best = (float) $row['best'];
+
+            if ($first <= 0 || $best - $first < 0.5) {
+                continue;
+            }
+
+            $gains[] = [
+                'exercise_id' => (int) $row['exercise_id'],
+                'name'        => (string) $row['name'],
+                'from'        => round($first, 1),
+                'to'          => round($best, 1),
+                'since'       => (string) $row['since'],
+                'percent'     => round(($best - $first) / $first * 100, 1),
+            ];
+        }
+
+        usort($gains, static fn (array $a, array $b): int => $b['percent'] <=> $a['percent']);
+
+        return array_slice($gains, 0, max(1, $limit));
+    }
+
+    /**
      * Récords personales: mejor 1RM estimado de cada ejercicio.
      *
      * @return array<int, array<string, mixed>>

@@ -19,113 +19,85 @@
 ?>
 <div class="page-head">
     <div class="page-head__main">
-        <h1 class="page-title">Asistente de nutrición</h1>
-        <p class="page-lead">Chat, análisis de fotos, planes de dieta y alternativas, siempre con tu perfil y lo que has comido como contexto.</p>
+        <h1 class="page-title">Tu asistente</h1>
+        <p class="page-lead">Pregúntale lo que quieras, hazle una foto al plato o pídele un plan. Sabe tus objetivos y lo que has hecho esta semana.</p>
     </div>
 </div>
 
 <?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 
 <?php if (!$available) : ?>
-    <div class="alert alert--warning">
-        <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
-        <span>
-            El asistente no está disponible. <?= e((string) $reason) ?> <a href="<?= e(url('/perfil')) ?>#ia">Ir al perfil</a>
-        </span>
-    </div>
+    <?php $sinClave = AIService::connectionFor((int) ($user['id'] ?? 0)) === null; ?>
+    <?php if ($sinClave) : ?>
+        <!-- Activarlo, explicado para quien no sabe qué es una «clave de API» -->
+        <section class="card ai-setup" aria-labelledby="ai-setup-title">
+            <h2 class="card__title" id="ai-setup-title"><?= icon('sparkles') ?> Actívalo en dos minutos</h2>
+            <p class="card__note">
+                El asistente funciona con la inteligencia artificial de Anthropic (Claude) o de OpenAI (ChatGPT),
+                usando tu propia cuenta: tú decides cuánto gastas y una consulta cuesta céntimos.
+            </p>
+            <ol class="ai-setup__steps">
+                <li>
+                    <strong>Crea una clave</strong>, que es como una contraseña para que Fuerzalia hable con la IA:
+                    en <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Anthropic</a>
+                    o en <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI</a>.
+                </li>
+                <li><strong>Pégala en tu perfil</strong> y pulsa «Probar». Ya está.</li>
+            </ol>
+            <a class="btn btn--primary" href="<?= e(url('/perfil')) ?>#ia"><?= icon('arrow-right') ?> Pegar mi clave</a>
+        </section>
+    <?php else : ?>
+        <div class="alert alert--warning">
+            <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
+            <span>El asistente no está disponible ahora mismo. <?= e((string) $reason) ?></span>
+        </div>
+    <?php endif; ?>
 <?php endif; ?>
 
 <?php if (!$profileReady) : ?>
     <div class="alert alert--info">
         <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
         <span>
-            Con tu perfil completo el asistente ajusta las propuestas a tus calorías y macros.
+            Con tu perfil completo el asistente ajusta las propuestas a lo que te toca comer.
             <a href="<?= e(url('/perfil')) ?>">Completarlo</a> lleva un minuto.
         </span>
     </div>
 <?php endif; ?>
 
-<!-- Qué puede hacer -->
-<div class="grid grid--cards">
-    <section class="card card--compact">
-        <h2 class="card__title">Chat de nutrición</h2>
-        <p class="card__note">
-            Pregúntale lo que quieras sobre tu alimentación. Conoce tu perfil,
-            tus objetivos y lo que has comido esta semana.
-        </p>
-        <p class="quota">
-            <?= e((string) $chatQuota['left']) ?> de <?= e((string) $chatQuota['limit']) ?> consultas hoy
-        </p>
-        <a class="btn btn--primary <?= $available ? '' : 'btn--disabled' ?>"
-           href="<?= e(url('/ia/chat')) ?>">Abrir chat</a>
-    </section>
-
-    <section class="card card--compact">
-        <h2 class="card__title">Plan de dieta semanal</h2>
-        <p class="card__note">
-            Un menú completo ajustado a tus calorías, que puedes volcar
-            día a día a tu diario.
-        </p>
-        <p class="quota">
-            <?= e((string) $planQuota['left']) ?> de <?= e((string) $planQuota['limit']) ?> planes hoy
-        </p>
-        <a class="btn btn--primary <?= $available ? '' : 'btn--disabled' ?>"
-           href="<?= e(url('/ia/dietas')) ?>">Ver planes</a>
-    </section>
-
-    <section class="card card--compact">
-        <h2 class="card__title">Foto de una comida</h2>
-        <p class="card__note">
-            Hazle una foto al plato y la IA estima qué hay, cuánto pesa y sus
-            calorías. Revisas la tabla y la vuelcas al diario.
-        </p>
-        <p class="quota">
-            <?= e((string) $photoQuota['left']) ?> de <?= e((string) $photoQuota['limit']) ?> fotos hoy
-        </p>
-        <a class="btn btn--primary <?= $available ? '' : 'btn--disabled' ?>"
-           href="<?= e(url('/nutricion/foto')) ?>"><?= icon('camera') ?> Analizar una foto</a>
-    </section>
-
-    <section class="card card--compact">
-        <h2 class="card__title">Cambiar una comida</h2>
-        <p class="card__note">
-            Dile qué comida quieres sustituir y te propone tres alternativas
-            con calorías y macros parecidos.
-        </p>
-        <p class="quota">
-            <?= e((string) $altQuota['left']) ?> de <?= e((string) $altQuota['limit']) ?> peticiones hoy
-            <span class="quota__note">(cuota propia, independiente del chat)</span>
-        </p>
-        <a class="btn btn--secondary <?= $available ? '' : 'btn--disabled' ?>"
-           href="<?= e(url('/ia/alternativas')) ?>">Pedir alternativas</a>
-    </section>
-
-    <section class="card card--compact">
-        <h2 class="card__title">Rutina a medida</h2>
-        <p class="card__note">
-            Dile tus días, el tiempo que tienes y el material del que dispones y
-            te monta una rutina de entrenamiento completa, lista para editar.
-        </p>
-        <p class="quota">
-            <?= e((string) $routineQuota['left']) ?> de <?= e((string) $routineQuota['limit']) ?> rutinas hoy
-        </p>
-        <a class="btn btn--primary <?= $available ? '' : 'btn--disabled' ?>"
-           href="<?= e(url('/gym/rutinas/ia')) ?>"><?= icon('target') ?> Generar rutina</a>
-    </section>
-
-    <section class="card card--compact">
-        <h2 class="card__title">Coach semanal</h2>
-        <p class="card__note">
-            Repasa tus entrenos, tus comidas y tu peso de los últimos siete días y te
-            dice, sin dorarte la píldora, qué ajustar la semana que viene.
-        </p>
-        <p class="quota">
-            <?= e((string) $coachQuota['left']) ?> de <?= e((string) $coachQuota['limit']) ?> análisis hoy
-        </p>
-        <a class="btn btn--secondary <?= $available ? '' : 'btn--disabled' ?>"
-           href="<?= e(url('/ia/coach')) ?>"><?= icon('chart') ?> Ver mi coach</a>
-    </section>
-</div>
+<?php
+// Lo que puede hacer, como baldosas con una línea de ayuda. El límite del
+// día solo se ve cuando quedan pocas (antes: «20 de 20 consultas hoy» en todas).
+$aiTools = [
+    ['/ia/chat',          'sparkles', 'Preguntar',          'Lo que quieras sobre comer o entrenar', $chatQuota,    'consultas'],
+    ['/nutricion/foto',   'camera',   'Foto del plato',     'Te dice qué hay y cuántas calorías',     $photoQuota,   'fotos'],
+    ['/ia/dietas',        'calendar', 'Plan de comidas',    'Un menú para la semana a tu medida',     $planQuota,    'planes'],
+    ['/ia/alternativas',  'repeat',   'Cambiar una comida', 'Tres opciones parecidas',                $altQuota,     'cambios'],
+    ['/gym/rutinas/ia',   'dumbbell', 'Rutina a medida',    'Con tus días, tiempo y material',        $routineQuota, 'rutinas'],
+    ['/ia/coach',         'chart',    'Repaso de la semana', 'Qué ajustar la semana que viene',       $coachQuota,   'repasos'],
+];
+?>
+<section class="tool-group" aria-label="Qué puede hacer">
+    <div class="tool-tiles tool-tiles--3">
+        <?php foreach ($aiTools as [$aiHref, $aiIcon, $aiLabel, $aiHint, $aiQuota, $aiUnit]) : ?>
+            <?php $aiLow = $available && (int) $aiQuota['left'] <= max(1, (int) floor((int) $aiQuota['limit'] / 4)); ?>
+            <a class="tool-tile<?= $available ? '' : ' is-disabled' ?>" href="<?= e(url($aiHref)) ?>"
+               <?= $available ? '' : 'aria-disabled="true"' ?>>
+                <span class="tool-tile__icon"><?= icon($aiIcon) ?></span>
+                <span class="tool-tile__text">
+                    <strong><?= e($aiLabel) ?></strong>
+                    <small><?= e($aiHint) ?></small>
+                    <?php if ($aiLow) : ?>
+                        <small class="tool-tile__quota">
+                            <?= (int) $aiQuota['left'] === 0
+                                ? 'Hoy ya no quedan ' . e($aiUnit)
+                                : 'Te ' . ((int) $aiQuota['left'] === 1 ? 'queda' : 'quedan') . ' ' . e((string) $aiQuota['left']) . ' hoy' ?>
+                        </small>
+                    <?php endif; ?>
+                </span>
+            </a>
+        <?php endforeach; ?>
+    </div>
+</section>
 
 <!-- Plan activo -->
 <?php if ($activePlan !== null) : ?>

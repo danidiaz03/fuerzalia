@@ -7370,3 +7370,62 @@ tr.is-warmup .sets-table__tick { background: var(--color-text-muted); }
    puede quedarse con el ancho de antes y ensanchar la página en 320 px. */
 .chart-wrap { min-width: 0; overflow: hidden; }
 .chart-wrap canvas { max-width: 100%; }
+
+/* Asistente: activarlo en dos pasos y herramientas como baldosas */
+.ai-setup { border: 2px solid var(--color-primary); }
+.ai-setup .card__title { display: flex; align-items: center; gap: .4rem; }
+.ai-setup .card__title .icon { color: var(--color-primary); }
+.ai-setup__steps { margin: var(--space-sm) 0 var(--space-md); padding-left: 1.25rem; display: grid; gap: .5rem; }
+.ai-setup__steps li { padding-left: .25rem; }
+.tool-tile.is-disabled { opacity: .55; }
+.tool-tile__quota { color: var(--color-warning) !important; font-weight: 600; }
+@media (min-width: 900px) {
+    .tool-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Progreso: «Tu mayor avance», lo primero y en grande */
+.gain-hero {
+    margin: 0 0 var(--space-md);
+    padding: var(--space-md);
+    border-radius: calc(var(--radius) + 4px);
+    background-color: #a63a0c;
+    background-image: linear-gradient(140deg, #c2410c 0%, #a63a0c 55%, #8a2f0b 100%);
+    color: #fff;
+    box-shadow: var(--shadow-lg);
+}
+.gain-hero__kicker { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .9rem; font-weight: 600; }
+.gain-hero__kicker .icon { width: 1.1rem; height: 1.1rem; }
+.gain-hero__title { margin: .2rem 0 .3rem; font-size: clamp(1.3rem, 5.5vw, 1.7rem); color: #fff; overflow-wrap: break-word; }
+.gain-hero__numbers { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin: 0; font-size: 1.1rem; }
+.gain-hero__numbers .icon { width: 1.1rem; height: 1.1rem; opacity: .85; }
+.gain-hero__numbers strong { font-size: 1.6rem; }
+.gain-hero__pct { padding: .15rem .6rem; border-radius: 999px; background: #fff; color: #9a3412; font-weight: 800; font-size: 1rem; }
+.gain-hero__note { margin: .5rem 0 0; font-size: .85rem; opacity: .9; }
+.gain-hero__more { display: flex; flex-wrap: wrap; gap: .35rem; margin: var(--space-sm) 0 0; padding: 0; list-style: none; }
+.gain-hero__more li { padding: .25rem .65rem; border-radius: 999px; background: rgba(255, 255, 255, .18); font-size: .85rem; }
+
+/* Perfil plegado (app.js · setupFoldSections) */
+.fold .fold__toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    width: 100%;
+    min-height: 3rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.fold__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.fold__title { display: flex; align-items: center; gap: .4rem; }
+.fold__text small { font-size: .85rem; font-weight: 400; color: var(--color-text-muted); }
+.fold__chevron { font-size: 1.6rem; line-height: 1; color: var(--color-text-muted); transition: transform .2s ease; }
+.fold.is-open .fold__chevron { transform: rotate(90deg); }
+.fold:not(.is-open) { padding-top: var(--space-sm); padding-bottom: var(--space-sm); }
+.fold:not(.is-open) .card__title { margin: 0; }
+.fold__body { padding-top: var(--space-xs); }
+@media (prefers-reduced-motion: reduce) { .fold__chevron { transition: none; } }
+.fold .card__header > .card__title { flex: 1 1 auto; min-width: 0; }

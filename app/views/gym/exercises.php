@@ -165,7 +165,6 @@
                                         <li class="rm-list__item">
                                             <span class="rm-list__label"><?= e((string) $rango['label']) ?></span>
                                             <strong><?= e(format_number((float) $rango['value'], 1)) ?> kg</strong>
-                                            <small>a <?= e((string) $rango['reps']) ?> repeticiones o más</small>
                                         </li>
                                     <?php endforeach; ?>
                                 </ul>

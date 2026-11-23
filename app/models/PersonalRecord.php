@@ -21,14 +21,14 @@ final class PersonalRecord extends Model
     /** Tipos de récord con su etiqueta para la interfaz. */
     public const KINDS = [
         'weight' => 'Peso máximo',
-        'e1rm'   => '1RM estimado',
-        'volume' => 'Volumen del ejercicio',
+        'e1rm'   => 'Fuerza estimada',
+        'volume' => 'Kilos levantados en el ejercicio',
         // entrenar-mejor: récords REALES por rango de repeticiones, es
         // decir, el mejor peso levantado a N repeticiones o más.
-        'rm1'    => '1RM real',
-        'rm3'    => '3RM real',
-        'rm5'    => '5RM real',
-        'rm10'   => '10RM real',
+        'rm1'    => 'Máximo a 1 repetición',
+        'rm3'    => 'Máximo a 3 repeticiones',
+        'rm5'    => 'Máximo a 5 repeticiones',
+        'rm10'   => 'Máximo a 10 repeticiones',
     ];
 
     /** Orden en el que se enseñan los tipos de récord. */

@@ -725,6 +725,104 @@
     window.Fuerzalia.toast = toast;
 
     /**
+     * Perfil plegado: cada apartado (section.card con id) se queda en su
+     * título, convertido en botón, con una línea de lo que hay dentro. Se
+     * abre solo si se llega con su ancla (#ia), si trae un error o un aviso
+     * de formulario, o al tocar su ficha del índice de arriba.
+     */
+    const FOLD_HINTS = {
+        datos: 'Peso, altura, actividad y objetivo',
+        'gasto-real': 'Lo que gastas de verdad, según tu peso y lo que comes',
+        macros: 'Proteína, hidratos y grasa',
+        ia: 'Tu clave para el asistente',
+        avisos: 'Correos y recordatorios',
+        'avisos-push': 'Notificaciones en el móvil',
+        ayuno: 'Horarios de ayuno',
+        apariencia: 'Tema, color y tamaño de letra',
+        privacidad: 'Tu perfil público',
+        contrasena: 'Cambiar la contraseña',
+        entrenador: 'Trabajar con clientes',
+        'privacidad-datos': 'Quién ve qué',
+        exportar: 'Descargar todo lo tuyo',
+        'objetivo-semanal': 'Calorías por semana en vez de por día',
+        salud: 'Sueño y ciclo',
+        conexiones: 'Apple Salud y atajos',
+        seguridad: 'Dónde has iniciado sesión',
+        borrar: 'Para siempre, con todo'
+    };
+
+    function setupFoldSections() {
+        if (!document.querySelector('[data-fold-sections]')) {
+            return;
+        }
+
+        const sections = Array.prototype.slice.call(document.querySelectorAll('main section.card[id], main section.card--danger'));
+
+        sections.forEach(function (section, index) {
+            const title = section.querySelector(':scope > .card__title, :scope > .card__header .card__title');
+            if (!title) {
+                return;
+            }
+            if (!section.id) {
+                section.id = 'borrar';
+            }
+
+            const body = document.createElement('div');
+            body.className = 'fold__body';
+            body.id = 'fold-' + section.id;
+
+            // Todo lo que va detrás del título pasa al cuerpo plegable.
+            const head = title.closest('.card__header') || title;
+            while (head.nextSibling) {
+                body.appendChild(head.nextSibling);
+            }
+            section.appendChild(body);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'fold__toggle';
+            btn.setAttribute('aria-controls', body.id);
+            btn.innerHTML = '<span class="fold__text"><span class="fold__title"></span>' +
+                (FOLD_HINTS[section.id] ? '<small></small>' : '') + '</span>' +
+                '<span class="fold__chevron" aria-hidden="true">›</span>';
+            btn.querySelector('.fold__title').innerHTML = title.innerHTML;
+            if (FOLD_HINTS[section.id]) {
+                btn.querySelector('small').textContent = FOLD_HINTS[section.id];
+            }
+            title.textContent = '';
+            title.appendChild(btn);
+            section.classList.add('fold');
+
+            function set(open) {
+                section.classList.toggle('is-open', open);
+                body.hidden = !open;
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            const hasMessage = !!body.querySelector('.field__error, .has-error, .alert--error, .alert--success');
+            set(hasMessage || location.hash === '#' + section.id);
+
+            btn.addEventListener('click', function () {
+                set(body.hidden);
+            });
+            section._foldSet = set;
+        });
+
+        // Índice de fichas o enlaces con ancla: abre el apartado de destino.
+        function openFromHash() {
+            const id = decodeURIComponent(location.hash.slice(1));
+            const target = id ? document.getElementById(id) : null;
+            const section = target ? target.closest('section.fold') : null;
+            if (section && section._foldSet) {
+                section._foldSet(true);
+                window.setTimeout(function () { target.scrollIntoView({ block: 'start' }); }, 0);
+            }
+        }
+        window.addEventListener('hashchange', openFromHash);
+        openFromHash();
+    }
+
+    /**
      * Mostrar algo al pulsar: <button data-reveal="#id"> abre y cierra el
      * elemento con data-reveal-target. Sin JavaScript el contenido se ve
      * siempre (lo oculta este script al arrancar), así nunca se pierde.
@@ -770,5 +868,6 @@
         setupSheets();
         setupTypingMode();
         setupReveal();
+        setupFoldSections();
     });
 })();

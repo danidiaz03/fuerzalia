@@ -462,7 +462,7 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
                     <div class="exercise-history__chart">
                         <p class="exercise-history__title">
                             <?= icon('chart') ?> Últimas <?= e((string) count($historia)) ?> sesiones
-                            <small>mejor serie, en 1RM estimado</small>
+                            <small>tu mejor serie de cada día, en fuerza estimada</small>
                         </p>
                         <?= $miniGrafica ?>
                     </div>
@@ -476,7 +476,6 @@ if (($deload['state'] ?? 'none') === 'active' && empty($session['finished_at']))
                                 <li class="rm-list__item">
                                     <span class="rm-list__label"><?= e((string) $rango['label']) ?></span>
                                     <strong><?= e(format_number((float) $rango['value'], 1)) ?> kg</strong>
-                                    <small>a <?= e((string) $rango['reps']) ?> repeticiones o más</small>
                                 </li>
                             <?php endforeach; ?>
                         </ul>

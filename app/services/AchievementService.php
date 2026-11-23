@@ -38,7 +38,7 @@ final class AchievementService
         ],
         'primer_record' => [
             'title'       => 'Nuevo récord',
-            'description' => 'Has superado tu mejor 1RM estimado en un ejercicio.',
+            'description' => 'Has superado tu mejor fuerza estimada en un ejercicio.',
             'icon'        => 'chart',
         ],
         'racha_7' => [

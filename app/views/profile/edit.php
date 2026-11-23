@@ -58,32 +58,35 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 
     <div class="stats">
         <div class="stat">
-            <span class="stat__label">Metabolismo basal</span>
+            <span class="stat__label">Gastas en reposo</span>
             <span class="stat__value"><?= $profile['tmb_kcal'] ? e(format_number((float) $profile['tmb_kcal'], 0)) : '—' ?></span>
             <span class="stat__unit">kcal/día</span>
         </div>
         <div class="stat">
-            <span class="stat__label">Gasto total (TDEE)</span>
+            <span class="stat__label">Gastas al día</span>
             <span class="stat__value"><?= $profile['tdee_kcal'] ? e(format_number((float) $profile['tdee_kcal'], 0)) : '—' ?></span>
             <span class="stat__unit">kcal/día</span>
         </div>
         <div class="stat stat--highlight">
-            <span class="stat__label">Objetivo</span>
+            <span class="stat__label">Te toca comer</span>
             <span class="stat__value"><?= $profile['target_kcal'] ? e(format_number((float) $profile['target_kcal'], 0)) : '—' ?></span>
             <span class="stat__unit">kcal/día</span>
         </div>
         <div class="stat">
-            <span class="stat__label">IMC</span>
+            <span class="stat__label"><abbr title="Índice de masa corporal">IMC</abbr></span>
             <span class="stat__value"><?= $bmi === null ? '—' : e(format_number($bmi, 1)) ?></span>
             <span class="stat__unit"><?= e($bmiLabel) ?></span>
         </div>
     </div>
 
     <p class="card__note">
-        Cálculo por la ecuación de Mifflin-St Jeor. Son estimaciones: ajusta según cómo
-        evolucione tu peso en 2-3 semanas.
+        Son estimaciones a partir de tu edad, altura, peso y actividad. Si en 2 o 3 semanas
+        tu peso no va hacia donde quieres, ajusta el objetivo.
     </p>
 </section>
+
+<?php // profile-fold: app.js pliega cada apartado bajo su título (sin JS se ve todo). ?>
+<span data-fold-sections hidden></span>
 
 <!-- ============================================================ -->
 <!-- Datos personales y objetivo                                  -->
@@ -173,12 +176,9 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
         <fieldset class="field">
             <legend>Objetivo</legend>
             <?php
-            // Qué implica cada objetivo, para que la elección sea informada.
-            $goalMeta = [
-                'lose_fat'    => 'Déficit del 20 % y más proteína (2,2 g/kg) para conservar músculo',
-                'maintain'    => 'Comes lo que gastas; 1,8 g/kg de proteína',
-                'gain_muscle' => 'Superávit del 12 % y 2 g/kg de proteína',
-            ];
+            // Qué implica cada objetivo, en palabras normales (las mismas que
+            // en la bienvenida: NutritionCalculator::GOAL_DESCRIPTIONS).
+            $goalMeta = NutritionCalculator::GOAL_DESCRIPTIONS;
             ?>
             <div class="radio-group">
                 <?php foreach (NutritionCalculator::GOAL_LABELS as $value => $label) : ?>
@@ -728,7 +728,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             <label class="switch mt-sm">
                 <input type="checkbox" name="public_show_prs" value="1"
                        <?= (int) ($user['public_show_prs'] ?? 1) === 1 ? 'checked' : '' ?>>
-                <span>Tus récords personales (mejor peso y 1RM estimado de cada ejercicio)</span>
+                <span>Tus récords personales (mejor peso y fuerza estimada de cada ejercicio)</span>
             </label>
 
             <label class="switch mt-sm">
