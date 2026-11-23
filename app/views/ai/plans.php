@@ -47,9 +47,9 @@
     <?php if ($profileReady) : ?>
         <p class="card__note">
             Se ajustará a <strong><?= e(format_number((float) $profile['target_kcal'], 0)) ?> kcal</strong> al día
-            (P <?= e((string) $profile['target_protein_g']) ?> g ·
-            HC <?= e((string) $profile['target_carbs_g']) ?> g ·
-            G <?= e((string) $profile['target_fat_g']) ?> g)
+            (proteína <?= e((string) $profile['target_protein_g']) ?> g ·
+            hidratos <?= e((string) $profile['target_carbs_g']) ?> g ·
+            grasa <?= e((string) $profile['target_fat_g']) ?> g)
             y respetará tus alergias y preferencias.
         </p>
     <?php endif; ?>

@@ -63,9 +63,9 @@ $perServing = $recipe['per_serving'];
                     <th scope="col">Alimento</th>
                     <th scope="col">Gramos</th>
                     <th scope="col">kcal</th>
-                    <th scope="col">P</th>
-                    <th scope="col">HC</th>
-                    <th scope="col">G</th>
+                    <th scope="col"><abbr title="Proteína">Prot.</abbr></th>
+                    <th scope="col"><abbr title="Hidratos de carbono">Hidr.</abbr></th>
+                    <th scope="col">Grasa</th>
                     <th scope="col"><span class="sr-only">Acciones</span></th>
                 </tr>
             </thead>

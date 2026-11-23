@@ -67,9 +67,9 @@
                     <th scope="col">Día</th>
                     <th scope="col">kcal</th>
                     <th scope="col">Objetivo</th>
-                    <th scope="col">P</th>
-                    <th scope="col">HC</th>
-                    <th scope="col">G</th>
+                    <th scope="col"><abbr title="Proteína">Prot.</abbr></th>
+                    <th scope="col"><abbr title="Hidratos de carbono">Hidr.</abbr></th>
+                    <th scope="col">Grasa</th>
                 </tr>
             </thead>
             <tbody>

@@ -91,17 +91,21 @@
     ?>
 
     <?php if (($budget ?? null) !== null) : ?>
-        <p class="budget-line">
-            <?= icon('target') ?>
-            <strong><?= e($budget['sentence']) ?></strong>
+        <?php // La frase a la vista; el cálculo, plegado para quien lo quiera. ?>
+        <details class="budget-line budget-line--fold">
+            <summary>
+                <?= icon('target') ?>
+                <strong><?= e($budget['sentence']) ?></strong>
+                <span class="budget-line__why">¿Por qué?</span>
+            </summary>
             <small>
-                Presupuesto de <?= e(format_number((float) $budget['budget'], 0)) ?> kcal de lunes a domingo.
-                Hoy te tocan <?= e(format_number((float) $budget['day_target'], 0)) ?> kcal
-                <?php if ($budget['adjusted']) : ?>(ajustado desde
-                    <?= e(format_number((float) $budget['base_target'], 0)) ?> por lo de los días anteriores)<?php endif; ?>.
+                Cuentas las calorías por semana, no por día: tienes <?= e(format_number((float) $budget['budget'], 0)) ?> kcal
+                de lunes a domingo. Hoy te tocan <?= e(format_number((float) $budget['day_target'], 0)) ?> kcal
+                <?php if ($budget['adjusted']) : ?>(en vez de <?= e(format_number((float) $budget['base_target'], 0)) ?>,
+                    por lo que comiste los días anteriores)<?php endif; ?>.
                 <a href="<?= e(url('/perfil')) ?>#objetivo-semanal">Cambiar</a>
             </small>
-        </p>
+        </details>
     <?php endif; ?>
 
     <?php
@@ -211,11 +215,9 @@
             <div>
                 <h2 class="card__title"><?= e($meal['label']) ?></h2>
                 <span class="list__meta">
-                    <?= e(format_number($meal['totals']['kcal'], 0)) ?> kcal
+                    <strong><?= e(format_number($meal['totals']['kcal'], 0)) ?> kcal</strong>
                     <?php if ($meal['entries'] !== []) : ?>
-                        · P <?= e(format_number($meal['totals']['protein_g'], 0)) ?> g
-                        · HC <?= e(format_number($meal['totals']['carbs_g'], 0)) ?> g
-                        · G <?= e(format_number($meal['totals']['fat_g'], 0)) ?> g
+                        · <?= e(format_number($meal['totals']['protein_g'], 0)) ?> g de proteína
                     <?php endif; ?>
                 </span>
             </div>
@@ -229,7 +231,7 @@
         <?php // Vacía: sin recuadro de «nada registrado»; el botón de añadir
               // que va justo debajo ya lo dice todo. ?>
         <?php if ($meal['entries'] !== []) : ?>
-            <ul class="list">
+            <ul class="food-entries">
                 <?php foreach ($meal['entries'] as $entry) : ?>
                     <?php
                     $isRecipe    = $entry['recipe_id'] !== null;
@@ -246,74 +248,88 @@
                     // comer-mejor: lo planificado se ve pero no cuenta.
                     $isPlanned = (string) ($entry['status'] ?? 'logged') === 'planned';
                     ?>
-                    <?php /* experiencia: deslizar para borrar en el móvil. */ ?>
-                    <li class="list__item list__item--stacked"
+                    <?php
+                    // Cantidad en palabras: «1 huevo M (55 g)», «2 raciones» o «150 g».
+                    if (!empty($entry['portion_label'])) {
+                        $entryQty = FoodPortion::describe((string) $entry['portion_label'], (float) $entry['portion_units'])
+                            . ' (' . format_number((float) $entry['quantity_g'], 0) . ' g)';
+                    } elseif ($isRecipe) {
+                        $entryQty = plural((float) $entry['servings'], 'ración', 'raciones', ((float) $entry['servings']) == floor((float) $entry['servings']) ? 0 : 2);
+                    } elseif ($entry['quantity_g'] !== null) {
+                        $entryQty = format_number((float) $entry['quantity_g'], 0) . ' g';
+                    } else {
+                        $entryQty = '';
+                    }
+                    ?>
+                    <?php /* Una fila limpia (nombre, cantidad, kcal); al tocarla se abren
+                             los macros y las opciones. Se puede borrar deslizando. */ ?>
+                    <li class="food-entry<?= $isPlanned ? ' food-entry--planned' : '' ?>"
                         data-swipe-delete="form[action$='/borrar']">
-                    <li class="list__item list__item--stacked<?= $isPlanned ? ' list__item--planned' : '' ?>">
-                        <div>
-                            <span class="list__title"><?= e($entry['label']) ?></span>
-                            <?php if ($sourceTag !== null) : ?>
-                                <span class="tag <?= e($sourceTag[1]) ?>"><?= e($sourceTag[0]) ?></span>
-                            <?php endif; ?>
-                            <?php if ($isPlanned) : ?>
-                                <span class="tag tag--planned">planificado</span>
-                            <?php endif; ?>
+                        <details class="food-entry__details">
+                            <summary class="food-entry__row">
+                                <span class="food-entry__main">
+                                    <span class="food-entry__name"><?= e($entry['label']) ?></span>
+                                    <span class="food-entry__sub">
+                                        <?= e($entryQty) ?>
+                                        <?php if ($sourceTag !== null) : ?>
+                                            <span class="tag <?= e($sourceTag[1]) ?>"><?= e($sourceTag[0]) ?></span>
+                                        <?php endif; ?>
+                                        <?php if ($isPlanned) : ?>
+                                            <span class="tag tag--planned">planificado</span>
+                                        <?php endif; ?>
+                                    </span>
+                                </span>
+                                <span class="food-entry__kcal"><strong><?= e(format_number((float) $entry['kcal'], 0)) ?></strong> kcal</span>
+                                <span class="food-entry__chevron" aria-hidden="true"><?= icon('chevron') ?></span>
+                            </summary>
 
-                            <p class="list__meta">
-                                <?php if (!empty($entry['portion_label'])) : ?>
-                                    <?= e(FoodPortion::describe((string) $entry['portion_label'], (float) $entry['portion_units'])) ?>
-                                    <small>(<?= e(format_number((float) $entry['quantity_g'], 0)) ?> g)</small>
-                                <?php endif; ?>
-                                <?php if ($isRecipe) : ?>
-                                    <?= e(plural((float) $entry['servings'], 'ración', 'raciones', ((float) $entry['servings']) == floor((float) $entry['servings']) ? 0 : 2)) ?>
-                                <?php elseif ($entry['quantity_g'] !== null && empty($entry['portion_label'])) : ?>
-                                    <?= e(format_number((float) $entry['quantity_g'], 0)) ?> g
-                                <?php endif; ?>
-                                · <strong><?= e(format_number((float) $entry['kcal'], 0)) ?> kcal</strong>
-                                · P <?= e(format_number((float) $entry['protein_g'], 1)) ?>
-                                · HC <?= e(format_number((float) $entry['carbs_g'], 1)) ?>
-                                · G <?= e(format_number((float) $entry['fat_g'], 1)) ?>
-                            </p>
-                        </div>
+                            <div class="food-entry__edit">
+                                <p class="food-entry__macros">
+                                    <?= e(format_number((float) $entry['protein_g'], 0)) ?> g de proteína ·
+                                    <?= e(format_number((float) $entry['carbs_g'], 0)) ?> g de hidratos ·
+                                    <?= e(format_number((float) $entry['fat_g'], 0)) ?> g de grasa
+                                </p>
 
-                        <div class="list__actions">
-                            <?php if ($isPlanned) : ?>
-                                <form method="post"
-                                      action="<?= e(url('/nutricion/comidas/' . $entry['id'] . '/comido')) ?>"
-                                      class="inline-form">
-                                    <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn--primary btn--sm">
-                                        <?= icon('check') ?> Lo he comido
-                                    </button>
-                                </form>
-                            <?php endif; ?>
+                                <div class="food-entry__actions">
+                                    <?php if ($hasQuantity) : ?>
+                                    <form method="post" action="<?= e(url('/nutricion/comidas/' . $entry['id'])) ?>"
+                                          class="qty-form">
+                                        <?= csrf_field() ?>
+                                        <label for="qty-<?= e((string) $entry['id']) ?>">
+                                            <?= $isRecipe ? 'Raciones' : 'Gramos' ?>
+                                        </label>
+                                        <input type="number" id="qty-<?= e((string) $entry['id']) ?>" name="quantity"
+                                               min="0.1" max="<?= $isRecipe ? '50' : '20000' ?>"
+                                               step="<?= $isRecipe ? '0.25' : '1' ?>"
+                                               inputmode="decimal"
+                                               value="<?= e(number_value($isRecipe ? (float) $entry['servings'] : (float) $entry['quantity_g'], $isRecipe ? 2 : 0)) ?>">
+                                        <button type="submit" class="btn btn--secondary btn--sm"><?= icon('check') ?> Guardar</button>
+                                    </form>
+                                    <?php endif; ?>
 
-                            <?php if ($hasQuantity) : ?>
-                            <form method="post" action="<?= e(url('/nutricion/comidas/' . $entry['id'])) ?>"
-                                  class="qty-form">
+                                    <a class="btn btn--ghost btn--sm"
+                                       href="<?= e(url('/ia/alternativas') . '?comida=' . $entry['id']) ?>"
+                                       title="Pedirle al asistente algo parecido que encaje mejor"><?= icon('repeat') ?> Algo parecido</a>
+
+                                    <form method="post" action="<?= e(url('/nutricion/comidas/' . $entry['id'] . '/borrar')) ?>"
+                                          class="inline-form">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn--ghost btn--sm btn--danger-text"><?= icon('trash') ?> Quitar</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </details>
+
+                        <?php if ($isPlanned) : ?>
+                            <form method="post"
+                                  action="<?= e(url('/nutricion/comidas/' . $entry['id'] . '/comido')) ?>"
+                                  class="inline-form food-entry__eaten">
                                 <?= csrf_field() ?>
-                                <label class="sr-only" for="qty-<?= e((string) $entry['id']) ?>">
-                                    <?= $isRecipe ? 'Raciones' : 'Gramos' ?>
-                                </label>
-                                <input type="number" id="qty-<?= e((string) $entry['id']) ?>" name="quantity"
-                                       min="0.1" max="<?= $isRecipe ? '50' : '20000' ?>"
-                                       step="<?= $isRecipe ? '0.25' : '1' ?>"
-                                       inputmode="decimal"
-                                       value="<?= e(number_value($isRecipe ? (float) $entry['servings'] : (float) $entry['quantity_g'], $isRecipe ? 2 : 0)) ?>">
-                                <button type="submit" class="btn btn--ghost btn--sm">Ajustar</button>
+                                <button type="submit" class="btn btn--primary btn--sm">
+                                    <?= icon('check') ?> Lo he comido
+                                </button>
                             </form>
-                            <?php endif; ?>
-
-                            <a class="btn-link"
-                               href="<?= e(url('/ia/alternativas') . '?comida=' . $entry['id']) ?>"
-                               title="Pedirle alternativas al asistente">Cambiar</a>
-
-                            <form method="post" action="<?= e(url('/nutricion/comidas/' . $entry['id'] . '/borrar')) ?>"
-                                  class="inline-form">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="btn-link btn-link--danger" aria-label="Quitar del diario" title="Quitar del diario"><?= icon('trash') ?></button>
-                            </form>
-                        </div>
+                        <?php endif; ?>
                     </li>
                 <?php endforeach; ?>
             </ul>
@@ -386,8 +402,7 @@
                 </div>
                 <div class="scanner" data-scanner-panel hidden></div>
                 <p class="field__hint">
-                    Busca primero en la base local; si no encuentra nada, consulta Open Food Facts.
-                    También puedes escribir un código de barras.
+                    Escribe un alimento o una marca, o escanea el código de barras del paquete.
                 </p>
             </div>
 
@@ -416,6 +431,11 @@
                            min="1" max="20000" step="1" inputmode="numeric" value="100"
                            class="food-picker__grams">
                 </div>
+
+                <?php /* Cantidades de un toque y lo que vas a sumar: los pone
+                         nutrition.js al elegir un alimento. */ ?>
+                <div class="field field--wide gram-chips" data-gram-chips hidden></div>
+                <p class="field--wide food-preview" data-food-preview aria-live="polite" hidden></p>
 
                 <div class="field field--wide portion-box" data-portion-box hidden>
                     <span class="portion-box__label">Cantidad en</span>
@@ -451,8 +471,10 @@
                     </div>
                 </div>
 
-                <div class="field field--actions">
-                    <button type="submit" class="btn btn--primary btn--sm">Añadir</button>
+                <div class="field field--actions field--wide">
+                    <button type="submit" class="btn btn--primary btn--block add-food-btn">
+                        <?= icon('plus') ?> <span data-add-label>Añadir</span>
+                    </button>
                 </div>
             </form>
 
@@ -512,7 +534,7 @@
                     <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
 
                     <div class="field field--wide">
-                        <label for="recipe-<?= e($mealKey) ?>">Mis recetas (raciones con decimales, p. ej. 1,5)</label>
+                        <label for="recipe-<?= e($mealKey) ?>">Mis recetas</label>
                         <select id="recipe-<?= e($mealKey) ?>" name="recipe_id">
                             <option value="">Elige una…</option>
                             <?php foreach ($recipes as $recipe) : ?>

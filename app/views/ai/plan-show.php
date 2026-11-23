@@ -73,9 +73,9 @@ $targetKcal = (int) ($plan['target_kcal'] ?? 0);
                         (<?= $diff > 0 ? '+' : '' ?><?= e(format_number($diff, 0)) ?>)
                     </span>
                 <?php endif; ?>
-                · P <?= e(format_number($totals['protein_g'], 0)) ?> g
-                · HC <?= e(format_number($totals['carbs_g'], 0)) ?> g
-                · G <?= e(format_number($totals['fat_g'], 0)) ?> g
+                · proteína <?= e(format_number($totals['protein_g'], 0)) ?> g
+                · hidratos <?= e(format_number($totals['carbs_g'], 0)) ?> g
+                · grasa <?= e(format_number($totals['fat_g'], 0)) ?> g
             </span>
         </div>
 
@@ -85,9 +85,9 @@ $targetKcal = (int) ($plan['target_kcal'] ?? 0);
                     <th scope="col">Comida</th>
                     <th scope="col">Qué</th>
                     <th scope="col">kcal</th>
-                    <th scope="col">P</th>
-                    <th scope="col">HC</th>
-                    <th scope="col">G</th>
+                    <th scope="col"><abbr title="Proteína">Prot.</abbr></th>
+                    <th scope="col"><abbr title="Hidratos de carbono">Hidr.</abbr></th>
+                    <th scope="col">Grasa</th>
                 </tr>
             </thead>
             <tbody>

@@ -56,17 +56,33 @@ $initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
 $primaryKeys   = ['dashboard', 'gym', 'nutrition', 'ai'];
 $secondaryNav  = array_values(array_filter($items, static fn (array $i): bool => !in_array($i['key'], $primaryKeys, true)));
 $moreIsActive  = in_array($activeNav ?? '', array_column($secondaryNav, 'key'), true);
-$moreShortcuts = [
-    ['url' => '/retos',        'label' => 'Retos',        'icon' => 'trophy'],
-    ['url' => '/metas',        'label' => 'Metas',        'icon' => 'target'],
-    ['url' => '/logros',       'label' => 'Logros',       'icon' => 'check-circle'],
-    ['url' => '/cuerpo',       'label' => 'Cuerpo',       'icon' => 'user'],
-    ['url' => '/gym/cardio',   'label' => 'Cardio',       'icon' => 'flame'],
-    ['url' => '/salud/sueno',  'label' => 'Sueño',        'icon' => 'moon'],
-    ['url' => '/gym/movilidad','label' => 'Movilidad',    'icon' => 'timer'],
-    ['url' => '/informes',     'label' => 'Informes',     'icon' => 'file-text'],
-    ['url' => '/compartir',    'label' => 'Compartir',    'icon' => 'share'],
+// La hoja «Más» en grupos con título: antes eran once iconos sueltos y
+// no había forma de saber dónde buscar cada cosa.
+$moreGroups = [
+    'Con gente' => [
+        ['key' => 'friends', 'url' => '/amigos',    'label' => 'Amigos',    'icon' => 'friends'],
+        ['key' => 'groups',  'url' => '/grupos',    'label' => 'Grupos',    'icon' => 'trophy'],
+        ['key' => '',        'url' => '/retos',     'label' => 'Retos',     'icon' => 'flame'],
+        ['key' => '',        'url' => '/compartir', 'label' => 'Compartir', 'icon' => 'share'],
+    ],
+    'Tu progreso' => [
+        ['key' => '', 'url' => '/metas',    'label' => 'Metas',    'icon' => 'target'],
+        ['key' => '', 'url' => '/logros',   'label' => 'Logros',   'icon' => 'check-circle'],
+        ['key' => '', 'url' => '/cuerpo',   'label' => 'Cuerpo',   'icon' => 'user'],
+        ['key' => '', 'url' => '/informes', 'label' => 'Informes', 'icon' => 'file-text'],
+    ],
+    'Salud' => [
+        ['key' => '', 'url' => '/gym/cardio',    'label' => 'Cardio',    'icon' => 'bolt'],
+        ['key' => '', 'url' => '/salud/sueno',   'label' => 'Sueño',     'icon' => 'moon'],
+        ['key' => '', 'url' => '/gym/movilidad', 'label' => 'Movilidad', 'icon' => 'timer'],
+    ],
 ];
+
+// Entrenador y administración, solo para quien los tiene.
+$gestion = array_values(array_filter($secondaryNav, static fn (array $i): bool => in_array($i['key'], ['coach', 'admin'], true)));
+if ($gestion !== []) {
+    $moreGroups = ['Gestión' => $gestion] + $moreGroups;
+}
 ?>
 <header class="topbar">
     <a class="brand" href="<?= e(url('/')) ?>">
@@ -160,22 +176,18 @@ $moreShortcuts = [
             </a>
             <button type="button" class="icon-btn" data-more-close aria-label="Cerrar"><?= icon('x') ?></button>
         </div>
-        <div class="more-sheet__grid">
-            <?php foreach ($secondaryNav as $item) : ?>
-                <?php if ($item['key'] === 'profile') { continue; } ?>
-                <?php $b = $item['key'] === 'friends' ? $pendingFriends : ($item['key'] === $chatNavKey ? $chatUnread : 0); ?>
-                <a class="more-sheet__item<?= ($activeNav ?? '') === $item['key'] ? ' is-active' : '' ?>" href="<?= e(url($item['url'])) ?>">
-                    <span class="more-sheet__icon"><?= icon($item['icon']) ?><?php if ($b > 0) : ?><span class="mainnav__badge"><?= e((string) min($b, 9)) ?></span><?php endif; ?></span>
-                    <span><?= e($item['label']) ?></span>
-                </a>
-            <?php endforeach; ?>
-            <?php foreach ($moreShortcuts as $item) : ?>
-                <a class="more-sheet__item" href="<?= e(url($item['url'])) ?>">
-                    <span class="more-sheet__icon"><?= icon($item['icon']) ?></span>
-                    <span><?= e($item['label']) ?></span>
-                </a>
-            <?php endforeach; ?>
-        </div>
+        <?php foreach ($moreGroups as $groupTitle => $groupItems) : ?>
+            <p class="more-sheet__group"><?= e($groupTitle) ?></p>
+            <div class="more-sheet__grid">
+                <?php foreach ($groupItems as $item) : ?>
+                    <?php $b = $item['key'] === 'friends' ? $pendingFriends : ($item['key'] !== '' && $item['key'] === $chatNavKey ? $chatUnread : 0); ?>
+                    <a class="more-sheet__item<?= $item['key'] !== '' && ($activeNav ?? '') === $item['key'] ? ' is-active' : '' ?>" href="<?= e(url($item['url'])) ?>">
+                        <span class="more-sheet__icon"><?= icon($item['icon']) ?><?php if ($b > 0) : ?><span class="mainnav__badge"><?= e((string) min($b, 9)) ?></span><?php endif; ?></span>
+                        <span><?= e($item['label']) ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endforeach; ?>
         <form method="post" action="<?= e(url('/logout')) ?>" class="more-sheet__foot">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn--ghost btn--sm"><?= icon('logout') ?> Cerrar sesión</button>

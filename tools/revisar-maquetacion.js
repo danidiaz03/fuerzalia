@@ -171,6 +171,8 @@
       if (!scrolls(el)) { flagged.add(el); out.push('SE SALE DE LA PANTALLA (' + Math.round(Math.max(r.right - W, -r.left)) + 'px): ' + name(el)); }
       return;
     }
+    // Las capas fijas (paneles inferiores, avisos) no pertenecen a su tarjeta.
+    if (fixedRoot(el)) return;
     const b = boxOf(el);
     if (!b || b.clip) return;
     const br = b.a.getBoundingClientRect();

@@ -77,20 +77,21 @@
 
             const items = data.results.map(function (food) {
                 const serving = food.serving_g ? food.serving_g : 100;
-                const tag = food.is_own
-                    ? '<span class="tag">propio</span>'
-                    : (food.source === 'off' ? '<span class="tag tag--muted">OFF</span>' : '');
+                // «Tuyo» si lo creaste tú; los de marca ya llevan la marca en el nombre.
+                const tag = food.is_own ? '<span class="tag">tuyo</span>' : '';
 
                 return '<li>' +
                     '<button type="button" class="food-result" ' +
                         'data-food-id="' + escapeHtml(food.id) + '" ' +
                         'data-food-name="' + escapeHtml(food.full_name) + '" ' +
-                        'data-food-serving="' + escapeHtml(serving) + '">' +
+                        'data-food-serving="' + escapeHtml(serving) + '" ' +
+                        'data-food-has-serving="' + (food.serving_g ? '1' : '0') + '" ' +
+                        'data-food-kcal="' + escapeHtml(food.kcal_100g) + '" ' +
+                        'data-food-protein="' + escapeHtml(food.protein_100g) + '">' +
                         '<span class="food-result__name">' + escapeHtml(food.full_name) + ' ' + tag + '</span>' +
                         '<span class="food-result__macros">' +
-                            num(food.kcal_100g, 0) + ' kcal · P ' + num(food.protein_100g, 1) +
-                            ' · HC ' + num(food.carbs_100g, 1) + ' · G ' + num(food.fat_100g, 1) +
-                            ' <small>por 100 g</small>' +
+                            num(food.kcal_100g, 0) + ' kcal por 100 g · ' +
+                            num(food.protein_100g, 0) + ' g de proteína' +
                         '</span>' +
                     '</button>' +
                 '</li>';
@@ -165,10 +166,16 @@
 
             idField.value = button.getAttribute('data-food-id');
             nameField.value = button.getAttribute('data-food-name');
+            form.dataset.kcal100 = button.getAttribute('data-food-kcal') || '';
+            form.dataset.protein100 = button.getAttribute('data-food-protein') || '';
 
             if (gramsField && !gramsField.dataset.touched) {
                 gramsField.value = button.getAttribute('data-food-serving');
             }
+
+            buildChips(button.getAttribute('data-food-has-serving') === '1'
+                ? Number(button.getAttribute('data-food-serving')) : 0);
+            updatePreview();
 
             results.hidden = true;
             input.value = '';
@@ -186,6 +193,79 @@
                 gramsField.dataset.touched = '1';
             });
         }
+
+        // -------------------------------------------------------------
+        // Cantidades de un toque y vista previa de lo que se suma
+        // («80 g ≈ 288 kcal · 6 g de proteína»). El botón también lo dice.
+        // -------------------------------------------------------------
+        const chips = form.querySelector('[data-gram-chips]');
+        const preview = form.querySelector('[data-food-preview]');
+        const addLabel = form.querySelector('[data-add-label]');
+
+        function currentGrams() {
+            return gramsField ? Number(String(gramsField.value).replace(',', '.')) || 0 : 0;
+        }
+
+        function updatePreview() {
+            const kcal100 = Number(form.dataset.kcal100);
+            const grams = currentGrams();
+
+            if (!idField.value || !Number.isFinite(kcal100) || grams <= 0) {
+                if (preview) { preview.hidden = true; }
+                if (addLabel) { addLabel.textContent = 'Añadir'; }
+                return;
+            }
+
+            const kcal = Math.round(kcal100 * grams / 100);
+            const protein = Math.round(Number(form.dataset.protein100 || 0) * grams / 100);
+
+            if (preview) {
+                preview.textContent = num(grams, grams % 1 === 0 ? 0 : 1) + ' g ≈ ' + num(kcal, 0) + ' kcal · ' +
+                    num(protein, 0) + ' g de proteína';
+                preview.hidden = false;
+            }
+            if (addLabel) {
+                addLabel.textContent = 'Añadir · ' + num(kcal, 0) + ' kcal';
+            }
+            if (chips) {
+                chips.querySelectorAll('[data-grams]').forEach(function (chip) {
+                    chip.classList.toggle('is-active', Number(chip.getAttribute('data-grams')) === grams);
+                });
+            }
+        }
+
+        function buildChips(serving) {
+            if (!chips) {
+                return;
+            }
+            const values = [50, 100, 150, 200];
+            if (serving > 0 && values.indexOf(serving) === -1) {
+                values.unshift(serving);
+            }
+            chips.innerHTML = values.map(function (g) {
+                return '<button type="button" class="chip gram-chip" data-grams="' + g + '">' +
+                    num(g, 0) + ' g' + (g === serving ? ' <small>ración</small>' : '') + '</button>';
+            }).join('');
+            chips.hidden = false;
+        }
+
+        if (chips) {
+            chips.addEventListener('click', function (event) {
+                const chip = event.target.closest('[data-grams]');
+                if (!chip || !gramsField) {
+                    return;
+                }
+                gramsField.value = chip.getAttribute('data-grams');
+                gramsField.dataset.touched = '1';
+                updatePreview();
+            });
+        }
+
+        // Los gramos cambian a mano o desde «Porción» (porciones.js escribe
+        // en el mismo campo sin evento): se recalcula tras cualquier toque.
+        form.addEventListener('input', updatePreview);
+        form.addEventListener('change', updatePreview);
+        form.addEventListener('click', function () { window.setTimeout(updatePreview, 0); });
 
         // No dejamos enviar el formulario sin alimento elegido.
         form.addEventListener('submit', function (event) {

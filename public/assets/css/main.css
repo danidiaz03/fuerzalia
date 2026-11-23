@@ -7286,3 +7286,87 @@ tr.is-warmup .sets-table__tick { background: var(--color-text-muted); }
 }
 /* En escritorio la semana no se estira a todo el ancho de la tarjeta. */
 .hoy .week-strip { max-width: 26rem; }
+
+/* Añadir comida: cantidades de un toque y lo que vas a sumar */
+.gram-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.gram-chips[hidden] { display: none; }
+.gram-chip { min-height: 2.75rem; }
+.gram-chip.is-active { border-color: var(--color-primary); background: var(--color-primary-light); color: var(--color-primary); }
+.food-preview {
+    margin: 0;
+    padding: .6rem .8rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-success-bg);
+    color: var(--color-text);
+    font-weight: 600;
+}
+.food-preview[hidden] { display: none; }
+.add-food-btn { min-height: 3rem; font-size: 1rem; gap: .4rem; }
+.add-food-btn .icon { width: 1.15rem; height: 1.15rem; }
+
+/* Diario: cada alimento es una fila limpia (nombre, cantidad, kcal). Al
+   tocarla se abren los macros en palabras y las opciones. */
+.food-entries { margin: 0; padding: 0; list-style: none; }
+.food-entry { border-top: 1px solid var(--color-border); }
+.food-entry:first-child { border-top: 0; }
+.food-entry__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-sm);
+    min-height: 3.25rem;
+    padding: .55rem 0;
+    cursor: pointer;
+    list-style: none;
+}
+.food-entry__row::-webkit-details-marker { display: none; }
+.food-entry__main { display: flex; flex-direction: column; min-width: 0; }
+.food-entry__name { font-weight: 600; overflow-wrap: break-word; }
+.food-entry__sub { color: var(--color-text-muted); font-size: .85rem; }
+.food-entry__sub .tag { margin-left: .25rem; }
+.food-entry__kcal { white-space: nowrap; color: var(--color-text-soft); font-size: .9rem; }
+.food-entry__kcal strong { color: var(--color-text); font-size: 1.05rem; }
+.food-entry__chevron { display: grid; place-items: center; color: var(--color-text-muted); transition: transform .2s ease; }
+.food-entry__chevron .icon { width: 1rem; height: 1rem; }
+.food-entry__details[open] .food-entry__chevron { transform: rotate(90deg); }
+.food-entry__edit {
+    padding: .25rem 0 var(--space-sm);
+    display: grid;
+    gap: var(--space-xs);
+}
+.food-entry__macros { margin: 0; color: var(--color-text-soft); font-size: .9rem; }
+.food-entry__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.food-entry__actions .qty-form label { font-size: .85rem; color: var(--color-text-soft); margin-right: .25rem; }
+.food-entry__eaten { margin: 0 0 var(--space-sm); }
+.food-entry--planned .food-entry__name { color: var(--color-text-soft); }
+.btn--danger-text { color: var(--color-error); }
+.btn--danger-text:hover { color: var(--color-error); }
+@media (prefers-reduced-motion: reduce) { .food-entry__chevron { transition: none; } }
+.food-entries { overflow: hidden; }   /* el «Borrar» de deslizar vive fuera de la fila hasta que se desliza */
+/* Presupuesto semanal plegado: la frase y «¿Por qué?»; el cálculo, dentro. */
+.budget-line--fold { display: block; }
+.budget-line--fold summary {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-xs);
+    cursor: pointer;
+    list-style: none;
+}
+.budget-line--fold summary::-webkit-details-marker { display: none; }
+.budget-line__why { margin-left: auto; white-space: nowrap; font-size: .85rem; color: var(--color-info); text-decoration: underline; text-underline-offset: 2px; }
+.budget-line--fold[open] .budget-line__why { visibility: hidden; }
+.budget-line--fold small { display: block; margin-top: .4rem; }
+
+/* Hoja «Más» por grupos */
+.more-sheet__group {
+    margin: var(--space-sm) 0 .35rem;
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+}
+.more-sheet__group:first-of-type { margin-top: .25rem; }
+.more-sheet__grid + .more-sheet__group { padding-top: var(--space-xs); border-top: 1px solid var(--color-border); }
+/* Chart.js redimensiona el lienzo al contenedor, pero mientras arranca
+   puede quedarse con el ancho de antes y ensanchar la página en 320 px. */
+.chart-wrap { min-width: 0; overflow: hidden; }
+.chart-wrap canvas { max-width: 100%; }

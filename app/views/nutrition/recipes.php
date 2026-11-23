@@ -123,9 +123,9 @@ $fridgeText = implode(', ', $ingredients);
                 <p class="idea__meta">
                     <?= e(plural((float) $idea['servings'], 'ración', 'raciones', ((float) $idea['servings']) == floor((float) $idea['servings']) ? 0 : 2)) ?>
                     · <strong><?= e(format_number((float) $idea['per_serving']['kcal'], 0)) ?> kcal/ración</strong>
-                    · P <?= e(format_number((float) $idea['per_serving']['protein_g'], 0)) ?> g
-                    · HC <?= e(format_number((float) $idea['per_serving']['carbs_g'], 0)) ?> g
-                    · G <?= e(format_number((float) $idea['per_serving']['fat_g'], 0)) ?> g
+                    · proteína <?= e(format_number((float) $idea['per_serving']['protein_g'], 0)) ?> g
+                    · hidratos <?= e(format_number((float) $idea['per_serving']['carbs_g'], 0)) ?> g
+                    · grasa <?= e(format_number((float) $idea['per_serving']['fat_g'], 0)) ?> g
                 </p>
 
                 <?php if ($idea['why'] !== '') : ?>
