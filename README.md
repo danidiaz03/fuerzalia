@@ -2318,7 +2318,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 - El formulario de recuperación responde siempre lo mismo, exista o no la cuenta.
 - Las redirecciones internas validan la ruta con `is_safe_internal_path()`, que rechaza `//otro-dominio.com`, las URLs con esquema y los saltos de línea. El «volver atrás» compara el host exacto del referer.
 - Los mensajes que van al log se pasan a una sola línea y se recortan, para que nadie pueda falsificar entradas.
-- Cabeceras `Content-Security-Policy` (sin `unsafe-inline` en scripts), `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` y `Permissions-Policy`.
+- Cabeceras `Content-Security-Policy` (sin `unsafe-inline` en scripts), `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy`. Solo danieldiaz.es (danielOS) puede mostrar la app dentro de un iframe, con `frame-ancestors`; no se envía `X-Frame-Options`.
 - El JavaScript escapa a mano los cinco caracteres peligrosos antes de construir HTML. El truco de `textContent` + `innerHTML` **no** vale: no escapa las comillas, y un nombre de producto de Open Food Facts con `"` podría salirse de un atributo.
 - Las claves de API (Anthropic, Open Food Facts) viven solo en `config/config.php`. El navegador nunca las ve: siempre llama a endpoints PHP propios.
 - El enlace de recuperación se construye con `app.url` de la configuración, no con la cabecera `Host`, así que no se puede envenenar.

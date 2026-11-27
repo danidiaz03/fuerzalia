@@ -50,7 +50,9 @@ AddDefaultCharset UTF-8
     # vas a volver a HTTP nunca.
     Header always set Strict-Transport-Security "max-age=31536000"
     Header always set X-Content-Type-Options "nosniff"
-    Header always set X-Frame-Options "SAMEORIGIN"
+    # Quién puede mostrar la app dentro de un iframe lo dice frame-ancestors
+    # (en la CSP de abajo): ella misma y danieldiaz.es, donde está danielOS.
+    Header always unset X-Frame-Options
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     # Aísla esta pestaña de ventanas abiertas por window.open() a otro origen
     # (protección frente a Spectre y a que otra pestaña manipule esta vía
@@ -63,7 +65,7 @@ AddDefaultCharset UTF-8
     # cdn.jsdelivr.net; el resto solo desde el propio dominio.
     # blob: y data: en img-src son para la vista previa de la foto de
     # comida y de la etiqueta nutricional antes de subirlas.
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.openfoodfacts.org; connect-src 'self'; font-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.openfoodfacts.org; connect-src 'self'; font-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'self' https://danieldiaz.es https://*.danieldiaz.es; base-uri 'self'; form-action 'self'"
 </IfModule>
 
 # ---------------------------------------------------------------------
