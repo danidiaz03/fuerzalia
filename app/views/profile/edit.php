@@ -748,22 +748,31 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
     </form>
 </section>
 
-<section class="card" id="contrasena">
-    <h2 class="card__title">Cambiar contraseña</h2>
+<?php $noPassword = (int) ($user['has_password'] ?? 1) === 0; ?>
+<section class="card" id="contrasena"<?= $noPassword ? ' data-fold-hint="Para entrar también con tu email"' : '' ?>>
+    <h2 class="card__title"><?= $noPassword ? 'Crear una contraseña' : 'Cambiar contraseña' ?></h2>
+    <?php if (!empty($user['google_sub'])) : ?>
+        <p class="card__note mb-md">
+            <?= icon('check-circle') ?> Tu cuenta está enlazada con Google: puedes entrar con «Continuar con Google».
+            <?= $noPassword ? 'Si quieres entrar también con tu email, crea una contraseña.' : '' ?>
+        </p>
+    <?php endif; ?>
 
     <form method="post" action="<?= e(url('/perfil/password')) ?>" novalidate>
         <?= csrf_field() ?>
 
+        <?php if (!$noPassword) : ?>
         <div class="field">
             <label for="current_password">Contraseña actual</label>
             <input type="password" id="current_password" name="current_password" autocomplete="current-password" required
                    class="<?= has_error('current_password') ? 'has-error' : '' ?>">
             <?php if (has_error('current_password')) : ?><p class="field__error"><?= e(error_for('current_password')) ?></p><?php endif; ?>
         </div>
+        <?php endif; ?>
 
         <div class="field-row">
             <div class="field">
-                <label for="new_password">Contraseña nueva</label>
+                <label for="new_password"><?= $noPassword ? 'Contraseña' : 'Contraseña nueva' ?></label>
                 <input type="password" id="new_password" name="password" autocomplete="new-password" required
                        class="<?= has_error('password') ? 'has-error' : '' ?>">
                 <?php if (has_error('password')) : ?><p class="field__error"><?= e(error_for('password')) ?></p><?php endif; ?>
@@ -776,7 +785,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             </div>
         </div>
 
-        <button type="submit" class="btn btn--secondary">Cambiar contraseña</button>
+        <button type="submit" class="btn btn--secondary"><?= $noPassword ? 'Crear contraseña' : 'Cambiar contraseña' ?></button>
     </form>
 </section>
 
@@ -1023,12 +1032,15 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
           data-confirm="Esto borra tu cuenta y todos tus datos para siempre. ¿Seguro que quieres continuar?">
         <?= csrf_field() ?>
 
+        <?php // Una cuenta creada con Google no tiene contraseña que pedir: basta la casilla y la confirmación. ?>
+        <?php if (!$noPassword) : ?>
         <div class="field">
             <label for="delete_current_password">Contraseña actual</label>
             <input type="password" id="delete_current_password" name="current_password" autocomplete="current-password" required
                    class="<?= has_error('current_password') ? 'has-error' : '' ?>">
             <?php if (has_error('current_password')) : ?><p class="field__error"><?= e(error_for('current_password')) ?></p><?php endif; ?>
         </div>
+        <?php endif; ?>
 
         <label class="switch">
             <input type="checkbox" name="confirm" value="1" required

@@ -5,6 +5,8 @@
     <h1 class="auth-card__title">Iniciar sesión</h1>
     <p class="auth-card__subtitle">Entra para seguir tus entrenos y tu nutrición.</p>
 
+    <?php require VIEWS_PATH . '/partials/google-boton.php'; ?>
+
     <form method="post" action="<?= e(url('/login')) ?>" novalidate>
         <?= csrf_field() ?>
 

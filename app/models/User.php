@@ -52,6 +52,41 @@ final class User extends Model
         });
     }
 
+    /** Usuario con esa cuenta de Google enlazada (claim «sub»). */
+    public static function findByGoogleSub(string $sub): ?array
+    {
+        return Database::fetch('SELECT * FROM users WHERE google_sub = ? LIMIT 1', [$sub]);
+    }
+
+    /** Enlaza una cuenta de Google a un usuario que ya existía. */
+    public static function linkGoogle(int $userId, string $sub): void
+    {
+        Database::update('users', ['google_sub' => $sub], ['id' => $userId]);
+    }
+
+    /**
+     * Crea una cuenta nueva con Google. Lleva una contraseña aleatoria que
+     * nadie conoce (has_password = 0): se entra con Google y, si se quiere,
+     * se crea una contraseña en el perfil.
+     */
+    public static function registerWithGoogle(string $name, string $email, string $sub): int
+    {
+        return Database::transaction(static function () use ($name, $email, $sub): int {
+            $userId = Database::insert('users', [
+                'name'          => mb_substr(trim($name), 0, 100),
+                'email'         => mb_strtolower(trim($email)),
+                'password_hash' => password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT),
+                'is_active'     => 1,
+                'google_sub'    => $sub,
+                'has_password'  => 0,
+            ]);
+
+            Database::insert('user_profiles', ['user_id' => $userId]);
+
+            return $userId;
+        });
+    }
+
     /**
      * Cambia la contraseña de un usuario.
      *
@@ -65,6 +100,9 @@ final class User extends Model
             [
                 'password_hash'       => password_hash($plainPassword, PASSWORD_DEFAULT),
                 'password_changed_at' => date('Y-m-d H:i:s'),
+                // Una cuenta creada con Google que pone contraseña (perfil o
+                // «recuperar») pasa a poder entrar también con ella.
+                'has_password'        => 1,
             ],
             ['id' => $userId]
         );

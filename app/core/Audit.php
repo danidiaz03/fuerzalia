@@ -134,6 +134,7 @@ final class Audit
     /** Acciones conocidas, para el desplegable de filtro y para traducir la tabla. */
     public const ACTIONS = [
         'login_success'      => 'Inicio de sesión',
+        'google_linked'      => 'Cuenta de Google enlazada',
         'login_failed'       => 'Intento de inicio fallido',
         'password_changed'   => 'Cambio de contraseña',
         'email_changed'      => 'Cambio de email',

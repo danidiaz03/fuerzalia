@@ -21,6 +21,7 @@ header('X-Content-Type-Options: nosniff');
 
 $noPrefetch = [
     '/logout',
+    '/auth/*',
     '/email/baja*',
     '/perfil/exportar/descargar*',
     '/admin/copias/*',

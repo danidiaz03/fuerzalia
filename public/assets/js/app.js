@@ -787,7 +787,9 @@
                 '<span class="fold__chevron" aria-hidden="true">›</span>';
             btn.querySelector('.fold__title').innerHTML = title.innerHTML;
             if (FOLD_HINTS[section.id]) {
-                btn.querySelector('small').textContent = FOLD_HINTS[section.id];
+                // data-fold-hint en la sección manda sobre la pista fija
+                // (p. ej. «Crear una contraseña» en cuentas de Google).
+                btn.querySelector('small').textContent = section.dataset.foldHint || FOLD_HINTS[section.id];
             }
             title.textContent = '';
             title.appendChild(btn);

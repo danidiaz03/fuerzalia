@@ -223,6 +223,18 @@ Abre `https://tudominio.com`, pulsa **Crear una cuenta** y completa el perfil. D
 
 ---
 
+## Entrar con Google (opcional)
+
+Con Google configurado, entrar y registro muestran **Continuar con Google** encima del formulario. Sin configurar, el botón no sale y nada cambia.
+
+1. En [Google Cloud Console](https://console.cloud.google.com/) crea (o elige) un proyecto.
+2. **APIs y servicios › Pantalla de consentimiento de OAuth**: tipo «Externo», nombre «Fuerzalia», tu email de contacto y los permisos `openid`, `email` y `profile` (no requieren verificación de Google). Publícala («En producción») para que pueda entrar cualquiera, no solo los usuarios de prueba.
+3. **APIs y servicios › Credenciales › Crear credenciales › ID de cliente de OAuth**, tipo «Aplicación web». En **URI de redirección autorizados** pon `https://tudominio.com/auth/google/callback` (igual que `app.url` más esa ruta, letra a letra).
+4. Copia el ID de cliente y el secreto en `config/config.php`, sección `google` (ver `config.example.php`).
+5. Importa `database/migrations/2026-12-02-login-con-google.sql`.
+
+Cómo funciona (`GoogleAuthService`, `AuthController::googleCallback`): flujo de código de OpenID Connect con `state`, `nonce` y PKCE; el código se cambia por los tokens desde el servidor y se comprueban emisor, audiencia, caducidad y nonce del `id_token`. La cuenta se busca por el identificador de Google (`users.google_sub`); si no hay ninguna enlazada pero existe una con el mismo email y Google lo da por verificado, se enlaza a esa (conserva su contraseña); si no, se crea una nueva y pasa por la bienvenida. Las cuentas creadas con Google tienen una contraseña aleatoria que nadie conoce (`users.has_password = 0`): en el perfil pueden **crear una contraseña** sin que se les pida la actual, y borrar la cuenta sin contraseña. El enlace del botón lleva `data-no-prefetch` y `/auth/*` está fuera de la precarga: precargarlo gastaría el `state`.
+
 ## Configuración del correo
 
 La recuperación de contraseña necesita enviar correo. Hay tres modos en `config/config.php`:

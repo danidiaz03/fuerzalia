@@ -561,12 +561,17 @@ final class ProfileController extends Controller
     {
         $user = $this->requireRealAccount();
 
+        // Cuenta creada con Google: no hay contraseña actual que pedir, se crea.
+        $hasPassword = (int) ($user['has_password'] ?? 1) === 1;
+
         $v = new Validator($_POST);
-        $v->required('current_password', 'Escribe tu contraseña actual.');
+        if ($hasPassword) {
+            $v->required('current_password', 'Escribe tu contraseña actual.');
+        }
         $v->required('password', 'Escribe la contraseña nueva.')->password('password');
         $v->matches('password_confirm', 'password', 'Las dos contraseñas no coinciden.');
 
-        if ($v->passes() && !password_verify((string) $v->value('current_password'), (string) $user['password_hash'])) {
+        if ($hasPassword && $v->passes() && !password_verify((string) $v->value('current_password'), (string) $user['password_hash'])) {
             $v->check('current_password', false, 'La contraseña actual no es correcta.');
         }
 
@@ -584,7 +589,9 @@ final class ProfileController extends Controller
         Logger::info('Contraseña cambiada desde el perfil', ['user_id' => $user['id']]);
         Audit::log((int) $user['id'], (int) $user['id'], 'password_changed', 'user', (int) $user['id']);
 
-        flash('success', 'Contraseña actualizada. Si habías iniciado sesión en otro dispositivo, se habrá cerrado.');
+        flash('success', $hasPassword
+            ? 'Contraseña actualizada. Si habías iniciado sesión en otro dispositivo, se habrá cerrado.'
+            : 'Contraseña creada. Ya puedes entrar también con tu email y esta contraseña.');
         redirect('/perfil');
     }
 
@@ -699,11 +706,15 @@ final class ProfileController extends Controller
         $user   = $this->requireRealAccount();
         $userId = (int) $user['id'];
 
+        $hasPassword = (int) ($user['has_password'] ?? 1) === 1;
+
         $v = new Validator($_POST);
-        $v->required('current_password', 'Escribe tu contraseña actual para confirmar.');
+        if ($hasPassword) {
+            $v->required('current_password', 'Escribe tu contraseña actual para confirmar.');
+        }
         $v->check('confirm', $v->bool('confirm'), 'Marca la casilla para confirmar que quieres borrar tu cuenta.');
 
-        if ($v->passes() && !password_verify((string) $v->value('current_password'), (string) $user['password_hash'])) {
+        if ($hasPassword && $v->passes() && !password_verify((string) $v->value('current_password'), (string) $user['password_hash'])) {
             $v->check('current_password', false, 'La contraseña actual no es correcta.');
         }
 

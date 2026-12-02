@@ -19,6 +19,9 @@ $router = new Router();
 // Autenticación (solo para invitados)
 // ---------------------------------------------------------------------
 $router->get('/login',          'AuthController@showLogin');
+// Entrar con Google: ida a Google y vuelta (GoogleAuthService).
+$router->get('/auth/google',          'AuthController@googleRedirect');
+$router->get('/auth/google/callback', 'AuthController@googleCallback');
 $router->post('/login',         'AuthController@login');
 
 $router->get('/registro',       'AuthController@showRegister');

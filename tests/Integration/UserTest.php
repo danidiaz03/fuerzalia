@@ -113,4 +113,30 @@ final class UserTest extends DbTestCase
 
         $this->assertFalse(Auth::check(), 'un cambio de contraseña debe invalidar la sesión abierta con la anterior');
     }
+
+    public function testRegisterWithGoogleCreaCuentaSinContraseñaConocida(): void
+    {
+        $id  = User::registerWithGoogle('Ana', 'Ana@Gmail.com', 'g-123');
+        $row = User::find($id);
+
+        $this->assertSame('ana@gmail.com', $row['email']);
+        $this->assertSame('g-123', $row['google_sub']);
+        $this->assertSame(0, (int) $row['has_password']);
+        $this->assertNotNull(Database::fetch('SELECT * FROM user_profiles WHERE user_id = ?', [$id]));
+        $this->assertSame($id, (int) User::findByGoogleSub('g-123')['id']);
+
+        // Al crear una contraseña (perfil o «recuperar») ya puede entrar con ella.
+        User::updatePassword($id, 'Prueba12345');
+        $this->assertSame(1, (int) User::find($id)['has_password']);
+    }
+
+    public function testLinkGoogleEnlazaUnaCuentaQueYaExistia(): void
+    {
+        $id = User::register('Ana', 'ana@test.local', 'Prueba12345');
+        User::linkGoogle($id, 'g-999');
+
+        $row = User::findByGoogleSub('g-999');
+        $this->assertSame($id, (int) $row['id']);
+        $this->assertSame(1, (int) $row['has_password'], 'conserva su contraseña');
+    }
 }

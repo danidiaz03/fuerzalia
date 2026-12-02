@@ -5,6 +5,8 @@
     <h1 class="auth-card__title">Crear cuenta</h1>
     <p class="auth-card__subtitle">Un minuto y empiezas a registrar tus entrenos.</p>
 
+    <?php require VIEWS_PATH . '/partials/google-boton.php'; ?>
+
     <form method="post" action="<?= e(url('/registro')) ?>" novalidate>
         <?= csrf_field() ?>
 

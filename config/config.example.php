@@ -102,6 +102,21 @@ return [
     ],
 
     // ------------------------------------------------------------------
+    // Entrar con Google (opcional)
+    // ------------------------------------------------------------------
+    // Con los dos campos rellenos aparece «Continuar con Google» en entrar
+    // y registro. Se sacan de Google Cloud Console › APIs y servicios ›
+    // Credenciales › ID de cliente de OAuth (aplicación web). En «URI de
+    // redirección autorizados» va <app.url>/auth/google/callback, igual
+    // letra a letra. Vacíos, el botón no sale y nada cambia.
+    'google' => [
+        'client_id'     => '',
+        'client_secret' => '',
+        // Solo si la URL de vuelta no es <app.url>/auth/google/callback.
+        'redirect_uri'  => '',
+    ],
+
+    // ------------------------------------------------------------------
     // Inteligencia artificial
     // ------------------------------------------------------------------
     // Cada usuario pone SU clave de API en su perfil y elige proveedor

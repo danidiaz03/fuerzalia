@@ -113,6 +113,107 @@ final class AuthController extends Controller
         redirect('/');
     }
 
+    // =================================================================
+    // Entrar con Google
+    // =================================================================
+
+    /** GET /auth/google — manda a Google a elegir cuenta. */
+    public function googleRedirect(): void
+    {
+        $this->requireGuest();
+
+        if (!GoogleAuthService::isEnabled()) {
+            redirect('/login');
+        }
+
+        if (!headers_sent()) {
+            header('Location: ' . GoogleAuthService::authorizationUrl(), true, 302);
+        }
+        exit;
+    }
+
+    /**
+     * GET /auth/google/callback — vuelta de Google.
+     *
+     * La cuenta se busca por su identificador de Google; si no hay ninguna
+     * enlazada pero existe una con el mismo email (y Google dice que ese
+     * email es suyo y está verificado), se enlaza a esa; si no, se crea una
+     * nueva y se pasa por la bienvenida.
+     */
+    public function googleCallback(): void
+    {
+        $this->requireGuest();
+        $this->enforceRateLimit('google', 20, 15 * 60);
+
+        if (!GoogleAuthService::isEnabled()) {
+            redirect('/login');
+        }
+
+        $result = GoogleAuthService::handleCallback($_GET);
+
+        if (!$result['ok']) {
+            flash('error', (string) $result['error']);
+            redirect('/login');
+        }
+
+        $sub      = (string) $result['sub'];
+        $email    = (string) $result['email'];
+        $verified = (bool) $result['email_verified'];
+        $isNew    = false;
+
+        $user = User::findByGoogleSub($sub);
+
+        if ($user === null) {
+            if ($email === '' || !$verified) {
+                flash('error', 'Tu cuenta de Google no tiene un email verificado. Entra con email y contraseña o crea una cuenta.');
+                redirect('/login');
+            }
+
+            $user = User::findByEmail($email);
+
+            if ($user !== null) {
+                if (!empty($user['google_sub'])) {
+                    flash('error', 'Ese email ya está enlazado con otra cuenta de Google.');
+                    redirect('/login');
+                }
+
+                User::linkGoogle((int) $user['id'], $sub);
+                Audit::log((int) $user['id'], (int) $user['id'], 'google_linked', 'user', (int) $user['id']);
+            } else {
+                $userId = User::registerWithGoogle((string) $result['name'], $email, $sub);
+                $user   = User::find($userId);
+                $isNew  = true;
+                Logger::info('Usuario registrado con Google', ['user_id' => $userId]);
+            }
+        }
+
+        if ($user === null || (int) $user['is_active'] !== 1) {
+            flash('error', 'Esta cuenta está desactivada.');
+            redirect('/login');
+        }
+
+        Auth::login((int) $user['id']);
+        Audit::log((int) $user['id'], (int) $user['id'], 'login_success', 'user', (int) $user['id'], ['via' => 'google']);
+
+        if ($isNew) {
+            flash('success', '¡Cuenta creada con Google! Vamos a configurar lo básico.');
+            redirect('/bienvenida');
+        }
+
+        $intended = Session::get('_intended');
+        Session::forget('_intended');
+        flash('success', '¡Hola de nuevo!');
+
+        if (is_string($intended) && is_safe_internal_path($intended)) {
+            if (!headers_sent()) {
+                header('Location: ' . $intended, true, 302);
+            }
+            exit;
+        }
+
+        redirect('/');
+    }
+
     /** POST /logout */
     public function logout(): void
     {

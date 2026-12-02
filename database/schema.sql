@@ -56,8 +56,14 @@ CREATE TABLE `users` (
     -- /login y se borran solas al pasar esta fecha (cron de trabajos).
     -- NULL = cuenta normal. Al guardarla con email y contraseña vuelve a NULL.
     `guest_expires_at` DATETIME      NULL DEFAULT NULL COMMENT 'Cuenta de invitado: se borra al pasar esta fecha',
+    -- Entrar con Google: la cuenta de Google enlazada (claim «sub») y si
+    -- la cuenta tiene una contraseña que su dueño conozca. Las creadas con
+    -- Google llevan una aleatoria (has_password = 0) hasta que crean una.
+    `google_sub`     VARCHAR(64)     NULL DEFAULT NULL COMMENT 'Cuenta de Google enlazada (claim sub)',
+    `has_password`   TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '0 = creada con Google, sin contraseña conocida',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_users_email` (`email`),
+    UNIQUE KEY `uq_users_google_sub` (`google_sub`),
     UNIQUE KEY `uq_users_public_slug` (`public_slug`),
     KEY `idx_users_guest_expires` (`guest_expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

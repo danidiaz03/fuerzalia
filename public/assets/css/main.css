@@ -8079,3 +8079,38 @@ a, button, summary, label { -webkit-tap-highlight-color: transparent; }
 .hoy__chip--ghost { background: transparent; border-style: dashed; }
 .hoy__chip.is-loading { opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .hoy__chip { transition: none; } }
+
+/* Entrar con Google: botón blanco con la «G» de colores, como pide la
+   guía de marca de Google, y una raya «o con tu email» debajo. */
+.btn-google {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .6rem;
+    width: 100%;
+    min-height: 3rem;
+    margin: var(--space-md) 0 0;
+    padding: .6rem .75rem;
+    border: 1px solid #747775;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f1f1f;
+    font-weight: 600;
+    font-size: 1rem;
+    text-decoration: none;
+    transition: background-color .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+.btn-google:hover { background: #f8f9fa; color: #1f1f1f; text-decoration: none; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+.btn-google:active { transform: scale(.98); }
+.btn-google:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.btn-google__logo { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin: var(--space-md) 0;
+    color: var(--color-text-muted);
+    font-size: .85rem;
+}
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
+@media (prefers-reduced-motion: reduce) { .btn-google { transition: none; } }
