@@ -18,6 +18,10 @@
             La información de esta aplicación es orientativa y no sustituye el consejo
             de un profesional sanitario o de un dietista-nutricionista colegiado.
         </p>
+        <p class="footer__links">
+            <a href="<?= e(url('/privacidad')) ?>">Privacidad</a>
+            <a href="<?= e(url('/condiciones')) ?>">Condiciones de uso</a>
+        </p>
     </div>
 </footer>
 

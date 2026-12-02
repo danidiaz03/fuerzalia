@@ -46,6 +46,9 @@ $router->post('/probar/guardar', 'GuestController@claim');
 // a propósito: se guarda en la caché del navegador, así que no puede
 // enseñar datos de nadie.
 $router->get('/offline',        'OfflineController@show');
+// Páginas legales públicas (las pide Google para entrar con Google).
+$router->get('/privacidad',     'LegalController@privacy');
+$router->get('/condiciones',    'LegalController@terms');
 
 // ---------------------------------------------------------------------
 // Zona privada
