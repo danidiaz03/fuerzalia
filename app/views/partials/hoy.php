@@ -50,10 +50,20 @@ $hoyWeekLeft = max(0, (int) $hoyWeek['goal'] - (int) $hoyWeek['trained']);
             <?php endif; ?>
             <form method="post" action="<?= e(url('/gym/entrenar')) ?>" class="hoy__actions">
                 <?= csrf_field() ?>
-                <input type="hidden" name="routine_day_id" value="<?= e((string) $hoyWorkout['day_id']) ?>">
                 <input type="hidden" name="session_date" value="<?= e(today()) ?>">
-                <button type="submit" class="hoy__cta"><?= icon('play') ?> Empezar entreno</button>
-                <a class="hoy__alt" href="<?= e(url('/gym/entrenar')) ?>">Otro día o entreno libre</a>
+                <button type="submit" class="hoy__cta" name="routine_day_id" value="<?= e((string) $hoyWorkout['day_id']) ?>"><?= icon('play') ?> Empezar entreno</button>
+                <?php // Si hoy apetece otro día de la rutina, se cambia de un toque. ?>
+                <div class="hoy__swap">
+                    <p class="hoy__swap-label">¿Hoy prefieres otro?</p>
+                    <div class="hoy__swap-list">
+                        <?php foreach ($hoyWorkout['other_days'] ?? [] as $hoyOther) : ?>
+                            <button type="submit" class="hoy__chip" name="routine_day_id" value="<?= e((string) $hoyOther['id']) ?>"
+                                    aria-label="Empezar <?= e($hoyOther['name']) ?>"><?= e($hoyOther['name']) ?></button>
+                        <?php endforeach; ?>
+                        <button type="submit" class="hoy__chip" name="routine_day_id" value="0"><?= icon('plus') ?> Libre</button>
+                        <a class="hoy__chip hoy__chip--ghost" href="<?= e(url('/gym/entrenar')) ?>">Otra rutina o fecha</a>
+                    </div>
+                </div>
             </form>
 
         <?php elseif ($hoyState === 'in_progress') : ?>

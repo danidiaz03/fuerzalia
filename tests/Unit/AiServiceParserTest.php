@@ -227,4 +227,20 @@ final class AiServiceParserTest extends TestCase
 
         $this->assertNull(AIService::parseRoutineJson((string) $json));
     }
+
+    public function testModelosQueRazonanTienenSitioParaPensar(): void
+    {
+        // gpt-5-mini gastaba los 2.048 tokens pensando y respondía vacío.
+        $params = AIService::openAiTokenParams('gpt-5-mini', 2048);
+        $this->assertEquals('low', $params['reasoning_effort'] ?? null);
+        $this->assertTrue($params['max_completion_tokens'] >= 10000);
+
+        $this->assertTrue(AIService::isOpenAiReasoningModel('o4-mini'));
+        $this->assertTrue(AIService::isOpenAiReasoningModel('gpt-5.1'));
+        $this->assertFalse(AIService::isOpenAiReasoningModel('gpt-5-chat-latest'));
+        $this->assertFalse(AIService::isOpenAiReasoningModel('gpt-4.1'));
+
+        // Los que no razonan siguen igual: el límite tal cual y sin esfuerzo.
+        $this->assertEquals(['max_completion_tokens' => 2048], AIService::openAiTokenParams('gpt-4o-mini', 2048));
+    }
 }

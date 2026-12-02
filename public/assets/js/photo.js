@@ -298,10 +298,23 @@
     // -----------------------------------------------------------------
 
     function setupEstimateTable(table) {
+        // Los totales están al pie de la tabla y en el resumen grande de
+        // arriba (fuera de la tabla, dentro del mismo formulario).
+        const scope = table.closest('form') || table;
         const totals = {};
-        table.querySelectorAll('[data-total]').forEach(function (cell) {
-            totals[cell.getAttribute('data-total')] = cell;
+        scope.querySelectorAll('[data-total]').forEach(function (cell) {
+            const key = cell.getAttribute('data-total');
+            (totals[key] = totals[key] || []).push(cell);
         });
+        const put = function (key, text, strong) {
+            (totals[key] || []).forEach(function (cell) {
+                if (strong && cell.tagName === 'TD') {
+                    cell.innerHTML = '<strong>' + text + '</strong>';
+                } else {
+                    cell.textContent = text;
+                }
+            });
+        };
 
         function refresh() {
             const sum = { grams: 0, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
@@ -324,11 +337,11 @@
                 });
             });
 
-            if (totals.grams) { totals.grams.textContent = num(sum.grams, 0); }
-            if (totals.kcal) { totals.kcal.innerHTML = '<strong>' + num(sum.kcal, 0) + '</strong>'; }
-            if (totals.protein_g) { totals.protein_g.textContent = num(sum.protein_g, 1); }
-            if (totals.carbs_g) { totals.carbs_g.textContent = num(sum.carbs_g, 1); }
-            if (totals.fat_g) { totals.fat_g.textContent = num(sum.fat_g, 1); }
+            put('grams', num(sum.grams, 0));
+            put('kcal', num(sum.kcal, 0), true);
+            put('protein_g', num(sum.protein_g, 1));
+            put('carbs_g', num(sum.carbs_g, 1));
+            put('fat_g', num(sum.fat_g, 1));
         }
 
         table.addEventListener('input', refresh);

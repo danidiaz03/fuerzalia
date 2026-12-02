@@ -7975,3 +7975,107 @@ a, button, summary, label { -webkit-tap-highlight-color: transparent; }
     :root[data-font-size="muy-grande"] .tool-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .mainnav { flex-wrap: wrap; }
 }
+
+/* =====================================================================
+   Foto o texto de una comida: el resultado. Las calorías van en grande
+   arriba y, en el móvil, cada alimento es una ficha con sus cifras en
+   una rejilla (antes la tabla se cortaba y las kcal no se veían sin
+   desplazarla de lado).
+   ===================================================================== */
+.estimate-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin: 0 0 var(--space-md);
+    padding: 1rem 1.1rem;
+    border-radius: var(--radius);
+    background: var(--color-primary-light);
+}
+.estimate-summary__kcal { display: flex; align-items: baseline; gap: .35rem; margin: 0; color: var(--color-primary-dark); }
+.estimate-summary__kcal strong { font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.estimate-summary__kcal > span:last-child { font-weight: 700; }
+.estimate-summary__approx { font-size: 1.4rem; font-weight: 700; }
+.estimate-summary__macros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: .875rem;
+}
+.estimate-summary__macros li { display: flex; flex-direction: column; }
+.estimate-summary__macros li > span { color: var(--color-text-muted); font-size: .78rem; }
+@media (max-width: 599px) {
+    .estimate-table { overflow: visible; }
+    .estimate-table table,
+    .estimate-table tbody { display: block; width: 100%; }
+    .estimate-table thead { display: none; }
+    .estimate-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: .5rem .5rem;
+        align-items: center;
+        padding: .75rem 0;
+        border-bottom: 1px solid var(--color-border);
+    }
+    .estimate-table tbody td { display: block; padding: 0; border: 0; text-align: left; }
+    .estimate-table__check { grid-column: 1; }
+    .estimate-table__check input { width: 1.4rem; height: 1.4rem; }
+    .estimate-table__name { grid-column: 2 / -1; }
+    .estimate-table__name input { width: 100%; font-weight: 600; }
+    /* Las cinco cifras debajo del nombre, en una rejilla con su etiqueta. */
+    .estimate-table tbody td[data-label] {
+        display: flex;
+        flex-direction: column;
+        gap: .15rem;
+        min-width: 0;
+    }
+    .estimate-table tbody td[data-label="Gramos"]   { grid-column: 1 / 4; }
+    .estimate-table tbody td[data-label="kcal"]     { grid-column: 4 / 7; }
+    .estimate-table tbody td[data-label="Proteína"] { grid-column: 1 / 3; }
+    .estimate-table tbody td[data-label="Hidratos"] { grid-column: 3 / 5; }
+    .estimate-table tbody td[data-label="Grasa"]    { grid-column: 5 / 7; }
+    .estimate-table tbody td[data-label="kcal"] input { font-weight: 700; }
+    .estimate-table tbody td[data-label]::before {
+        content: attr(data-label);
+        font-size: .72rem;
+        font-weight: 600;
+        color: var(--color-text-muted);
+    }
+    .estimate-table tbody td[data-label] input { width: 100%; min-width: 0; padding-left: .35rem; padding-right: .2rem; text-align: left; }
+    .estimate-table tfoot { display: none; }
+}
+
+/* «Hoy toca»: cambiar a otro día de la rutina de un toque */
+.hoy__swap { flex: 1 1 100%; margin-top: .35rem; }
+.hoy__swap-label { margin: 0 0 .45rem; font-size: .85rem; font-weight: 600; color: rgba(255, 255, 255, .9); }
+.hoy__swap-list { display: flex; flex-wrap: wrap; gap: .45rem; }
+.hoy__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    min-height: 2.5rem;
+    padding: .4rem .9rem;
+    border: 1px solid rgba(255, 255, 255, .45);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .15s ease, transform .1s ease;
+}
+.hoy__chip .icon { width: 1rem; height: 1rem; }
+.hoy__chip:hover { background: rgba(255, 255, 255, .26); color: #fff; text-decoration: none; }
+.hoy__chip:active { transform: scale(.96); }
+.hoy__chip:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.hoy__chip--ghost { background: transparent; border-style: dashed; }
+.hoy__chip.is-loading { opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .hoy__chip { transition: none; } }

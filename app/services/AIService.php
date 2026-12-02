@@ -2538,6 +2538,40 @@ TXT;
         );
     }
 
+    /**
+     * Límite de tokens para OpenAI. Los modelos que razonan (gpt-5…, o1,
+     * o3, o4…) cuentan el razonamiento dentro de max_completion_tokens: con
+     * 2.048 tokens y una foto, pensaban hasta agotarlos y la respuesta
+     * llegaba vacía. A esos se les pide razonar poco y se les deja sitio
+     * de sobra para pensar además de responder.
+     *
+     * @return array<string, mixed>
+     */
+    public static function openAiTokenParams(string $model, int $maxTokens): array
+    {
+        // Los modelos actuales usan este nombre; max_tokens está obsoleto.
+        $params = ['max_completion_tokens' => $maxTokens];
+
+        if (self::isOpenAiReasoningModel($model)) {
+            $params['max_completion_tokens'] = min(32000, $maxTokens + 12000);
+            $params['reasoning_effort']      = 'low';
+        }
+
+        return $params;
+    }
+
+    /** gpt-5, gpt-5-mini, gpt-5.1…, o1, o3-mini, o4-mini…; no gpt-5-chat ni gpt-4.x. */
+    public static function isOpenAiReasoningModel(string $model): bool
+    {
+        $model = strtolower(trim($model));
+
+        if (str_contains($model, 'chat')) {
+            return false;
+        }
+
+        return (bool) preg_match('/^(gpt-5|o\d)/', $model);
+    }
+
     /** API de chat completions de OpenAI. */
     private static function requestOpenAI(array $connection, string $system, array $messages, int $maxTokens, ?array $jsonSchema): array
     {
@@ -2551,11 +2585,9 @@ TXT;
         }
 
         $payload = [
-            'model'                 => $connection['model'],
-            'messages'              => $converted,
-            // Los modelos actuales usan este nombre; max_tokens está obsoleto.
-            'max_completion_tokens' => $maxTokens,
-        ];
+            'model'    => $connection['model'],
+            'messages' => $converted,
+        ] + self::openAiTokenParams((string) $connection['model'], $maxTokens);
 
         if ($jsonSchema !== null) {
             $payload['response_format'] = [
@@ -2598,6 +2630,18 @@ TXT;
             Logger::warning('La API de IA declinó la petición', ['provider' => 'openai']);
 
             return self::apiFailure('El asistente ha declinado responder a esta petición.');
+        }
+
+        // Un modelo que razona puede gastar todo el presupuesto pensando y
+        // no llegar a escribir nada: mejor decirlo claro que «vacía».
+        if (($choice['finish_reason'] ?? '') === 'length' && trim((string) (is_string($choice['message']['content'] ?? null) ? $choice['message']['content'] : '')) === '') {
+            Logger::warning('La IA agotó los tokens sin responder', [
+                'provider' => 'openai',
+                'model'    => $connection['model'],
+                'usage'    => $decoded['usage'] ?? null,
+            ]);
+
+            return self::apiFailure('El modelo se quedó pensando y no llegó a responder. Vuelve a intentarlo o elige un modelo más rápido en tu perfil (por ejemplo, GPT-4.1).');
         }
 
         // El contenido puede venir como texto o como lista de partes.

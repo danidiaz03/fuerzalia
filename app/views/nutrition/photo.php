@@ -196,7 +196,21 @@ $formUrl  = url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $meal;
             <input type="hidden" name="source" value="<?= $fromText ? 'ai_text' : 'ai_photo' ?>">
             <input type="hidden" name="title" value="<?= e($analysis['title']) ?>">
 
-            <div class="table-scroll">
+            <?php // Lo que se quería saber, en grande y lo primero. Se recalcula al editar. ?>
+            <div class="estimate-summary" aria-live="polite">
+                <p class="estimate-summary__kcal">
+                    <span class="estimate-summary__approx" aria-hidden="true">≈</span>
+                    <strong data-total="kcal" data-count-up><?= e(format_number($analysis['total']['kcal'], 0)) ?></strong>
+                    <span>kcal</span>
+                </p>
+                <ul class="estimate-summary__macros">
+                    <li><span>Proteína</span> <strong><span data-total="protein_g"><?= e(format_number($analysis['total']['protein_g'], 1)) ?></span>&nbsp;g</strong></li>
+                    <li><span>Hidratos</span> <strong><span data-total="carbs_g"><?= e(format_number($analysis['total']['carbs_g'], 1)) ?></span>&nbsp;g</strong></li>
+                    <li><span>Grasa</span> <strong><span data-total="fat_g"><?= e(format_number($analysis['total']['fat_g'], 1)) ?></span>&nbsp;g</strong></li>
+                </ul>
+            </div>
+
+            <div class="table-scroll estimate-table">
                 <table class="data-table data-table--editable" data-estimate-table>
                     <thead>
                         <tr>
@@ -212,17 +226,17 @@ $formUrl  = url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $meal;
                     <tbody>
                         <?php foreach ($analysis['items'] as $i => $item) : ?>
                             <tr data-estimate-row>
-                                <td>
+                                <td class="estimate-table__check">
                                     <input type="hidden" name="items[<?= $i ?>][include]" value="0">
                                     <input type="checkbox" name="items[<?= $i ?>][include]" value="1" checked
                                            aria-label="Incluir <?= e($item['name']) ?>" data-row-include>
                                 </td>
-                                <td><input type="text" name="items[<?= $i ?>][name]" value="<?= e($item['name']) ?>" maxlength="180" required aria-label="Nombre"></td>
-                                <td class="is-num"><input type="number" name="items[<?= $i ?>][grams]" value="<?= e(number_value($item['grams'], 0)) ?>" min="0" max="20000" step="1" inputmode="numeric" aria-label="Gramos"></td>
-                                <td class="is-num"><input type="number" name="items[<?= $i ?>][kcal]" value="<?= e(number_value($item['kcal'], 0)) ?>" min="0" max="99999" step="1" inputmode="numeric" required aria-label="Calorías" data-row-macro="kcal"></td>
-                                <td class="is-num"><input type="number" name="items[<?= $i ?>][protein_g]" value="<?= e(number_value($item['protein_g'], 1)) ?>" min="0" max="9999" step="0.1" inputmode="decimal" aria-label="Proteína" data-row-macro="protein_g"></td>
-                                <td class="is-num"><input type="number" name="items[<?= $i ?>][carbs_g]" value="<?= e(number_value($item['carbs_g'], 1)) ?>" min="0" max="9999" step="0.1" inputmode="decimal" aria-label="Hidratos" data-row-macro="carbs_g"></td>
-                                <td class="is-num"><input type="number" name="items[<?= $i ?>][fat_g]" value="<?= e(number_value($item['fat_g'], 1)) ?>" min="0" max="9999" step="0.1" inputmode="decimal" aria-label="Grasa" data-row-macro="fat_g"></td>
+                                <td class="estimate-table__name"><input type="text" name="items[<?= $i ?>][name]" value="<?= e($item['name']) ?>" maxlength="180" required aria-label="Nombre"></td>
+                                <td class="is-num" data-label="Gramos"><input type="number" name="items[<?= $i ?>][grams]" value="<?= e(number_value($item['grams'], 0)) ?>" min="0" max="20000" step="1" inputmode="numeric" aria-label="Gramos"></td>
+                                <td class="is-num" data-label="kcal"><input type="number" name="items[<?= $i ?>][kcal]" value="<?= e(number_value($item['kcal'], 0)) ?>" min="0" max="99999" step="1" inputmode="numeric" required aria-label="Calorías" data-row-macro="kcal"></td>
+                                <td class="is-num" data-label="Proteína"><input type="number" name="items[<?= $i ?>][protein_g]" value="<?= e(number_value($item['protein_g'], 1)) ?>" min="0" max="9999" step="0.1" inputmode="decimal" aria-label="Proteína" data-row-macro="protein_g"></td>
+                                <td class="is-num" data-label="Hidratos"><input type="number" name="items[<?= $i ?>][carbs_g]" value="<?= e(number_value($item['carbs_g'], 1)) ?>" min="0" max="9999" step="0.1" inputmode="decimal" aria-label="Hidratos" data-row-macro="carbs_g"></td>
+                                <td class="is-num" data-label="Grasa"><input type="number" name="items[<?= $i ?>][fat_g]" value="<?= e(number_value($item['fat_g'], 1)) ?>" min="0" max="9999" step="0.1" inputmode="decimal" aria-label="Grasa" data-row-macro="fat_g"></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

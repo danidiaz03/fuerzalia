@@ -131,8 +131,19 @@ final class TodayService
             $seconds += $exerciseSets * (max(30, (int) $exercise['target_rest_sec']) + self::SECONDS_PER_SET);
         }
 
+        // Los demás días de la misma rutina, para cambiar de un toque si hoy
+        // apetece otro («tocaba empuje, pero hago tirón»).
+        $otherDays = array_map(
+            static fn (array $d): array => ['id' => (int) $d['id'], 'name' => (string) $d['name']],
+            array_values(array_filter(
+                RoutineDay::forRoutine((int) $next['routine_id']),
+                static fn (array $d): bool => (int) $d['id'] !== (int) $next['id']
+            ))
+        );
+
         return [
             'state'        => 'planned',
+            'other_days'   => $otherDays,
             'day_id'       => (int) $next['id'],
             'name'         => (string) $next['name'],
             'routine_name' => (string) $next['routine_name'],

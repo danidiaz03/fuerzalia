@@ -477,6 +477,17 @@
                     throw error;
                 }
 
+                // Lo que pide una respuesta de la IA (foto o texto de una
+                // comida, etiqueta, chat, coach, dietas) no se encola: el
+                // usuario está esperando el resultado en esa pantalla, y
+                // reenviarlo más tarde solo gastaría su cupo. Se le dice que
+                // no hubo conexión para que lo vuelva a intentar.
+                if (/\/(nutricion\/(foto|texto|alimentos\/etiqueta)|ia\/)/.test(path)) {
+                    const sinRed = new Error('No se pudo enviar: parece que no hay conexión o la red va muy lenta. Vuelve a intentarlo en un momento.');
+                    sinRed.network = true;
+                    throw sinRed;
+                }
+
                 const id = nuevoId();
                 const cuerpo = opts.body || {};
 
