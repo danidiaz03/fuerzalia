@@ -25,16 +25,29 @@ final class WorkoutController extends Controller
         $userId = (int) $user['id'];
 
         // Rutinas activas con sus días, para el selector.
+        // Cada día lleva los nombres de sus ejercicios, para que se vea qué
+        // trae antes de tocarlo.
         $routines = [];
         foreach (Routine::activeForUser($userId) as $routine) {
-            $routine['days'] = RoutineDay::forRoutine((int) $routine['id']);
+            $days = RoutineDay::forRoutine((int) $routine['id']);
+            foreach ($days as &$day) {
+                $day['exercises'] = array_map(
+                    static fn (array $e): string => (string) $e['name'],
+                    RoutineExercise::forDay((int) $day['id'])
+                );
+            }
+            unset($day);
+            $routine['days'] = $days;
             $routines[]      = $routine;
         }
 
+        $next = Routine::suggestNextDay($userId);
+
         $this->pageTitle = 'Empezar entreno';
         $this->render('gym/workout-start', [
-            'routines'    => $routines,
-            'openSession' => WorkoutSession::openToday($userId),
+            'routines'     => $routines,
+            'openSession'  => WorkoutSession::openToday($userId),
+            'suggestedDay' => $next !== null ? (int) $next['id'] : null,
         ]);
     }
 

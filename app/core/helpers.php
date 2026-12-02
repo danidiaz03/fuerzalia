@@ -404,6 +404,8 @@ if (!function_exists('icon')) {
             'arrow-right' => 'M5 12h14M13 6l6 6-6 6',
             'arrow-up'    => 'M12 19V5M6 11l6-6 6 6',
             'arrow-down'  => 'M12 5v14M6 13l6 6 6-6',
+            'chevron-left'  => 'M15 5l-7 7 7 7',
+            'chevron-right' => 'M9 5l7 7-7 7',
             'chevron'     => 'M9 6l6 6-6 6',
             'search'      => 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM21 21l-5-5',
             'trash'       => 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',

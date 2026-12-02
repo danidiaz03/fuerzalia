@@ -59,6 +59,17 @@ final class Session
 
         session_start();
 
+        // Una precarga (public/precarga.php) puede no llegar a mostrarse:
+        // la sesión se cierra sin guardar nada (ni rota el ID ni gasta los
+        // avisos pendientes). Los avisos se pasan solo en memoria, para
+        // que la página precargada enseñe los que tocan y no los de antes.
+        if (self::isPrefetch()) {
+            session_write_close();
+            self::rotateFlash();
+
+            return;
+        }
+
         // Rotar el ID cada 30 minutos para reducir el riesgo de secuestro.
         $last = self::get(self::REGENERATED_KEY);
         if (!is_int($last) || (time() - $last) > 1800) {
@@ -66,6 +77,14 @@ final class Session
         }
 
         self::rotateFlash();
+    }
+
+    /** La petición es una precarga del navegador (Sec-Purpose: prefetch). */
+    public static function isPrefetch(): bool
+    {
+        $purpose = (string) ($_SERVER['HTTP_SEC_PURPOSE'] ?? $_SERVER['HTTP_PURPOSE'] ?? '');
+
+        return str_contains(strtolower($purpose), 'prefetch');
     }
 
     /** Regenera el identificador de sesión conservando los datos. */

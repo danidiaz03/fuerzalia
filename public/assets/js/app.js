@@ -852,7 +852,101 @@
         });
     }
 
+    /**
+     * Selector de fecha escondido tras un icono ([data-date-picker]): el
+     * campo queda invisible y tocar el calendario abre el selector del
+     * sistema. Sin JavaScript se ve el campo con su botón «Ir».
+     */
+    function setupDatePickers() {
+        document.querySelectorAll('[data-date-picker]').forEach(function (form) {
+            const input = form.querySelector('input[type="date"]');
+            const label = form.querySelector('label');
+            if (!input || !label) {
+                return;
+            }
+            form.classList.add('is-enhanced');
+            label.addEventListener('click', function (event) {
+                event.preventDefault();
+                try {
+                    input.showPicker();
+                } catch (e) {
+                    input.style.pointerEvents = 'auto';
+                    input.focus();
+                    input.click();
+                }
+            });
+        });
+    }
+
+    const calmMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /**
+     * Las cifras del día (anillos, calorías, macros y [data-count-up])
+     * cuentan desde cero cuando aparecen en pantalla, a la vez que se
+     * llenan sus anillos y barras. Solo enteros con puntos de miles y,
+     * como mucho, un «%» detrás; lo demás se deja tal cual.
+     */
+    function setupCountUp() {
+        if (calmMotion || !('IntersectionObserver' in window)) {
+            return;
+        }
+        const selector = '[data-count-up], .ring__value, .bar-row__value strong, .day-ring__circle > span, .kpi strong';
+        const format = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+        const run = function (el) {
+            const match = el.textContent.trim().match(/^(\d{1,3}(?:\.\d{3})*|\d+)(%?)$/);
+            if (!match) {
+                return;
+            }
+            const target = parseInt(match[1].replace(/\./g, ''), 10);
+            if (!target || target > 999999) {
+                return;
+            }
+            const suffix = match[2];
+            const start = performance.now();
+            const duration = 800;
+            el.style.fontVariantNumeric = 'tabular-nums';
+            const step = function (now) {
+                const t = Math.min(1, (now - start) / duration);
+                const eased = 1 - Math.pow(1 - t, 3);
+                el.textContent = format(Math.round(target * eased)) + suffix;
+                if (t < 1) {
+                    window.requestAnimationFrame(step);
+                }
+            };
+            window.requestAnimationFrame(step);
+        };
+        const observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                    observer.unobserve(entry.target);
+                    run(entry.target);
+                }
+            });
+        }, { threshold: 0.3 });
+        document.querySelectorAll(selector).forEach(function (el) { observer.observe(el); });
+    }
+
+    /**
+     * Un toque de vibración muy corto al pulsar los controles principales
+     * (solo en los móviles que lo permiten, como Android). Hace que tocar
+     * se sienta como en una app nativa.
+     */
+    function setupHaptics() {
+        if (calmMotion || !navigator.vibrate) {
+            return;
+        }
+        const selector = '.start-day, .hoy__cta, .foco-tick, .quick-row__item, .mainnav__link, .day-strip__day, .btn--primary';
+        document.addEventListener('click', function (event) {
+            if (event.target.closest && event.target.closest(selector)) {
+                try { navigator.vibrate(8); } catch (e) { /* sin vibración */ }
+            }
+        }, { passive: true });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        setupCountUp();
+        setupHaptics();
+        setupDatePickers();
         initAppBadge();
         initMoreSheet();
         setupConfirmations();

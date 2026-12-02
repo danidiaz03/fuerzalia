@@ -67,6 +67,7 @@ final class NutritionController extends Controller
             'budget'        => WeeklyBudgetService::forUser($userId, $date),
             'stimulants'    => StimulantLog::forDay($userId, $date),
             'planned'       => MealEntry::plannedCount($userId, $date),
+            'dayStrip'      => $this->dayStrip($userId, $date, (int) ($this->targetsFrom($profile)['kcal'] ?? 0)),
         ]);
     }
 
@@ -701,6 +702,50 @@ final class NutritionController extends Controller
             'protein' => (int) ($profile['target_protein_g'] ?? 0),
             'carbs'   => (int) ($profile['target_carbs_g'] ?? 0),
             'fat'     => (int) ($profile['target_fat_g'] ?? 0),
+        ];
+    }
+
+    /**
+     * La semana (de lunes a domingo) del día que se mira, para la tira de
+     * días de arriba: cada día con sus calorías frente al objetivo, y la
+     * semana anterior y siguiente para las flechas.
+     *
+     * @return array{days: array<int, array<string, mixed>>, prevWeek: string, nextWeek: ?string}
+     */
+    private function dayStrip(int $userId, string $date, int $kcalTarget): array
+    {
+        $monday = date('Y-m-d', strtotime($date . ' -' . ((int) date('N', strtotime($date)) - 1) . ' days'));
+        $sunday = date('Y-m-d', strtotime($monday . ' +6 days'));
+        $limit  = date('Y-m-d', strtotime('+7 days'));
+
+        $kcalByDay = [];
+        foreach (MealEntry::totalsBetween($userId, $monday, $sunday) as $row) {
+            $kcalByDay[(string) $row['entry_date']] = (float) $row['kcal'];
+        }
+
+        $letters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+        $days    = [];
+        for ($i = 0; $i < 7; $i++) {
+            $day  = date('Y-m-d', strtotime($monday . ' +' . $i . ' days'));
+            $kcal = $kcalByDay[$day] ?? 0.0;
+            $days[] = [
+                'date'     => $day,
+                'letter'   => $letters[$i],
+                'number'   => (int) date('j', strtotime($day)),
+                'kcal'     => (int) round($kcal),
+                'pct'      => $kcalTarget > 0 ? (int) min(100, round($kcal / $kcalTarget * 100)) : ($kcal > 0 ? 100 : 0),
+                'selected' => $day === $date,
+                'today'    => $day === today(),
+                'disabled' => $day > $limit,
+            ];
+        }
+
+        $nextMonday = date('Y-m-d', strtotime($monday . ' +7 days'));
+
+        return [
+            'days'     => $days,
+            'prevWeek' => date('Y-m-d', strtotime($date . ' -7 days')),
+            'nextWeek' => $nextMonday <= $limit ? min($limit, date('Y-m-d', strtotime($date . ' +7 days'))) : null,
         ];
     }
 

@@ -18,6 +18,7 @@
  * @var array<int, array<string, mixed>> $suggestions lo que sueles tomar en esa comida
  * @var array{ml:int, goal:int, percent:float, has_entries:bool} $water
  * @var bool $waterEditable
+ * @var array{days: array<int, array<string, mixed>>, prevWeek: string, nextWeek: ?string} $dayStrip
  */
 ?>
 <div class="page-head">
@@ -34,34 +35,72 @@
     </div>
 </div>
 
-<!-- Navegación por días -->
+<!-- Navegación por días: la semana en una tira de siete botones, cada uno
+     con un anillo de las calorías que apuntaste. Deslizar de lado sigue
+     cambiando de día (gestos.js) y el calendario lleva a cualquier fecha. -->
 <?php // data-swipe-nav: en el móvil, deslizar de lado cambia de día (gestos.js). ?>
-<nav class="day-nav" aria-label="Cambiar de día" data-swipe-nav
+<nav class="day-strip" aria-label="Cambiar de día" data-swipe-nav
      data-swipe-prev="<?= e(url('/nutricion') . '?fecha=' . $previousDate) ?>"
      data-swipe-next="<?= e(url('/nutricion') . '?fecha=' . $nextDate) ?>">
-    <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion') . '?fecha=' . $previousDate) ?>"
-       aria-label="Día anterior">&larr;</a>
-
-    <form method="get" action="<?= e(url('/nutricion')) ?>" class="day-nav__form">
-        <label class="sr-only" for="fecha">Fecha</label>
-        <input type="date" id="fecha" name="fecha" value="<?= e($date) ?>"
-               max="<?= e(date('Y-m-d', strtotime('+7 days'))) ?>" data-autosubmit>
-        <?php // Con JavaScript, elegir la fecha ya cambia de día: sobra el botón. ?>
-        <button type="submit" class="btn btn--secondary btn--sm" data-autosubmit-button>Ir</button>
-    </form>
-
-    <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion') . '?fecha=' . $nextDate) ?>"
-       aria-label="Día siguiente">&rarr;</a>
+    <div class="day-strip__head">
+        <p class="day-strip__title">
+            <?php // Sin el año si es el de ahora: cabe en una línea en el móvil. ?>
+            <?= e(ucfirst(str_replace(' de ' . date('Y'), '', format_date_long($date)))) ?>
+            <?php if ($isToday) : ?><span class="tag">hoy</span><?php endif; ?>
+        </p>
+        <div class="day-strip__tools">
+            <?php if (!$isToday) : ?>
+                <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion')) ?>"><?= icon('arrow-left') ?> Hoy</a>
+            <?php endif; ?>
+            <form method="get" action="<?= e(url('/nutricion')) ?>" class="day-strip__picker" data-date-picker>
+                <label class="icon-btn" for="fecha" title="Elegir otra fecha">
+                    <?= icon('calendar') ?><span class="sr-only">Elegir otra fecha</span>
+                </label>
+                <input type="date" id="fecha" name="fecha" value="<?= e($date) ?>"
+                       max="<?= e(date('Y-m-d', strtotime('+7 days'))) ?>" data-autosubmit>
+                <button type="submit" class="btn btn--secondary btn--sm" data-autosubmit-button>Ir</button>
+            </form>
+        </div>
+    </div>
+    <div class="day-strip__row">
+        <a class="day-strip__arrow" href="<?= e(url('/nutricion') . '?fecha=' . $dayStrip['prevWeek']) ?>"
+           aria-label="Semana anterior"><?= icon('chevron-left') ?></a>
+        <ol class="day-strip__days">
+            <?php foreach ($dayStrip['days'] as $stripDay) : ?>
+                <?php
+                $stripClass = 'day-strip__day'
+                    . ($stripDay['selected'] ? ' is-selected' : '')
+                    . ($stripDay['today'] ? ' is-today' : '')
+                    . ($stripDay['kcal'] > 0 ? ' has-food' : '');
+                $stripLabel = format_date_long((string) $stripDay['date'])
+                    . ($stripDay['kcal'] > 0 ? ', ' . format_number($stripDay['kcal'], 0) . ' kcal' : ', sin comidas');
+                ?>
+                <li>
+                    <?php if ($stripDay['disabled']) : ?>
+                        <span class="<?= e($stripClass) ?> is-disabled" aria-hidden="true">
+                            <span class="day-strip__letter"><?= e($stripDay['letter']) ?></span>
+                            <span class="day-strip__ring"><span><?= e((string) $stripDay['number']) ?></span></span>
+                        </span>
+                    <?php else : ?>
+                        <a class="<?= e($stripClass) ?>" href="<?= e(url('/nutricion') . '?fecha=' . $stripDay['date']) ?>"
+                           style="--pct: <?= e((string) $stripDay['pct']) ?>"
+                           aria-label="<?= e($stripLabel) ?>"<?= $stripDay['selected'] ? ' aria-current="date"' : '' ?>>
+                            <span class="day-strip__letter" aria-hidden="true"><?= e($stripDay['letter']) ?></span>
+                            <span class="day-strip__ring" aria-hidden="true"><span><?= e((string) $stripDay['number']) ?></span></span>
+                        </a>
+                    <?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+        <?php if ($dayStrip['nextWeek'] !== null) : ?>
+            <a class="day-strip__arrow" href="<?= e(url('/nutricion') . '?fecha=' . $dayStrip['nextWeek']) ?>"
+               aria-label="Semana siguiente"><?= icon('chevron-right') ?></a>
+        <?php else : ?>
+            <span class="day-strip__arrow is-disabled" aria-hidden="true"><?= icon('chevron-right') ?></span>
+        <?php endif; ?>
+    </div>
+    <p class="day-nav__hint">Toca un día o desliza de lado para cambiar.</p>
 </nav>
-
-<p class="card__note day-nav__label">
-    <?= e(format_date_long($date)) ?>
-    <?php if ($isToday) : ?><span class="tag">hoy</span><?php endif; ?>
-    <?php if (!$isToday) : ?>
-        · <a href="<?= e(url('/nutricion')) ?>">Volver a hoy</a>
-    <?php endif; ?>
-    <span class="day-nav__hint">Desliza de lado para cambiar de día.</span>
-</p>
 
 <?php if (!$profileReady) : ?>
     <div class="alert alert--warning">

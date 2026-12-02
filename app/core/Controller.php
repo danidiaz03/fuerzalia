@@ -58,6 +58,12 @@ abstract class Controller
             return;
         }
 
+        // Precarga de los enlaces al tocarlos (public/precarga.php): el
+        // cambio de página se nota inmediato en Chrome.
+        if (!headers_sent()) {
+            header('Speculation-Rules: "' . url('/precarga.php') . '"');
+        }
+
         require VIEWS_PATH . '/layouts/header.php';
         echo $content;
         require VIEWS_PATH . '/layouts/footer.php';

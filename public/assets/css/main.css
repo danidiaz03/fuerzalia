@@ -7644,3 +7644,334 @@ tr.is-warmup .sets-table__tick { background: var(--color-text-muted); }
     .foco-row { grid-template-columns: 1.4rem minmax(0, 1fr) minmax(0, 1fr) 2.75rem; gap: .35rem; }
     .foco-row .foco-cell--before { display: none; }
 }
+
+/* =====================================================================
+   Tira de días del diario de comidas (sustituye a fecha + flechas): la
+   semana en siete botones con un anillo de las calorías apuntadas. El
+   día que miras va relleno; hoy, con el número en naranja.
+   ===================================================================== */
+.day-strip {
+    margin: 0 0 var(--space-md);
+    padding: .75rem .5rem .6rem;
+    background: var(--color-surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+.day-strip__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    padding: 0 .35rem .5rem;
+}
+.day-strip__title {
+    margin: 0;
+    min-width: 0;
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.3;
+}
+.day-strip__title .tag { margin-left: .3rem; vertical-align: 2px; }
+.day-strip__tools { display: flex; align-items: center; gap: .4rem; flex-shrink: 0; }
+.day-strip__picker { display: flex; align-items: center; gap: .4rem; }
+.day-strip__picker input {
+    font-size: 16px;
+    padding: .35rem .5rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+/* Con JavaScript el campo de fecha se esconde detrás del icono del
+   calendario, que abre el selector del sistema (app.js). */
+.day-strip__picker.is-enhanced { position: relative; }
+.day-strip__picker.is-enhanced input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+.day-strip__picker label.icon-btn { cursor: pointer; margin: 0; }
+.day-strip__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .15rem;
+}
+.day-strip__arrow {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2.75rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+}
+.day-strip__arrow:hover { background: var(--color-surface-2); color: var(--color-text); text-decoration: none; }
+.day-strip__arrow.is-disabled { opacity: .3; }
+.day-strip__arrow .icon { width: 1.15rem; height: 1.15rem; }
+.day-strip__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: .15rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.day-strip__day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .25rem;
+    padding: .3rem 0;
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .12s ease;
+}
+.day-strip__day:hover { text-decoration: none; background: var(--color-surface-2); }
+.day-strip__day:active { transform: scale(.92); }
+.day-strip__day.is-disabled { opacity: .35; }
+.day-strip__letter { font-size: .72rem; font-weight: 600; color: var(--color-text-muted); }
+.day-strip__ring {
+    display: grid;
+    place-items: center;
+    width: min(2.5rem, 100%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+        radial-gradient(closest-side, var(--color-surface) 80%, transparent 82%),
+        conic-gradient(var(--color-success) calc(var(--pct, 0) * 1%), var(--color-track) 0);
+    font-size: .9rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    animation: ring-fill .9s cubic-bezier(.2, .8, .2, 1) both;
+}
+.day-strip__ring > span {
+    display: grid;
+    place-items: center;
+    width: 76%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    transition: background .2s ease, color .2s ease;
+}
+.day-strip__day.is-today .day-strip__letter,
+.day-strip__day.is-today .day-strip__ring > span { color: var(--color-primary); }
+.day-strip__day.is-selected .day-strip__letter { color: var(--color-text); }
+.day-strip__day.is-selected .day-strip__ring > span {
+    background: var(--color-primary);
+    color: var(--color-primary-text);
+    box-shadow: 0 2px 8px rgba(194, 65, 12, .3);
+}
+.day-strip .day-nav__hint { text-align: center; margin: .35rem 0 0; color: var(--color-text-muted); }
+@media (min-width: 900px) {
+    .day-strip__ring { width: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .day-strip__ring { animation: none; }
+    .day-strip__day { transition: none; }
+}
+
+/* =====================================================================
+   Empezar entreno: cada día de rutina es un botón grande que lo empieza
+   de un toque. El que toca va primero y en naranja.
+   ===================================================================== */
+.start-days {
+    display: grid;
+    gap: var(--space-sm);
+    margin: 0 0 var(--space-md);
+    padding: 0;
+    list-style: none;
+}
+@media (min-width: 700px) {
+    .start-days { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.start-day {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    width: 100%;
+    height: 100%;
+    padding: 1rem 1rem 1rem 1.15rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    box-shadow: var(--shadow);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .12s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.start-day:hover { border-color: var(--color-primary); }
+.start-day:active { transform: scale(.98); }
+.start-day:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.start-day__text { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1; }
+.start-day__name { font-size: 1.125rem; line-height: 1.25; }
+.start-day__meta { font-size: .875rem; color: var(--color-text-muted); }
+.start-day__list {
+    font-size: .8125rem;
+    color: var(--color-text-soft);
+    line-height: 1.35;
+    overflow-wrap: break-word;
+}
+.start-day__badge {
+    align-self: flex-start;
+    padding: .1rem .55rem;
+    border-radius: 999px;
+    background: var(--color-primary-light);
+    color: var(--color-primary-dark);
+    font-size: .75rem;
+    font-weight: 700;
+}
+.start-day__go {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+}
+.start-day__go .icon { width: 1.15rem; height: 1.15rem; margin-left: 2px; }
+.start-day.is-next {
+    background-color: #a63a0c;
+    background-image: linear-gradient(140deg, #c2410c 0%, #a63a0c 55%, #8a2f0b 100%);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(194, 65, 12, .28);
+}
+.start-day.is-next .start-day__meta,
+.start-day.is-next .start-day__list { color: rgba(255, 255, 255, .88); }
+.start-day.is-next .start-day__badge { background: rgba(255, 255, 255, .2); color: #fff; }
+.start-day.is-next .start-day__go { background: #fff; color: #c2410c; }
+.start-day.is-loading { opacity: .75; }
+
+.start-free .card__note { margin-top: -.25rem; }
+.start-free__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-sm);
+}
+.start-free__row .field { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.start-free__row .btn { flex: 0 0 auto; }
+@media (max-width: 480px) {
+    .start-free__row .btn { flex: 1 1 100%; }
+}
+
+.start-date {
+    margin: 0 0 var(--space-lg);
+    padding: .25rem 1rem;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+}
+.start-date summary {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--color-text-soft);
+}
+.start-date summary .icon { width: 1.1rem; height: 1.1rem; }
+.start-date[open] { padding-bottom: 1rem; }
+
+/* Volver a un entreno sin cerrar */
+.start-resume {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin: 0 0 var(--space-md);
+    padding: .85rem 1rem;
+    border-radius: var(--radius);
+    background: var(--color-success-bg);
+    color: var(--color-text);
+    text-decoration: none;
+    border: 1px solid var(--color-success);
+}
+.start-resume:hover { text-decoration: none; }
+.start-resume__icon, .start-resume__go { display: grid; place-items: center; flex-shrink: 0; color: var(--color-success); }
+.start-resume__icon { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--color-success); color: #fff; }
+.start-resume__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.start-resume__text span { font-size: .875rem; color: var(--color-text-muted); overflow-wrap: break-word; }
+@media (prefers-reduced-motion: reduce) { .start-day { transition: none; } }
+
+/* =====================================================================
+   Sensación de app (móvil sobre todo). Todo se apaga con
+   prefers-reduced-motion.
+   - Al cambiar de apartado, la pastilla de la barra inferior se desliza
+     de un icono al otro y la cabecera y la barra no parpadean (las dos
+     tienen nombre propio en la transición entre páginas).
+   - Las tarjetas entran con un pequeño desplazamiento escalonado.
+   - Las barras de macros crecen desde cero y los botones se hunden al
+     pulsarlos, como en una app nativa.
+   ===================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+    @media (max-width: 899px) {
+        .topbar { view-transition-name: topbar; }
+        .mainnav { view-transition-name: mainnav; }
+        .mainnav__link.is-active .mainnav__icon { view-transition-name: nav-pill; }
+        ::view-transition-group(nav-pill) { animation-duration: .32s; animation-timing-function: cubic-bezier(.3, .9, .3, 1); }
+    }
+    ::view-transition-old(root) { animation: vt-out .16s ease-in both; }
+    ::view-transition-new(root) { animation: vt-in .24s cubic-bezier(.2, .8, .2, 1) both; }
+
+    #contenido > .card,
+    #contenido > section,
+    #contenido > .hoy,
+    #contenido > .quick-row,
+    #contenido > .day-strip,
+    #contenido > .start-form > .start-days > li,
+    .dash-widgets > * {
+        animation: rise-in .32s cubic-bezier(.2, .8, .2, 1) both;
+    }
+    #contenido > :nth-child(2),  .dash-widgets > :nth-child(1), .start-days > li:nth-child(2) { animation-delay: .03s; }
+    #contenido > :nth-child(3),  .dash-widgets > :nth-child(2), .start-days > li:nth-child(3) { animation-delay: .06s; }
+    #contenido > :nth-child(4),  .dash-widgets > :nth-child(3), .start-days > li:nth-child(4) { animation-delay: .09s; }
+    #contenido > :nth-child(5),  .dash-widgets > :nth-child(4), .start-days > li:nth-child(5) { animation-delay: .12s; }
+    #contenido > :nth-child(n+6), .dash-widgets > :nth-child(n+5), .start-days > li:nth-child(n+6) { animation-delay: .15s; }
+
+    .bar__fill { animation: bar-grow .8s cubic-bezier(.2, .8, .2, 1) both; }
+
+    .btn:active:not(:disabled) { transform: scale(.97); }
+    .mainnav__link:active .mainnav__icon { transform: scale(.88); }
+    .mainnav__icon { transition: transform .12s ease, background-color .2s ease; }
+    .icon-btn:active { transform: scale(.92); }
+}
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes bar-grow { from { width: 0; } }
+/* Sin el cuadro gris del toque en Android/iOS: cada control ya tiene su
+   propia respuesta al pulsarlo. */
+a, button, summary, label { -webkit-tap-highlight-color: transparent; }
+@media (min-width: 900px) {
+    .day-strip__row { max-width: 40rem; margin: 0 auto; }
+}
+
+/* Letra «Muy grande» (Perfil › Apariencia): que nada se salga.
+   - El número del día se ajusta al tamaño de su anillo.
+   - La fecha de la tira y sus botones parten en dos líneas si no caben.
+   - Baldosas y accesos con el icono encima del texto y palabras que se
+     pueden partir con guion; en escritorio, tres baldosas por fila.
+   - La barra de escritorio pasa a dos filas en vez de salirse. */
+.day-strip__ring { container-type: inline-size; }
+.day-strip__ring > span { font-size: min(.9rem, 40cqi); }
+.day-strip__head { flex-wrap: wrap; }
+.day-strip__title { flex: 1 1 10rem; }
+.tool-tile__text strong, .quick-row__item { hyphens: auto; overflow-wrap: break-word; }
+:root[data-font-size="muy-grande"] .tool-tile { flex-direction: column; align-items: flex-start; gap: .4rem; }
+:root[data-font-size="muy-grande"] .quick-row__item { overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+    :root[data-font-size="muy-grande"] .tool-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .mainnav { flex-wrap: wrap; }
+}
