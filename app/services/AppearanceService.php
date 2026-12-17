@@ -29,11 +29,11 @@ final class AppearanceService
      * @var array<string, array{label:string, swatch:string}>
      */
     public const ACCENTS = [
-        'naranja' => ['label' => 'Naranja', 'swatch' => '#c2410c'],
-        'verde'   => ['label' => 'Verde',   'swatch' => '#087346'],
-        'azul'    => ['label' => 'Azul',    'swatch' => '#1864ab'],
-        'morado'  => ['label' => 'Morado',  'swatch' => '#7048e8'],
-        'rosa'    => ['label' => 'Rosa',    'swatch' => '#c2255c'],
+        'azul'    => ['label' => 'Azul cielo', 'swatch' => '#0284C7'],
+        'naranja' => ['label' => 'Naranja', 'swatch' => '#E8590C'],
+        'verde'   => ['label' => 'Verde',   'swatch' => '#2B8A3E'],
+        'morado'  => ['label' => 'Morado',  'swatch' => '#6741D9'],
+        'rosa'    => ['label' => 'Rosa',    'swatch' => '#C2255C'],
     ];
 
     /** @var array<string, string> */
@@ -43,7 +43,7 @@ final class AppearanceService
         'muy-grande' => 'Muy grande',
     ];
 
-    public const DEFAULT_ACCENT    = 'naranja';
+    public const DEFAULT_ACCENT    = 'azul';
     public const DEFAULT_FONT_SIZE = 'normal';
 
     /**

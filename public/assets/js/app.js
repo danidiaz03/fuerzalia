@@ -945,7 +945,37 @@
         }, { passive: true });
     }
 
+    /**
+     * Rediseño «Patio»: el teclado. Android (Chrome) ya encoge la página
+     * con interactive-widget=resizes-content; iOS no, así que con
+     * visualViewport se mide lo que tapa el teclado y se deja en --kb.
+     * Lo que va fijo abajo (.patio-dock, el botón principal de un
+     * formulario) usa bottom: calc(16px + var(--kb)) y sube con él.
+     * También marca la cabecera al desplazarse (sombra fina).
+     */
+    function setupKeyboardAndScroll() {
+        const root = document.documentElement;
+        const vv = window.visualViewport;
+        if (vv) {
+            const update = function () {
+                const covered = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+                root.style.setProperty('--kb', (covered > 80 ? covered : 0) + 'px');
+                root.classList.toggle('has-keyboard', covered > 80);
+            };
+            vv.addEventListener('resize', update);
+            vv.addEventListener('scroll', update);
+            update();
+        }
+        const topbar = document.querySelector('.topbar');
+        if (topbar) {
+            const onScroll = function () { topbar.classList.toggle('is-scrolled', window.scrollY > 4); };
+            window.addEventListener('scroll', onScroll, { passive: true });
+            onScroll();
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        setupKeyboardAndScroll();
         setupCountUp();
         setupHaptics();
         setupDatePickers();

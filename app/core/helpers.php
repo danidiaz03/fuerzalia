@@ -462,7 +462,54 @@ if (!function_exists('icon')) {
             'file-text'   => 'M6 2h9l5 5v15H6ZM15 2v5h5M8 12h8M8 16h8M8 8h3',
         ];
 
-        $d = $paths[$name] ?? $paths['info'];
+        // Rediseño «Patio» (dic. 2026): los iconos del sistema nuevo pisan a
+        // los de antes con el mismo nombre, y se añaden los que faltaban.
+        static $patio = [
+            'home'      => 'M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z',
+            'dumbbell'  => 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12',
+            'salad'     => 'M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11',
+            'utensils'  => 'M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11',
+            'chat'      => 'M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z',
+            'menu'      => 'M4 7h16M4 12h16M4 17h16',
+            'search'    => 'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-3.5-3.5',
+            'moon'      => 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+            'plus'      => 'M12 5v14M5 12h14',
+            'check'     => 'M5 12.5l4.5 4.5L19 7.5',
+            'clock'     => 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v4l3 2',
+            'timer'     => 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v4l3 2',
+            'calendar'  => 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M9 3v4M15 3v4',
+            'flame'     => 'M12 21c-4 0-7-2.8-7-6.6 0-3 2-5.1 3.5-6.4.3 1.9 1.4 3 2.5 3 0-3.2 1.2-6.2 4-8 0 4.2 5 6.2 5 11.4 0 3.8-3.1 6.6-8 6.6z',
+            'camera'    => 'M4 8h3l2-3h6l2 3h3v11H4zM15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z',
+            'barcode'   => 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6',
+            'droplet'   => 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
+            'trophy'    => 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8',
+            'undo'      => 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+            'trash'     => 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+            'edit'      => 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+            'wifi-off'  => 'M3 3l18 18M8 8a5 5 0 0 0-1 0 4.5 4.5 0 0 0 0 9h10M14 6.4A6 6 0 0 1 20 12a4 4 0 0 1-.6 4.6',
+            'scale'     => 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 9a3 3 0 0 1 6 0M12 9l1.5-1.5',
+            'friends'   => 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6',
+            'groups'    => 'M4 6h16v10H8l-4 4z',
+            'flag'      => 'M5 21V4M5 4h12l-2 4 2 4H5',
+            'share'     => 'M12 15V3M7 8l5-5 5 5M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6',
+            'target'    => 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 12h.01',
+            'medal'     => 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 14L7 21l5-3 5 3-1.5-7',
+            'body'      => 'M12 6a2 2 0 1 0 0-.01M8 21v-7l-2-5h12l-2 5v7',
+            'file-text' => 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
+            'heart'     => 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+            'mobility'  => 'M12 5a2 2 0 1 0 0-.01M7 21l3-7 2 2 2-2 3 7M5 10l7 2 7-2',
+            'link'      => 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+            'minus'     => 'M5 12h14',
+            'more'      => 'M5 12h.01M12 12h.01M19 12h.01',
+            'chevron-down' => 'M6 9l6 6 6-6',
+            'chevron-left' => 'M15 6l-6 6 6 6',
+            'chevron-right'=> 'M9 6l6 6-6 6',
+            'chevron'   => 'M9 6l6 6-6 6',
+            'x'         => 'M6 6l12 12M18 6L6 18',
+            'alert'     => 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v5M12 16h.01',
+        ];
+
+        $d = $patio[$name] ?? $paths[$name] ?? $paths['info'];
 
         return '<svg class="icon' . ($class !== '' ? ' ' . e($class) : '') . '" viewBox="0 0 24 24" width="24" height="24"'
             . ' fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'
@@ -476,7 +523,10 @@ if (!function_exists('back_link')) {
      */
     function back_link(string $path, string $label): string
     {
-        return '<a class="back-link" href="' . e(url($path)) . '">' . icon('arrow-left') . ' ' . e($label) . '</a>';
+        // Rediseño: en el móvil es un botón cuadrado solo con la flecha (el
+        // nombre queda para el lector de pantalla); en escritorio se ve.
+        return '<a class="back-link" href="' . e(url($path)) . '" aria-label="Volver a ' . e($label) . '">'
+            . icon('chevron-left') . '<span class="back-link__label">' . e($label) . '</span></a>';
     }
 }
 

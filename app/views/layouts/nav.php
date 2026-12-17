@@ -12,7 +12,7 @@ $items = [
     ['key' => 'dashboard', 'url' => '/',          'label' => 'Inicio',    'icon' => 'home'],
     ['key' => 'gym',       'url' => '/gym',       'label' => 'Gym',       'icon' => 'dumbbell'],
     ['key' => 'nutrition', 'url' => '/nutricion', 'label' => 'Nutrición', 'icon' => 'salad'],
-    ['key' => 'ai',        'url' => '/ia',        'label' => 'IA',        'icon' => 'sparkles'],
+    ['key' => 'ai',        'url' => '/ia',        'label' => 'IA',        'icon' => 'chat'],
     ['key' => 'friends',   'url' => '/amigos',    'label' => 'Amigos',    'icon' => 'friends'],
     ['key' => 'profile',   'url' => '/perfil',    'label' => 'Perfil',    'icon' => 'user'],
 ];
@@ -61,20 +61,21 @@ $moreIsActive  = in_array($activeNav ?? '', array_column($secondaryNav, 'key'), 
 $moreGroups = [
     'Con gente' => [
         ['key' => 'friends', 'url' => '/amigos',    'label' => 'Amigos',    'icon' => 'friends'],
-        ['key' => 'groups',  'url' => '/grupos',    'label' => 'Grupos',    'icon' => 'trophy'],
-        ['key' => '',        'url' => '/retos',     'label' => 'Retos',     'icon' => 'flame'],
+        ['key' => 'groups',  'url' => '/grupos',    'label' => 'Grupos',    'icon' => 'groups'],
+        ['key' => '',        'url' => '/retos',     'label' => 'Retos',     'icon' => 'flag'],
         ['key' => '',        'url' => '/compartir', 'label' => 'Compartir', 'icon' => 'share'],
     ],
     'Tu progreso' => [
         ['key' => '', 'url' => '/metas',    'label' => 'Metas',    'icon' => 'target'],
-        ['key' => '', 'url' => '/logros',   'label' => 'Logros',   'icon' => 'check-circle'],
-        ['key' => '', 'url' => '/cuerpo',   'label' => 'Cuerpo',   'icon' => 'user'],
+        ['key' => '', 'url' => '/logros',   'label' => 'Logros',   'icon' => 'medal'],
+        ['key' => '', 'url' => '/cuerpo',   'label' => 'Cuerpo',   'icon' => 'body'],
         ['key' => '', 'url' => '/informes', 'label' => 'Informes', 'icon' => 'file-text'],
     ],
     'Salud' => [
-        ['key' => '', 'url' => '/gym/cardio',    'label' => 'Cardio',    'icon' => 'bolt'],
-        ['key' => '', 'url' => '/salud/sueno',   'label' => 'Sueño',     'icon' => 'moon'],
-        ['key' => '', 'url' => '/gym/movilidad', 'label' => 'Movilidad', 'icon' => 'timer'],
+        ['key' => '', 'url' => '/gym/cardio',      'label' => 'Cardio',    'icon' => 'heart'],
+        ['key' => '', 'url' => '/salud/sueno',     'label' => 'Sueño',     'icon' => 'moon'],
+        ['key' => '', 'url' => '/gym/movilidad',   'label' => 'Movilidad', 'icon' => 'mobility'],
+        ['key' => '', 'url' => '/nutricion/ayuno', 'label' => 'Ayuno',     'icon' => 'clock'],
     ],
 ];
 
@@ -87,15 +88,55 @@ if ($gestion !== []) {
 <header class="topbar">
     <a class="brand" href="<?= e(url('/')) ?>">
         <span class="brand__mark"><?= icon('dumbbell') ?></span>
-        <span class="brand__text">Fuerza<span class="brand__accent">lia</span></span>
+        <span class="brand__text">Fuerzalia</span>
     </a>
 
+    <!-- Navegación principal: en el móvil, barra flotante abajo (fija);
+         en escritorio, en esta misma fila. data-app-badge: lo pendiente
+         (solicitudes + mensajes) que app.js pone en el icono de la app. -->
+    <nav class="mainnav" aria-label="Navegación principal" data-app-badge="<?= e((string) ($pendingFriends + $chatUnread)) ?>"
+         data-friends-pending="<?= e((string) $pendingFriends) ?>">
+        <?php foreach ($items as $item) : ?>
+            <?php if (!in_array($item['key'], $primaryKeys, true)) { continue; } ?>
+            <?php $isActive = ($activeNav ?? '') === $item['key']; ?>
+            <?php $badge = ($item['key'] === $chatNavKey && $chatUnread > 0) ? $chatUnread : 0; ?>
+            <a class="mainnav__link<?= $isActive ? ' is-active' : '' ?>"
+               href="<?= e(url($item['url'])) ?>"
+               <?= $isActive ? 'aria-current="page"' : '' ?>>
+                <span class="mainnav__icon">
+                    <?= icon($item['icon']) ?>
+                    <?php if ($badge > 0) : ?>
+                        <span class="mainnav__badge" data-chat-badge><?= e((string) min($badge, 9)) ?><?= $badge > 9 ? '+' : '' ?></span>
+                    <?php endif; ?>
+                </span>
+                <span class="mainnav__label"><?= e($item['label']) ?></span>
+                <?php if ($badge > 0) : ?>
+                    <span class="sr-only">, <?= e(plural($badge, 'mensaje sin leer', 'mensajes sin leer')) ?></span>
+                <?php endif; ?>
+            </a>
+        <?php endforeach; ?>
+
+        <?php $moreBadge = $pendingFriends + ($chatNavKey !== 'dashboard' ? $chatUnread : 0); ?>
+        <button type="button" class="mainnav__link mainnav__more<?= $moreIsActive ? ' is-active' : '' ?>"
+                data-more-open aria-expanded="false" aria-controls="more-sheet">
+            <span class="mainnav__icon">
+                <?= icon('menu') ?>
+                <?php if ($moreBadge > 0) : ?>
+                    <span class="mainnav__badge"><?= e((string) min($moreBadge, 9)) ?><?= $moreBadge > 9 ? '+' : '' ?></span>
+                <?php endif; ?>
+            </span>
+            <span class="mainnav__label">Más</span>
+        </button>
+    </nav>
+
     <div class="topbar__actions">
-        <!-- experiencia: buscador global. Sin JavaScript es un enlace al
-             buscador de alimentos, que es la búsqueda más usada. -->
-        <a class="icon-btn" href="<?= e(url('/nutricion/alimentos')) ?>"
+        <!-- Buscador global. En escritorio es una caja con «Ctrl K». Sin
+             JavaScript es un enlace al buscador de alimentos. -->
+        <a class="icon-btn topbar__search" href="<?= e(url('/nutricion/alimentos')) ?>"
            data-search-open title="Buscar (Ctrl+K)" aria-label="Buscar en Fuerzalia">
             <?= icon('search') ?>
+            <span class="topbar__search-text" aria-hidden="true">Buscar alimentos, ejercicios…</span>
+            <kbd class="topbar__search-key" aria-hidden="true">Ctrl K</kbd>
         </a>
 
         <button type="button" class="icon-btn" data-theme-toggle
@@ -106,60 +147,8 @@ if ($gestion !== []) {
 
         <a class="avatar" href="<?= e(url('/perfil')) ?>" title="<?= e($user['name']) ?> · Perfil"
            aria-label="Perfil de <?= e($user['name']) ?>"><?= e($initial !== '' ? $initial : '?') ?></a>
-
-        <form method="post" action="<?= e(url('/logout')) ?>" class="inline-form topbar__logout">
-            <?= csrf_field() ?>
-            <button type="submit" class="btn btn--ghost btn--sm" title="Cerrar sesión">
-                <?= icon('logout') ?><span class="topbar__logout-label">Salir</span>
-            </button>
-        </form>
     </div>
 </header>
-
-<!-- data-app-badge: lo pendiente (solicitudes de amistad + mensajes sin
-     leer). app.js lo pone como número en el icono de la app instalada. -->
-<nav class="mainnav" aria-label="Navegación principal" data-app-badge="<?= e((string) ($pendingFriends + $chatUnread)) ?>"
-     data-friends-pending="<?= e((string) $pendingFriends) ?>">
-    <?php foreach ($items as $item) : ?>
-        <?php $isActive = ($activeNav ?? '') === $item['key']; ?>
-        <?php
-        $badge = ($item['key'] === 'friends') ? $pendingFriends : 0;
-
-        if ($item['key'] === $chatNavKey && $chatUnread > 0) {
-            $badge = $chatUnread;
-        }
-        ?>
-        <a class="mainnav__link<?= $isActive ? ' is-active' : '' ?><?= in_array($item['key'], $primaryKeys, true) ? '' : ' mainnav__link--secondary' ?>"
-           href="<?= e(url($item['url'])) ?>"
-           <?= $isActive ? 'aria-current="page"' : '' ?>>
-            <span class="mainnav__icon">
-                <?= icon($item['icon']) ?>
-                <?php if ($badge > 0) : ?>
-                    <span class="mainnav__badge"
-                          <?= $item['key'] === $chatNavKey ? 'data-chat-badge' : '' ?>><?= e((string) min($badge, 9)) ?><?= $badge > 9 ? '+' : '' ?></span>
-                <?php endif; ?>
-            </span>
-            <span class="mainnav__label"><?= e($item['label']) ?></span>
-            <?php if ($badge > 0) : ?>
-                <span class="sr-only">, <?= e($item['key'] === $chatNavKey && $chatUnread > 0
-                    ? plural($badge, 'mensaje sin leer', 'mensajes sin leer')
-                    : plural($badge, 'solicitud pendiente', 'solicitudes pendientes')) ?></span>
-            <?php endif; ?>
-        </a>
-    <?php endforeach; ?>
-
-    <?php $moreBadge = $pendingFriends + ($chatNavKey !== 'dashboard' ? $chatUnread : 0); ?>
-    <button type="button" class="mainnav__link mainnav__more<?= $moreIsActive ? ' is-active' : '' ?>"
-            data-more-open aria-expanded="false" aria-controls="more-sheet">
-        <span class="mainnav__icon">
-            <?= icon('menu') ?>
-            <?php if ($moreBadge > 0) : ?>
-                <span class="mainnav__badge"><?= e((string) min($moreBadge, 9)) ?><?= $moreBadge > 9 ? '+' : '' ?></span>
-            <?php endif; ?>
-        </span>
-        <span class="mainnav__label">Más</span>
-    </button>
-</nav>
 
 <!-- Hoja «Más» del móvil: el resto de apartados y accesos directos -->
 <div class="more-sheet" id="more-sheet" data-more-sheet hidden>
@@ -171,8 +160,9 @@ if ($gestion !== []) {
                 <span class="avatar"><?= e($initial !== '' ? $initial : '?') ?></span>
                 <span>
                     <strong><?= e($user['name']) ?></strong>
-                    <small>Ver mi perfil</small>
+                    <small>Ver mi perfil y ajustes</small>
                 </span>
+                <?= icon('chevron-right', 'more-sheet__chev') ?>
             </a>
             <button type="button" class="icon-btn" data-more-close aria-label="Cerrar"><?= icon('x') ?></button>
         </div>
