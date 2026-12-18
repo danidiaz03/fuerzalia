@@ -94,6 +94,29 @@ final class RoutineController extends Controller
         ]);
     }
 
+    /**
+     * GET /gym/rutinas/{id}/imprimir — la rutina en una página limpia para
+     * imprimirla o guardarla en PDF desde el diálogo de imprimir del
+     * navegador («Guardar como PDF»). Sin librerías: la maqueta de papel
+     * la pone el CSS de @media print, y así salen bien tildes, eñes y
+     * nombres largos, que el PdfWriter de texto plano no sabe partir.
+     */
+    public function printable(string $id): void
+    {
+        $user    = $this->requireAuth();
+        $routine = Routine::withDays((int) $id, (int) $user['id']);
+
+        if ($routine === null) {
+            flash('error', 'Esa rutina no existe.');
+            redirect('/gym/rutinas');
+        }
+
+        $this->pageTitle = $routine['name'];
+        $this->render('gym/routine-print', [
+            'routine' => $routine,
+        ]);
+    }
+
     /** POST /gym/rutinas/{id} — renombrar / activar */
     public function update(string $id): void
     {
@@ -353,6 +376,42 @@ final class RoutineController extends Controller
         RoutineExercise::move((int) $id, (int) $user['id'], $direction);
 
         redirect('/gym/rutinas/' . $row['routine_id'] . '#dia-' . $row['routine_day_id']);
+    }
+
+    /**
+     * POST /gym/dias/{id}/orden — orden nuevo de los ejercicios del día
+     * (arrastrar y soltar, o «Subir»/«Bajar» con JavaScript). Recibe
+     * orden[] con los ids de routine_exercises del primero al último.
+     * Responde en JSON a fetch() y con una redirección a un formulario.
+     */
+    public function reorderExercises(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+        $day    = RoutineDay::findForUser((int) $id, $userId);
+
+        if ($day === null) {
+            if (is_json_request()) {
+                $this->jsonError('Ese día no existe.', 404);
+            }
+            flash('error', 'Ese día no existe.');
+            redirect('/gym/rutinas');
+        }
+
+        $orden = $_POST['orden'] ?? null;
+        $ok    = is_array($orden)
+            && count($orden) <= 255
+            && RoutineExercise::reorder((int) $day['id'], $userId, $orden);
+
+        if (is_json_request()) {
+            if (!$ok) {
+                $this->jsonError('No se ha podido guardar el orden. Recarga la página y vuelve a intentarlo.', 422);
+            }
+            $this->jsonOk();
+        }
+
+        flash($ok ? 'success' : 'error', $ok ? 'Orden guardado.' : 'No se ha podido guardar el orden.');
+        redirect('/gym/rutinas/' . $day['routine_id'] . '#dia-' . $day['id']);
     }
 
     /** POST /gym/rutina-ejercicios/{id}/borrar */

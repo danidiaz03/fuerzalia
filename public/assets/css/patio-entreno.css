@@ -1461,3 +1461,69 @@ details.ex-option > .ex-option__summary .icon { width: 20px; height: 20px; }
 .start .start-resume__icon { width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 255, 255, .2); color: #fff; }
 .start .start-resume__go { color: #fff; }
 .start .start-resume__text span { color: #fff; opacity: .9; }
+
+/* =====================================================================
+   «¿Cómo te has sentido?» del resumen (WorkoutFeelingService)
+   ===================================================================== */
+.sum-feel { display: flex; flex-direction: column; gap: 8px; }
+.sum-feel__title { margin: 0 4px; font-family: var(--font-text); font-size: 1rem; font-weight: 700; }
+.sum-feel__form { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.sum-feel__opts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.sum-feel__opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 4.5rem;
+    padding: 8px 4px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--sf);
+    color: var(--tx);
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+}
+.sum-feel__opt .sum-feel__icon { width: 26px; height: 26px; flex: none; color: var(--acc-ink); }
+.sum-feel__label { overflow-wrap: anywhere; hyphens: auto; }
+.sum-feel__opt:hover { filter: brightness(.97); }
+.sum-feel__opt[aria-pressed="true"] { background: var(--acc-strong); color: #fff; }
+.sum-feel__opt[aria-pressed="true"] .sum-feel__icon { color: #fff; }
+.sum-feel__opt:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.sum-feel__status { display: flex; align-items: center; gap: 6px; margin: 0 4px; color: var(--mu); font-size: .875rem; }
+.sum-feel__status[hidden] { display: none; }
+.sum-feel__status .icon { width: 18px; height: 18px; color: var(--ok); }
+.sum-feel__status.is-error .icon { color: var(--err); }
+@media (prefers-reduced-motion: no-preference) {
+    .sum-feel__opt { transition: background-color var(--t-press) var(--ease), transform var(--t-press) var(--ease); }
+    .sum-feel__opt:active { transform: scale(.96); }
+}
+/* Con letra muy grande, una opción por fila: icono y texto en línea. */
+:root[data-font-size="muy-grande"] .sum-feel__opts { grid-template-columns: minmax(0, 1fr); }
+:root[data-font-size="muy-grande"] .sum-feel__opt { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 52px; padding: 8px 14px; text-align: left; }
+
+/* Detalle del entreno: cómo te sentiste. */
+.wkd-feel { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 20px; background: var(--sf); font-size: .9375rem; }
+.wkd-feel .wkd-feel__icon { width: 24px; height: 24px; flex: none; color: var(--acc-ink); }
+
+/* «Quitar de este entreno»: la última fila de «Más opciones», en rojo. */
+.ex-option--remove { margin: 0; border-bottom: 0; }
+.ex-option--remove > .ex-option__btn {
+    width: 100%;
+    padding: 6px 0;
+    font: inherit;
+    text-align: left;
+    color: var(--err);
+}
+.ex-option--remove > .ex-option__btn:hover { filter: brightness(.97); }
+.ex-option--remove .ex-option__icon,
+.card .ex-option--remove .ex-option__icon,
+.wk-dialog .ex-option--remove .ex-option__icon { background: none; color: var(--err); }
+.ex-option--remove .ex-option__sub { color: var(--mu); }
+.ex-option--remove > .ex-option__btn:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; border-radius: var(--r-xs); }
+.ex-option__more { align-self: flex-start; }

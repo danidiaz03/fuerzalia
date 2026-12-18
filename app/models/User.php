@@ -293,4 +293,62 @@ final class User extends Model
 
         Database::update('users', ['role' => $isCoach ? 'coach' : 'user'], ['id' => $userId]);
     }
+
+    // =================================================================
+    // Foto de perfil (perfil-f)
+    // =================================================================
+
+    /** Rutas de foto ya leídas en esta petición: user_id => ruta o null. */
+    private static array $avatarCache = [];
+
+    /** Guarda (o quita, con null) la ruta de la foto de perfil. */
+    public static function setAvatar(int $userId, ?string $path): void
+    {
+        Database::update('users', ['avatar_path' => $path], ['id' => $userId]);
+        self::$avatarCache[$userId] = $path;
+    }
+
+    /**
+     * Ruta de la foto de perfil de un usuario, o null si no tiene. Se
+     * recuerda durante la petición: una lista de amigos no repite consultas.
+     */
+    public static function avatarPathFor(int $userId): ?string
+    {
+        if (!array_key_exists($userId, self::$avatarCache)) {
+            $path = Database::value('SELECT avatar_path FROM users WHERE id = ? LIMIT 1', [$userId]);
+            self::$avatarCache[$userId] = is_string($path) && $path !== '' ? $path : null;
+        }
+
+        return self::$avatarCache[$userId];
+    }
+
+    /**
+     * ¿Puede $viewerId ver la foto de perfil de $ownerId? Sí si es la suya,
+     * si son amigos, si uno entrena al otro o si el dueño tiene el perfil
+     * público activado (entonces también sin sesión, $viewerId = null).
+     */
+    public static function canSeeAvatar(?int $viewerId, int $ownerId): bool
+    {
+        if ($viewerId === $ownerId) {
+            return true;
+        }
+
+        $owner = Database::fetch('SELECT public_enabled, is_active FROM users WHERE id = ? LIMIT 1', [$ownerId]);
+
+        if ($owner === null || (int) $owner['is_active'] !== 1) {
+            return false;
+        }
+
+        if ((int) $owner['public_enabled'] === 1) {
+            return true;
+        }
+
+        if ($viewerId === null) {
+            return false;
+        }
+
+        return Friendship::areFriends($viewerId, $ownerId)
+            || CoachClient::isCoachOf($viewerId, $ownerId)
+            || CoachClient::isCoachOf($ownerId, $viewerId);
+    }
 }

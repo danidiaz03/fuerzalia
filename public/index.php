@@ -66,6 +66,11 @@ $router->post('/perfil/ia/quitar', 'ProfileController@removeAiKey');
 $router->get('/perfil/exportar',  'ProfileController@export');
 $router->get('/perfil/exportar/descargar', 'ProfileController@downloadExport');
 $router->post('/perfil/borrar',   'ProfileController@destroyAccount');
+// Foto de perfil (perfil-f): subir/cambiar, quitar y la única puerta para
+// verla, que comprueba quién la pide (tú, amigos, entrenador, perfil público).
+$router->post('/perfil/foto',        'ProfileController@uploadAvatar');
+$router->post('/perfil/foto/quitar', 'ProfileController@removeAvatar');
+$router->get('/perfil/foto/{id}',    'ProfileController@showAvatar');
 
 // ---------------------------------------------------------------------
 // Bienvenida: primeros pasos tras registrarse
@@ -137,6 +142,7 @@ $router->get('/gym', 'GymController@index');
 // Catálogo de ejercicios
 $router->get('/gym/ejercicios',                    'ExerciseController@index');
 $router->post('/gym/ejercicios',                   'ExerciseController@store');
+$router->get('/gym/ejercicios/{id}',               'ExerciseController@show');
 $router->post('/gym/ejercicios/{id}/borrar',       'ExerciseController@destroy');
 $router->post('/gym/ejercicios/{id}/imagen',       'ExerciseController@updateMedia');
 $router->post('/gym/ejercicios/{id}/imagen/quitar', 'ExerciseController@removeMedia');
@@ -150,6 +156,7 @@ $router->post('/gym/rutinas',                   'RoutineController@store');
 $router->get('/gym/rutinas/ia',                 'RoutineController@aiForm');
 $router->post('/gym/rutinas/ia',                'RoutineController@aiGenerate');
 $router->get('/gym/rutinas/{id}',               'RoutineController@show');
+$router->get('/gym/rutinas/{id}/imprimir',      'RoutineController@printable');
 $router->post('/gym/rutinas/{id}',              'RoutineController@update');
 $router->post('/gym/rutinas/{id}/duplicar',     'RoutineController@duplicate');
 $router->post('/gym/rutinas/{id}/compartir',    'RoutineShareController@share');
@@ -171,6 +178,7 @@ $router->post('/gym/dias/{id}/renombrar',       'RoutineController@renameDay');
 $router->post('/gym/dias/{id}/mover',           'RoutineController@moveDay');
 $router->post('/gym/dias/{id}/borrar',          'RoutineController@deleteDay');
 $router->post('/gym/dias/{id}/ejercicios',      'RoutineController@addExercise');
+$router->post('/gym/dias/{id}/orden',           'RoutineController@reorderExercises');
 
 // Ejercicios dentro de un día
 $router->post('/gym/rutina-ejercicios/{id}',            'RoutineController@updateExercise');
@@ -185,6 +193,8 @@ $router->get('/gym/entrenos/{id}',              'WorkoutController@log');
 $router->post('/gym/entrenos/{id}/series',      'WorkoutController@addSet');
 $router->post('/gym/entrenos/{id}/cambiar',     'WorkoutController@swapExercise');
 $router->post('/gym/entrenos/{id}/cambiar/deshacer', 'WorkoutController@undoSwap');
+$router->post('/gym/entrenos/{id}/quitar',      'WorkoutController@removeExercise');
+$router->post('/gym/entrenos/{id}/sensacion',   'WorkoutController@saveFeeling');
 $router->post('/gym/entrenos/{id}/finalizar',   'WorkoutController@finish');
 $router->post('/gym/entrenos/{id}/reabrir',     'WorkoutController@reopen');
 $router->post('/gym/entrenos/{id}/borrar',      'WorkoutController@destroy');
@@ -290,6 +300,7 @@ $router->post('/nutricion/alimentos',               'FoodController@store');
 // Foto de la etiqueta nutricional: la IA rellena el formulario de crear.
 $router->post('/nutricion/alimentos/etiqueta',      'FoodController@analyzeLabel');
 $router->post('/nutricion/alimentos/{id}/borrar',   'FoodController@destroy');
+$router->post('/nutricion/alimentos/{id}/favorito', 'FoodController@favorite');
 
 // Recetas
 $router->get('/nutricion/recetas',                  'RecipeController@index');

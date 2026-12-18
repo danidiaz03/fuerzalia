@@ -71,6 +71,11 @@ final class DataExportService
             'label' => 'Alimentos propios',
             'about' => 'Los alimentos que creaste tú, con sus valores por 100 g y la ración habitual. Los del catálogo común y los de Open Food Facts no son tuyos y no se incluyen.',
         ],
+        'alimentos-favoritos' => [
+            'file'  => 'alimentos-favoritos.csv',
+            'label' => 'Alimentos favoritos',
+            'about' => 'Los alimentos que marcaste con la estrella: nombre, marca, kcal y macros por 100 g, si es tuyo o del catálogo y cuándo lo marcaste.',
+        ],
         'recetas' => [
             'file'  => 'recetas.csv',
             'label' => 'Recetas',
@@ -154,6 +159,13 @@ final class DataExportService
             }
         }
 
+        // La foto de perfil, si tiene (perfil-f).
+        $avatar = AvatarService::absolutePath($userId);
+
+        if ($avatar !== null) {
+            $zip->addFile($avatar, 'foto-de-perfil.jpg');
+        }
+
         $zip->addFromString('LEEME.txt', self::readme());
         $zip->close();
 
@@ -180,6 +192,10 @@ final class DataExportService
             $lines[] = '  ' . $meta['about'];
             $lines[] = '';
         }
+
+        $lines[] = 'foto-de-perfil.jpg';
+        $lines[] = '  Tu foto de perfil, si tienes una (recortada en cuadrado de 256 px).';
+        $lines[] = '';
 
         $lines[] = 'QUÉ NO ESTÁ AQUÍ';
         $lines[] = '  - Tu contraseña (solo se guarda un hash irreversible) y tu clave de API';
@@ -214,7 +230,8 @@ final class DataExportService
             'rutinas'           => self::routineRows($userId),
             'comidas'           => self::mealRows($userId),
             'alimentos-propios' => self::foodRows($userId),
-            'recetas'           => self::recipeRows($userId),
+            'alimentos-favoritos' => self::favoriteFoodRows($userId),
+            'recetas'          => self::recipeRows($userId),
             'planes-dieta'      => self::dietPlanRows($userId),
             'conversaciones-ia' => self::aiRows($userId),
             default             => [],
@@ -479,6 +496,27 @@ final class DataExportService
                 self::num($r['carbs_g'], 1),
                 self::num($r['fat_g'], 1),
                 $sources[(string) $r['source']] ?? (string) $r['source'],
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @return array<int, array<int, string>> */
+    private static function favoriteFoodRows(int $userId): array
+    {
+        $rows = [['nombre', 'marca', 'kcal_100g', 'proteina_100g', 'hidratos_100g', 'grasa_100g', 'origen', 'marcado_el']];
+
+        foreach (FoodFavorite::foodsFor($userId, FoodFavorite::MAX_PER_USER) as $r) {
+            $rows[] = [
+                (string) $r['name'],
+                (string) ($r['brand'] ?? ''),
+                self::num($r['kcal_100g'], 1),
+                self::num($r['protein_100g'], 1),
+                self::num($r['carbs_100g'], 1),
+                self::num($r['fat_100g'], 1),
+                $r['user_id'] === null ? 'catálogo' : 'tuyo',
+                self::date($r['favorited_at']),
             ];
         }
 

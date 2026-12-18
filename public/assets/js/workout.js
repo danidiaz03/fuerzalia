@@ -1890,6 +1890,154 @@
     }
 
     // -----------------------------------------------------------------
+    // «Quitar de este entreno» (WorkoutRemovalService)
+    // -----------------------------------------------------------------
+
+    /** Clave para el aviso que se enseña tras recargar. */
+    const NOTICE_KEY = 'fuerzalia-wk-aviso';
+
+    /** Texto de la confirmación, con las series que hay ahora mismo. */
+    function removeMessage(block) {
+        const name = block.getAttribute('data-exercise-name') || 'este ejercicio';
+        const n = block.querySelectorAll('tbody tr').length;
+        return '¿Quitar «' + name + '» de este entreno? ' +
+            (n === 1 ? 'Se borra su serie de hoy. ' : n > 1 ? 'Se borran sus ' + n + ' series de hoy. ' : '') +
+            'La rutina no cambia.';
+    }
+
+    /**
+     * Saca de la cola sin conexión (offline.js) las series de ese ejercicio
+     * que aún no se han enviado: si no, al volver la red reaparecerían.
+     * Se abre la misma base de datos que offline.js, con la misma forma.
+     */
+    function purgeQueuedSets(sessionId, exerciseId) {
+        return new Promise(function (resolve) {
+            if (!('indexedDB' in window)) {
+                resolve(0);
+                return;
+            }
+            let request;
+            try {
+                request = window.indexedDB.open('fuerzalia-offline', 1);
+            } catch (e) {
+                resolve(0);
+                return;
+            }
+            request.onupgradeneeded = function () {
+                if (!request.result.objectStoreNames.contains('cola')) {
+                    request.result.createObjectStore('cola', { keyPath: 'id' });
+                }
+            };
+            request.onerror = function () { resolve(0); };
+            request.onsuccess = function () {
+                const db = request.result;
+                let removed = 0;
+                let tx;
+                try {
+                    tx = db.transaction('cola', 'readwrite');
+                } catch (e) {
+                    db.close();
+                    resolve(0);
+                    return;
+                }
+                const store = tx.objectStore('cola');
+                const pattern = new RegExp('/gym/entrenos/' + sessionId + '/series$');
+                store.getAll().onsuccess = function (event) {
+                    (event.target.result || []).forEach(function (item) {
+                        const body = item && item.body ? item.body : {};
+                        if (pattern.test(String(item.path || '')) && String(body.exercise_id) === String(exerciseId)) {
+                            store.delete(item.id);
+                            removed++;
+                        }
+                    });
+                };
+                tx.oncomplete = function () { db.close(); resolve(removed); };
+                tx.onerror = tx.onabort = function () { db.close(); resolve(removed); };
+            };
+        });
+    }
+
+    function setupExerciseRemoval() {
+        document.querySelectorAll('[data-ex-remove]').forEach(function (form) {
+            const block = form.closest('.exercise-block');
+            const button = form.querySelector('button[type="submit"]');
+            if (!block) {
+                return;
+            }
+
+            // La confirmación (app.js) se lee al enviar: se pone al día al tocar.
+            if (button) {
+                button.addEventListener('click', function () {
+                    form.setAttribute('data-confirm', removeMessage(block));
+                });
+            }
+
+            if (!hasApi()) {
+                return;
+            }
+
+            // Solo llega aquí el envío ya confirmado (app.js para el primero).
+            form.addEventListener('submit', function (event) {
+                if (event.defaultPrevented) {
+                    return;
+                }
+                event.preventDefault();
+
+                const action = form.getAttribute('action') || '';
+                const match = action.match(/\/gym\/entrenos\/(\d+)\/quitar$/);
+                const exerciseId = (form.querySelector('input[name="exercise_id"]') || {}).value || '';
+                if (!match || exerciseId === '') {
+                    form.submit();
+                    return;
+                }
+                if (button) {
+                    button.disabled = true;
+                }
+
+                purgeQueuedSets(match[1], exerciseId).then(function () {
+                    return api(toPath(action), { method: 'POST', body: { exercise_id: exerciseId } });
+                }).then(function (data) {
+                    try {
+                        window.sessionStorage.setItem(NOTICE_KEY, (data && data.message) || 'Quitado de este entreno.');
+                    } catch (e) { /* sin almacenamiento: no pasa nada */ }
+                    // Se recarga para que la lista, las superseries y las fichas
+                    // salgan ya sin el ejercicio, tal como las calcula el servidor.
+                    window.location.replace(action.replace(/\/quitar$/, ''));
+                }).catch(function (error) {
+                    if (button) {
+                        button.disabled = false;
+                    }
+                    // Sin conexión: offline.js lo ha dejado en la cola. Se quita
+                    // ya de la pantalla (entreno-foco.js reordena las fichas).
+                    if (error && error.pendiente) {
+                        block.dispatchEvent(new CustomEvent('fuerzalia:block-removed', { bubbles: true }));
+                        if (block.isConnected) {
+                            block.hidden = true;
+                        }
+                        if (window.Fuerzalia.toast) {
+                            window.Fuerzalia.toast('Quitado de este entreno. Se guardará al volver la red.');
+                        }
+                        return;
+                    }
+                    if (window.Fuerzalia.toast) {
+                        window.Fuerzalia.toast((error && error.message) || 'No se ha podido quitar.', { type: 'error' });
+                    }
+                });
+            });
+        });
+
+        // El aviso de la recarga anterior.
+        let notice = null;
+        try {
+            notice = window.sessionStorage.getItem(NOTICE_KEY);
+            window.sessionStorage.removeItem(NOTICE_KEY);
+        } catch (e) { notice = null; }
+        if (notice && window.Fuerzalia && window.Fuerzalia.toast) {
+            window.Fuerzalia.toast(notice);
+        }
+    }
+
+    // -----------------------------------------------------------------
     // Arranque
     // -----------------------------------------------------------------
 
@@ -1897,6 +2045,7 @@
         setupSetForms();
         setupSetDeletion();
         setupNoteForms();
+        setupExerciseRemoval();
 
         document.documentElement.classList.add('has-set-list');
 

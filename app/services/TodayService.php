@@ -300,8 +300,12 @@ final class TodayService
 
         $planned = $routineDayId === null ? null : Database::fetch(
             'SELECT COALESCE(SUM(target_sets), 0) AS n_sets, COUNT(*) AS n_exercises
-             FROM routine_exercises WHERE routine_day_id = ?',
-            [$routineDayId]
+             FROM routine_exercises re
+             WHERE re.routine_day_id = ?
+               -- Los quitados solo de este entreno no cuentan como pendientes.
+               AND NOT EXISTS (SELECT 1 FROM workout_skips s
+                               WHERE s.session_id = ? AND s.routine_exercise_id = re.id)',
+            [$routineDayId, $sessionId]
         );
 
         $setsDone      = (int) ($done['n_sets'] ?? 0);

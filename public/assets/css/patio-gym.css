@@ -770,6 +770,150 @@ a.gy-row:hover .gy-row__t { text-decoration: underline; text-underline-offset: 3
 .gy-sheet > .gy-icon-btn--wide.sheet__trigger { width: auto; }
 .gy-tabbar__add > .gy-icon-btn.sheet__trigger { width: 52px; height: 52px; }
 
+/* =====================================================================
+   rutinas-f: ordenar ejercicios, mejores marcas por repeticiones y
+   rutina para imprimir (bloque propio)
+   ===================================================================== */
+
+/* --- Ordenar ejercicios del día (asa para arrastrar) --- */
+.gy-ex__grip {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; flex: 0 0 auto; margin: -4px -6px -4px -8px; padding: 0;
+    border: 0; border-radius: var(--r-xs); background: none; color: var(--mu);
+    cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+}
+.gy-ex__grip[hidden] { display: none; }
+.gy-ex__grip:hover { color: var(--tx); }
+.gy-ex__grip:focus-visible { outline: 3px solid var(--acc); outline-offset: 0; }
+.gy-exlist.is-sortable .gy-ex__n { display: none; }
+.gy-exlist.is-dragging { -webkit-user-select: none; user-select: none; }
+.gy-ex.is-dragging { position: relative; z-index: 5; box-shadow: var(--float); }
+.gy-ex.is-dragging .gy-ex__grip { cursor: grabbing; color: var(--tx); }
+@media (prefers-reduced-motion: no-preference) {
+    .gy-ex { transition: box-shadow var(--t-in) var(--ease); }
+}
+.gy-acts > form[hidden] { display: none; }
+
+/* --- Mis máximos: mejor marca según repeticiones --- */
+.gy-rm { display: flex; flex-direction: column; gap: 8px; }
+.gy-rm__label { font-size: .875rem; font-weight: 700; }
+.gy-rm__grid {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+}
+@media (min-width: 30rem) {
+    .gy-rm__grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.gy-rm__cell {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    min-width: 0; padding: 8px 4px; border-radius: 12px;
+    background: var(--bg); text-align: center;
+}
+.gy-rm__r { font-size: .8125rem; color: var(--mu); }
+.gy-rm__v { font-size: .9375rem; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gy-rm__cell.is-empty .gy-rm__v { color: var(--mu); font-weight: 600; }
+
+.gy-rm-sec { display: flex; flex-direction: column; gap: 10px; }
+.gy-rm-sec__title { margin: 8px 4px 0; font-family: var(--font-text); font-size: 1.125rem; font-weight: 700; }
+.gy-rm-sec__lead { margin: 0 4px; color: var(--mu); font-size: .9375rem; line-height: 1.45; }
+.gy-rm-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.gy-rm-card {
+    display: flex; flex-direction: column; gap: 8px; min-width: 0;
+    padding: 12px 14px 14px; border-radius: var(--r-card); background: var(--sf);
+}
+.gy-rm-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; }
+.gy-rm-card__name { margin: 0; flex: 1 1 10rem; min-width: 0; font-family: var(--font-text); font-size: 1.0625rem; font-weight: 700; overflow-wrap: anywhere; }
+.gy-rm-card__link {
+    display: inline-flex; align-items: center; gap: 2px; min-height: 44px;
+    margin: -6px -8px -6px auto; padding: 0 6px 0 8px; border-radius: var(--r-xs);
+    color: var(--mu); font-size: .875rem; text-decoration: none;
+}
+.gy-rm-card__link:hover { color: var(--tx); text-decoration: none; }
+.gy-rm-card__link:focus-visible { outline: 3px solid var(--acc); outline-offset: 0; }
+.gy-rm-card__link .icon { width: 18px; height: 18px; flex-shrink: 0; }
+.gy-rm-empty {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+    padding: 18px 16px; border-radius: var(--r-card); background: var(--sf);
+}
+.gy-rm-empty__icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; border-radius: var(--r-sm);
+    background: var(--tint); color: var(--acc-ink);
+}
+.gy-rm-empty__t { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.gy-rm-empty__s { margin: 2px 0 0; color: var(--mu); font-size: .9375rem; line-height: 1.45; }
+@media (max-width: 29.99rem) { .gy-rm-empty .btn { width: 100%; } }
+
+/* --- Rutina para imprimir o guardar en PDF (/gym/rutinas/{id}/imprimir) --- */
+.gy-print { --gy-pcols: 1.75rem minmax(0, 1fr) 3.5rem 6.5rem 7.5rem; max-width: 52rem; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.page-head:has(+ .gy-print) { max-width: 52rem; margin-inline: auto; }
+.gy-print__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.gy-print__bar .btn { width: 100%; }
+@media (min-width: 37.5rem) { .gy-print__bar .btn { width: auto; flex: 0 0 auto; } }
+.gy-print__tip { margin: 0; flex: 1 1 16rem; color: var(--mu); font-size: .875rem; line-height: 1.45; }
+.gy-print__sheet {
+    display: flex; flex-direction: column; gap: 20px;
+    padding: 18px 16px; border-radius: var(--r-card); background: var(--sf);
+}
+.gy-print__head { display: flex; flex-direction: column; gap: 4px; }
+.gy-print__brand { margin: 0; color: var(--mu); font-size: .8125rem; font-weight: 600; }
+.gy-print__title { margin: 0; font-family: var(--font-display); font-size: 1.625rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.gy-print__desc, .gy-print__meta { margin: 0; color: var(--mu); font-size: .9375rem; line-height: 1.45; }
+.gy-print__day { display: flex; flex-direction: column; gap: 4px; }
+.gy-print__dayname {
+    margin: 0; padding-bottom: 6px; border-bottom: 2px solid var(--tx);
+    font-family: var(--font-display); font-size: 1.1875rem; font-weight: 800; overflow-wrap: anywhere;
+}
+.gy-print__daynote { margin: 2px 0 0; color: var(--mu); font-size: .875rem; }
+.gy-print__empty { margin: 0; color: var(--mu); font-size: .9375rem; }
+.gy-print__cols { display: none; }
+.gy-print__list { list-style: none; margin: 0; padding: 0; }
+.gy-print__ex {
+    display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); column-gap: 6px; align-items: baseline;
+    padding: 10px 0; border-bottom: 1px solid var(--ln);
+}
+.gy-print__ex.is-linked { border-bottom-style: dashed; }
+.gy-print__n { font-family: var(--font-display); font-weight: 800; color: var(--mu); font-variant-numeric: tabular-nums; }
+.gy-print__name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gy-print__name strong { font-size: 1rem; overflow-wrap: anywhere; }
+.gy-print__name small { color: var(--mu); font-size: .8125rem; line-height: 1.4; }
+.gy-print__vals { grid-column: 2; display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: .9375rem; }
+.gy-print__v { font-weight: 700; font-variant-numeric: tabular-nums; }
+.gy-print__k { color: var(--mu); font-weight: 400; }
+
+@media print, (min-width: 40rem) {
+    .gy-print__cols {
+        display: grid; grid-template-columns: var(--gy-pcols); gap: 12px;
+        padding: 6px 0 4px; border-bottom: 1px solid var(--ln);
+        color: var(--mu); font-size: .8125rem; font-weight: 600;
+    }
+    .gy-print__ex { grid-template-columns: var(--gy-pcols); column-gap: 12px; }
+    .gy-print__vals { display: contents; }
+    .gy-print__k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (min-width: 900px) {
+    .gy-print__sheet { padding: 28px 32px; }
+}
+
+@media print {
+    @page { margin: 14mm 12mm; }
+    .page-head:has(+ .gy-print), .gy-print__bar, .toasts, .skip-link { display: none !important; }
+    .gy-print { max-width: none; gap: 0; }
+    .gy-print__sheet { padding: 0; border-radius: 0; background: none; gap: 14pt; }
+    /* En papel siempre tinta negra, aunque la app esté en modo oscuro. */
+    .gy-print__sheet, .gy-print__sheet * { color: #000 !important; }
+    .gy-print__brand, .gy-print__meta, .gy-print__desc, .gy-print__daynote, .gy-print__n,
+    .gy-print__name small, .gy-print__cols { color: #444 !important; }
+    .gy-print__dayname { border-bottom-color: #000; break-after: avoid; page-break-after: avoid; }
+    .gy-print__cols, .gy-print__ex { border-bottom-color: #bbb; }
+    .gy-print__cols { break-after: avoid; page-break-after: avoid; }
+    .gy-print__ex { break-inside: avoid; page-break-inside: avoid; padding: 6pt 0; }
+    .gy-print__title { font-size: 20pt; }
+    .gy-print__name strong, .gy-print__vals { font-size: 11pt; }
+}
+/* ===== fin rutinas-f ===== */
+
 /* ---------------------------------------------------------------------
    Biblioteca, plantillas, comunidad y rutinas compartidas
    --------------------------------------------------------------------- */
@@ -996,3 +1140,17 @@ body.is-mobility-running { overflow: hidden; }
 
 /* «De la comunidad» y otros títulos de baldosa: parten en vez de salirse a 320 px. */
 .gy-tile__text strong { overflow-wrap: anywhere; hyphens: auto; }
+
+/* Biblioteca: el nombre del ejercicio enlaza a su técnica y ficha
+   (/gym/ejercicios/{id}). El relleno amplía la zona táctil sin mover nada. */
+.gy-exrows__link {
+    display: inline-block;
+    margin: -10px 0;
+    padding: 10px 0;
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--ln);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+.gy-exrows__link:hover { color: var(--acc-ink); text-decoration-color: currentColor; }

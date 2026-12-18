@@ -46,6 +46,9 @@ final class NutritionController extends Controller
             'targets'       => $this->targetsFrom($profile),
             'profileReady'  => UserProfile::isComplete($profile),
             'frequentFoods' => Food::frequentFor($userId, 8),
+            // Estrella: favoritos primero en la hoja de añadir.
+            'favoriteFoods' => FoodFavorite::foodsFor($userId, 30),
+            'favoriteIds'   => FoodFavorite::idSetFor($userId),
             'recipes'       => Recipe::listForUser($userId),
             'templates'     => MealTemplate::listForUser($userId),
             'advice'        => NutrientAdvice::forDay($totals, $isToday),

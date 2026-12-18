@@ -148,6 +148,29 @@ foreach ($records as $record) {
         <?php endif; ?>
     </section>
 
+    <!-- ¿Cómo te has sentido? Se guarda con el entreno (WorkoutFeelingService).
+         Sin JavaScript cada opción envía el formulario; con él, se guarda sin recargar. -->
+    <?php $sensacion = WorkoutFeelingService::normalize($session['feeling'] ?? null); ?>
+    <section class="sum-feel" id="sensacion" aria-labelledby="sum-feel-title">
+        <h2 class="sum-feel__title" id="sum-feel-title">¿Cómo te has sentido?</h2>
+        <form method="post" action="<?= e(url('/gym/entrenos/' . $session['id'] . '/sensacion')) ?>"
+              class="sum-feel__form" data-feeling-form>
+            <?= csrf_field() ?>
+            <div class="sum-feel__opts" role="group" aria-labelledby="sum-feel-title">
+                <?php foreach (WorkoutFeelingService::LEVELS as $nivel => [$texto]) : ?>
+                    <button type="submit" name="feeling" value="<?= e((string) $nivel) ?>" class="sum-feel__opt"
+                            aria-pressed="<?= $sensacion === $nivel ? 'true' : 'false' ?>">
+                        <?= WorkoutFeelingService::icon($nivel, 'sum-feel__icon') ?>
+                        <span class="sum-feel__label"><?= e($texto) ?></span>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+            <p class="sum-feel__status" data-feeling-status role="status" aria-live="polite"<?= $sensacion === null ? ' hidden' : '' ?>>
+                <?= icon('check') ?> <span data-feeling-text><?= $sensacion === null ? '' : 'Guardado con el entreno.' ?></span>
+            </p>
+        </form>
+    </section>
+
     <div class="sum-actions">
         <a class="btn btn--primary btn--block" href="<?= e(url('/')) ?>">Listo</a>
         <a class="btn btn--block" href="<?= e(url('/compartir')) ?>"><?= icon('share') ?> Compartir mi entreno</a>

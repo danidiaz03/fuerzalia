@@ -16,11 +16,38 @@
  * @var string $mealLower
  * @var string $date
  * @var array<int, array<string, mixed>> $frequentFoods
+ * @var array<int, array<string, mixed>> $favoriteFoods alimentos con estrella
+ * @var array<int, true> $favoriteIds ids de los favoritos, para marcar las filas
  * @var array<int, array<string, mixed>> $recipes
  * @var array<int, array<string, mixed>>|null $templates
  * @var array<string, string> $mealOptions
  */
 $photoUrl = url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey;
+$favoriteFoods = $favoriteFoods ?? [];
+$favoriteIds   = $favoriteIds ?? [];
+// Con favoritos, la hoja se abre en ellos; si no, en los que más usas.
+$firstTab = $favoriteFoods !== [] ? 'favoritos' : 'frecuentes';
+
+/** Botón de una fila que lleva al paso «¿Cuánto?» con los datos del alimento. */
+$pickButton = static function (array $food, array $favoriteIds): string {
+    $name    = Food::fullName($food);
+    $serving = (int) ($food['serving_g'] ?: 100);
+    $kcal    = round(((float) $food['kcal_100g']) * $serving / 100);
+
+    return '<button type="button" class="nd-list__main nd-list__pick"'
+        . ' data-food-id="' . e((string) $food['id']) . '"'
+        . ' data-food-name="' . e($name) . '"'
+        . ' data-food-serving="' . e((string) $serving) . '"'
+        . ' data-food-has-serving="' . ($food['serving_g'] ? '1' : '0') . '"'
+        . ' data-food-kcal="' . e((string) (float) $food['kcal_100g']) . '"'
+        . ' data-food-protein="' . e((string) (float) $food['protein_100g']) . '"'
+        . ' data-food-carbs="' . e((string) (float) $food['carbs_100g']) . '"'
+        . ' data-food-fat="' . e((string) (float) $food['fat_100g']) . '"'
+        . ' data-food-favorite="' . (isset($favoriteIds[(int) $food['id']]) ? '1' : '0') . '">'
+        . '<span class="nd-list__t">' . e($name) . '</span>'
+        . '<span class="nd-list__s">' . e((string) $serving) . ' g · ' . e(format_number($kcal, 0)) . ' kcal</span>'
+        . '</button>';
+};
 ?>
 <details class="sheet nd-sheet nd-add food-picker" data-meal="<?= e($mealKey) ?>" id="anadir-<?= e($mealKey) ?>">
     <summary class="sheet__trigger nd-add__trigger"><?= icon('plus') ?> Añadir a <?= e($mealLower) ?></summary>
@@ -57,10 +84,48 @@ $photoUrl = url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey;
             </div>
 
             <div class="nd-tabs" data-tabs>
-                <div class="nd-seg nd-tabs__list" role="tablist" aria-label="Tus listas" hidden data-tabs-list>
-                    <button type="button" role="tab" aria-selected="true" data-tab="frecuentes">Frecuentes</button>
+                <div class="nd-seg nd-tabs__list nd-tabs__list--4" role="tablist" aria-label="Tus listas" hidden data-tabs-list>
+                    <button type="button" role="tab" aria-selected="<?= $firstTab === 'favoritos' ? 'true' : 'false' ?>" data-tab="favoritos">Favoritos</button>
+                    <button type="button" role="tab" aria-selected="<?= $firstTab === 'frecuentes' ? 'true' : 'false' ?>" data-tab="frecuentes">Frecuentes</button>
                     <button type="button" role="tab" aria-selected="false" data-tab="plantillas">Plantillas</button>
                     <button type="button" role="tab" aria-selected="false" data-tab="recetas">Recetas</button>
+                </div>
+
+                <div class="nd-tabs__panel" role="tabpanel" data-tab-panel="favoritos" aria-label="Favoritos">
+                    <h4 class="nd-label nd-tabs__title">Favoritos</h4>
+                    <?php if ($favoriteFoods === []) : ?>
+                        <p class="nd-add__empty">
+                            Marca un alimento con la estrella al buscarlo o al elegir la cantidad y lo tendrás aquí, el primero.
+                        </p>
+                    <?php else : ?>
+                        <ul class="nd-list" data-fav-list>
+                            <?php foreach ($favoriteFoods as $food) : ?>
+                                <?php
+                                $foodName    = Food::fullName($food);
+                                $foodServing = (int) ($food['serving_g'] ?: 100);
+                                ?>
+                                <li class="nd-list__row">
+                                    <?= $pickButton($food, $favoriteIds) ?>
+                                    <?php
+                                    $favId = (int) $food['id'];
+                                    $favOn = true;
+                                    $favName = $foodName;
+                                    $favBg = 'sf';
+                                    require __DIR__ . '/_fav-star.php';
+                                    ?>
+                                    <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="inline-form">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="entry_date" value="<?= e($date) ?>">
+                                        <input type="hidden" name="meal_type" value="<?= e($mealKey) ?>">
+                                        <input type="hidden" name="food_id" value="<?= e((string) $food['id']) ?>">
+                                        <input type="hidden" name="quantity_g" value="<?= e((string) $foodServing) ?>">
+                                        <button type="submit" class="nd-sq nd-sq--sf nd-sq--ink"
+                                                aria-label="Añadir <?= e($foodName) ?>, <?= e((string) $foodServing) ?> g"><?= icon('plus') ?></button>
+                                    </form>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
                 </div>
 
                 <div class="nd-tabs__panel" role="tabpanel" data-tab-panel="frecuentes" aria-label="Frecuentes">
@@ -73,21 +138,9 @@ $photoUrl = url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey;
                                 <?php
                                 $foodName    = Food::fullName($food);
                                 $foodServing = (int) ($food['serving_g'] ?: 100);
-                                $foodKcal    = round(((float) $food['kcal_100g']) * $foodServing / 100);
                                 ?>
                                 <li class="nd-list__row">
-                                    <button type="button" class="nd-list__main nd-list__pick"
-                                            data-food-id="<?= e((string) $food['id']) ?>"
-                                            data-food-name="<?= e($foodName) ?>"
-                                            data-food-serving="<?= e((string) $foodServing) ?>"
-                                            data-food-has-serving="<?= $food['serving_g'] ? '1' : '0' ?>"
-                                            data-food-kcal="<?= e((string) (float) $food['kcal_100g']) ?>"
-                                            data-food-protein="<?= e((string) (float) $food['protein_100g']) ?>"
-                                            data-food-carbs="<?= e((string) (float) $food['carbs_100g']) ?>"
-                                            data-food-fat="<?= e((string) (float) $food['fat_100g']) ?>">
-                                        <span class="nd-list__t"><?= e($foodName) ?></span>
-                                        <span class="nd-list__s"><?= e((string) $foodServing) ?> g · <?= e(format_number($foodKcal, 0)) ?> kcal</span>
-                                    </button>
+                                    <?= $pickButton($food, $favoriteIds) ?>
                                     <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="inline-form">
                                         <?= csrf_field() ?>
                                         <input type="hidden" name="entry_date" value="<?= e($date) ?>">
@@ -249,6 +302,11 @@ $photoUrl = url('/nutricion/foto') . '?fecha=' . $date . '&comida=' . $mealKey;
 
             <div class="nd-qty__bar" data-picker-only hidden>
                 <button type="button" class="nd-sq nd-sq--sf" data-picker-back aria-label="Volver a buscar"><?= icon('chevron-left') ?></button>
+                <?php /* Estrella del alimento elegido (solo con JS: el alimento lo elige el JS). */ ?>
+                <button type="button" class="nd-sq nd-sq--sf nd-fav" data-fav-toggle data-food-id="" aria-pressed="false"
+                        aria-label="Guardar en favoritos" title="Guardar en favoritos">
+                    <svg class="icon nd-fav__star" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+                </button>
             </div>
 
             <div class="field" data-picker-nojs>

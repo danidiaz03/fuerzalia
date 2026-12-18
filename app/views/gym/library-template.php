@@ -11,6 +11,23 @@ require_once __DIR__ . '/_helpers.php';
 
 $tplDays  = count($template['days']);
 $tplLevel = $tplDays <= 3 ? 'para empezar' : ($tplDays <= 4 ? 'nivel intermedio' : 'nivel avanzado');
+
+// Cada ejercicio de la plantilla enlaza a su técnica y ficha (los del catálogo).
+$tplNames = [];
+foreach ($template['days'] as $tplDay) {
+    foreach ($tplDay['exercises'] as $tplEx) {
+        $tplNames[(string) $tplEx[0]] = true;
+    }
+}
+$tplIds = [];
+if ($tplNames !== []) {
+    foreach (Database::fetchAll(
+        'SELECT id, name FROM exercises WHERE user_id IS NULL AND name IN (' . implode(',', array_fill(0, count($tplNames), '?')) . ')',
+        array_keys($tplNames)
+    ) as $tplRow) {
+        $tplIds[(string) $tplRow['name']] = (int) $tplRow['id'];
+    }
+}
 ?>
 <div class="page-head gy-ph">
     <div class="page-head__main">
@@ -37,7 +54,13 @@ $tplLevel = $tplDays <= 3 ? 'para empezar' : ($tplDays <= 4 ? 'nivel intermedio'
                 <ul class="gy-exrows">
                     <?php foreach ($day['exercises'] as [$name, $sets, $min, $max, $rest]) : ?>
                         <li>
-                            <span class="gy-exrows__n"><?= e($name) ?></span>
+                            <span class="gy-exrows__n">
+                                <?php if (isset($tplIds[$name])) : ?>
+                                    <a class="gy-exrows__link" href="<?= e(url('/gym/ejercicios/' . $tplIds[$name]) . '?volver=' . rawurlencode('/gym/biblioteca/plantillas/' . $key)) ?>"><?= e($name) ?></a>
+                                <?php else : ?>
+                                    <?= e($name) ?>
+                                <?php endif; ?>
+                            </span>
                             <span class="gy-exrows__v"><?= e((string) $sets) ?> × <?= e($min === $max ? (string) $min : $min . '–' . $max) ?></span>
                         </li>
                     <?php endforeach; ?>

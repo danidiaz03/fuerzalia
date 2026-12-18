@@ -69,6 +69,8 @@ final class RoutesTest extends DbTestCase
             // Alta de entrenador: el enlace de un entrenador que no existe.
             '/e/{slug}'                => [404],
             '/e/{slug}/foto'           => [404],
+            // Foto de perfil: un usuario recién creado no tiene.
+            '/perfil/foto/{id}'        => [404],
             // entrenador-y-grupos: el sondeo del chat responde en JSON, y
             // una conversación que no es tuya es un 403 correcto.
             '/api/chat/{relacion}/desde/{id}' => [403],
@@ -114,6 +116,76 @@ final class RoutesTest extends DbTestCase
         $response = $this->request('POST', '/perfil', ['name' => 'Otro nombre', '_token' => 'token-a-proposito-invalido'], true);
 
         $this->assertSame(419, $response['status']);
+    }
+
+    public function testMarcarFavoritoSinTokenCsrfValidoDevuelve419(): void
+    {
+        $this->registerAndLogin('smoke-fav@test.local', 'Prueba12345');
+
+        $foodId = $this->makeFood('Avena de la prueba');
+
+        $response = $this->request('POST', '/nutricion/alimentos/' . $foodId . '/favorito', ['favorito' => '1', '_token' => 'token-a-proposito-invalido'], true);
+
+        $this->assertSame(419, $response['status']);
+        $this->assertSame(0, (int) Database::value('SELECT COUNT(*) FROM food_favorites'));
+    }
+
+    /**
+     * rutinas-f: la rutina para imprimir o guardar en PDF y el orden de
+     * los ejercicios por arrastrar, con una rutina de verdad (la recorrida
+     * de arriba solo prueba /gym/rutinas/1/imprimir, que no es suya).
+     */
+    public function testRutinaImprimirYOrdenarEjercicios(): void
+    {
+        $this->registerAndLogin('rutinas-f@test.local', 'Prueba12345');
+        $userId = (int) Database::value('SELECT id FROM users WHERE email = ?', ['rutinas-f@test.local']);
+        $otro   = $this->makeUser('ajena-f@test.local');
+
+        $routineId = Routine::createFor($userId, 'Torso «fuerte» y pierna');
+        $dayId     = RoutineDay::addTo($routineId, 'Día A · Empuje');
+        $a = RoutineExercise::addTo($dayId, $this->makeExercise('Press inclinado'));
+        $b = RoutineExercise::addTo($dayId, $this->makeExercise('Fondos en paralelas'));
+
+        $ajena    = Routine::createFor($otro, 'Rutina ajena');
+        $ajenaDia = RoutineDay::addTo($ajena, 'Día X');
+        $x = RoutineExercise::addTo($ajenaDia, $this->makeExercise('Remo ajeno'));
+        $y = RoutineExercise::addTo($ajenaDia, $this->makeExercise('Curl ajeno'));
+
+        // Imprimir: la propia se ve con su contenido; la ajena, no.
+        $print = $this->request('GET', '/gym/rutinas/' . $routineId . '/imprimir');
+        $this->assertSame(200, $print['status']);
+        $this->assertContains('Descargar PDF', $print['body']);
+        $this->assertContains('Fondos en paralelas', $print['body']);
+        $this->assertContains('Torso «fuerte» y pierna', $print['body']);
+        $this->assertSame(302, $this->request('GET', '/gym/rutinas/' . $ajena . '/imprimir')['status']);
+
+        // El menú de la rutina enlaza a la página de imprimir.
+        $editor = $this->request('GET', '/gym/rutinas/' . $routineId);
+        $this->assertContains('/gym/rutinas/' . $routineId . '/imprimir', $editor['body']);
+        $token = $this->extractCsrfToken($editor['body']);
+
+        // Ordenar: sin token, 419; con token, se guarda.
+        $sinToken = $this->request('POST', '/gym/dias/' . $dayId . '/orden', ['orden' => [$b, $a]], true);
+        $this->assertSame(419, $sinToken['status']);
+
+        $ok = $this->request('POST', '/gym/dias/' . $dayId . '/orden', ['_token' => $token, 'orden' => [$b, $a]], true);
+        $this->assertSame(200, $ok['status']);
+        $this->assertSame(
+            [$b, $a],
+            array_map('intval', array_column(RoutineExercise::forDay($dayId), 'id'))
+        );
+
+        // El día de otra persona: 404 y su orden sigue igual.
+        $intruso = $this->request('POST', '/gym/dias/' . $ajenaDia . '/orden', ['_token' => $token, 'orden' => [$y, $x]], true);
+        $this->assertSame(404, $intruso['status']);
+        $this->assertSame(
+            [$x, $y],
+            array_map('intval', array_column(RoutineExercise::forDay($ajenaDia), 'id'))
+        );
+
+        // Mezclar un ejercicio ajeno en mi día: 422.
+        $mezcla = $this->request('POST', '/gym/dias/' . $dayId . '/orden', ['_token' => $token, 'orden' => [$a, $x]], true);
+        $this->assertSame(422, $mezcla['status']);
     }
 
     // -----------------------------------------------------------------

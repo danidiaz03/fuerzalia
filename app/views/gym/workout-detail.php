@@ -68,6 +68,14 @@ if ($startedTs !== null && $finishedTs !== null && date('Y-m-d', $startedTs) ===
         </div>
     </dl>
 
+    <?php $sensacion = WorkoutFeelingService::normalize($session['feeling'] ?? null); ?>
+    <?php if ($sensacion !== null) : ?>
+        <p class="wkd-feel">
+            <?= WorkoutFeelingService::icon($sensacion, 'wkd-feel__icon') ?>
+            <span>Cómo te sentiste: <strong><?= e(WorkoutFeelingService::label($sensacion)) ?></strong></span>
+        </p>
+    <?php endif; ?>
+
     <?php if ($session['exercises'] === []) : ?>
         <p class="wkd-empty">En este entreno no se apuntó ninguna serie.</p>
     <?php endif; ?>

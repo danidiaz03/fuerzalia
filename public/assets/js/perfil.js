@@ -8,6 +8,10 @@
      guardan en la cuenta con el botón del formulario.
    - Borrar la cuenta: el botón se activa al escribir BORRAR. Sin
      JavaScript el servidor lo comprueba igual.
+   - Foto de perfil: el botón de la cámara abre el selector, la foto se
+     reduce aquí (lado mayor 1024 px, JPEG) para que suba rápido y quepa
+     en cualquier servidor, se ve al momento y se envía sola. Sin
+     JavaScript queda el campo de archivo con «Guardar la foto».
    ===================================================================== */
 
 (function () {
@@ -102,9 +106,141 @@
         comprobar();
     }
 
+    /** Lado mayor de la foto que se sube; el servidor la deja en 256 px. */
+    const LADO_FOTO = 1024;
+    const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
+
+    /** Reduce una imagen a JPEG. Resuelve con un Blob o con null si no puede. */
+    function reducirFoto(archivo) {
+        return new Promise(function (resolver) {
+            const url = URL.createObjectURL(archivo);
+            const img = new Image();
+            img.onload = function () {
+                const escala = Math.min(1, LADO_FOTO / Math.max(img.naturalWidth, img.naturalHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.naturalWidth * escala));
+                canvas.height = Math.max(1, Math.round(img.naturalHeight * escala));
+                const ctx = canvas.getContext('2d');
+                if (!ctx || typeof canvas.toBlob !== 'function') {
+                    URL.revokeObjectURL(url);
+                    resolver(null);
+                    return;
+                }
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+                canvas.toBlob(function (blob) { resolver(blob); }, 'image/jpeg', 0.9);
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(url);
+                resolver(null);
+            };
+            img.src = url;
+        });
+    }
+
+    function setupFoto() {
+        const form = document.querySelector('[data-avatar-form]');
+        if (!form) {
+            return;
+        }
+        const input = form.querySelector('[data-avatar-input]');
+        const plano = form.querySelector('[data-avatar-plain]');
+        const estado = form.querySelector('[data-avatar-status]');
+        const menu = form.querySelector('[data-avatar-menu]');
+        const avatar = document.querySelector('.pf-id__avatar');
+        if (!input || !plano) {
+            return;
+        }
+
+        // Con JavaScript: fuera el campo de archivo, dentro la cámara.
+        plano.hidden = true;
+        if (menu) {
+            menu.hidden = false;
+        }
+        form.querySelectorAll('[data-avatar-pick]').forEach(function (boton) {
+            boton.hidden = false;
+            boton.addEventListener('click', function () {
+                if (menu) {
+                    menu.open = false;
+                }
+                input.click();
+            });
+        });
+
+        // El menú se cierra al tocar fuera o con Escape.
+        if (menu) {
+            document.addEventListener('click', function (evento) {
+                if (menu.open && !menu.contains(evento.target)) {
+                    menu.open = false;
+                }
+            });
+            menu.addEventListener('keydown', function (evento) {
+                if (evento.key === 'Escape' && menu.open) {
+                    menu.open = false;
+                    menu.querySelector('summary').focus();
+                }
+            });
+        }
+
+        function avisar(texto) {
+            if (estado) {
+                estado.textContent = texto;
+            }
+        }
+
+        function verPrevia(blob) {
+            if (!avatar) {
+                return;
+            }
+            let img = avatar.querySelector('img');
+            if (!img) {
+                avatar.textContent = '';
+                img = document.createElement('img');
+                img.alt = '';
+                avatar.appendChild(img);
+                avatar.classList.add('has-photo');
+            }
+            img.src = URL.createObjectURL(blob);
+        }
+
+        input.addEventListener('change', function () {
+            const archivo = input.files && input.files[0];
+            if (!archivo) {
+                return;
+            }
+            if (TIPOS_FOTO.indexOf(archivo.type) === -1) {
+                avisar('Eso no parece una foto. Usa una JPG, PNG o WebP.');
+                input.value = '';
+                return;
+            }
+
+            avisar('Subiendo la foto…');
+            form.setAttribute('aria-busy', 'true');
+
+            reducirFoto(archivo).then(function (blob) {
+                if (blob && typeof DataTransfer === 'function') {
+                    try {
+                        const dt = new DataTransfer();
+                        dt.items.add(new File([blob], 'foto.jpg', { type: 'image/jpeg' }));
+                        input.files = dt.files;
+                    } catch (error) {
+                        /* Se sube la original: el servidor la reduce igual. */
+                    }
+                }
+                if (blob) {
+                    verPrevia(blob);
+                }
+                form.submit();
+            });
+        });
+    }
+
     function init() {
         setupApariencia();
         setupBorrar();
+        setupFoto();
     }
 
     if (document.readyState === 'loading') {

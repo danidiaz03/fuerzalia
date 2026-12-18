@@ -17,6 +17,7 @@ final class FastingWindow extends Model
     /** Protocolos con sus horas de ayuno (el resto son de comida libre). */
     public const PROTOCOLS = [
         'none'   => null,
+        '14_10'  => 14.0,
         '16_8'   => 16.0,
         '18_6'   => 18.0,
         '20_4'   => 20.0,
@@ -25,6 +26,7 @@ final class FastingWindow extends Model
 
     public const PROTOCOL_LABELS = [
         'none'   => 'Sin ayuno intermitente',
+        '14_10'  => '14:10 (14 horas de ayuno)',
         '16_8'   => '16:8 (16 horas de ayuno)',
         '18_6'   => '18:6 (18 horas de ayuno)',
         '20_4'   => '20:4 (20 horas de ayuno)',

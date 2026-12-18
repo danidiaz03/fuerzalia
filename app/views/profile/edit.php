@@ -26,7 +26,7 @@ $noPassword  = (int) ($user['has_password'] ?? 1) === 0;
 $withGoogle  = !empty($user['google_sub']);
 
 $userName  = trim((string) ($user['name'] ?? ''));
-$initial   = $userName !== '' ? mb_strtoupper(mb_substr($userName, 0, 1)) : '?';
+$hasAvatar = User::avatarPathFor((int) ($user['id'] ?? 0)) !== null;
 $goalKey   = (string) ($profile['goal'] ?? 'maintain');
 $goalLabel = NutritionCalculator::GOAL_LABELS[$goalKey] ?? '';
 
@@ -69,13 +69,52 @@ $hintSalud = (int) ($user['cycle_enabled'] ?? 0) === 1 ? 'Ciclo menstrual activa
 </div>
 
 <section class="pf-id" aria-labelledby="pf-nombre">
-    <span class="pf-id__avatar" aria-hidden="true"><?= e($initial) ?></span>
+    <?= avatar_html($user, 72, 'pf-id__avatar') ?>
     <span class="pf-id__text">
         <h1 class="pf-id__name" id="pf-nombre"><?= e($userName !== '' ? $userName : 'Mi perfil') ?></h1>
         <?php if (!empty($user['email']) && !GuestAccountService::isGuest($user)) : ?>
             <span class="pf-id__email"><?= e((string) $user['email']) ?></span>
         <?php endif; ?>
     </span>
+
+    <?php // Foto de perfil. Con JavaScript: el botón de la cámara abre el selector
+          // (y un menú con «Quitar» si ya hay foto), la foto se reduce en el
+          // navegador y se sube sola. Sin él: el campo de archivo y «Guardar». ?>
+    <form class="pf-photo" method="post" action="<?= e(url('/perfil/foto')) ?>"
+          enctype="multipart/form-data" data-avatar-form>
+        <?= csrf_field() ?>
+        <?php if ($hasAvatar) : ?>
+            <details class="pf-photo__menu" data-avatar-menu hidden>
+                <summary class="pf-photo__btn" aria-label="Cambiar la foto" title="Cambiar la foto"><?= icon('camera') ?></summary>
+                <div class="pf-photo__panel">
+                    <button type="button" class="pf-photo__item" data-avatar-pick><?= icon('image') ?> Elegir otra foto</button>
+                    <button type="submit" class="pf-photo__item pf-photo__item--danger" form="pf-foto-quitar"><?= icon('trash') ?> Quitar la foto</button>
+                </div>
+            </details>
+        <?php else : ?>
+            <button type="button" class="pf-photo__btn" data-avatar-pick hidden aria-label="Poner una foto" title="Poner una foto"><?= icon('camera') ?></button>
+        <?php endif; ?>
+        <div class="pf-photo__plain" data-avatar-plain>
+            <div class="field">
+                <label for="pf-foto"><?= $hasAvatar ? 'Cambiar la foto de perfil' : 'Foto de perfil' ?></label>
+                <input type="file" id="pf-foto" name="avatar" accept="image/jpeg,image/png,image/webp" data-avatar-input>
+                <p class="field__hint">JPG, PNG o WebP de hasta 5 MB. Se recorta en cuadrado.</p>
+            </div>
+            <span class="pf-photo__actions">
+                <button type="submit" class="btn btn--secondary btn--sm"><?= icon('check') ?> Guardar la foto</button>
+                <?php if ($hasAvatar) : ?>
+                    <button type="submit" class="btn btn--ghost btn--sm" form="pf-foto-quitar"><?= icon('trash') ?> Quitar la foto</button>
+                <?php endif; ?>
+            </span>
+        </div>
+        <p class="pf-photo__status" data-avatar-status role="status" aria-live="polite"></p>
+    </form>
+    <?php if ($hasAvatar) : ?>
+        <form id="pf-foto-quitar" method="post" action="<?= e(url('/perfil/foto/quitar')) ?>"
+              data-confirm="Se quitará tu foto y se verá tu inicial. ¿Quitarla?" hidden>
+            <?= csrf_field() ?>
+        </form>
+    <?php endif; ?>
 </section>
 
 <?php if (!UserProfile::isComplete($profile)) : ?>

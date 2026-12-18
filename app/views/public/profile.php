@@ -57,7 +57,7 @@ $initial   = mb_strtoupper(mb_substr((string) $publicUser['name'], 0, 1));
 
 <main class="soc soc-public">
     <section class="soc-public-hero">
-        <span class="soc-avatar" aria-hidden="true"><?= e($initial) ?></span>
+        <?= avatar_html($publicUser, 88, 'soc-avatar') ?>
         <h1><?= e((string) $publicUser['name']) ?></h1>
         <span class="soc-muted">@<?= e($slug) ?> · perfil de entrenamiento en Fuerzalia</span>
     </section>

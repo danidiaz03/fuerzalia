@@ -1,0 +1,62 @@
+/* =====================================================================
+   Fuerzalia - Buscador de la página 404 (perfil-f).
+
+   Campo de búsqueda con su botón y la lista de resultados, debajo del
+   texto del error. Solo se ve con sesión iniciada (errors/404.php).
+   ===================================================================== */
+.er-search { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.er-search__label { font-weight: 700; font-size: 1rem; color: var(--tx); }
+.er-search__row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.er-search__field {
+    flex: 1 1 12rem;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 0 14px;
+    border-radius: var(--r-sm);
+    background: var(--sf);
+    color: var(--mu);
+}
+.er-search__field:focus-within { outline: 3px solid var(--acc); outline-offset: 1px; }
+.er-search__icon { display: flex; }
+.er-search__icon .icon { width: 20px; height: 20px; }
+.er-search__field input {
+    flex: 1;
+    min-width: 0;
+    height: 54px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--tx);
+    font: inherit;
+    font-size: 1.0625rem;
+    box-shadow: none;
+    outline: none;
+}
+.er-search__go { flex: 1 1 auto; }
+@media (min-width: 420px) {
+    .er-search__go { flex: 0 0 auto; }
+}
+
+.er-results { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.er-results__empty { margin: 4px 0 0; color: var(--mu); font-size: 1rem; }
+.er-results__group { margin: 10px 4px 0; font-size: .9375rem; font-weight: 700; color: var(--mu); }
+.er-results__list { margin: 0; padding: 0; list-style: none; border-radius: var(--r-card); background: var(--sf); overflow: hidden; }
+.er-results__list li + li { border-top: 1px solid var(--ln); }
+.er-result {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 8px 16px;
+    color: var(--tx);
+    text-decoration: none;
+}
+.er-result:hover { text-decoration: none; background: var(--tint); }
+.er-result:focus-visible { outline: 3px solid var(--acc); outline-offset: -3px; }
+.er-result__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.er-result__title { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+.er-result__meta { font-size: .875rem; color: var(--mu); overflow-wrap: anywhere; }
+.er-result__chev { flex: 0 0 auto; width: 18px; height: 18px; color: var(--mu); }

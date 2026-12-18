@@ -195,6 +195,12 @@ $gyCreateOpen = has_error('name');
                                 <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
                             </div>
 
+                            <a class="gy-act" href="<?= e(url('/gym/ejercicios/' . $exercise['id'])) ?>">
+                                <span class="gy-act__icon"><?= icon('book') ?></span>
+                                <span class="gy-act__text"><span class="gy-act__t">Técnica y ficha completa</span><span class="gy-act__s">Qué trabaja, tu mejor marca y tus últimas series</span></span>
+                                <?= icon('chevron-right', 'gy-sub__chev') ?>
+                            </a>
+
                             <?php if ($esPropio || $esAdmin) : ?>
                                 <details class="gy-sub">
                                     <summary class="gy-act">

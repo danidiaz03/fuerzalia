@@ -38,7 +38,7 @@ CREATE TABLE `users` (
     -- Agua: objetivo diario en mililitros (tarjeta de agua en inicio y diario).
     `water_goal_ml`  INT UNSIGNED    NOT NULL DEFAULT 2000,
     -- Ayuno intermitente: protocolo elegido. 'custom' usa fasting_custom_hours.
-    `fasting_protocol` ENUM('none','16_8','18_6','20_4','custom') NOT NULL DEFAULT 'none',
+    `fasting_protocol` ENUM('none','14_10','16_8','18_6','20_4','custom') NOT NULL DEFAULT 'none',
     `fasting_custom_hours` TINYINT UNSIGNED NULL DEFAULT NULL COMMENT 'Horas objetivo cuando fasting_protocol = custom',
     -- Perfil público opcional (retos-y-perfil-publico): página de solo
     -- lectura en /u/{slug}, sin sesión. Todo apagado por defecto.
@@ -61,6 +61,9 @@ CREATE TABLE `users` (
     -- Google llevan una aleatoria (has_password = 0) hasta que crean una.
     `google_sub`     VARCHAR(64)     NULL DEFAULT NULL COMMENT 'Cuenta de Google enlazada (claim sub)',
     `has_password`   TINYINT(1)      NOT NULL DEFAULT 1 COMMENT '0 = creada con Google, sin contraseña conocida',
+    -- Foto de perfil (2026-12-19): ruta relativa dentro de la carpeta
+    -- privada de fotos del usuario; se sirve por /perfil/foto/{id}.
+    `avatar_path`    VARCHAR(120)    NULL DEFAULT NULL COMMENT 'Foto de perfil: ruta relativa; NULL = sin foto',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_users_email` (`email`),
     UNIQUE KEY `uq_users_google_sub` (`google_sub`),
@@ -358,6 +361,7 @@ CREATE TABLE `workout_sessions` (
     `finished_at`     DATETIME     NULL DEFAULT NULL,
     `title`           VARCHAR(120) NULL,
     `notes`           TEXT NULL,
+    `feeling`         TINYINT UNSIGNED NULL DEFAULT NULL COMMENT 'Cómo se ha sentido: 1 muy fácil … 5 al límite; NULL = sin decir',
     `created_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `is_demo`         TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = datos de ejemplo (experiencia)',
@@ -428,6 +432,25 @@ CREATE TABLE `workout_swaps` (
         FOREIGN KEY (`routine_exercise_id`) REFERENCES `routine_exercises` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_workout_swaps_exercise`
         FOREIGN KEY (`exercise_id`) REFERENCES `exercises` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- workout_skips: ejercicio de la rutina quitado SOLO de un entreno
+-- («Quitar de este entreno»). La rutina no cambia; sus series de ese
+-- entreno se borran al quitarlo.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `workout_skips`;
+CREATE TABLE `workout_skips` (
+    `session_id`          INT UNSIGNED NOT NULL,
+    `routine_exercise_id` INT UNSIGNED NOT NULL COMMENT 'El hueco de la rutina que hoy no se hace',
+    `created_at`          TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`session_id`, `routine_exercise_id`),
+    KEY `idx_workout_skips_routine_exercise` (`routine_exercise_id`),
+    CONSTRAINT `fk_workout_skips_session`
+        FOREIGN KEY (`session_id`) REFERENCES `workout_sessions` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_workout_skips_routine_exercise`
+        FOREIGN KEY (`routine_exercise_id`) REFERENCES `routine_exercises` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -1974,6 +1997,25 @@ CREATE TABLE `food_portions` (
     UNIQUE KEY `uq_food_portions_label` (`food_id`, `label`),
     KEY `idx_food_portions_food` (`food_id`, `is_default`),
     CONSTRAINT `fk_food_portions_food`
+        FOREIGN KEY (`food_id`) REFERENCES `foods` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- food_favorites: alimentos que cada usuario marca con la estrella. Salen
+-- primero al buscar y tienen su lista en la hoja de añadir. Se van solos
+-- al borrar la cuenta o el alimento.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `food_favorites`;
+CREATE TABLE `food_favorites` (
+    `user_id`    INT UNSIGNED NOT NULL,
+    `food_id`    INT UNSIGNED NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`user_id`, `food_id`),
+    KEY `idx_food_favorites_food` (`food_id`),
+    CONSTRAINT `fk_food_favorites_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_food_favorites_food`
         FOREIGN KEY (`food_id`) REFERENCES `foods` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -222,9 +222,10 @@ final class SearchService
         $rows = Database::fetchAll(
             'SELECT id, name, brand, kcal_100g, user_id FROM foods
               WHERE (user_id IS NULL OR user_id = ?) AND name LIKE ?
-              ORDER BY (user_id IS NOT NULL) DESC, name
+              ORDER BY EXISTS(SELECT 1 FROM food_favorites ff WHERE ff.user_id = ? AND ff.food_id = foods.id) DESC,
+                       (user_id IS NOT NULL) DESC, name
               LIMIT ' . self::PER_GROUP,
-            [$userId, self::like($query)]
+            [$userId, self::like($query), $userId]
         );
 
         return array_map(static fn (array $row): array => [

@@ -47,7 +47,7 @@ $pendingFriends = Friendship::pendingCount((int) $user['id']);
 $chatUnread   = CoachMessage::unreadCountFor((int) $user['id']);
 $chatNavKey   = in_array($rol, ['coach', 'admin'], true) ? 'coach' : 'dashboard';
 
-$initial = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 1));
+// La foto de perfil (o la inicial) sale de avatar_html(), en helpers.php.
 
 // Revisión de diseño: en el móvil solo caben cinco apartados. Los cuatro
 // del día a día van fijos; el resto (Amigos, Grupos, Clientes, Admin,
@@ -146,7 +146,7 @@ if ($gestion !== []) {
         </button>
 
         <a class="avatar" href="<?= e(url('/perfil')) ?>" title="<?= e($user['name']) ?> · Perfil"
-           aria-label="Perfil de <?= e($user['name']) ?>"><?= e($initial !== '' ? $initial : '?') ?></a>
+           aria-label="Perfil de <?= e($user['name']) ?>"><?= avatar_html($user, 36, 'avatar__in') ?></a>
     </div>
 </header>
 
@@ -157,7 +157,7 @@ if ($gestion !== []) {
         <div class="more-sheet__handle" aria-hidden="true"></div>
         <div class="more-sheet__head">
             <a class="more-sheet__user" href="<?= e(url('/perfil')) ?>">
-                <span class="avatar"><?= e($initial !== '' ? $initial : '?') ?></span>
+                <?= avatar_html($user, 48) ?>
                 <span>
                     <strong><?= e($user['name']) ?></strong>
                     <small>Ver mi perfil y ajustes</small>

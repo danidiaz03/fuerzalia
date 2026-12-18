@@ -998,6 +998,12 @@
             warmDet.appendChild(warmBody);
             list.appendChild(warmDet);
 
+            // «Quitar de este entreno», siempre la última (workout.js la envía).
+            const removeForm = options ? options.querySelector('[data-ex-remove]') : null;
+            if (removeForm) {
+                list.appendChild(removeForm);
+            }
+
             panel.appendChild(list);
             dialog.appendChild(panel);
 
@@ -1163,7 +1169,7 @@
                 ok.appendChild(icon('check', 16));
                 chip.appendChild(ok);
                 chip.appendChild(el('span', 'foco-chip__name', name));
-                chip.addEventListener('click', function () { show(i, true); });
+                chip.addEventListener('click', function () { show(blocks.indexOf(block), true); });
                 chips.appendChild(chip);
                 chipButtons.push(chip);
             }
@@ -1177,7 +1183,7 @@
                 const ok = el('span', 'wk-list__ok');
                 ok.appendChild(icon('check', 18));
                 item.appendChild(ok);
-                item.addEventListener('click', function () { show(i, true); });
+                item.addEventListener('click', function () { show(blocks.indexOf(block), true); });
                 list.appendChild(item);
                 listButtons.push(item);
             }
@@ -1267,6 +1273,32 @@
                 }
             }
         }
+
+        // «Quitar de este entreno» sin conexión (workout.js): el ejercicio
+        // sale de la pantalla ya, sin esperar a recargar. Con red, la página
+        // se recarga y esto no hace falta.
+        document.addEventListener('fuerzalia:block-removed', function (event) {
+            const block = event.target;
+            const index = blocks.indexOf(block);
+            if (index < 0) {
+                return;
+            }
+            closeOptions(block);
+            blocks.splice(index, 1);
+            state.delete(block);
+            [chipButtons, listButtons].forEach(function (buttons) {
+                if (buttons[index]) {
+                    buttons[index].remove();
+                    buttons.splice(index, 1);
+                }
+            });
+            block.remove();
+            if (blocks.length === 0) {
+                root.classList.remove('foco');
+                return;
+            }
+            show(Math.min(index, blocks.length - 1), true);
+        });
 
         function showNextIncomplete(from) {
             for (let i = 1; i <= blocks.length; i++) {

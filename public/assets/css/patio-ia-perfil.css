@@ -1139,3 +1139,77 @@ a.ia-row > .icon { flex-shrink: 0; width: 20px; height: 20px; color: var(--mu); 
 :root[data-font-size="muy-grande"] .pf-seg { grid-template-columns: minmax(0, 1fr); }
 .plan-head .page-head__main > .plan-head__new { margin-left: auto; }
 @media (min-width: 900px) { .ia-head { max-width: 880px; margin-left: auto; margin-right: auto; } }
+
+/* ---------------------------------------------------------------------
+   Foto de perfil (perfil-f): la cámara junto al nombre, su menú y, sin
+   JavaScript, el campo de archivo debajo.
+   --------------------------------------------------------------------- */
+.pf-id { flex-wrap: wrap; position: relative; z-index: 5; }
+.pf-id__text { flex: 1 1 0; }
+.pf-id__avatar { overflow: hidden; }
+.pf-id__avatar.has-photo { background: var(--sf); }
+.pf-photo { display: contents; }
+.pf-photo__btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--sf);
+    color: var(--tx);
+    cursor: pointer;
+    list-style: none;
+}
+.pf-photo__btn::-webkit-details-marker { display: none; }
+.pf-photo__btn .icon { width: 20px; height: 20px; }
+.pf-photo__btn:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.pf-photo__btn[hidden], .pf-photo__menu[hidden] { display: none; }
+.pf-photo__menu { position: relative; flex: 0 0 auto; }
+.pf-photo__menu[open] > .pf-photo__btn { background: var(--tint); }
+.pf-photo__panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+    min-width: 13.5rem;
+    max-width: calc(100vw - 32px);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--r-sm);
+    background: var(--bg);
+    border: 1px solid var(--ln);
+    box-shadow: var(--float);
+}
+.pf-photo__item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--r-xs);
+    background: none;
+    color: var(--tx);
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+.pf-photo__item:hover, .pf-photo__item:focus-visible { background: var(--sf); }
+.pf-photo__item:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.pf-photo__item--danger { color: var(--danger); }
+.pf-photo__item .icon { width: 20px; height: 20px; flex: 0 0 auto; }
+.pf-photo__plain { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.pf-photo__plain[hidden] { display: none; }
+.pf-photo__plain .field { margin: 0; }
+.pf-photo__plain input[type="file"] { max-width: 100%; font-size: 1rem; box-sizing: border-box; }
+.pf-photo__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-photo__status { flex: 1 1 100%; margin: 0; color: var(--mu); font-size: .9375rem; }
+.pf-photo__status:empty { display: none; }
+.pf-photo[aria-busy="true"] .pf-photo__btn { opacity: .6; pointer-events: none; }
+.pf-photo__plain input[type="file"] { width: 100%; height: auto; min-height: 48px; padding: 10px 12px; }

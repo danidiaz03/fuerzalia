@@ -86,6 +86,10 @@ sort($gyFilters, SORT_NATURAL | SORT_FLAG_CASE);
                         } else {
                             $gyBits[] = 'movilidad';
                         }
+                        // Cómo se sintió (si lo dijo en el resumen).
+                        if (WorkoutFeelingService::label($session['feeling'] ?? null) !== '') {
+                            $gyBits[] = mb_strtolower(WorkoutFeelingService::label($session['feeling']));
+                        }
                         $gyHasRecord = !$gyMobility && $gyUserId > 0
                             && PersonalRecord::forSession($gyUserId, (int) $session['id']) !== [];
                         ?>

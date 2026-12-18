@@ -1060,8 +1060,18 @@ span.nd-list__main { cursor: auto; }
 .nay { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
 .nay-proto { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .nay-proto [data-autosubmit-button][hidden] { display: none; }
-.nay-proto__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+/* Cinco opciones: en el móvil 3 + 2 (rejilla de 6 columnas), desde 26rem en una fila. */
+.nay-proto__grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.nay-proto__grid > .nay-proto__opt { grid-column: span 2; }
+.nay-proto__grid > .nay-proto__opt:nth-child(n+4) { grid-column: span 3; }
+@media (min-width: 26rem) {
+    .nay-proto__grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .nay-proto__grid > .nay-proto__opt,
+    .nay-proto__grid > .nay-proto__opt:nth-child(n+4) { grid-column: auto; }
+}
 :root[data-font-size="muy-grande"] .nay-proto__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root[data-font-size="muy-grande"] .nay-proto__grid > .nay-proto__opt { grid-column: auto; }
+:root[data-font-size="muy-grande"] .nay-proto__grid > .nay-proto__opt:last-child { grid-column: 1 / -1; }
 .nay-proto__opt { position: relative; display: grid; margin: 0; cursor: pointer; }
 .nay-proto__opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .nay-proto__opt > span {
@@ -1108,3 +1118,20 @@ span.nd-list__main { cursor: auto; }
 .nay-hist.is-met { color: var(--ok); }
 .nay-hist .icon { width: 20px; height: 20px; }
 .nay .nd-fold .nd-list { padding: 0; }
+
+/* ---------------------------------------------------------------------
+   Favoritos: estrella en los resultados, en «¿Cuánto?» y en Alimentos.
+   Marcada: rellena y en el color del acento (forma + color, no solo color).
+   --------------------------------------------------------------------- */
+.nd-fav { color: var(--mu); }
+.nd-fav:hover { color: var(--tx); }
+.nd-fav[aria-pressed="true"], .nd-fav[aria-pressed="true"]:hover { color: var(--acc-ink); }
+.nd-fav[aria-pressed="true"] .nd-fav__star { fill: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+    .nd-fav .nd-fav__star { transition: fill var(--t-press) ease; }
+}
+.nd-qty__bar { justify-content: space-between; gap: 8px; }
+/* Cuatro pestañas en la hoja de añadir: en pantallas estrechas, 2 × 2. */
+@media (max-width: 359px) {
+    .nd-tabs__list--4 { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

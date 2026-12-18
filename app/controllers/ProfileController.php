@@ -761,6 +761,98 @@ final class ProfileController extends Controller
     }
 
     // =================================================================
+    // Foto de perfil (perfil-f)
+    // =================================================================
+
+    /** POST /perfil/foto — subir o cambiar la foto */
+    public function uploadAvatar(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+        $file   = $_FILES['avatar'] ?? null;
+
+        if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            flash('error', 'Elige una foto primero.');
+            redirect('/perfil');
+        }
+
+        if ((int) $file['error'] !== UPLOAD_ERR_OK) {
+            flash('error', in_array((int) $file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                ? 'La foto pesa demasiado. Elige una más ligera.'
+                : 'No se pudo subir la foto. Inténtalo de nuevo.');
+            redirect('/perfil');
+        }
+
+        if (!is_uploaded_file((string) $file['tmp_name']) || (int) $file['size'] > AvatarService::MAX_BYTES) {
+            flash('error', (int) $file['size'] > AvatarService::MAX_BYTES
+                ? 'La foto pesa más de 5 MB. Elige una más ligera.'
+                : 'La subida no es válida.');
+            redirect('/perfil');
+        }
+
+        $error = AvatarService::replace((string) file_get_contents((string) $file['tmp_name']), $userId);
+
+        if ($error !== null) {
+            flash('error', $error);
+            redirect('/perfil');
+        }
+
+        flash('success', 'Foto de perfil guardada.');
+        redirect('/perfil');
+    }
+
+    /** POST /perfil/foto/quitar — volver a la inicial */
+    public function removeAvatar(): void
+    {
+        $user = $this->requireAuth();
+
+        AvatarService::remove((int) $user['id']);
+
+        flash('success', 'Foto quitada. Se verá tu inicial.');
+        redirect('/perfil');
+    }
+
+    /**
+     * GET /perfil/foto/{id}
+     *
+     * La única puerta a la foto de perfil: la carpeta del disco niega el
+     * acceso directo. La ves tú, tus amigos, tu entrenador o tus clientes,
+     * y cualquiera si tienes el perfil público activado.
+     */
+    public function showAvatar(string $id): void
+    {
+        $ownerId = ctype_digit($id) ? (int) $id : 0;
+        $viewer  = Auth::id();
+        $path    = $ownerId > 0 && User::canSeeAvatar($viewer, $ownerId)
+            ? AvatarService::absolutePath($ownerId)
+            : null;
+
+        if ($path === null) {
+            http_response_code(404);
+            $this->render('errors/404', [], false);
+
+            return;
+        }
+
+        $info = @getimagesize($path);
+        $mime = is_array($info) && in_array($info['mime'] ?? '', AvatarService::TYPES, true)
+            ? (string) $info['mime']
+            : 'image/jpeg';
+
+        if (!headers_sent()) {
+            header('Content-Type: ' . $mime);
+            header('Content-Length: ' . (string) filesize($path));
+            header('X-Content-Type-Options: nosniff');
+            // Privada: la URL lleva ?v= con la versión, así que puede
+            // guardarse un día en el navegador sin pasar por proxies.
+            header('Cache-Control: private, max-age=86400');
+        }
+
+        readfile($path);
+        exit;
+    }
+
+    // =================================================================
     // Borrar la cuenta (RGPD)
     // =================================================================
 

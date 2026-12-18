@@ -29,9 +29,16 @@ final class Food extends Model
     ];
 
     /**
+     * ¿Es favorito del usuario? (1/0). Lleva un «?» para el user_id: va
+     * en el SELECT, así que su parámetro va antes que los del WHERE.
+     */
+    private const FAVORITE_SQL = 'EXISTS(SELECT 1 FROM food_favorites ff WHERE ff.user_id = ? AND ff.food_id = foods.id)';
+
+    /**
      * Busca en la base local: primero por texto completo y, si el motor
      * FULLTEXT no devuelve nada (palabras muy cortas, por ejemplo),
-     * cae en una búsqueda LIKE.
+     * cae en una búsqueda LIKE. Los favoritos del usuario van siempre
+     * delante, y cada fila trae is_favorite (1/0).
      *
      * @return array<int, array<string, mixed>>
      */
@@ -47,8 +54,8 @@ final class Food extends Model
         // Un código de barras es una búsqueda exacta.
         if (self::looksLikeBarcode($query)) {
             $byBarcode = Database::fetch(
-                'SELECT * FROM foods WHERE off_barcode = ? LIMIT 1',
-                [$query]
+                'SELECT foods.*, ' . self::FAVORITE_SQL . ' AS is_favorite FROM foods WHERE off_barcode = ? LIMIT 1',
+                [$userId, $query]
             );
 
             return $byBarcode === null ? [] : [$byBarcode];
@@ -66,14 +73,14 @@ final class Food extends Model
 
         if ($boolean !== '') {
             $rows = Database::fetchAll(
-                'SELECT *, MATCH(name, brand) AGAINST(? IN BOOLEAN MODE) AS score
+                'SELECT foods.*, MATCH(name, brand) AGAINST(? IN BOOLEAN MODE) AS score, ' . self::FAVORITE_SQL . ' AS is_favorite
                  FROM foods
                  WHERE (user_id IS NULL OR user_id = ?)
                    AND MATCH(name, brand) AGAINST(? IN BOOLEAN MODE)
-                 ORDER BY (user_id IS NOT NULL) DESC, (name = ?) DESC, (name LIKE ?) DESC,
+                 ORDER BY is_favorite DESC, (user_id IS NOT NULL) DESC, (name = ?) DESC, (name LIKE ?) DESC,
                           score DESC, CHAR_LENGTH(name) ASC, name ASC
                  LIMIT ' . $limit,
-                [$boolean, $userId, $boolean, $query, $prefix]
+                [$boolean, $userId, $userId, $boolean, $query, $prefix]
             );
 
             if ($rows !== []) {
@@ -85,12 +92,12 @@ final class Food extends Model
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $query) . '%';
 
         return Database::fetchAll(
-            'SELECT * FROM foods
+            'SELECT foods.*, ' . self::FAVORITE_SQL . ' AS is_favorite FROM foods
              WHERE (user_id IS NULL OR user_id = ?)
                AND (name LIKE ? OR brand LIKE ?)
-             ORDER BY (user_id IS NOT NULL) DESC, CHAR_LENGTH(name) ASC, name ASC
+             ORDER BY is_favorite DESC, (user_id IS NOT NULL) DESC, CHAR_LENGTH(name) ASC, name ASC
              LIMIT ' . $limit,
-            [$userId, $like, $like]
+            [$userId, $userId, $like, $like]
         );
     }
 

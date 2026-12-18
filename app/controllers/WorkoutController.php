@@ -105,8 +105,9 @@ final class WorkoutController extends Controller
 
         // Ejercicios previstos por la rutina (si el entreno viene de una),
         // ya marcados con la superserie a la que pertenece cada uno.
-        // Con los cambios de ejercicio de hoy ya aplicados (WorkoutSwapService).
-        $planned = RoutineExercise::withSupersetInfo(WorkoutSwapService::plannedFor($session));
+        // Con los cambios de ejercicio de hoy ya aplicados (WorkoutSwapService)
+        // y sin los que se han quitado de este entreno (WorkoutRemovalService).
+        $planned = RoutineExercise::withSupersetInfo(WorkoutRemovalService::plannedFor($session));
 
         // Unimos previstos y ya registrados, sin repetir.
         $blocks   = [];
@@ -370,7 +371,7 @@ final class WorkoutController extends Controller
      */
     private function nextInSuperset(array $session, int $exerciseId): ?int
     {
-        $planned = RoutineExercise::withSupersetInfo(WorkoutSwapService::plannedFor($session));
+        $planned = RoutineExercise::withSupersetInfo(WorkoutRemovalService::plannedFor($session));
 
         foreach ($planned as $index => $item) {
             if ((int) $item['exercise_id'] !== $exerciseId) {
@@ -420,6 +421,36 @@ final class WorkoutController extends Controller
             flash('success', 'Vuelve el ejercicio de la rutina.');
         }
 
+        redirect('/gym/entrenos/' . $sessionId);
+    }
+
+    /**
+     * POST /gym/entrenos/{id}/quitar — «Quitar de este entreno»: borra las
+     * series del ejercicio en este entreno y, si viene de la rutina, lo
+     * saca solo de hoy. La rutina no cambia. Ver WorkoutRemovalService.
+     */
+    public function removeExercise(string $id): void
+    {
+        $user      = $this->requireAuth();
+        $sessionId = (int) $id;
+
+        $data       = is_json_request() && $_POST === [] ? $this->jsonInput() : $_POST;
+        $exerciseId = (int) ($data['exercise_id'] ?? 0);
+
+        $result = $exerciseId > 0
+            ? WorkoutRemovalService::remove((int) $user['id'], $sessionId, $exerciseId)
+            : ['ok' => false, 'message' => 'Falta el ejercicio.'];
+
+        if (is_json_request()) {
+            if (!$result['ok']) {
+                $this->jsonError($result['message'], 422);
+            }
+            // Sin flash: la cola sin conexión puede reenviar esto más
+            // tarde y el aviso saldría fuera de sitio. Lo pinta workout.js.
+            $this->jsonOk(['message' => $result['message'], 'sets' => $result['sets'] ?? 0]);
+        }
+
+        flash($result['ok'] ? 'success' : 'error', $result['message']);
         redirect('/gym/entrenos/' . $sessionId);
     }
 
@@ -524,6 +555,35 @@ final class WorkoutController extends Controller
             // entrenar-mejor: para ofrecer los estiramientos al terminar.
             'mobilityRoutines' => MobilityRoutine::all(),
         ]);
+    }
+
+    /**
+     * POST /gym/entrenos/{id}/sensacion — «¿Cómo te has sentido?» del
+     * resumen. Del 1 (muy fácil) al 5 (al límite); vacío lo borra.
+     */
+    public function saveFeeling(string $id): void
+    {
+        $user      = $this->requireAuth();
+        $sessionId = (int) $id;
+
+        $data  = is_json_request() && $_POST === [] ? $this->jsonInput() : $_POST;
+        $raw   = $data['feeling'] ?? '';
+        $level = WorkoutFeelingService::normalize($raw);
+
+        if ($level === null && $raw !== '' && $raw !== null) {
+            $this->respond(false, 'Elige una de las opciones.', '/gym/entrenos/' . $sessionId . '/resumen');
+        }
+
+        if (!WorkoutFeelingService::save((int) $user['id'], $sessionId, $level)) {
+            $this->respond(false, 'No se ha podido guardar.', '/gym/historial');
+        }
+
+        if (is_json_request()) {
+            $this->jsonOk(['feeling' => $level, 'label' => WorkoutFeelingService::label($level)]);
+        }
+
+        flash('success', $level === null ? 'Quitado.' : 'Guardado: ' . mb_strtolower(WorkoutFeelingService::label($level)) . '.');
+        redirect('/gym/entrenos/' . $sessionId . '/resumen#sensacion');
     }
 
     /** POST /gym/entrenos/{id}/reabrir */

@@ -73,4 +73,70 @@
 
         launch(container);
     });
+
+    /* -----------------------------------------------------------------
+       «¿Cómo te has sentido?»: se guarda sin recargar. Sin JavaScript
+       cada opción envía el formulario y la página vuelve aquí.
+       ----------------------------------------------------------------- */
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.querySelector('[data-feeling-form]');
+        const api = window.Fuerzalia;
+        if (!form || !api || typeof api.apiFetch !== 'function') {
+            return;
+        }
+
+        const buttons = Array.prototype.slice.call(form.querySelectorAll('button[name="feeling"]'));
+        const status = form.querySelector('[data-feeling-status]');
+        const text = form.querySelector('[data-feeling-text]');
+        const path = (form.getAttribute('action') || '').replace(api.baseUrl || '', '');
+        let saved = (buttons.filter(function (b) { return b.getAttribute('aria-pressed') === 'true'; })[0] || {}).value || '';
+        let pending = 0;
+
+        function mark(value) {
+            buttons.forEach(function (b) {
+                b.setAttribute('aria-pressed', b.value === value ? 'true' : 'false');
+            });
+        }
+
+        function say(message, isError) {
+            if (!status || !text) {
+                return;
+            }
+            text.textContent = message;
+            status.classList.toggle('is-error', !!isError);
+            status.hidden = message === '';
+        }
+
+        form.addEventListener('submit', function (event) {
+            const button = event.submitter;
+            if (!button || button.name !== 'feeling') {
+                return;
+            }
+            event.preventDefault();
+
+            const value = button.value;
+            const ticket = ++pending;
+            mark(value);
+            say('Guardando…', false);
+
+            api.apiFetch(path, { method: 'POST', body: { feeling: value } }).then(function () {
+                saved = value;
+                if (ticket === pending) {
+                    say('Guardado con el entreno.', false);
+                }
+            }).catch(function (error) {
+                if (ticket !== pending) {
+                    return;
+                }
+                // Sin conexión, offline.js lo deja en la cola y lo manda luego.
+                if (error && error.pendiente) {
+                    saved = value;
+                    say('Sin conexión: se guardará al volver la red.', false);
+                    return;
+                }
+                mark(saved);
+                say((error && error.message) || 'No se ha podido guardar.', true);
+            });
+        });
+    });
 })();

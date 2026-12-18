@@ -11,6 +11,9 @@
  * El usuario elige de 3 a 5 ejercicios básicos y dice, en cada uno, qué
  * peso puede levantar y cuántas veces. Con eso se estima el 1RM (Epley) y
  * se rellenan los pesos de arranque de su rutina activa.
+ *
+ * En /gym/maximos se ve además, por ejercicio, el mejor peso que has
+ * levantado de verdad a 1, 3, 5, 8, 10 y 12 repeticiones (RepMaxService).
  */
 
 declare(strict_types=1);
@@ -29,6 +32,8 @@ final class StrengthTestController extends Controller
             'exercises' => StrengthTestService::exercises((int) $user['id']),
             'onboard'   => false,
             'records'   => $this->latestTestRecords((int) $user['id']),
+            // Mejor peso a 1, 3, 5, 8, 10 y 12 repeticiones, de tus series.
+            'repMaxes'  => RepMaxService::forUser((int) $user['id']),
         ]);
     }
 

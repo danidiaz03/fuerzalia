@@ -602,3 +602,34 @@ if (!function_exists('format_grams')) {
         return format_number(round($grams), 0) . ' g';
     }
 }
+
+if (!function_exists('avatar_html')) {
+    /**
+     * Avatar de una persona: su foto de perfil si tiene, o la inicial de
+     * su nombre. $user necesita «id» y «name»; si trae «avatar_path» se usa
+     * esa, y si no, se consulta (User::avatarPathFor, que la recuerda).
+     * Es decorativo (aria-hidden): el nombre ya va escrito al lado.
+     *
+     * @param array<string, mixed> $user
+     */
+    function avatar_html(array $user, int $size = 40, string $class = 'avatar'): string
+    {
+        $name    = trim((string) ($user['name'] ?? ''));
+        $initial = $name !== '' ? mb_strtoupper(mb_substr($name, 0, 1)) : '?';
+        $userId  = (int) ($user['id'] ?? 0);
+        $path    = array_key_exists('avatar_path', $user)
+            ? (is_string($user['avatar_path']) && $user['avatar_path'] !== '' ? $user['avatar_path'] : null)
+            : ($userId > 0 ? User::avatarPathFor($userId) : null);
+
+        if ($path === null || $userId <= 0) {
+            return '<span class="' . e($class) . '" aria-hidden="true">' . e($initial) . '</span>';
+        }
+
+        // ?v= cambia con cada foto nueva: el navegador no enseña la vieja.
+        $src = url('/perfil/foto/' . $userId) . '?v=' . substr(md5($path), 0, 8);
+
+        return '<span class="' . e($class) . ' has-photo" aria-hidden="true">'
+            . '<img src="' . e($src) . '" alt="" width="' . $size . '" height="' . $size . '"'
+            . ' loading="lazy" decoding="async"></span>';
+    }
+}

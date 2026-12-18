@@ -145,4 +145,110 @@ final class FoodSearchTest extends DbTestCase
         $this->assertSame(3, $stats['total']);
         $this->assertEquals(66.7, $stats['percent'], 0.1);
     }
+
+    // -----------------------------------------------------------------
+    // Favoritos (estrella)
+    // -----------------------------------------------------------------
+
+    public function testLosFavoritosVanDelanteDeTodoAlBuscar(): void
+    {
+        $this->makeFood('Plátano', 89, 1, 23, 0);
+        $batido = $this->makeFood('Batido de plátano', 70, 3, 12, 1);
+
+        $userId = $this->makeUser();
+        Database::insert('foods', [
+            'user_id' => $userId, 'source' => 'custom', 'name' => 'Plátano frito casero',
+            'kcal_100g' => 200, 'protein_100g' => 1, 'carbs_100g' => 30, 'fat_100g' => 9,
+        ]);
+
+        $this->assertSame(true, FoodFavorite::set($userId, $batido, true));
+
+        $resultados = Food::search($userId, 'platano', 10);
+
+        $this->assertSame('Batido de plátano', $resultados[0]['name'], 'el favorito gana al propio y al nombre exacto');
+        $this->assertSame(1, (int) $resultados[0]['is_favorite']);
+        $this->assertSame(0, (int) $resultados[1]['is_favorite']);
+
+        // Por LIKE (palabra corta) también van delante.
+        $te    = $this->makeFood('Té verde', 1, 0, 0, 0);
+        $teRojo = $this->makeFood('Té rojo con canela', 2, 0, 0, 0);
+        FoodFavorite::set($userId, $teRojo, true);
+        $this->assertSame($teRojo, (int) Food::search($userId, 'té', 10)[0]['id']);
+        $this->assertTrue($te > 0);
+    }
+
+    public function testLosFavoritosDeOtroUsuarioNoCambianTuOrden(): void
+    {
+        $this->makeFood('Arroz blanco', 130, 2, 28, 0);
+        $integral = $this->makeFood('Arroz integral', 120, 3, 25, 1);
+
+        $otro   = $this->makeUser('otro@test.local');
+        $userId = $this->makeUser();
+        FoodFavorite::set($otro, $integral, true);
+
+        $resultados = Food::search($userId, 'arroz', 10);
+
+        $this->assertSame(0, (int) $resultados[0]['is_favorite']);
+        $this->assertSame(0, (int) $resultados[1]['is_favorite']);
+    }
+
+    public function testMarcarYDesmarcarEsIdempotente(): void
+    {
+        $userId = $this->makeUser();
+        $foodId = $this->makeFood('Copos de avena', 370, 13, 59, 7);
+
+        $this->assertSame(true, FoodFavorite::set($userId, $foodId, true));
+        $this->assertSame(true, FoodFavorite::set($userId, $foodId, true), 'marcar dos veces no falla ni duplica');
+        $this->assertSame(1, FoodFavorite::countFor($userId));
+        $this->assertTrue(FoodFavorite::isFavorite($userId, $foodId));
+        $this->assertSame(['Copos de avena'], array_column(FoodFavorite::foodsFor($userId), 'name'));
+        $this->assertSame([$foodId => true], FoodFavorite::idSetFor($userId));
+
+        $this->assertSame(false, FoodFavorite::set($userId, $foodId, false));
+        $this->assertSame(false, FoodFavorite::set($userId, $foodId, false));
+        $this->assertSame(0, FoodFavorite::countFor($userId));
+        $this->assertSame([], FoodFavorite::foodsFor($userId));
+    }
+
+    public function testNoSePuedeMarcarUnAlimentoPropioDeOtroNiUnoQueNoExiste(): void
+    {
+        $otro   = $this->makeUser('otro@test.local');
+        $userId = $this->makeUser();
+        $ajeno  = Database::insert('foods', [
+            'user_id' => $otro, 'source' => 'custom', 'name' => 'Receta secreta de otro',
+            'kcal_100g' => 100, 'protein_100g' => 1, 'carbs_100g' => 1, 'fat_100g' => 1,
+        ]);
+
+        $this->assertNull(FoodFavorite::set($userId, $ajeno, true));
+        $this->assertNull(FoodFavorite::set($userId, 999999, true));
+        $this->assertSame(0, FoodFavorite::countFor($userId));
+    }
+
+    public function testLosFavoritosSeBorranConLaCuentaYConElAlimento(): void
+    {
+        $userId = $this->makeUser();
+        $global = $this->makeFood('Yogur natural', 60, 4, 5, 3);
+        $propio = Food::createCustom($userId, ['name' => 'Granola casera', 'kcal_100g' => 470]);
+
+        FoodFavorite::set($userId, $global, true);
+        FoodFavorite::set($userId, $propio, true);
+        $this->assertSame(2, FoodFavorite::countFor($userId));
+
+        $this->assertTrue(Food::deleteCustom($propio, $userId));
+        $this->assertSame(1, FoodFavorite::countFor($userId), 'borrar el alimento quita su estrella');
+
+        Database::query('DELETE FROM users WHERE id = ?', [$userId]);
+        $this->assertSame(0, (int) Database::value('SELECT COUNT(*) FROM food_favorites'), 'borrar la cuenta borra sus favoritos');
+    }
+
+    public function testLaExportacionIncluyeLosFavoritos(): void
+    {
+        $userId = $this->makeUser();
+        FoodFavorite::set($userId, $this->makeFood('Copos de avena', 370, 13, 59, 7), true);
+
+        $csv = (string) DataExportService::csv($userId, 'alimentos-favoritos');
+
+        $this->assertContains('Copos de avena', $csv);
+        $this->assertContains('370', $csv);
+    }
 }

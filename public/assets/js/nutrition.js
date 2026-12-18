@@ -1,11 +1,12 @@
 /* =====================================================================
    Fuerzalia - Nutrición.
 
-   Dos cosas:
+   Tres cosas:
    1. Buscador de alimentos por fetch contra /api/nutricion/alimentos.
       Sin JavaScript el diario sigue funcionando: hay enlaces a la
       sección de alimentos y atajos con los que más usas.
-   2. Gráfica de calorías de la semana.
+   2. Estrella de favoritos sin recargar (POST con CSRF por fetch).
+   3. Gráfica de calorías de la semana.
 
    La clave de la API nunca está aquí: el navegador solo habla con
    nuestros propios endpoints PHP.
@@ -32,6 +33,98 @@
         const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
         return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
             return map[c];
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Favoritos: estrella en los resultados, en «¿Cuánto?» y en las
+    // listas. Sin JavaScript la estrella es un formulario POST normal.
+    // -----------------------------------------------------------------
+    const STAR_SVG = '<svg class="icon nd-fav__star" viewBox="0 0 24 24" width="24" height="24" fill="none" ' +
+        'stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+        '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
+
+    /** Formulario de la estrella, igual que el de _fav-star.php. */
+    function favForm(food) {
+        const on = !!food.is_favorite;
+        const base = (window.Fuerzalia && window.Fuerzalia.baseUrl) || '';
+        const token = (window.Fuerzalia && window.Fuerzalia.csrfToken) || '';
+
+        return '<form method="post" action="' + escapeHtml(base + '/nutricion/alimentos/' + food.id + '/favorito') + '" ' +
+                'class="inline-form" data-fav-form data-food-id="' + escapeHtml(food.id) + '">' +
+            '<input type="hidden" name="_token" value="' + escapeHtml(token) + '">' +
+            '<input type="hidden" name="favorito" value="' + (on ? '0' : '1') + '" data-fav-value>' +
+            '<button type="submit" class="nd-sq nd-sq--sf nd-fav" aria-pressed="' + (on ? 'true' : 'false') + '" ' +
+                'aria-label="Guardar ' + escapeHtml(food.full_name) + ' en favoritos" ' +
+                'title="' + (on ? 'Quitar de favoritos' : 'Guardar en favoritos') + '">' + STAR_SVG + '</button>' +
+        '</form>';
+    }
+
+    /** Pone en toda la página la estrella de un alimento como toca. */
+    function paintFavorite(foodId, on) {
+        const id = String(foodId);
+        const title = on ? 'Quitar de favoritos' : 'Guardar en favoritos';
+
+        document.querySelectorAll('[data-fav-form]').forEach(function (form) {
+            if (form.getAttribute('data-food-id') !== id) { return; }
+            const value = form.querySelector('[data-fav-value]');
+            const button = form.querySelector('button');
+            if (value) { value.value = on ? '0' : '1'; }
+            if (button) { button.setAttribute('aria-pressed', on ? 'true' : 'false'); button.title = title; }
+        });
+        document.querySelectorAll('[data-fav-toggle]').forEach(function (button) {
+            if (button.getAttribute('data-food-id') !== id) { return; }
+            button.setAttribute('aria-pressed', on ? 'true' : 'false');
+            button.title = title;
+        });
+        document.querySelectorAll('[data-food-favorite]').forEach(function (pick) {
+            if (pick.getAttribute('data-food-id') === id) {
+                pick.setAttribute('data-food-favorite', on ? '1' : '0');
+            }
+        });
+    }
+
+    /** Marca o quita (se pinta al momento y se deshace si el servidor dice que no). */
+    function saveFavorite(foodId, on) {
+        if (!foodId) {
+            return;
+        }
+        const toast = window.Fuerzalia.toast || function () {};
+        paintFavorite(foodId, on);
+
+        window.Fuerzalia.apiFetch('/nutricion/alimentos/' + encodeURIComponent(foodId) + '/favorito', {
+            method: 'POST',
+            body: { favorito: on ? 1 : 0 }
+        }).then(function (data) {
+            paintFavorite(foodId, !!data.favorite);
+            toast(data.favorite ? 'Guardado en favoritos.' : 'Quitado de favoritos.');
+        }).catch(function (error) {
+            if (error && error.pendiente) {
+                // Sin conexión: se envía al volver la red (manda el estado, no «cambiar»).
+                toast(error.message);
+                return;
+            }
+            paintFavorite(foodId, !on);
+            toast(error.message, { type: 'error' });
+        });
+    }
+
+    function setupFavorites() {
+        document.addEventListener('submit', function (event) {
+            const form = event.target.closest && event.target.closest('[data-fav-form]');
+            if (!form) {
+                return;
+            }
+            event.preventDefault();
+            const value = form.querySelector('[data-fav-value]');
+            saveFavorite(form.getAttribute('data-food-id'), !!value && value.value === '1');
+        });
+        document.addEventListener('click', function (event) {
+            const button = event.target.closest('[data-fav-toggle]');
+            if (!button) {
+                return;
+            }
+            saveFavorite(button.getAttribute('data-food-id'), button.getAttribute('aria-pressed') !== 'true');
         });
     }
 
@@ -66,6 +159,7 @@
         const pickedName = form.querySelector('[data-picked-name]');
         const pickedInfo = form.querySelector('[data-picked-info]');
         const backButton = form.querySelector('[data-picker-back]');
+        const favToggle = form.querySelector('[data-fav-toggle]');
 
         // Dos pasos: se esconde lo que solo sirve sin JavaScript.
         picker.classList.add('is-enhanced');
@@ -88,14 +182,13 @@
                     'data-food-kcal="' + escapeHtml(food.kcal_100g) + '" ' +
                     'data-food-protein="' + escapeHtml(food.protein_100g) + '" ' +
                     'data-food-carbs="' + escapeHtml(food.carbs_100g || 0) + '" ' +
-                    'data-food-fat="' + escapeHtml(food.fat_100g || 0) + '">' +
+                    'data-food-fat="' + escapeHtml(food.fat_100g || 0) + '" ' +
+                    'data-food-favorite="' + (food.is_favorite ? '1' : '0') + '">' +
                     '<span class="nd-list__t">' + escapeHtml(food.full_name) + tag + '</span>' +
                     '<span class="nd-list__s">100 g · ' + num(food.kcal_100g, 0) + ' kcal · ' +
                         num(food.protein_100g, 0) + ' g de proteína</span>' +
                 '</button>' +
-                '<span class="nd-sq nd-sq--sf nd-sq--ink" aria-hidden="true">' +
-                    '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>' +
-                '</span>' +
+                favForm(food) +
             '</li>';
         }
 
@@ -181,6 +274,13 @@
             if (pickedName) {
                 pickedName.textContent = button.getAttribute('data-food-name');
             }
+            if (favToggle) {
+                const on = button.getAttribute('data-food-favorite') === '1';
+                favToggle.setAttribute('data-food-id', button.getAttribute('data-food-id'));
+                favToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+                favToggle.setAttribute('aria-label', 'Guardar ' + button.getAttribute('data-food-name') + ' en favoritos');
+                favToggle.title = on ? 'Quitar de favoritos' : 'Guardar en favoritos';
+            }
             if (pickedInfo) {
                 pickedInfo.textContent = 'Cada 100 g: ' + num(form.dataset.kcal100 || 0, 0) + ' kcal · proteína ' +
                     num(form.dataset.protein100 || 0, 0) + ' g · hidratos ' + num(form.dataset.carbs100 || 0, 0) +
@@ -212,7 +312,7 @@
         }
 
         picker.addEventListener('click', function (event) {
-            const button = event.target.closest('button[data-food-id]');
+            const button = event.target.closest('button.nd-list__pick[data-food-id]');
             if (button && picker.contains(button)) {
                 choose(button);
             }
@@ -424,7 +524,9 @@
             });
         });
 
-        show('frecuentes');
+        // Empieza en la pestaña que trae marcada la vista (Favoritos si hay).
+        const first = list.querySelector('[data-tab][aria-selected="true"]') || tabs[0];
+        show(first.getAttribute('data-tab'));
     }
 
     // -----------------------------------------------------------------
@@ -566,6 +668,7 @@
         document.querySelectorAll('.food-picker').forEach(setupPicker);
         document.querySelectorAll('[data-edit-preview]').forEach(setupEditPreview);
         document.querySelectorAll('[data-tabs]').forEach(setupTabs);
+        setupFavorites();
         setupSteppers();
         setupDiary();
         loadWeekChart();

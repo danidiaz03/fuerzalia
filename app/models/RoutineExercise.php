@@ -213,6 +213,53 @@ final class RoutineExercise extends Model
         return true;
     }
 
+    /**
+     * Pone los ejercicios de un día en el orden dado (arrastrar y soltar
+     * en el editor). $ids son los ids de routine_exercises de ESE día, del
+     * primero al último, y tienen que ser exactamente los que tiene: si
+     * falta o sobra alguno (la página estaba desfasada, o alguien mete un
+     * id de otro día o de otra persona) no se toca nada.
+     *
+     * @param array<int, int|string> $ids
+     */
+    public static function reorder(int $dayId, int $userId, array $ids): bool
+    {
+        if (RoutineDay::findForUser($dayId, $userId) === null) {
+            return false;
+        }
+
+        $ids = array_map('intval', array_values($ids));
+
+        $current = array_map('intval', array_column(Database::fetchAll(
+            'SELECT id FROM routine_exercises WHERE routine_day_id = ? ORDER BY position ASC, id ASC',
+            [$dayId]
+        ), 'id'));
+
+        if ($ids === [] || count($ids) !== count(array_unique($ids))) {
+            return false;
+        }
+
+        $sortedNew = $ids;
+        $sortedOld = $current;
+        sort($sortedNew);
+        sort($sortedOld);
+
+        if ($sortedNew !== $sortedOld) {
+            return false;
+        }
+
+        Database::transaction(static function () use ($ids, $dayId): void {
+            foreach ($ids as $index => $id) {
+                Database::query(
+                    'UPDATE routine_exercises SET position = ? WHERE id = ? AND routine_day_id = ?',
+                    [$index + 1, $id, $dayId]
+                );
+            }
+        });
+
+        return true;
+    }
+
     /** Quita un ejercicio de la rutina. */
     public static function removeForUser(int $id, int $userId): bool
     {

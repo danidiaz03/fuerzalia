@@ -15,6 +15,11 @@
 
 declare(strict_types=1);
 
+// base_path_uri() memoriza la base con el primer url(): que sea la de una
+// petición web en la raíz y no la de "php tests/run.php".
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$_SERVER['REQUEST_URI'] = '/';
+
 require_once __DIR__ . '/TestCase.php';
 
 // Todo el runner escribe dentro de este búfer de salida y no se envía al

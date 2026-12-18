@@ -14,6 +14,8 @@
  * @var array<int, array<string, mixed>> $exercises ejercicios básicos disponibles
  * @var bool                             $onboard   true si viene de la bienvenida
  * @var array<int, array<string, mixed>> $records   últimos 1RM estimados guardados
+ * @var array<int, array<string, mixed>> $repMaxes  mejor peso por repeticiones de cada ejercicio
+ *                                                  (RepMaxService::forUser; solo en /gym/maximos)
  */
 
 $accion = $onboard ? url('/bienvenida/fuerza') : url('/gym/maximos');
@@ -107,6 +109,43 @@ $stepSkip = '/bienvenida/rutina';
 $hero  = $records[0] ?? null;
 $resto = array_slice($records, 1);
 $total = count($exercises);
+
+// Mejores marcas por repeticiones: la del ejercicio de la tarjeta grande
+// va dentro de ella; las demás, en su propia sección.
+$repMaxes  = $repMaxes ?? [];
+$heroMarks = null;
+$otrasMarcas = [];
+foreach ($repMaxes as $marcas) {
+    if ($hero !== null && (int) $marcas['exercise_id'] === (int) $hero['exercise_id']) {
+        $heroMarks = $marcas;
+    } else {
+        $otrasMarcas[] = $marcas;
+    }
+}
+
+/** Rejilla «1 vez · 3 veces · …» con el mejor peso de cada columna. */
+$rejilla = static function (array $best, string $titulo) use ($cuando): string {
+    $html = '<ul class="gy-rm__grid" aria-label="' . e($titulo) . '">';
+    foreach ($best as $reps => $mark) {
+        $html .= '<li class="gy-rm__cell' . ($mark === null ? ' is-empty' : '') . '">'
+            . '<span class="gy-rm__r">' . e(RepMaxService::repsLabel((int) $reps)) . '</span>';
+        if ($mark === null) {
+            $html .= '<strong class="gy-rm__v"><span aria-hidden="true">—</span><span class="sr-only">sin marca</span></strong>';
+        } else {
+            $detalle = (int) $mark['reps'] > (int) $reps
+                ? ', con una serie de ' . (int) $mark['reps'] . ' repeticiones'
+                : '';
+            if ($mark['date'] !== null) {
+                $detalle .= ', ' . $cuando((string) $mark['date']);
+            }
+            $html .= '<strong class="gy-rm__v">' . e(RepMaxService::formatKg((float) $mark['weight'])) . '</strong>'
+                . ($detalle !== '' ? '<span class="sr-only">' . e($detalle) . '</span>' : '');
+        }
+        $html .= '</li>';
+    }
+
+    return $html . '</ul>';
+};
 ?>
 <div class="ac-max">
     <div class="page-head">
@@ -126,6 +165,12 @@ $total = count($exercises);
             </div>
             <p class="ac-max__big"><strong><?= e(format_number((float) $hero['value'], 1)) ?> kg</strong><span>fuerza estimada</span></p>
             <p class="ac-max__start">Tu rutina empieza con <strong><?= e(format_number(StrengthTestService::startingLoad((float) $hero['value']), 1)) ?> kg</strong>.</p>
+            <?php if ($heroMarks !== null) : ?>
+                <div class="gy-rm gy-rm--hero">
+                    <span class="gy-rm__label" id="rm-hero">Tu mejor marca según repeticiones</span>
+                    <?= $rejilla($heroMarks['best'], 'Mejor peso según repeticiones en ' . $hero['exercise_name']) ?>
+                </div>
+            <?php endif; ?>
         </section>
 
         <?php if ($resto !== []) : ?>
@@ -152,6 +197,8 @@ $total = count($exercises);
             </ul>
         <?php endif; ?>
 
+        <?php require __DIR__ . '/_rep-maxes.php'; ?>
+
         <?php if ($exercises !== []) : ?>
             <div class="ac-max__cta">
                 <button type="button" class="btn btn--secondary" data-reveal="#test-fuerza" aria-expanded="true">
@@ -165,6 +212,16 @@ $total = count($exercises);
             un peso que puedas mover bien y cuántas veces seguidas. Con eso calculamos tu fuerza y ponemos
             los pesos de arranque de tu rutina, para que no tengas que adivinarlos.
         </p>
+
+        <?php if ($repMaxes !== [] && $exercises !== []) : ?>
+            <div class="ac-max__cta">
+                <button type="button" class="btn btn--primary" data-reveal="#test-fuerza" aria-expanded="true">
+                    <?= icon('dumbbell') ?> Hacer el test
+                </button>
+            </div>
+        <?php endif; ?>
+
+        <?php require __DIR__ . '/_rep-maxes.php'; ?>
     <?php endif; ?>
 
     <?php if ($exercises === []) : ?>
@@ -175,7 +232,8 @@ $total = count($exercises);
             </p>
         </section>
     <?php else : ?>
-        <div id="test-fuerza" <?= $hero !== null ? 'data-reveal-target' : '' ?>>
+        <?php /* Plegado si ya hay algo que enseñar (máximos o marcas); si no, el test es la pantalla. */ ?>
+        <div id="test-fuerza" <?= $hero !== null || $repMaxes !== [] ? 'data-reveal-target' : '' ?>>
             <form method="post" action="<?= e($accion) ?>" class="ac-test" data-strength-wizard data-min="<?= e((string) $minimo) ?>">
                 <?= csrf_field() ?>
 

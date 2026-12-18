@@ -1,0 +1,90 @@
+/* =====================================================================
+   Fuerzalia · «Patio» — Ejercicio: técnica y ficha (/gym/ejercicios/{id})
+   Diseño Tecnica. Móvil: una columna. Escritorio: la técnica y la ficha
+   a la izquierda, «Tú en este ejercicio» a la derecha.
+   ===================================================================== */
+
+.ext-titleblock { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.page-head .page-head__main > .ext-titleblock { flex-basis: 0; }
+.ext-titleblock .page-title { overflow-wrap: anywhere; }
+.ext-lead { margin: 0; font-size: .9375rem; }
+
+.ext { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.ext-main, .ext-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* Técnica: el vídeo o la imagen, a todo el ancho */
+.ext-media { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ext-media .exercise-media--md { max-width: none; }
+.ext-media > .btn { align-self: flex-start; }
+.ext-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px;
+    border-radius: var(--r-card);
+    background: var(--sf);
+}
+.ext-empty__icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; border-radius: 14px;
+    background: var(--bg); color: var(--acc-ink);
+}
+.ext-empty__text { margin: 0; color: var(--mu); }
+.ext-more { border-radius: var(--r-sm); }
+.ext-more__summary {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 0 4px;
+    list-style: none; cursor: pointer; font-weight: 600;
+}
+.ext-more__summary::-webkit-details-marker { display: none; }
+.ext-more__summary .icon { width: 20px; height: 20px; color: var(--acc-ink); }
+.ext-more__chev { margin-left: auto; }
+.ext-more[open] .ext-more__chev { transform: rotate(180deg); }
+
+/* Tarjetas de la ficha */
+.ext-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 20px; background: var(--sf); min-width: 0; }
+.ext-card__title { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--font-text); font-size: 1rem; font-weight: 700; }
+.ext-card__title .icon { width: 18px; height: 18px; color: var(--acc-ink); }
+.ext-card__text { margin: 0; font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
+
+.ext-data { margin: 0; display: flex; flex-direction: column; }
+.ext-data__row {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 2px 12px; min-height: 44px; padding: 10px 0;
+    border-bottom: 1px solid var(--ln);
+}
+.ext-data__row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.ext-data__row dt { color: var(--mu); font-size: .9375rem; }
+.ext-data__row dd { margin: 0; font-weight: 600; text-align: right; }
+
+/* Tú en este ejercicio */
+.ext-you { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: var(--r-card); background: var(--tint); min-width: 0; }
+.ext-you__title { margin: 0 0 2px; font-family: var(--font-text); font-size: 1rem; font-weight: 700; }
+.ext-you__text { margin: 0; font-size: .9375rem; }
+.ext-you__sub { margin: 10px 0 0; font-family: var(--font-text); font-size: .9375rem; font-weight: 700; }
+.ext-you__btn { margin-top: 8px; background: var(--bg); }
+
+.ext-rm { margin: 6px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ext-rm__item { display: flex; flex-direction: column; padding: 8px 10px; border-radius: var(--r-xs); background: var(--bg); min-width: 0; }
+.ext-rm__label { color: var(--mu); font-size: .8125rem; overflow-wrap: anywhere; }
+.ext-rm__item strong { font-family: var(--font-display); font-weight: 800; font-size: 1.125rem; }
+
+.ext-recent { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.ext-recent__item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--ln); }
+.ext-recent__item:last-child { border-bottom: 0; }
+.ext-recent__date {
+    display: inline-flex; align-items: center;
+    min-height: 44px; min-width: 4.5rem;
+    color: var(--acc-ink); font-weight: 700;
+    text-decoration: underline; text-underline-offset: 3px;
+}
+.ext-recent__sets { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ext-recent__set { padding: 2px 8px; border-radius: 8px; background: var(--bg); font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+:root[data-font-size="muy-grande"] .ext-rm { grid-template-columns: minmax(0, 1fr); }
+
+@media (min-width: 900px) {
+    .ext { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+    .ext-side { position: sticky; top: 88px; }
+}

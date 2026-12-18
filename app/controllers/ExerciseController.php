@@ -35,6 +35,40 @@ final class ExerciseController extends Controller
     }
 
     /**
+     * GET /gym/ejercicios/{id} — «Ejercicio · técnica y ficha»: el vídeo o
+     * la imagen de la técnica, qué trabaja, sus datos y, si lo has hecho,
+     * tu mejor marca y tus últimas series. ?volver= admite solo rutas
+     * internas de una lista cerrada (ExerciseSheetService::backTarget).
+     */
+    public function show(string $id): void
+    {
+        $user     = $this->requireAuth();
+        $userId   = (int) $user['id'];
+        $exercise = ctype_digit($id) ? Exercise::findAvailable((int) $id, $userId) : null;
+
+        if ($exercise === null) {
+            flash('error', 'Ese ejercicio no existe.');
+            redirect('/gym/ejercicios');
+        }
+
+        [$backPath, $backLabel] = ExerciseSheetService::backTarget(input('volver', ''));
+
+        // Volver a un entreno solo si es tuyo; si no, al catálogo.
+        if (preg_match('#^/gym/entrenos/(\d+)$#', $backPath, $m) === 1
+            && WorkoutSession::findForUser((int) $m[1], $userId) === null) {
+            [$backPath, $backLabel] = ['/gym/ejercicios', 'Ejercicios'];
+        }
+
+        $this->pageTitle = (string) $exercise['name'];
+        $this->render('gym/exercise-show', [
+            'exercise'  => $exercise,
+            'mine'      => ExerciseSheetService::forUser($userId, (int) $exercise['id']),
+            'backPath'  => $backPath,
+            'backLabel' => $backLabel,
+        ]);
+    }
+
+    /**
      * POST /gym/ejercicios
      *
      * Se llama desde el catálogo y también en línea desde el editor de

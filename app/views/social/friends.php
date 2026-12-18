@@ -88,7 +88,7 @@
                         <?php else : ?>
                             <span class="soc-row soc-row--grow">
                         <?php endif; ?>
-                            <span class="soc-avatar" aria-hidden="true"><?= e(CoachProfile::initial((string) $friend['name'])) ?></span>
+                            <?= avatar_html($friend, 44, 'soc-avatar') ?>
                             <span class="soc-row__main">
                                 <span class="soc-row__title"><?= e($friend['name']) ?></span>
                                 <span class="soc-row__sub">

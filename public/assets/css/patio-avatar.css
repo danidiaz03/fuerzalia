@@ -1,0 +1,19 @@
+/* =====================================================================
+   Fuerzalia - Foto de perfil en los avatares (perfil-f).
+
+   avatar_html() (helpers.php) pinta la foto o la inicial. Con foto, el
+   avatar lleva .has-photo y una <img> que llena el círculo. En la
+   cabecera el enlace .avatar envuelve un .avatar__in que no ocupa caja.
+   ===================================================================== */
+.avatar { overflow: hidden; }
+.avatar__in { display: contents; }
+.has-photo, .avatar:has(> .has-photo) { padding: 0; background: var(--sf); }
+.has-photo > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+}
+.avatar__in.has-photo > img { border-radius: 50%; }
+.avatar:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }

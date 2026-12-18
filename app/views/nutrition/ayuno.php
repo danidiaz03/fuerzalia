@@ -27,6 +27,7 @@ $whenText     = static function (int $ts): string {
 };
 
 $protocols = [
+    '14_10'  => ['14:10', 'suave'],
     '16_8'   => ['16:8', 'el habitual'],
     '18_6'   => ['18:6', 'exigente'],
     '20_4'   => ['20:4', 'muy exigente'],

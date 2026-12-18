@@ -209,10 +209,10 @@ $keepRoutine = static function (bool $active) use ($routine): string {
                         </div>
                     </details>
 
-                    <button type="button" class="gy-act" data-gy-print hidden>
-                        <span class="gy-act__icon"><?= icon('printer') ?></span>
-                        <span class="gy-act__text"><span class="gy-act__t">Imprimir o guardar en PDF</span><span class="gy-act__s">Para llevarla en papel</span></span>
-                    </button>
+                    <a class="gy-act" href="<?= e(url('/gym/rutinas/' . $routineId . '/imprimir')) ?>">
+                        <span class="gy-act__icon"><?= icon('file-text') ?></span>
+                        <span class="gy-act__text"><span class="gy-act__t">Descargar en PDF</span><span class="gy-act__s">Para imprimirla o llevarla en papel</span></span>
+                    </a>
 
                     <form method="post" action="<?= e(url('/gym/rutinas/' . $routineId)) ?>">
                         <?= csrf_field() ?>
@@ -327,7 +327,8 @@ $keepRoutine = static function (bool $active) use ($routine): string {
                 <p class="gy-note"><?= icon('info') ?> <?= e($day['notes']) ?></p>
             <?php endif; ?>
 
-            <div class="gy-exlist" aria-label="Ejercicios de <?= e($day['name']) ?>">
+            <div class="gy-exlist" aria-label="Ejercicios de <?= e($day['name']) ?>"
+                 data-gy-sortable data-url="<?= e(url('/gym/dias/' . $dayId . '/orden')) ?>">
                 <?php if ($exercises === []) : ?>
                     <p class="gy-note">Sin ejercicios. Añade el primero aquí abajo.</p>
                 <?php endif; ?>
@@ -342,9 +343,16 @@ $keepRoutine = static function (bool $active) use ($routine): string {
                         : (string) ($item['notes'] ?? '');
                     $formId       = 'ex-form-' . $itemId;
                     ?>
-                    <article class="gy-ex<?= $enSuperserie ? ' is-ss' : '' ?><?= $enSuperserie && !$item['superset_last'] ? ' is-ss-linked' : '' ?>" id="ej-<?= e((string) $itemId) ?>">
+                    <article class="gy-ex<?= $enSuperserie ? ' is-ss' : '' ?><?= $enSuperserie && !$item['superset_last'] ? ' is-ss-linked' : '' ?>" id="ej-<?= e((string) $itemId) ?>"
+                             data-gy-sort-item="<?= e((string) $itemId) ?>" data-name="<?= e($item['name']) ?>"
+                             data-ss="<?= e((string) ($item['superset_group'] ?? '')) ?>">
                         <div class="gy-ex__head">
-                            <span class="gy-ex__n" aria-hidden="true"><?= e((string) ($position + 1)) ?></span>
+                            <span class="gy-ex__n" aria-hidden="true" data-gy-sort-n><?= e((string) ($position + 1)) ?></span>
+                            <button type="button" class="gy-ex__grip" data-gy-grip hidden
+                                    aria-label="Mover <?= e($item['name']) ?>, puesto <?= e((string) ($position + 1)) ?> de <?= e((string) count($exercises)) ?>"
+                                    aria-describedby="gy-sort-help">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>
+                            </button>
                             <div class="gy-ex__name">
                                 <?php if ($enSuperserie) : ?>
                                     <span class="gy-flag gy-flag--acc"><?= icon('repeat') ?> Superserie <?= e((string) $item['superset_group']) ?> · <?= e((string) $item['superset_index']) ?> de <?= e((string) $item['superset_size']) ?></span>
@@ -358,33 +366,32 @@ $keepRoutine = static function (bool $active) use ($routine): string {
                                 <div class="sheet__panel" role="dialog" aria-labelledby="gy-exmenu-<?= e((string) $itemId) ?>">
                                     <div class="sheet__head">
                                         <div class="gy-sheet__head-text">
-                                            <span class="gy-sheet__kicker"><?= e($dayShort) ?> · ejercicio <?= e((string) ($position + 1)) ?> de <?= e((string) count($exercises)) ?></span>
+                                            <span class="gy-sheet__kicker"><?= e($dayShort) ?> · ejercicio <span data-gy-sort-pos><?= e((string) ($position + 1)) ?></span> de <?= e((string) count($exercises)) ?></span>
                                             <h2 class="sheet__title" id="gy-exmenu-<?= e((string) $itemId) ?>"><?= e($item['name']) ?></h2>
                                         </div>
                                         <button type="button" class="gy-icon-btn" data-sheet-close aria-label="Cerrar"><?= icon('x') ?></button>
                                     </div>
 
                                     <div class="gy-acts">
-                                        <?php if ($position > 0) : ?>
-                                            <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $itemId . '/mover')) ?>">
-                                                <?= csrf_field() ?>
-                                                <input type="hidden" name="direccion" value="up">
-                                                <button type="submit" class="gy-act">
-                                                    <span class="gy-act__icon"><?= icon('arrow-up') ?></span>
-                                                    <span class="gy-act__text"><span class="gy-act__t">Subir un puesto</span></span>
-                                                </button>
-                                            </form>
-                                        <?php endif; ?>
-                                        <?php if ($position < $lastEx) : ?>
-                                            <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $itemId . '/mover')) ?>">
-                                                <?= csrf_field() ?>
-                                                <input type="hidden" name="direccion" value="down">
-                                                <button type="submit" class="gy-act">
-                                                    <span class="gy-act__icon"><?= icon('arrow-down') ?></span>
-                                                    <span class="gy-act__text"><span class="gy-act__t">Bajar un puesto</span></span>
-                                                </button>
-                                            </form>
-                                        <?php endif; ?>
+                                        <?php /* Siempre están los dos: con JavaScript se mueven sin recargar y se enseñan u ocultan según el puesto. */ ?>
+                                        <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $itemId . '/mover')) ?>"
+                                              data-gy-move="up"<?= $position > 0 ? '' : ' hidden' ?>>
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="direccion" value="up">
+                                            <button type="submit" class="gy-act">
+                                                <span class="gy-act__icon"><?= icon('arrow-up') ?></span>
+                                                <span class="gy-act__text"><span class="gy-act__t">Subir un puesto</span></span>
+                                            </button>
+                                        </form>
+                                        <form method="post" action="<?= e(url('/gym/rutina-ejercicios/' . $itemId . '/mover')) ?>"
+                                              data-gy-move="down"<?= $position < $lastEx ? '' : ' hidden' ?>>
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="direccion" value="down">
+                                            <button type="submit" class="gy-act">
+                                                <span class="gy-act__icon"><?= icon('arrow-down') ?></span>
+                                                <span class="gy-act__text"><span class="gy-act__t">Bajar un puesto</span></span>
+                                            </button>
+                                        </form>
 
                                         <details class="gy-sub">
                                             <summary class="gy-act">
@@ -601,6 +608,11 @@ $keepRoutine = static function (bool $active) use ($routine): string {
         </div>
     </details>
 <?php endif; ?>
+
+<!-- Ordenar ejercicios: ayuda para el asa y aviso del puesto nuevo -->
+<p class="sr-only" id="gy-sort-help">Arrastra para cambiar el orden, o pulsa las flechas arriba y abajo.</p>
+<div class="sr-only" aria-live="polite" aria-atomic="true" data-gy-sort-live></div>
+<p class="gy-sort-toast" role="alert" data-gy-sort-error hidden></p>
 
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
 <script src="<?= e(asset('js/gym-patio.js')) ?>" defer></script>

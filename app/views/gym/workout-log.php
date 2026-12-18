@@ -635,6 +635,10 @@ $clockText = $elapsed >= 3600
                 </summary>
                 <div class="ex-option__body">
                     <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
+                    <a class="btn btn--secondary btn--sm ex-option__more"
+                       href="<?= e(url('/gym/ejercicios/' . $exerciseId) . '?volver=' . rawurlencode('/gym/entrenos/' . (int) $session['id'])) ?>">
+                        <?= icon('book') ?> Técnica y ficha completa
+                    </a>
                 </div>
             </details>
 
@@ -677,6 +681,27 @@ $clockText = $elapsed >= 3600
                     </div>
                 </details>
             <?php endif; ?>
+
+            <?php
+            // «Quitar de este entreno» (WorkoutRemovalService): sus series de
+            // hoy se borran y, si viene de la rutina, no vuelve a salir hoy.
+            $seriesHoy = count($block['sets']);
+            $avisoQuitar = '¿Quitar «' . $block['exercise_name'] . '» de este entreno? '
+                . ($seriesHoy === 1 ? 'Se borra su serie de hoy. ' : ($seriesHoy > 1 ? 'Se borran sus ' . $seriesHoy . ' series de hoy. ' : ''))
+                . 'La rutina no cambia.';
+            ?>
+            <form method="post" action="<?= e($sessionUrl . '/quitar') ?>" class="ex-option ex-option--remove"
+                  data-ex-remove data-confirm="<?= e($avisoQuitar) ?>" data-confirm-ok="Sí, quitar">
+                <?= csrf_field() ?>
+                <input type="hidden" name="exercise_id" value="<?= e((string) $exerciseId) ?>">
+                <button type="submit" class="ex-option__summary ex-option__btn">
+                    <span class="ex-option__icon" aria-hidden="true"><?= icon('trash') ?></span>
+                    <span class="ex-option__text">
+                        <span class="ex-option__title">Quitar de este entreno</span>
+                        <span class="ex-option__sub">Solo hoy: la rutina no cambia</span>
+                    </span>
+                </button>
+            </form>
         </div>
     </section>
 <?php endforeach; ?>

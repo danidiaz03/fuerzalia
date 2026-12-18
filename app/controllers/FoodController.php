@@ -73,6 +73,9 @@ final class FoodController extends Controller
             // se ofrece el botón para pedirlo expresamente.
             'offerRemoteSearch' => $query !== '' && !$fewResults && !$forcedRemote,
             'ownFoods'      => Food::ownedBy($userId, 200),
+            // Estrella: los favoritos tienen su lista y se marcan en cada fila.
+            'favoriteFoods' => FoodFavorite::foodsFor($userId, 50),
+            'favoriteIds'   => FoodFavorite::idSetFor($userId),
             // comer-mejor: porciones reales de cada alimento propio.
             'portions'      => FoodPortion::forFoods(array_map(
                 static fn (array $food): int => (int) $food['id'],
@@ -252,6 +255,46 @@ final class FoodController extends Controller
         redirect('/nutricion/alimentos');
     }
 
+    /**
+     * POST /nutricion/alimentos/{id}/favorito  (favorito=1 marca, 0 quita)
+     *
+     * Se manda el estado que se quiere, no «cambiar»: así repetirlo (la
+     * cola sin conexión, un doble toque) no lo deja al revés. Con fetch
+     * responde JSON; sin JavaScript es un formulario normal y vuelve a
+     * la página de la que vino.
+     */
+    public function favorite(string $id): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $isJson = is_json_request() && $_POST === [];
+        $data   = $isJson ? $this->jsonInput() : $_POST;
+        $want   = in_array((string) ($data['favorito'] ?? '1'), ['1', 'true', 'on'], true);
+
+        $state = FoodFavorite::set($userId, (int) $id, $want);
+
+        if ($state === null) {
+            $message = Food::findAvailable((int) $id, $userId) === null
+                ? 'Ese alimento no está disponible.'
+                : 'Ya tienes ' . FoodFavorite::MAX_PER_USER . ' favoritos. Quita alguno para guardar otro.';
+
+            if (is_json_request()) {
+                $this->jsonError($message, 422);
+            }
+
+            flash('error', $message);
+            back('/nutricion/alimentos');
+        }
+
+        if (is_json_request()) {
+            $this->jsonOk(['food_id' => (int) $id, 'favorite' => $state]);
+        }
+
+        flash('success', $state ? 'Guardado en favoritos.' : 'Quitado de favoritos.');
+        back('/nutricion/alimentos');
+    }
+
     /** Error al leer la etiqueta, en el formato que corresponda. */
     private function failLabel(string $message, string $fallbackUrl): never
     {
@@ -326,6 +369,7 @@ final class FoodController extends Controller
                 'serving_g'     => $food['serving_g'] === null ? null : (int) $food['serving_g'],
                 'serving_label' => $food['serving_label'],
                 'is_own'        => $food['user_id'] !== null,
+                'is_favorite'   => (int) ($food['is_favorite'] ?? 0) === 1,
                 'source'        => $food['source'],
             ], $results),
         ]);

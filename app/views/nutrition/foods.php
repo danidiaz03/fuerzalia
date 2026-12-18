@@ -19,7 +19,11 @@
  * @var string      $suggestedMeal comida que toca a esta hora
  * @var array<int, array<string, mixed>> $suggestions lo que sueles tomar en esa comida
  * @var string      $today
+ * @var array<int, array<string, mixed>> $favoriteFoods alimentos con estrella
+ * @var array<int, true> $favoriteIds ids de los favoritos
  */
+$favoriteFoods = $favoriteFoods ?? [];
+$favoriteIds   = $favoriteIds ?? [];
 
 $confidenceLabels = [
     'high'   => ['label' => 'Lectura fiable',      'class' => 'tag--success'],
@@ -302,6 +306,13 @@ $openCreate = $labelAnalysis !== null || $hasError;
                                 proteína <?= e(format_number((float) $food['protein_100g'], 0)) ?> g
                             </span>
                         </span>
+                        <?php
+                        $favId = (int) $food['id'];
+                        $favOn = isset($favoriteIds[$favId]);
+                        $favName = Food::fullName($food);
+                        $favBg = 'bg';
+                        require __DIR__ . '/_fav-star.php';
+                        ?>
                     </li>
                 <?php endforeach; ?>
             </ul>
@@ -354,6 +365,44 @@ $openCreate = $labelAnalysis !== null || $hasError;
                 </li>
             <?php endforeach; ?>
         </ul>
+    </section>
+<?php endif; ?>
+
+<!-- Favoritos -->
+<?php if ($query === '') : ?>
+    <section class="nfo-block" id="favoritos" aria-labelledby="nfo-favs">
+        <h2 class="nd-h2" id="nfo-favs">Favoritos</h2>
+        <?php if ($favoriteFoods === []) : ?>
+            <p class="nfo-empty">Marca un alimento con la estrella al buscarlo y saldrá aquí y el primero cuando añadas comida.</p>
+        <?php else : ?>
+            <ul class="nd-list nd-list--card">
+                <?php foreach ($favoriteFoods as $food) : ?>
+                    <?php $foodServing = (float) ($food['serving_g'] ?? 0); ?>
+                    <li class="nd-list__row">
+                        <span class="nd-list__main">
+                            <span class="nd-list__t">
+                                <?= e($food['name']) ?><?php if (!empty($food['brand'])) : ?> <span class="nfo-brand">· <?= e($food['brand']) ?></span><?php endif; ?>
+                                <?php if ($food['user_id'] !== null) : ?><span class="tag">tuyo</span><?php endif; ?>
+                            </span>
+                            <span class="nd-list__s">
+                                <?php if ($foodServing > 0) : ?>
+                                    <?= e(format_number($foodServing, 0)) ?> g · <?= e(format_number((float) $food['kcal_100g'] * $foodServing / 100, 0)) ?> kcal
+                                <?php else : ?>
+                                    100 g · <?= e(format_number((float) $food['kcal_100g'], 0)) ?> kcal
+                                <?php endif; ?>
+                            </span>
+                        </span>
+                        <?php
+                        $favId = (int) $food['id'];
+                        $favOn = true;
+                        $favName = Food::fullName($food);
+                        $favBg = 'bg';
+                        require __DIR__ . '/_fav-star.php';
+                        ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
     </section>
 <?php endif; ?>
 
@@ -458,6 +507,13 @@ $openCreate = $labelAnalysis !== null || $hasError;
                             </form>
                         </div>
                     </details>
+                    <?php
+                    $favId = (int) $food['id'];
+                    $favOn = isset($favoriteIds[$favId]);
+                    $favName = Food::fullName($food);
+                    $favBg = 'bg';
+                    require __DIR__ . '/_fav-star.php';
+                    ?>
                 </li>
             <?php endforeach; ?>
         </ul>
