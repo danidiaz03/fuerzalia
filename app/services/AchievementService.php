@@ -356,4 +356,26 @@ final class AchievementService
     {
         return self::currentStreak($userId);
     }
+
+    /**
+     * Cuánto falta para los logros que se cuentan (rediseño «Patio»,
+     * página /logros): código => [llevas, hacen falta].
+     *
+     * @return array<string, array{0: int, 1: int}>
+     */
+    public static function progressFor(int $userId): array
+    {
+        $workouts = self::realWorkoutCount($userId);
+        $streak   = self::currentStreak($userId);
+
+        return [
+            'primer_entreno' => [min($workouts, 1), 1],
+            'entrenos_10'    => [min($workouts, 10), 10],
+            'entrenos_50'    => [min($workouts, 50), 50],
+            'racha_7'        => [min($streak, 7), 7],
+            'racha_30'       => [min($streak, 30), 30],
+            'comidas_7_dias' => [min(self::mealDaysCount($userId), 7), 7],
+            'peso_10'        => [min(self::realWeightCount($userId), 10), 10],
+        ];
+    }
 }

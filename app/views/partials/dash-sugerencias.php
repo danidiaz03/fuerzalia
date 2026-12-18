@@ -7,21 +7,22 @@
  * JavaScript, en ese caso se queda un enlace al diario y ya.
  */
 ?>
-<section class="card card--compact" data-suggestions>
-    <div class="card__header">
-        <h2 class="card__title">Lo que sueles tomar</h2>
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion')) ?>">Diario</a>
+<section class="card home-card" data-suggestions>
+    <div class="home-card__head">
+        <span class="home-card__icon" aria-hidden="true"><?= icon('clock') ?></span>
+        <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/nutricion')) ?>">Lo que sueles tomar</a></h2>
+        <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
     </div>
 
-    <p class="card__note" data-suggestions-meal>A esta hora del día.</p>
+    <p class="home-card__detail" data-suggestions-meal>A esta hora del día.</p>
 
-    <ul class="list list--compact" data-suggestions-list>
+    <ul class="home-card__list" data-suggestions-list>
         <li class="list__item skeleton" aria-hidden="true">&nbsp;</li>
         <li class="list__item skeleton" aria-hidden="true">&nbsp;</li>
         <li class="list__item skeleton" aria-hidden="true">&nbsp;</li>
     </ul>
 
     <noscript>
-        <p class="card__note">Abre el <a href="<?= e(url('/nutricion')) ?>">diario</a> para añadir una comida.</p>
+        <p class="home-card__detail">Abre el diario para añadir una comida.</p>
     </noscript>
 </section>

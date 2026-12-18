@@ -1151,6 +1151,17 @@ Criterios que sigue la interfaz, por si se añade algo nuevo:
 - **Elegir día de un toque.** El diario de comidas lleva arriba la semana como una tira de siete días con un anillo de las calorías de cada uno; el calendario (para saltar más lejos) es un icono que abre el selector del sistema (`[data-date-picker]`). En «Empezar entreno» cada día de rutina es un botón que lo empieza directamente, con el que toca primero; la fecha de un entreno pasado va plegada.
 - **Cambiar el entreno que toca.** Debajo de «Empezar entreno», la tarjeta «Hoy» enseña los demás días de la rutina como botones («¿Hoy prefieres otro?»): tocaba empuje y haces tirón con un toque. También «Libre» y «Otra rutina o fecha».
 
+### Diseño «Patio» (diciembre de 2026)
+
+La interfaz sigue el sistema «Patio», diseñado en el lienzo «Fuerzalia · rediseño» de Claude Design (hojas «Sistema · Fundamentos», «Sistema · Componentes» y unas 130 pantallas).
+
+- **CSS en capas.** `main.css` es la base de siempre. `patio.css` se carga detrás y la pisa: tokens, fuentes, componentes comunes y estructura de página. Cada parte de la app tiene su archivo `patio-<parte>.css` (inicio, entreno, comida, acceso, gym, cuerpo, ia-perfil, social), que `layouts/header.php` carga solo con un `glob`.
+- **Tokens.** `--bg`, `--sf` (superficie), `--ln`, `--tx`, `--mu`, `--tint`, `--acc` (relleno), `--acc-ink` (acento como texto, 4,5:1), `--acc-strong`, estados (`--ok`, `--warn`, `--err`…), invertidos (`--inv`), radios 10/14/18/22/28 y tiempos 120/220/600 ms. Cambian con `data-theme`, `prefers-color-scheme`, `data-accent` (azul cielo por defecto; naranja, verde, morado y rosa), `data-font-size` y `data-contrast`. Las variables antiguas (`--color-*`) apuntan a los tokens nuevos con `:root:not(#_)`, para ganar a las reglas de tema de `main.css`.
+- **Letra.** Bricolage Grotesque (títulos y cifras) y Figtree (texto), en woff2 variable desde `public/assets/fonts` (licencia OFL); la CSP no deja cargar Google Fonts.
+- **Estructura.** En el móvil, la cabecera y la barra inferior flotante solo salen en las pantallas principales (`/`, `/gym`, `/nutricion`, `/ia`, `/gym/progreso`, `body.is-tab`). Las demás (`body.is-sub`) traen su propia cabecera con «volver» (`back_link()`, botón de 44 px). El registro del entreno es `body.is-focus`, sin navegación. En escritorio la navegación va en una fila de 72 px con el buscador (Ctrl K) y el contenido mide 1200 px como mucho.
+- **Teclado.** Hay `interactive-widget=resizes-content` en la meta viewport. En iOS, `app.js` mide con `visualViewport` lo que tapa el teclado y lo deja en `--kb`; `.patio-dock` (el botón principal de un formulario) sube con él y la barra inferior se esconde.
+- **Iconos.** `icon()` usa primero los del diseño (`$patio` en `helpers.php`): línea, 24 × 24 y trazo 1,9.
+
 ### Accesibilidad
 
 Lo que la app cuida para que se pueda usar con teclado, lector de pantalla o poca vista:

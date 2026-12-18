@@ -22,9 +22,29 @@ final class MobilityController extends Controller
     {
         $user = $this->requireAuth();
 
-        $this->pageTitle = 'Movilidad y estiramientos';
+        $routines = MobilityRoutine::all();
+
+        // Rediseño «Patio»: «Te viene bien hoy». Si ya has entrenado hoy,
+        // estirar; si no, por la mañana movilidad y después, calentar.
+        $trainedToday = (int) Database::value(
+            "SELECT COUNT(*) FROM workout_sessions
+              WHERE user_id = ? AND session_date = CURDATE() AND finished_at IS NOT NULL AND kind = 'strength'",
+            [(int) $user['id']]
+        ) > 0;
+        $wanted = $trainedToday ? 'stretch' : ((int) date('G') < 12 ? 'mobility' : 'warmup');
+        $suggested = null;
+        foreach ($routines as $routine) {
+            if ((string) $routine['purpose'] === $wanted) {
+                $suggested = $routine;
+                break;
+            }
+        }
+
+        $this->pageTitle = 'Movilidad';
         $this->render('gym/mobility-index', [
-            'routines' => MobilityRoutine::all(),
+            'routines'  => $routines,
+            'suggested' => $suggested ?? ($routines[0] ?? null),
+            'trainedToday' => $trainedToday,
             'recent'   => MobilityRoutine::recentSessions((int) $user['id'], 5),
             // Si se llega desde el entreno, al terminar se vuelve a él.
             'backTo'   => $this->safeReturnTo(),

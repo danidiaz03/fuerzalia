@@ -55,6 +55,8 @@ final class BodyController extends Controller
             'latestValues'   => ['neck_cm' => $neck, 'waist_cm' => $waist, 'hips_cm' => $hips],
             'fieldsWithData' => $withData,
             'selectedField'  => $selected,
+            // La gráfica se dibuja en el servidor (SVG con los colores del tema).
+            'chartSeries'    => $selected === '' ? [] : BodyMeasurement::series($userId, $selected, 365),
             'bodyFat'        => $bodyFat,
             'bodyFatLabel'   => BodyCompositionService::bodyFatLabel($bodyFat, $sex),
             'bodyFatMissing' => BodyCompositionService::missingFor($sex, $height, $neck, $waist, $hips),
@@ -339,11 +341,36 @@ final class BodyController extends Controller
             $byId[(int) $photo['id']] = $photo;
         }
 
+        $left  = $byId[$leftId] ?? null;
+        $right = $byId[$rightId] ?? null;
+
+        // Qué cambió entre las dos fechas: el peso y la cintura más
+        // cercanos (ese día o antes) a cada foto.
+        $changes = [];
+        if ($left !== null && $right !== null) {
+            $from = min((string) $left['taken_on'], (string) $right['taken_on']);
+            $to   = max((string) $left['taken_on'], (string) $right['taken_on']);
+            $near = static function (string $sql, string $date) use ($userId): ?float {
+                $value = Database::value($sql, [$userId, $date]);
+
+                return $value === null ? null : (float) $value;
+            };
+            $weightSql = 'SELECT weight_kg FROM body_weights WHERE user_id = ? AND measured_on <= ? ORDER BY measured_on DESC LIMIT 1';
+            $waistSql  = 'SELECT waist_cm FROM body_measurements WHERE user_id = ? AND waist_cm IS NOT NULL AND measured_on <= ? ORDER BY measured_on DESC LIMIT 1';
+            $changes = [
+                'from'  => $from,
+                'to'    => $to,
+                'weight' => [$near($weightSql, $from), $near($weightSql, $to)],
+                'waist'  => [$near($waistSql, $from), $near($waistSql, $to)],
+            ];
+        }
+
         $this->pageTitle = 'Comparar fotos';
         $this->render('body/compare', [
-            'photos' => $photos,
-            'left'   => $byId[$leftId] ?? null,
-            'right'  => $byId[$rightId] ?? null,
+            'photos'  => $photos,
+            'left'    => $left,
+            'right'   => $right,
+            'changes' => $changes,
         ]);
     }
 }

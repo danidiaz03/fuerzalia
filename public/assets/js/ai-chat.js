@@ -40,8 +40,12 @@
 
         const article = document.createElement('article');
         article.className = 'chat__msg chat__msg--' + role + (pending ? ' chat__msg--pending' : '');
+        if (pending) {
+            // «Pensando…» con una ruedita; el lector de pantalla lo anuncia.
+            article.setAttribute('role', 'status');
+        }
         article.innerHTML =
-            '<span class="chat__author">' + (role === 'user' ? 'Tú' : 'Asistente') + '</span>' +
+            '<span class="chat__author sr-only">' + (role === 'user' ? 'Tú' : 'Asistente') + '</span>' +
             '<div class="chat__body">' + escapeHtml(text).replace(/\n/g, '<br>') + '</div>';
 
         log.appendChild(article);
@@ -90,6 +94,7 @@
             const pending = appendMessage(log, 'assistant', 'Pensando…', true);
 
             textarea.value = '';
+            grow();
             textarea.disabled = true;
             if (button) {
                 button.disabled = true;
@@ -103,6 +108,7 @@
                 }
             }).then(function (data) {
                 pending.classList.remove('chat__msg--pending');
+                pending.removeAttribute('role');
                 pending.querySelector('.chat__body').innerHTML =
                     escapeHtml(data.reply).replace(/\n/g, '<br>');
 
@@ -112,7 +118,12 @@
                 }
 
                 if (quotaBox && data.quota) {
-                    quotaBox.textContent = data.quota.left + ' de ' + data.quota.limit + ' consultas hoy';
+                    const left = data.quota.left;
+                    quotaBox.textContent = left <= 0
+                        ? 'Has agotado las preguntas de hoy. Mañana vuelves a tener ' + data.quota.limit + '.'
+                        : 'Te ' + (left === 1 ? 'queda 1 pregunta' : 'quedan ' + left + ' preguntas') + ' hoy.';
+                    // Solo se enseña cuando quedan pocas.
+                    quotaBox.hidden = left > Math.max(1, Math.floor(data.quota.limit / 4));
 
                     if (data.quota.left <= 0) {
                         textarea.disabled = true;
@@ -133,6 +144,7 @@
                 pending.remove();
                 showError(error.message);
                 textarea.value = message; // No perdemos lo escrito.
+                grow();
                 textarea.disabled = false;
                 if (button) {
                     button.disabled = false;
@@ -140,16 +152,44 @@
             });
         });
 
-        // Ctrl+Enter (o Cmd+Enter) envía.
+        function send() {
+            form.requestSubmit ? form.requestSubmit() : form.submit();
+        }
+
+        // La caja crece con lo escrito, hasta unas seis líneas.
+        function grow() {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 168) + 'px';
+        }
+        textarea.addEventListener('input', grow);
+
+        // Intro envía; Mayúsculas+Intro hace salto de línea. Ctrl/Cmd+Intro también envía.
         textarea.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
                 event.preventDefault();
-                form.requestSubmit ? form.requestSubmit() : form.submit();
+                if ((textarea.value || '').trim() !== '') {
+                    send();
+                }
             }
         });
 
-        // Al abrir un hilo largo, empezamos por el final.
-        log.scrollTop = log.scrollHeight;
+        // Ideas: un toque pregunta directamente.
+        document.querySelectorAll('[data-chat-suggest]').forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                if (textarea.disabled) {
+                    return;
+                }
+                textarea.value = chip.getAttribute('data-chat-suggest') || '';
+                send();
+            });
+        });
+
+        // Al abrir un hilo largo, empezamos por el final (la página entera
+        // hace scroll: la conversación ya no va en una caja con altura fija).
+        const last = log.lastElementChild;
+        if (last && log.querySelector('.chat__msg')) {
+            last.scrollIntoView({ block: 'end' });
+        }
     }
 
     function init() {

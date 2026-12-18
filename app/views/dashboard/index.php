@@ -2,6 +2,12 @@
 /**
  * Inicio: resumen del día.
  *
+ * Arriba «Hoy» (partials/hoy.php): la tarjeta con lo que toca, la semana,
+ * los tres anillos del día y «Apuntar rápido». Debajo, «Tus tarjetas»:
+ * todas con la misma forma (icono en un cuadrado tintado, título, cifra
+ * grande, una línea de detalle y como mucho dos acciones; la tarjeta
+ * entera abre su apartado), en el orden que elija cada persona.
+ *
  * @var array<string, mixed>      $profile
  * @var bool                      $profileReady
  * @var array<string, float>      $todayTotals
@@ -44,13 +50,45 @@ $greeting = $hour < 6 ? 'Buenas noches' : ($hour < 14 ? 'Buenos días' : ($hour 
 /** @var array<string, string> $widgetHtml */
 $widgetHtml   = [];
 $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
+
+// «Apuntar rápido»: cuatro botones grandes, en la columna de «Hoy».
+ob_start();
+?>
+<section class="apuntar" aria-labelledby="apuntar-title">
+    <h2 class="apuntar__title" id="apuntar-title">Apuntar rápido</h2>
+    <div class="apuntar__grid">
+        <a class="apuntar__item" href="<?= e(url('/nutricion')) ?>">
+            <span class="apuntar__icon" aria-hidden="true"><?= icon('utensils') ?></span> Comida
+        </a>
+        <a class="apuntar__item" href="<?= e(url('/nutricion/foto')) ?>">
+            <span class="apuntar__icon" aria-hidden="true"><?= icon('camera') ?></span> Foto
+        </a>
+        <a class="apuntar__item" href="<?= e(url('/gym/peso')) ?>">
+            <span class="apuntar__icon" aria-hidden="true"><?= icon('scale') ?></span> Peso
+        </a>
+        <a class="apuntar__item" href="<?= e(url('/ia')) ?>">
+            <span class="apuntar__icon" aria-hidden="true"><?= icon('chat') ?></span> Preguntar
+        </a>
+    </div>
+</section>
+<?php
+$hoyAside = (string) ob_get_clean();
+
+// «Empieza bien» va pegada a «Hoy» mientras la cuenta es nueva: tiene su
+// propio «Ocultar esta tarjeta» y no entra en «Personalizar inicio».
+ob_start();
+if (!in_array('checklist', $widgetLayout['hidden'], true)) {
+    require VIEWS_PATH . '/partials/dash-checklist.php';
+}
+$hoyAfter = trim((string) ob_get_clean());
+$hoyFirst = $lastSession === null;
 ?>
 <h1 class="sr-only"><?= e($greeting) ?>, <?= e(preg_split('/\s+/u', trim((string) $user['name']))[0] ?? '') ?></h1>
 
 <?php require VIEWS_PATH . '/partials/hoy.php'; ?>
 
 <?php if (!$profileReady) : ?>
-    <div class="alert alert--warning">
+    <div class="alert alert--warning dash-alert">
         <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
         <span>
             Aún no tenemos tus calorías objetivo.
@@ -59,164 +97,110 @@ $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
     </div>
 <?php endif; ?>
 
-<?php ob_start(); require VIEWS_PATH . '/partials/dash-checklist.php'; $widgetHtml['checklist'] = trim((string) ob_get_clean()); ?>
-
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-entrenador.php'; $widgetHtml['entrenador'] = trim((string) ob_get_clean()); ?>
 
 <?php require VIEWS_PATH . '/partials/instalar-app.php'; ?>
 
-<!-- Apuntar algo en un toque: lo de todos los días, con iconos -->
-<nav class="quick-row" aria-label="Apuntar rápido">
-    <a class="quick-row__item" href="<?= e(url('/nutricion')) ?>">
-        <span class="quick-row__icon"><?= icon('utensils') ?></span> Comida
-    </a>
-    <a class="quick-row__item" href="<?= e(url('/nutricion/foto')) ?>">
-        <span class="quick-row__icon"><?= icon('camera') ?></span> Foto
-    </a>
-    <a class="quick-row__item" href="<?= e(url('/gym/peso')) ?>">
-        <span class="quick-row__icon"><?= icon('scale') ?></span> Peso
-    </a>
-    <a class="quick-row__item" href="<?= e(url('/ia')) ?>">
-        <span class="quick-row__icon"><?= icon('sparkles') ?></span> Preguntar
-    </a>
-</nav>
-
 <?php ob_start(); ?>
     <!-- Calorías de hoy -->
-    <section class="card card--compact">
-        <div class="card__header">
-            <h2 class="card__title">Calorías de hoy</h2>
-            <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion')) ?>">Diario</a>
+    <section class="card home-card">
+        <div class="home-card__head">
+            <span class="home-card__icon" aria-hidden="true"><?= icon('utensils') ?></span>
+            <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/nutricion')) ?>">Calorías de hoy</a></h2>
+            <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
         </div>
 
-        <?php if ($remaining === null) : ?>
-            <p class="big-number">—<span class="big-number__unit">kcal</span></p>
-        <?php else : ?>
-            <?php
-            $isOver  = $remaining < 0;
-            $percent = min(100, ($eaten / $targetKcal) * 100);
-            ?>
-            <div class="ring-card">
-                <div class="ring <?= $isOver ? 'ring--over' : '' ?>"
-                     style="--pct: <?= e((string) round($percent, 1)) ?>" role="img"
-                     aria-label="Has comido <?= e(format_number($eaten, 0)) ?> de <?= e(format_number($targetKcal, 0)) ?> kcal">
-                    <div class="ring__inner">
-                        <strong class="ring__value"><?= e(format_number(abs($remaining), 0)) ?></strong>
-                        <span class="ring__label"><?= $isOver ? 'kcal de más' : 'kcal restantes' ?></span>
-                    </div>
-                </div>
-                <div class="ring-card__side">
-                    <div class="kpi">
-                        <span class="kpi__label">Comido</span>
-                        <span><strong><?= e(format_number($eaten, 0)) ?></strong> <small>kcal</small></span>
-                    </div>
-                    <div class="kpi">
-                        <span class="kpi__label">Objetivo</span>
-                        <span><strong><?= e(format_number($targetKcal, 0)) ?></strong> <small>kcal</small></span>
-                    </div>
-                    <div class="kpi">
-                        <span class="kpi__label">Registros</span>
-                        <span><strong><?= e((string) ($todayTotals['entries'] ?? 0)) ?></strong> <small>hoy</small></span>
-                    </div>
-                </div>
-            </div>
-        <?php endif; ?>
-
-        <?php if (($weeklyBudget ?? null) !== null) : ?>
-            <!-- comer-mejor: presupuesto semanal en vez de objetivo diario fijo -->
-            <p class="budget-line">
-                <?= icon('target') ?>
-                <strong><?= e($weeklyBudget['sentence']) ?></strong>
-                <small>
-                    De lunes a domingo tienes <?= e(format_number((float) $weeklyBudget['budget'], 0)) ?> kcal.
-                    Hoy te tocan <?= e(format_number((float) $weeklyBudget['day_target'], 0)) ?>.
-                </small>
-            </p>
-        <?php endif; ?>
-
-        <?php if ($targetKcal > 0) : ?>
-            <?php
-            $barTotals = $todayTotals;
-            $barTargets = [
-                'kcal'    => $targetKcal,
-                'protein' => (int) ($profile['target_protein_g'] ?? 0),
-                'carbs'   => (int) ($profile['target_carbs_g'] ?? 0),
-                'fat'     => (int) ($profile['target_fat_g'] ?? 0),
-            ];
-            require VIEWS_PATH . '/partials/macro-bars.php';
-            require VIEWS_PATH . '/partials/dash-registro-rapido.php';
-            ?>
-        <?php else : ?>
-            <p class="card__note">Completa tu perfil para ver el progreso.</p>
-        <?php endif; ?>
-    </section>
-<?php $widgetHtml['calorias'] = trim((string) ob_get_clean()); ob_start(); ?>
-
-    <!-- Entreno de hoy -->
-    <section class="card card--compact">
-        <div class="card__header">
-            <h2 class="card__title">Entreno de hoy</h2>
-            <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym')) ?>">Gym</a>
-        </div>
-
-        <?php if ($suggestedDay !== null) : ?>
-            <p class="dash-suggestion">
-                <strong><?= e($suggestedDay['name']) ?></strong>
-                <span class="list__meta"><?= e($suggestedDay['routine_name']) ?></span>
-            </p>
-
-            <?php if (!empty($suggestedDay['last_session_date'])) : ?>
-                <p class="card__note">
-                    Último entreno con rutina: <?= e(format_date($suggestedDay['last_session_date'])) ?>
-                </p>
-            <?php endif; ?>
-
-            <form method="post" action="<?= e(url('/gym/entrenar')) ?>">
-                <?= csrf_field() ?>
-                <input type="hidden" name="routine_day_id" value="<?= e((string) $suggestedDay['id']) ?>">
-                <input type="hidden" name="session_date" value="<?= e(today()) ?>">
-                <button type="submit" class="btn btn--primary btn--sm">Empezar este entreno</button>
-            </form>
-        <?php else : ?>
-            <p class="empty-state empty-state--sm">
-                No tienes rutinas activas con días.
-                <a href="<?= e(url('/gym/rutinas')) ?>">Crea una</a> o entrena libre.
-            </p>
-            <a class="btn btn--secondary btn--sm" href="<?= e(url('/gym/entrenar')) ?>">Entreno libre</a>
-        <?php endif; ?>
-
-        <p class="card__note">
-            <?= e((string) $weekSessions) ?> entreno<?= $weekSessions === 1 ? '' : 's' ?> en los últimos 7 días.
+        <p class="home-card__value">
+            <span class="home-card__num"><?= e(format_number($eaten, 0)) ?></span>
+            <span class="home-card__unit"><?= $targetKcal > 0 ? 'de ' . e(format_number($targetKcal, 0)) . ' kcal' : 'kcal' ?></span>
         </p>
+
+        <?php if ($remaining !== null) : ?>
+            <?php $kcalPct = min(100, ($eaten / $targetKcal) * 100); ?>
+            <div class="bar" role="img" aria-label="<?= e((string) round($kcalPct)) ?> % del objetivo">
+                <span class="bar__fill<?= $remaining < 0 ? ' bar__fill--over' : '' ?>" style="width: <?= e((string) round($kcalPct, 1)) ?>%"></span>
+            </div>
+            <p class="home-card__detail">
+                <?php if ($remaining >= 0) : ?>
+                    Quedan <strong><?= e(format_number($remaining, 0)) ?> kcal</strong>
+                <?php else : ?>
+                    <?= icon('alert') ?> <strong><?= e(format_number(abs($remaining), 0)) ?> kcal</strong> por encima
+                <?php endif; ?>
+                <?php if (($weeklyBudget ?? null) !== null) : ?>
+                    · <?= e($weeklyBudget['sentence']) ?>
+                <?php endif; ?>
+            </p>
+        <?php else : ?>
+            <p class="home-card__detail">Completa tu perfil para ver lo que te queda.</p>
+        <?php endif; ?>
+
+        <?php if (!empty($quickTemplates) || !empty($quickFoods)) : ?>
+            <details class="home-card__more">
+                <summary><?= icon('plus') ?> Añadir con un toque</summary>
+                <?php require VIEWS_PATH . '/partials/dash-registro-rapido.php'; ?>
+            </details>
+        <?php endif; ?>
     </section>
-<?php ob_get_clean(); $widgetHtml['entreno'] = ''; // ya lo dice la tarjeta «Hoy» ?>
+<?php $widgetHtml['calorias'] = trim((string) ob_get_clean()); ?>
 
-    <?php ob_start(); require VIEWS_PATH . '/partials/water-card.php'; $widgetHtml['agua'] = trim((string) ob_get_clean()); ?>
+<?php $widgetHtml['entreno'] = ''; // ya lo dice la tarjeta «Hoy» ?>
 
-    <?php ob_start(); require VIEWS_PATH . '/partials/dash-sugerencias.php'; $widgetHtml['sugerencias'] = trim((string) ob_get_clean()); ?>
+<?php ob_start(); ?>
+    <!-- Agua: agua.js manda los formularios por fetch y actualiza los litros -->
+    <section class="card home-card" id="agua" data-water-card>
+        <div class="home-card__head">
+            <span class="home-card__icon" aria-hidden="true"><?= icon('droplet') ?></span>
+            <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/nutricion')) ?>">Agua</a></h2>
+            <p class="home-card__value home-card__value--side">
+                <span class="home-card__num" data-water-l><?= e(format_number($water['ml'] / 1000, 1)) ?></span>
+                <span class="home-card__unit">de <?= e(format_number($water['goal'] / 1000, 1)) ?> L</span>
+            </p>
+        </div>
+        <div class="home-card__actions home-card__actions--water">
+            <form method="post" action="<?= e(url('/nutricion/agua')) ?>" data-water-add>
+                <?= csrf_field() ?>
+                <input type="hidden" name="ml" value="250">
+                <button type="submit" class="btn btn--secondary btn--sm">+250 ml</button>
+            </form>
+            <form method="post" action="<?= e(url('/nutricion/agua')) ?>" data-water-add>
+                <?= csrf_field() ?>
+                <input type="hidden" name="ml" value="500">
+                <button type="submit" class="btn btn--secondary btn--sm">+500 ml</button>
+            </form>
+            <form method="post" action="<?= e(url('/nutricion/agua/deshacer')) ?>" data-water-undo>
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn--secondary btn--sm home-card__icon-btn" data-water-undo-btn
+                        aria-label="Deshacer el último vaso" title="Deshacer el último vaso" <?= $water['has_entries'] ? '' : 'disabled' ?>>
+                    <?= icon('undo') ?>
+                </button>
+            </form>
+        </div>
+    </section>
+<?php $widgetHtml['agua'] = trim((string) ob_get_clean()); ?>
 
-    <?php ob_start(); ?>
+<?php ob_start(); require VIEWS_PATH . '/partials/dash-sugerencias.php'; $widgetHtml['sugerencias'] = trim((string) ob_get_clean()); ?>
+
+<?php ob_start(); ?>
     <!-- Ayuno intermitente: solo si hay un protocolo activo -->
     <?php if ($fastingProtocol !== 'none') : ?>
-        <section class="card card--compact">
-            <div class="card__header">
-                <h2 class="card__title"><?= icon('hourglass') ?> Ayuno</h2>
-                <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion/ayuno')) ?>">Ver</a>
+        <section class="card home-card">
+            <div class="home-card__head">
+                <span class="home-card__icon" aria-hidden="true"><?= icon('hourglass') ?></span>
+                <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/nutricion/ayuno')) ?>">Ayuno</a></h2>
+                <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
             </div>
 
             <?php if ($fastingOpen !== null) : ?>
                 <?php $elapsed = FastingWindow::elapsedHours($fastingOpen); ?>
-                <p class="big-number">
-                    <?= e(format_number($elapsed, 1)) ?><span class="big-number__unit">h</span>
+                <p class="home-card__value">
+                    <span class="home-card__num"><?= e(format_number($elapsed, 1)) ?></span>
+                    <span class="home-card__unit">de <?= e(format_number((float) $fastingOpen['target_hours'], 0)) ?> h</span>
                 </p>
-                <p class="card__note">
-                    de <?= e(format_number((float) $fastingOpen['target_hours'], 0)) ?> h objetivo · en curso
-                </p>
+                <p class="home-card__detail"><?= icon('clock') ?> En curso</p>
             <?php else : ?>
-                <p class="empty-state empty-state--sm">No tienes ningún ayuno en marcha.</p>
-                <p class="card__note">
-                    Protocolo: <?= e(FastingWindow::PROTOCOL_LABELS[$fastingProtocol] ?? $fastingProtocol) ?>
-                    <?php if ($fastingTarget !== null) : ?> · objetivo <?= e(format_number($fastingTarget, 0)) ?> h<?php endif; ?>
+                <p class="home-card__value"><span class="home-card__num">—</span></p>
+                <p class="home-card__detail">
+                    Sin ayuno en marcha · <?= e(FastingWindow::PROTOCOL_LABELS[$fastingProtocol] ?? $fastingProtocol) ?><?php if ($fastingTarget !== null) : ?>, <?= e(format_number($fastingTarget, 0)) ?> h<?php endif; ?>
                 </p>
             <?php endif; ?>
         </section>
@@ -226,37 +210,27 @@ $widgetLayout = $widgetLayout ?? DashboardWidgets::normalize(null);
 <?php ob_start(); ?>
 <!-- Plan de dieta de hoy -->
 <?php if ($planToday !== null) : ?>
-    <section class="card">
-        <div class="card__header">
-            <h2 class="card__title">Tu plan para hoy · <?= e($planToday['day_name']) ?></h2>
-            <a class="btn btn--ghost btn--sm" href="<?= e(url('/ia/dietas/' . $planToday['plan']['id'])) ?>">
-                Ver plan
-            </a>
+    <section class="card home-card">
+        <div class="home-card__head">
+            <span class="home-card__icon" aria-hidden="true"><?= icon('file-text') ?></span>
+            <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/ia/dietas/' . $planToday['plan']['id'])) ?>">Tu plan para hoy</a></h2>
+            <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
         </div>
-
-        <p class="card__note">
-            <?= e($planToday['plan']['name']) ?> ·
-            <?= e(format_number($planToday['kcal'], 0)) ?> kcal en <?= e(plural(count($planToday['meals']), 'comida', 'comidas')) ?>
+        <p class="home-card__value">
+            <span class="home-card__num"><?= e(format_number($planToday['kcal'], 0)) ?></span>
+            <span class="home-card__unit">kcal en <?= e(plural(count($planToday['meals']), 'comida', 'comidas')) ?></span>
         </p>
-
-        <ul class="list list--compact">
-            <?php foreach ($planToday['meals'] as $meal) : ?>
-                <li class="list__item">
-                    <span>
-                        <span class="tag tag--muted"><?= e(MealEntry::mealLabel((string) $meal['meal_type'])) ?></span>
-                        <?= e($meal['title']) ?>
-                    </span>
-                    <span class="list__meta"><?= e(format_number((float) $meal['kcal'], 0)) ?> kcal</span>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-
-        <form method="post" action="<?= e(url('/ia/dietas/' . $planToday['plan']['id'] . '/aplicar')) ?>">
-            <?= csrf_field() ?>
-            <input type="hidden" name="day_number" value="<?= e((string) $planToday['day_number']) ?>">
-            <input type="hidden" name="entry_date" value="<?= e(today()) ?>">
-            <button type="submit" class="btn btn--secondary btn--sm">Volcar este día a mi diario</button>
-        </form>
+        <p class="home-card__detail">
+            <?= e($planToday['day_name']) ?>: <?= e(implode(' · ', array_map(static fn (array $m): string => (string) $m['title'], $planToday['meals']))) ?>
+        </p>
+        <div class="home-card__actions">
+            <form method="post" action="<?= e(url('/ia/dietas/' . $planToday['plan']['id'] . '/aplicar')) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="day_number" value="<?= e((string) $planToday['day_number']) ?>">
+                <input type="hidden" name="entry_date" value="<?= e(today()) ?>">
+                <button type="submit" class="btn btn--secondary btn--sm"><?= icon('download') ?> Volcar a mi diario</button>
+            </form>
+        </div>
     </section>
 <?php endif; ?>
 <?php $widgetHtml['plan'] = trim((string) ob_get_clean()); ?>
@@ -273,63 +247,47 @@ $widgetHtml['gasto-real'] = trim((string) ob_get_clean());
 
 <?php ob_start(); ?>
     <!-- Peso -->
-    <section class="card card--compact">
-        <div class="card__header">
-            <h2 class="card__title">Peso corporal</h2>
-            <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/peso')) ?>">Anotar</a>
+    <section class="card home-card">
+        <div class="home-card__head">
+            <span class="home-card__icon" aria-hidden="true"><?= icon('scale') ?></span>
+            <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/gym/peso')) ?>">Peso corporal</a></h2>
+            <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
         </div>
-
-        <p class="big-number">
-            <?= $latestWeight === null ? '—' : e(format_number((float) $latestWeight['weight_kg'], 1)) ?>
-            <span class="big-number__unit">kg</span>
+        <p class="home-card__value">
+            <span class="home-card__num"><?= $latestWeight === null ? '—' : e(format_number((float) $latestWeight['weight_kg'], 1)) ?></span>
+            <span class="home-card__unit">kg</span>
         </p>
-
-        <?php if ($latestWeight !== null) : ?>
-            <p class="card__note">Medido el <?= e(format_date($latestWeight['measured_on'])) ?></p>
-        <?php else : ?>
-            <p class="card__note">Aún no has anotado ningún peso.</p>
-        <?php endif; ?>
-
-        <?php if ($weightChange30 !== null) : ?>
-            <p class="trend <?= $weightChange30 < 0 ? 'trend--down' : ($weightChange30 > 0 ? 'trend--up' : '') ?>">
-                <?= $weightChange30 > 0 ? '+' : '' ?><?= e(format_number($weightChange30, 2)) ?> kg en 30 días
-            </p>
-        <?php endif; ?>
+        <p class="home-card__detail">
+            <?php if ($weightChange30 !== null) : ?>
+                <?= $weightChange30 > 0 ? '+' : '' ?><?= e(format_number($weightChange30, 1)) ?> kg en 30 días
+            <?php elseif ($latestWeight !== null) : ?>
+                Medido el <?= e(format_date($latestWeight['measured_on'])) ?>
+            <?php else : ?>
+                Aún no has anotado ningún peso.
+            <?php endif; ?>
+        </p>
     </section>
 <?php $widgetHtml['peso'] = trim((string) ob_get_clean()); ob_start(); ?>
 
     <!-- Récords -->
-    <section class="card card--compact">
-        <div class="card__header">
-            <h2 class="card__title">Últimos récords</h2>
-            <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/progreso')) ?>">Progreso</a>
+    <section class="card home-card">
+        <div class="home-card__head">
+            <span class="home-card__icon" aria-hidden="true"><?= icon('trophy') ?></span>
+            <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/gym/progreso')) ?>">Últimos récords</a></h2>
+            <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
         </div>
 
         <?php if ($recentRecords === []) : ?>
-            <p class="empty-state empty-state--sm">
-                Registra algunos entrenos y aquí verás tus mejores marcas.
-            </p>
+            <p class="home-card__value"><span class="home-card__num">—</span></p>
+            <p class="home-card__detail">Registra algunos entrenos y aquí verás tus mejores marcas.</p>
         <?php else : ?>
-            <ul class="list list--compact">
-                <?php foreach ($recentRecords as $record) : ?>
-                    <li class="list__item">
-                        <span><?= e($record['exercise_name']) ?></span>
-                        <span class="list__meta">
-                            <strong><?= e(format_number((float) $record['estimated_1rm'], 1)) ?> kg</strong>
-                            1RM · <?= e(format_date($record['session_date'])) ?>
-                        </span>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
-
-        <?php if ($lastSession !== null) : ?>
-            <p class="card__note">
-                Último entreno:
-                <a href="<?= e(url('/gym/entrenos/' . $lastSession['id'])) ?>">
-                    <?= e($lastSession['title'] ?: ($lastSession['day_name'] ?? 'Entreno')) ?>
-                </a>
-                · <?= e(format_date($lastSession['session_date'])) ?>
+            <?php $topRecord = $recentRecords[0]; ?>
+            <p class="home-card__value">
+                <span class="home-card__num"><?= e(format_number((float) $topRecord['estimated_1rm'], 1)) ?></span>
+                <span class="home-card__unit">kg de 1RM</span>
+            </p>
+            <p class="home-card__detail">
+                <?= e($topRecord['exercise_name']) ?>, <?= e(format_date($topRecord['session_date'])) ?><?php if (count($recentRecords) > 1) : ?> · y <?= e((string) (count($recentRecords) - 1)) ?> más<?php endif; ?>
             </p>
         <?php endif; ?>
     </section>
@@ -346,49 +304,81 @@ $widgetHtml['gasto-real'] = trim((string) ob_get_clean());
 <?php ob_start(); require VIEWS_PATH . '/partials/dash-chat-programa.php'; $widgetHtml['programa'] = trim((string) ob_get_clean()); ?>
 
 <?php
+// «Empieza bien» ya va arriba, pegada a «Hoy».
+$widgetHtml['checklist'] = '';
+
+// Una tarjeta que solo ha dejado un comentario HTML (ayuno sin protocolo,
+// sin plan de dieta…) no ha pintado nada: que no ocupe un hueco.
+$widgetHtml = array_map(
+    static fn (string $html): string => trim((string) preg_replace('/<!--.*?-->/s', '', $html)) === '' ? '' : $html,
+    $widgetHtml
+);
+
 // Tarjetas con contenido que están ocultas: para el pie del inicio.
 $widgetsOcultos = array_values(array_filter(
     $widgetLayout['order'],
     static fn (string $key): bool => ($widgetHtml[$key] ?? '') !== '' && in_array($key, $widgetLayout['hidden'], true)
 ));
 ?>
-<?php // ---------- experiencia: aquí se colocan todas las tarjetas ---------- ?>
-<div class="grid grid--cards dash-widgets" data-dash-widgets
-     data-dash-save="<?= e(url('/inicio/tarjetas')) ?>">
-    <?php foreach ($widgetLayout['order'] as $widgetKey) : ?>
-        <?php
-        $widgetBody = $widgetHtml[$widgetKey] ?? '';
+<section class="dash-cards" aria-labelledby="dash-cards-title">
+    <div class="dash-cards__head">
+        <h2 class="dash-cards__title" id="dash-cards-title">Tus tarjetas</h2>
+        <?php // Lo enciende inicio.js; sin JavaScript el botón no aparece. ?>
+        <button type="button" class="btn btn--secondary btn--sm" data-dash-customize hidden>
+            <?= icon('sliders') ?> Personalizar inicio
+        </button>
+    </div>
 
-        // Una tarjeta que no ha pintado nada (no toca, o no hay datos)
-        // no ocupa sitio ni sale en la lista de «Personalizar inicio».
-        if ($widgetBody === '') {
-            continue;
-        }
+    <?php // ---------- experiencia: aquí se colocan todas las tarjetas ---------- ?>
+    <div class="dash-widgets" data-dash-widgets
+         data-dash-save="<?= e(url('/inicio/tarjetas')) ?>">
+        <?php foreach ($widgetLayout['order'] as $widgetKey) : ?>
+            <?php
+            $widgetBody = $widgetHtml[$widgetKey] ?? '';
 
-        $widgetIsHidden = in_array($widgetKey, $widgetLayout['hidden'], true);
-        ?>
-        <div class="dash-widget<?= DashboardWidgets::isWide($widgetKey) ? ' dash-widget--wide' : '' ?><?= $widgetIsHidden ? ' dash-widget--off' : '' ?>"
-             data-widget="<?= e($widgetKey) ?>"
-             data-widget-label="<?= e(DashboardWidgets::label($widgetKey)) ?>"
-             <?= $widgetIsHidden ? 'data-widget-hidden="1"' : '' ?>>
-            <?= $widgetBody ?>
-        </div>
-    <?php endforeach; ?>
-</div>
+            // Una tarjeta que no ha pintado nada (no toca, o no hay datos)
+            // no ocupa sitio ni sale en la lista de «Personalizar inicio».
+            if ($widgetBody === '') {
+                continue;
+            }
 
-<!-- Pie del inicio: cuántas tarjetas hay ocultas y el modo edición (lo
-     enciende inicio.js; sin JavaScript el botón no aparece). -->
-<div class="dash-foot">
+            $widgetIsHidden = in_array($widgetKey, $widgetLayout['hidden'], true);
+            ?>
+            <div class="dash-widget<?= DashboardWidgets::isWide($widgetKey) ? ' dash-widget--wide' : '' ?><?= $widgetIsHidden ? ' dash-widget--off' : '' ?>"
+                 data-widget="<?= e($widgetKey) ?>"
+                 data-widget-label="<?= e(DashboardWidgets::label($widgetKey)) ?>"
+                 data-widget-hint="<?= e(DashboardWidgets::hint($widgetKey)) ?>"
+                 <?= $widgetIsHidden ? 'data-widget-hidden="1"' : '' ?>>
+                <?= $widgetBody ?>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
     <?php if ($widgetsOcultos !== []) : ?>
-        <p class="card__note dash-foot__text">
+        <p class="dash-cards__foot" data-dash-hidden-note>
             <?= e(plural(count($widgetsOcultos), 'tarjeta más', 'tarjetas más')) ?> sin mostrar:
             <?= e(implode(', ', array_map(static fn (string $k): string => mb_strtolower(DashboardWidgets::label($k)), $widgetsOcultos))) ?>.
         </p>
     <?php endif; ?>
-    <button type="button" class="btn btn--secondary btn--sm" data-dash-customize hidden>
-        <?= icon('sliders') ?> Personalizar inicio
-    </button>
-</div>
+</section>
+
+<?php // «Personalizar inicio»: hoja que rellena inicio.js con las tarjetas de arriba. ?>
+<dialog class="dash-custom" data-dash-panel aria-labelledby="dash-custom-title">
+    <div class="dash-custom__head">
+        <h2 class="dash-custom__title" id="dash-custom-title">Tu inicio</h2>
+        <button type="button" class="btn btn--primary btn--sm" data-dash-done><?= icon('check') ?> Listo</button>
+    </div>
+    <p class="dash-custom__lead">«Hoy» siempre va arriba. Elige qué tarjetas ver debajo y arrástralas para ordenarlas.</p>
+    <section class="dash-custom__group">
+        <h3 class="dash-custom__group-title">Se ven en tu inicio</h3>
+        <ul class="dash-custom__list" data-dash-list="on"></ul>
+    </section>
+    <section class="dash-custom__group">
+        <h3 class="dash-custom__group-title">Ocultas</h3>
+        <ul class="dash-custom__list" data-dash-list="off"></ul>
+    </section>
+    <p class="dash-custom__status" role="status" data-dash-status></p>
+</dialog>
 
 <script src="<?= e(asset('js/agua.js')) ?>" defer></script>
 <script src="<?= e(asset('js/inicio.js')) ?>" defer></script>

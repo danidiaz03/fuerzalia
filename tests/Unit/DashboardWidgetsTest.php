@@ -75,11 +75,11 @@ final class DashboardWidgetsTest extends TestCase
     // Apariencia
     // -----------------------------------------------------------------
 
-    public function testAparienciaPorDefectoEsNaranjaYNormal(): void
+    public function testAparienciaPorDefectoEsAzulCieloYNormal(): void
     {
         $settings = AppearanceService::normalize(null);
 
-        $this->assertSame('naranja', $settings['accent']);
+        $this->assertSame('azul', $settings['accent']);
         $this->assertSame('normal', $settings['font_size']);
         $this->assertFalse($settings['contrast']);
         $this->assertSame('', AppearanceService::htmlAttributes($settings));
@@ -89,7 +89,7 @@ final class DashboardWidgetsTest extends TestCase
     {
         $settings = AppearanceService::normalize(['accent' => 'fucsia', 'font_size' => 'enorme']);
 
-        $this->assertSame('naranja', $settings['accent']);
+        $this->assertSame('azul', $settings['accent']);
         $this->assertSame('normal', $settings['font_size']);
     }
 

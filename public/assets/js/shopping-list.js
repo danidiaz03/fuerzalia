@@ -68,6 +68,16 @@
         const storageKey = STORAGE_PREFIX + (root.dataset.plan || '0');
         const state = readState(storageKey);
         const boxes = root.querySelectorAll('[data-shopping-item]');
+        const counter = root.querySelector('[data-shopping-count]');
+
+        // «5 de 14 cogidos»
+        function count() {
+            if (!counter) {
+                return;
+            }
+            const done = root.querySelectorAll('[data-shopping-item]:checked').length;
+            counter.textContent = ' · ' + done + ' de ' + boxes.length + (done === 1 ? ' cogido' : ' cogidos');
+        }
 
         boxes.forEach(function (box) {
             const name = box.getAttribute('data-shopping-item');
@@ -92,8 +102,10 @@
                 }
 
                 writeState(storageKey, state);
+                count();
             });
         });
+        count();
     }
 
     // -----------------------------------------------------------------

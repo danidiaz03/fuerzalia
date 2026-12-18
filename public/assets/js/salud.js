@@ -15,13 +15,15 @@
         return value || fallback;
     }
 
+    // Paleta «Patio»: el acento del usuario para lo principal, el texto
+    // secundario para las referencias y el verde de «bien» para lo demás.
     const COLORS = {
-        primary: cssVar('--color-primary', '#c2410c'),
-        blue: cssVar('--color-protein', '#1c7ed6'),
-        purple: cssVar('--color-fat', '#ae3ec9'),
-        green: cssVar('--color-success', '#087346'),
-        grid: cssVar('--color-border', 'rgba(31, 41, 51, .08)'),
-        text: cssVar('--color-text-muted', '#52606d')
+        primary: cssVar('--acc', '#0284C7'),
+        blue: cssVar('--acc', '#0284C7'),
+        purple: cssVar('--mu', '#5A5D66'),
+        green: cssVar('--ok', '#1E6A2E'),
+        grid: cssVar('--ln', '#E2E2E8'),
+        text: cssVar('--mu', '#5A5D66')
     };
 
     const charts = {};

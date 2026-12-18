@@ -31,14 +31,26 @@
             circle.style.setProperty('--pct', percent.toFixed(1));
         }
         if (value) {
-            value.textContent = elapsedHours.toLocaleString('es-ES', {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 1
-            }) + ' h';
+            // «11:24»: horas y minutos.
+            const h = Math.floor(elapsedHours);
+            const m = Math.floor((elapsedHours - h) * 60);
+            value.textContent = h + ':' + (m < 10 ? '0' : '') + m;
         }
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        // «Otro»: abre el campo de las horas a tu medida.
+        const custom = document.querySelector('.nay-proto input[value="custom"]');
+        const fold = document.querySelector('.nay-custom');
+        if (custom && fold) {
+            custom.addEventListener('change', function () {
+                fold.hidden = false;
+                fold.open = true;
+                const field = fold.querySelector('input');
+                if (field) { field.focus(); }
+            });
+        }
+
         const el = document.querySelector('[data-fasting-timer]');
         if (!el) {
             return;

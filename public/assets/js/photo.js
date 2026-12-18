@@ -14,7 +14,9 @@
       espera en data-submit-text.
    3. El formulario de comida descrita en texto (data-text-form) también
       se envía por fetch, con el botón en estado «Analizando…».
-   4. En la tabla de revisión, recálculo de los totales al editar.
+   4. En la revisión (una ficha por alimento), los gramos escalan las
+      calorías y los macros, los totales se recalculan y se puede añadir
+      algo que falte.
 
    Si el navegador no puede decodificar la imagen (un HEIC en un navegador
    viejo, por ejemplo), se deja pasar el envío normal del formulario.
@@ -298,23 +300,61 @@
     // -----------------------------------------------------------------
 
     function setupEstimateTable(table) {
-        // Los totales están al pie de la tabla y en el resumen grande de
-        // arriba (fuera de la tabla, dentro del mismo formulario).
+        // Los totales están en el resumen grande de arriba, en el botón de
+        // guardar y en la línea de los gramos (dentro del mismo formulario).
         const scope = table.closest('form') || table;
         const totals = {};
         scope.querySelectorAll('[data-total]').forEach(function (cell) {
             const key = cell.getAttribute('data-total');
             (totals[key] = totals[key] || []).push(cell);
         });
-        const put = function (key, text, strong) {
-            (totals[key] || []).forEach(function (cell) {
-                if (strong && cell.tagName === 'TD') {
-                    cell.innerHTML = '<strong>' + text + '</strong>';
-                } else {
-                    cell.textContent = text;
-                }
-            });
+        const put = function (key, text) {
+            (totals[key] || []).forEach(function (cell) { cell.textContent = text; });
         };
+
+        // Cifras de partida de cada ficha: al cambiar los gramos, las
+        // calorías y los macros se escalan en proporción.
+        function remember(row) {
+            const grams = row.querySelector('[data-row-grams]');
+            row._base = { grams: parseFloat(grams && grams.value) || 0 };
+            row.querySelectorAll('[data-row-macro]').forEach(function (field) {
+                row._base[field.getAttribute('data-row-macro')] = parseFloat(field.value) || 0;
+            });
+        }
+
+        function rowText(row) {
+            const v = function (key) {
+                const field = row.querySelector('[data-row-macro="' + key + '"]');
+                return parseFloat(field && field.value) || 0;
+            };
+            const kcal = row.querySelector('[data-row-kcal]');
+            const macros = row.querySelector('[data-row-macros-text]');
+            if (kcal) { kcal.textContent = num(v('kcal'), 0); }
+            const nameInput = row.querySelector('[data-row-name-input]');
+            const nameText = row.querySelector('[data-row-name]');
+            if (nameInput && nameText && nameInput.value.trim() !== '') {
+                nameText.textContent = nameInput.value.trim();
+            }
+            if (macros) {
+                macros.textContent = 'proteína ' + num(v('protein_g'), 0) + ' g · hidratos ' +
+                    num(v('carbs_g'), 0) + ' g · grasa ' + num(v('fat_g'), 0) + ' g';
+            }
+        }
+
+        function scale(row) {
+            const grams = row.querySelector('[data-row-grams]');
+            const base = row._base;
+            const now = parseFloat(grams && grams.value) || 0;
+            if (!base || base.grams <= 0) {
+                return;
+            }
+            const ratio = now / base.grams;
+            row.querySelectorAll('[data-row-macro]').forEach(function (field) {
+                const key = field.getAttribute('data-row-macro');
+                const value = (base[key] || 0) * ratio;
+                field.value = key === 'kcal' ? Math.round(value) : Math.round(value * 10) / 10;
+            });
+        }
 
         function refresh() {
             const sum = { grams: 0, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
@@ -323,12 +363,13 @@
                 const include = row.querySelector('[data-row-include]');
                 const active = !include || include.checked;
                 row.classList.toggle('is-excluded', !active);
+                rowText(row);
 
                 if (!active) {
                     return;
                 }
 
-                const grams = row.querySelector('input[name$="[grams]"]');
+                const grams = row.querySelector('[data-row-grams]');
                 sum.grams += parseFloat(grams && grams.value) || 0;
 
                 row.querySelectorAll('[data-row-macro]').forEach(function (field) {
@@ -338,14 +379,45 @@
             });
 
             put('grams', num(sum.grams, 0));
-            put('kcal', num(sum.kcal, 0), true);
-            put('protein_g', num(sum.protein_g, 1));
-            put('carbs_g', num(sum.carbs_g, 1));
-            put('fat_g', num(sum.fat_g, 1));
+            put('kcal', num(sum.kcal, 0));
+            put('protein_g', num(sum.protein_g, 0));
+            put('carbs_g', num(sum.carbs_g, 0));
+            put('fat_g', num(sum.fat_g, 0));
         }
 
-        table.addEventListener('input', refresh);
+        table.querySelectorAll('[data-estimate-row]').forEach(remember);
+
+        table.addEventListener('input', function (event) {
+            const row = event.target.closest('[data-estimate-row]');
+            if (row && event.target.matches('[data-row-grams]')) {
+                scale(row);
+            } else if (row && event.target.matches('[data-row-macro]')) {
+                // Corregido a mano: esa es la nueva base para escalar.
+                remember(row);
+            }
+            refresh();
+        });
         table.addEventListener('change', refresh);
+
+        // «Añadir algo que falte»: una ficha nueva desde la plantilla.
+        const template = scope.querySelector('template[data-estimate-template]');
+        const addButton = scope.querySelector('[data-estimate-add]');
+        if (template && addButton) {
+            let next = table.querySelectorAll('[data-estimate-row]').length;
+            addButton.hidden = false;
+            addButton.addEventListener('click', function () {
+                const html = template.innerHTML.replace(/__N__/g, String(next++));
+                const holder = document.createElement('div');
+                holder.innerHTML = html;
+                const row = holder.firstElementChild;
+                table.appendChild(row);
+                remember(row);
+                refresh();
+                const name = row.querySelector('[data-row-name-input]');
+                if (name) { name.focus(); }
+            });
+        }
+
         refresh();
     }
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Parcial: tarjeta compacta de retos activos, en el dashboard.
+ * Parcial: tarjeta de retos activos, en el inicio.
  *
  * Solo se pinta si el usuario participa en algún reto en marcha. Usa
  * $user, que ya está en el scope de dashboard/index.php.
@@ -9,22 +9,23 @@
 $challengeSummary = ChallengeService::activeSummaryFor((int) $user['id']);
 ?>
 <?php if ($challengeSummary['count'] > 0) : ?>
-    <section class="card card--compact">
-        <div class="card__header">
-            <h2 class="card__title"><?= icon('trophy') ?> Retos</h2>
-            <a class="btn btn--ghost btn--sm" href="<?= e(url('/retos')) ?>">Ver todos</a>
+    <section class="card home-card">
+        <div class="home-card__head">
+            <span class="home-card__icon" aria-hidden="true"><?= icon('flag') ?></span>
+            <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/retos')) ?>">Retos</a></h2>
+            <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
         </div>
-
-        <div class="challenge-summary">
-            <p class="card__note" style="margin:0">
-                <?= e(plural($challengeSummary['count'], 'reto activo', 'retos activos')) ?>
-                <?php if ($challengeSummary['first'] !== null) : ?>
-                    · <?= e($challengeSummary['first']['title']) ?>
-                <?php endif; ?>
-            </p>
+        <p class="home-card__value">
             <?php if ($challengeSummary['myRank'] !== null) : ?>
-                <span class="challenge-summary__rank">#<?= e((string) $challengeSummary['myRank']) ?></span>
+                <span class="home-card__num">#<?= e((string) $challengeSummary['myRank']) ?></span>
+                <span class="home-card__unit">en la clasificación</span>
+            <?php else : ?>
+                <span class="home-card__num"><?= e((string) $challengeSummary['count']) ?></span>
+                <span class="home-card__unit"><?= $challengeSummary['count'] === 1 ? 'reto activo' : 'retos activos' ?></span>
             <?php endif; ?>
-        </div>
+        </p>
+        <p class="home-card__detail">
+            <?= e(plural($challengeSummary['count'], 'reto activo', 'retos activos')) ?><?php if ($challengeSummary['first'] !== null) : ?> · <?= e($challengeSummary['first']['title']) ?><?php endif; ?>
+        </p>
     </section>
 <?php endif; ?>

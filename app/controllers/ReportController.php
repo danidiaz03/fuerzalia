@@ -26,8 +26,29 @@ final class ReportController extends Controller
     {
         $user = $this->requireAuth();
 
+        $userId = (int) $user['id'];
+        $months = ReportService::availableMonths($userId);
+
+        // El mes que se ve (?mes=aaaa-mm): uno de los que tienen datos;
+        // si no se pide ninguno, el más reciente. Se compara con el anterior.
+        $month = (string) input('mes', '');
+        if (!in_array($month, $months, true)) {
+            $month = $months[0] ?? '';
+        }
+
+        $report = $previous = null;
+        if ($month !== '') {
+            $report = ReportService::buildFor($userId, $month);
+            $previous = ReportService::buildFor($userId, date('Y-m', strtotime($month . '-01 -1 month')));
+        }
+
+        $this->pageTitle = 'Informes';
         $this->render('reports/index', [
-            'months' => ReportService::availableMonths((int) $user['id']),
+            'months'   => $months,
+            'month'    => $month,
+            'report'   => $report,
+            'previous' => $previous,
+            'coaches'  => $month === '' ? [] : CoachClient::coachesOf($userId),
         ]);
     }
 
@@ -82,7 +103,7 @@ final class ReportController extends Controller
         }
 
         flash('success', 'Informe enviado a tu entrenador.');
-        redirect('/informes/' . $mes);
+        redirect('/informes?mes=' . $mes);
     }
 
     /** GET /entrenador/clientes/{id}/informes/{mes}: lo que ve el entrenador. */

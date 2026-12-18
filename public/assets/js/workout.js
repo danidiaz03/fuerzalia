@@ -357,8 +357,12 @@
                     type: 'success',
                     actionLabel: 'Terminar',
                     onAction: function () {
+                        // La hoja «Terminar» del modo foco (o la tarjeta de siempre).
+                        const opener = document.querySelector('[data-wk-finish]');
                         const finish = document.getElementById('terminar');
-                        if (finish) {
+                        if (opener) {
+                            opener.click();
+                        } else if (finish) {
                             finish.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }
                     }
@@ -594,16 +598,24 @@
     // -----------------------------------------------------------------
 
     /**
-     * Barra fija inferior con la cuenta atrás. Guarda en localStorage la
-     * hora de fin, así sobrevive a recargas y a cambiar de pestaña: al
-     * volver se recalcula lo que queda a partir del reloj, no de un
-     * contador que el navegador haya podido pausar.
+     * Descanso: una barra invertida que flota abajo (en escritorio, una
+     * tarjeta con anillo en el lateral). Guarda en localStorage la hora de
+     * fin, así sobrevive a recargas y a cambiar de pestaña: al volver se
+     * recalcula lo que queda a partir del reloj, no de un contador que el
+     * navegador haya podido pausar.
+     *
+     * Si la serie que la arranca cierra el ejercicio, la barra pasa a ser
+     * la tarjeta «Siguiente ejercicio» con «Empezar ya»: al acabar el
+     * descanso se pasa sola al siguiente (entreno-foco.js lo enseña).
+     * «Reiniciar» va en la pulsación larga (o clic derecho) sobre la barra.
      */
     const RestTimer = (function () {
         const DONE_VISIBLE_MS = 10000;
+        const RING = 2 * Math.PI * 28;
+        const MINI = 2 * Math.PI * 27;
 
         let bar = null;
-        let state = null;        // { key, sessionId, name, initial, total, endsAt }
+        let state = null;        // { key, sessionId, name, exId, initial, total, endsAt, next }
         let tickHandle = null;
         let doneHandle = null;
         let sessionId = '';
@@ -624,6 +636,34 @@
             }
         }
 
+        function svgEl(tag, attrs) {
+            const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+            Object.keys(attrs).forEach(function (name) {
+                node.setAttribute(name, attrs[name]);
+            });
+            return node;
+        }
+
+        /** Anillo de cuenta atrás (escritorio y tarjeta «Siguiente»). */
+        function ring(className, r, size) {
+            const wrap = el('span', className);
+            const svg = svgEl('svg', { viewBox: '0 0 64 64', width: String(size), height: String(size), 'aria-hidden': 'true', focusable: 'false' });
+            svg.appendChild(svgEl('circle', { cx: '32', cy: '32', r: String(r), class: 'rest-ring__track' }));
+            const arc = svgEl('circle', {
+                cx: '32', cy: '32', r: String(r), class: 'rest-ring__arc',
+                transform: 'rotate(-90 32 32)',
+                'stroke-dasharray': String(2 * Math.PI * r),
+                'stroke-dashoffset': '0'
+            });
+            arc.setAttribute('data-rest-ring', String(2 * Math.PI * r));
+            svg.appendChild(arc);
+            wrap.appendChild(svg);
+            const time = el('span', 'rest-ring__time', '0:00');
+            time.setAttribute('data-rest-time', '');
+            wrap.appendChild(time);
+            return wrap;
+        }
+
         /** Construye la barra una sola vez, con nodos y no con HTML. */
         function build() {
             if (bar) {
@@ -631,52 +671,112 @@
             }
 
             bar = el('div', 'rest-bar');
-            bar.setAttribute('role', 'status');
-            bar.setAttribute('aria-live', 'polite');
+            bar.setAttribute('role', 'timer');
+            bar.setAttribute('aria-label', 'Descanso');
+            bar.setAttribute('title', 'Mantén pulsado para reiniciar el descanso');
             bar.hidden = true;
 
-            const progress = el('div', 'rest-bar__progress');
-            progress.setAttribute('data-rest-progress', '');
-
-            const body = el('div', 'rest-bar__body');
-
+            // --- Vista de descanso ---
+            const rest = el('div', 'rest-bar__view rest-bar__view--rest');
+            const row = el('div', 'rest-bar__row');
             const info = el('div', 'rest-bar__info');
             const label = el('span', 'rest-bar__label', 'Descanso');
             label.setAttribute('data-rest-label', '');
-            const name = el('span', 'rest-bar__name', '');
-            name.setAttribute('data-rest-name', '');
-            info.appendChild(label);
-            info.appendChild(name);
-
             const time = el('span', 'rest-bar__time', '0:00');
             time.setAttribute('data-rest-time', '');
+            info.appendChild(label);
+            info.appendChild(time);
 
             const actions = el('div', 'rest-bar__actions');
-            const add = button('btn btn--secondary btn--sm', '+30 s', { 'data-rest-add': '' });
-            const restart = button('btn btn--ghost btn--sm', 'Reiniciar', { 'data-rest-restart': '' });
-            const skip = button('btn btn--ghost btn--sm', 'Saltar', { 'data-rest-skip': '' });
+            const add = button('rest-bar__btn', '+30 s', { 'data-rest-add': '', 'aria-label': 'Sumar 30 segundos al descanso' });
+            const skip = button('rest-bar__btn', 'Saltar', { 'data-rest-skip': '', 'aria-label': 'Saltar el descanso' });
             actions.appendChild(add);
-            actions.appendChild(restart);
             actions.appendChild(skip);
 
-            body.appendChild(info);
-            body.appendChild(time);
-            body.appendChild(actions);
-            bar.appendChild(progress);
-            bar.appendChild(body);
-            document.body.appendChild(bar);
+            row.appendChild(info);
+            row.appendChild(ring('rest-bar__ring', 28, 180));
+            row.appendChild(actions);
+
+            const track = el('span', 'rest-bar__track');
+            const progress = el('span', 'rest-bar__progress');
+            progress.setAttribute('data-rest-progress', '');
+            track.appendChild(progress);
+
+            const next = el('p', 'rest-bar__next', '');
+            next.setAttribute('data-rest-next', '');
+
+            rest.appendChild(row);
+            rest.appendChild(track);
+            rest.appendChild(next);
+
+            // --- Vista «Siguiente ejercicio» ---
+            const up = el('div', 'rest-bar__view rest-bar__view--upnext');
+            const upRow = el('div', 'rest-bar__row');
+            const upInfo = el('div', 'rest-bar__info');
+            const kicker = el('span', 'rest-bar__kicker', '');
+            kicker.setAttribute('data-upnext-kicker', '');
+            const upName = el('strong', 'rest-bar__upname', '');
+            upName.setAttribute('data-upnext-name', '');
+            const upSets = el('span', 'rest-bar__upsets', '');
+            upSets.setAttribute('data-upnext-sets', '');
+            upInfo.appendChild(kicker);
+            upInfo.appendChild(upName);
+            upInfo.appendChild(upSets);
+            upRow.appendChild(upInfo);
+            upRow.appendChild(ring('rest-bar__mini', 27, 64));
+            const go = button('btn btn--primary btn--block rest-bar__go', null, { 'data-rest-go': '' });
+            const play = svgEl('svg', { viewBox: '0 0 24 24', width: '20', height: '20', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false', class: 'icon' });
+            play.appendChild(svgEl('path', { d: 'M8 5v14l11-7z' }));
+            go.appendChild(play);
+            go.appendChild(document.createTextNode(' Empezar ya'));
+            const note = el('p', 'rest-bar__note', 'Si no tocas nada, empieza solo al acabar el descanso.');
+            const upSkip = button('rest-bar__link', 'Quedarme en este ejercicio', { 'data-rest-stay': '' });
+            up.appendChild(upRow);
+            up.appendChild(go);
+            up.appendChild(note);
+            up.appendChild(upSkip);
+
+            bar.appendChild(rest);
+            bar.appendChild(up);
+
+            // En escritorio va en el lateral del entreno; si no, al final.
+            const slot = document.querySelector('[data-rest-slot]');
+            (slot || document.body).appendChild(bar);
 
             add.addEventListener('click', function (event) {
                 event.stopPropagation();
                 extend(30);
             });
-            restart.addEventListener('click', function (event) {
-                event.stopPropagation();
-                restartTimer();
-            });
             skip.addEventListener('click', function (event) {
                 event.stopPropagation();
                 dismiss();
+            });
+            go.addEventListener('click', function (event) {
+                event.stopPropagation();
+                const target = nextBlock();
+                dismiss();
+                if (target) {
+                    goToBlock(target);
+                }
+            });
+            upSkip.addEventListener('click', function (event) {
+                event.stopPropagation();
+                if (state) {
+                    state.next = null;
+                    save();
+                    show();
+                }
+            });
+            // Pulsación larga o clic derecho: reiniciar.
+            bar.addEventListener('contextmenu', function (event) {
+                if (!state || bar.classList.contains('is-done')) {
+                    return;
+                }
+                event.preventDefault();
+                restartTimer();
+                if (window.Fuerzalia && typeof window.Fuerzalia.toast === 'function') {
+                    window.Fuerzalia.toast('Descanso reiniciado.');
+                }
             });
             // Terminado, cualquier toque en la barra la cierra.
             bar.addEventListener('click', function () {
@@ -698,12 +798,84 @@
             return m + ':' + (s < 10 ? '0' : '') + s;
         }
 
+        function spokenTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            const parts = [];
+            if (m > 0) {
+                parts.push(m + (m === 1 ? ' minuto' : ' minutos'));
+            }
+            if (s > 0 || m === 0) {
+                parts.push(s + (s === 1 ? ' segundo' : ' segundos'));
+            }
+            return parts.join(' ');
+        }
+
+        function blockById(id) {
+            return id ? document.querySelector('.exercise-block[data-exercise-id="' + String(id).replace(/"/g, '') + '"]') : null;
+        }
+
+        /** El ejercicio al que lleva la tarjeta «Siguiente», si la hay. */
+        function nextBlock() {
+            return state && state.next ? blockById(state.next) : null;
+        }
+
+        /**
+         * Tras completar un ejercicio, el siguiente que falte (en orden, y
+         * si no, empezando por arriba). null si no hay ninguno.
+         */
+        function upcomingAfter(block) {
+            const blocks = Array.prototype.slice.call(document.querySelectorAll('.exercise-block'));
+            const from = blocks.indexOf(block);
+            for (let i = 1; i < blocks.length; i++) {
+                const candidate = blocks[(from + i) % blocks.length];
+                const target = parseInt(candidate.getAttribute('data-target-sets'), 10) || 0;
+                if (!candidate.classList.contains('is-complete') && target > 0) {
+                    return candidate;
+                }
+            }
+            return null;
+        }
+
+        /** «Después: serie 4 · 82,5 kg × 8», leído de la fila que toca. */
+        function nextText() {
+            if (!state) {
+                return '';
+            }
+            const block = blockById(state.exId);
+            if (block && block.classList.contains('is-complete') && !upcomingAfter(block)) {
+                return 'Has hecho todas las series. Termina cuando quieras.';
+            }
+            const row = block ? block.querySelector('.foco-row--todo.is-next') : null;
+            if (!row) {
+                return state.name ? state.name : '';
+            }
+            const inputs = row.querySelectorAll('input');
+            const n = inputs[0] ? Number(inputs[0].getAttribute('data-index')) + 1 : 0;
+            const w = inputs[0] ? inputs[0].value : '';
+            const r = inputs[1] ? inputs[1].value : '';
+            return 'Después: serie ' + n + (w ? ' · ' + w + ' kg' : '') + (r ? ' × ' + r : '');
+        }
+
+        function paintUpnext() {
+            const target = nextBlock();
+            bar.classList.toggle('is-upnext', !!target);
+            if (!target) {
+                return;
+            }
+            const blocks = Array.prototype.slice.call(document.querySelectorAll('.exercise-block'));
+            const sets = parseInt(target.getAttribute('data-target-sets'), 10) || 0;
+            bar.querySelector('[data-upnext-kicker]').textContent = 'Siguiente ejercicio · ' + (blocks.indexOf(target) + 1) + ' de ' + blocks.length;
+            bar.querySelector('[data-upnext-name]').textContent = target.getAttribute('data-exercise-name') || '';
+            bar.querySelector('[data-upnext-sets]').textContent = sets > 0 ? sets + (sets === 1 ? ' serie' : ' series') : '';
+        }
+
         function show() {
             build();
             bar.hidden = false;
             bar.classList.remove('is-done');
             bar.querySelector('[data-rest-label]').textContent = 'Descanso';
-            bar.querySelector('[data-rest-name]').textContent = state ? state.name : '';
+            paintUpnext();
             document.documentElement.classList.add('has-rest-bar');
             tick();
             if (tickHandle === null && state) {
@@ -718,6 +890,13 @@
             }
         }
 
+        function setRings(fraction) {
+            bar.querySelectorAll('[data-rest-ring]').forEach(function (arc) {
+                const len = Number(arc.getAttribute('data-rest-ring')) || RING;
+                arc.setAttribute('stroke-dashoffset', String((len * (1 - fraction)).toFixed(2)));
+            });
+        }
+
         function tick() {
             if (!state || !bar) {
                 return;
@@ -725,11 +904,25 @@
 
             const remainingMs = state.endsAt - Date.now();
             const remaining = Math.max(0, Math.ceil(remainingMs / 1000));
+            const text = formatTime(remaining);
 
-            bar.querySelector('[data-rest-time]').textContent = formatTime(remaining);
+            bar.querySelectorAll('[data-rest-time]').forEach(function (node) {
+                if (node.textContent !== text) {
+                    node.textContent = text;
+                }
+            });
+            bar.setAttribute('aria-label', 'Descanso, quedan ' + spokenTime(remaining));
 
-            const pct = state.total > 0 ? Math.max(0, Math.min(100, (remainingMs / (state.total * 1000)) * 100)) : 0;
-            bar.querySelector('[data-rest-progress]').style.width = pct.toFixed(2) + '%';
+            const fraction = state.total > 0 ? Math.max(0, Math.min(1, remainingMs / (state.total * 1000))) : 0;
+            bar.querySelector('[data-rest-progress]').style.width = (fraction * 100).toFixed(2) + '%';
+            setRings(fraction);
+
+            const next = bar.querySelector('[data-rest-next]');
+            const nt = nextText();
+            if (next.textContent !== nt) {
+                next.textContent = nt;
+            }
+            next.hidden = nt === '';
 
             if (remainingMs <= 0) {
                 finish(true);
@@ -741,11 +934,16 @@
             stopTicking();
             build();
 
+            const target = nextBlock();
+
             bar.hidden = false;
+            bar.classList.remove('is-upnext');
             bar.classList.add('is-done');
-            bar.querySelector('[data-rest-label]').textContent = '¡A por la siguiente!';
-            bar.querySelector('[data-rest-time]').textContent = '0:00';
+            bar.querySelector('[data-rest-label]').textContent = target ? '¡A por el siguiente!' : '¡A por la siguiente!';
+            bar.querySelectorAll('[data-rest-time]').forEach(function (node) { node.textContent = '0:00'; });
             bar.querySelector('[data-rest-progress]').style.width = '0%';
+            setRings(0);
+            bar.setAttribute('aria-label', 'Descanso terminado');
 
             if (withAlert) {
                 if (navigator.vibrate) {
@@ -758,11 +956,16 @@
                 beep();
             }
 
+            // Con la tarjeta «Siguiente», al acabar se pasa solo.
+            if (target) {
+                goToBlock(target);
+            }
+
             // Ya no hay nada que restaurar tras una recarga.
             writeStore(STORAGE.restTimer, null);
 
             clearDoneTimeout();
-            doneHandle = window.setTimeout(close, DONE_VISIBLE_MS);
+            doneHandle = window.setTimeout(close, target ? 2500 : DONE_VISIBLE_MS);
         }
 
         /** Cierra la barra sin más. */
@@ -771,7 +974,7 @@
             clearDoneTimeout();
             if (bar) {
                 bar.hidden = true;
-                bar.classList.remove('is-done');
+                bar.classList.remove('is-done', 'is-upnext');
             }
             document.documentElement.classList.remove('has-rest-bar');
             state = null;
@@ -883,15 +1086,25 @@
             const seconds = parseInt(block.getAttribute('data-rest'), 10) || DEFAULT_REST_SEC;
             const name = block.getAttribute('data-exercise-name') || '';
 
+            // Ejercicio recién completado (y fuera de una superserie): la
+            // tarjeta propone el siguiente que falte.
+            let next = null;
+            if (block.classList.contains('is-complete') && !block.hasAttribute('data-superset-group')) {
+                const upcoming = upcomingAfter(block);
+                next = upcoming ? upcoming.getAttribute('data-exercise-id') : null;
+            }
+
             clearDoneTimeout();
 
             state = {
                 key: key || (sessionId + ':' + (block.getAttribute('data-exercise-id') || '') + ':' + Date.now()),
                 sessionId: sessionId,
                 name: name,
+                exId: block.getAttribute('data-exercise-id') || '',
                 initial: seconds,
                 total: seconds,
-                endsAt: Date.now() + seconds * 1000
+                endsAt: Date.now() + seconds * 1000,
+                next: next
             };
             save();
             show();
@@ -917,7 +1130,6 @@
                     // Terminó mientras no mirábamos: mostramos el aviso sin pitar.
                     state = saved;
                     build();
-                    bar.querySelector('[data-rest-name]').textContent = saved.name || '';
                     document.documentElement.classList.add('has-rest-bar');
                     finish(false);
                     return;
@@ -1602,6 +1814,11 @@
         block.dispatchEvent(new CustomEvent('fuerzalia:goto-block', { bubbles: true }));
         block.classList.add('is-next-up');
         window.setTimeout(function () { block.classList.remove('is-next-up'); }, 2500);
+
+        // En «uno cada vez» ya se encarga entreno-foco.js de enseñarlo.
+        if (document.documentElement.classList.contains('foco')) {
+            return;
+        }
 
         try {
             block.scrollIntoView({ behavior: 'smooth', block: 'start' });

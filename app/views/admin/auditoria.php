@@ -18,6 +18,7 @@ $parametrosBase = array_filter([
     'hasta'   => $filtros['hasta'],
 ], static fn (string $v): bool => $v !== '');
 ?>
+<div class="soc soc--wide soc-admin">
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/admin', 'Administración') ?>
@@ -29,6 +30,8 @@ $parametrosBase = array_filter([
         </p>
     </div>
 </div>
+
+<?php $tab = 'auditoria'; require VIEWS_PATH . '/admin/_tabs.php'; ?>
 
 <section class="card">
     <form method="get" action="<?= e(url('/admin/auditoria')) ?>" class="admin-search">
@@ -136,3 +139,4 @@ $parametrosBase = array_filter([
         </nav>
     <?php endif; ?>
 </section>
+</div>

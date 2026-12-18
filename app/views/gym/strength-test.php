@@ -1,9 +1,15 @@
 <?php
 /**
- * Test de fuerza inicial (entrenar-mejor).
+ * Test de fuerza (rediseño «Patio»). Dos caras de la misma pantalla:
  *
- * La misma pantalla sirve para el paso opcional de la bienvenida
- * (/bienvenida/fuerza) y para «Calcular mis máximos» (/gym/maximos).
+ *  - /bienvenida/fuerza  paso 3 de 4 de la bienvenida, «¿Con qué pesos
+ *                        empiezas?»: una ficha por ejercicio con peso y
+ *                        veces, y «Empezarás con X kg» al vuelo.
+ *  - /gym/maximos        «Mis máximos»: el último máximo estimado de cada
+ *                        ejercicio y el test paso a paso, un ejercicio por
+ *                        pantalla (acceso.js; sin JS se ven todos juntos).
+ *
+ * Ambos envían peso[id] y reps[id] a StrengthTestController::save.
  *
  * @var array<int, array<string, mixed>> $exercises ejercicios básicos disponibles
  * @var bool                             $onboard   true si viene de la bienvenida
@@ -11,144 +17,239 @@
  */
 
 $accion = $onboard ? url('/bienvenida/fuerza') : url('/gym/maximos');
+$minimo = StrengthTestService::MIN_EXERCISES;
 
-if ($onboard) {
-    $step = 3;
-    require VIEWS_PATH . '/partials/onboarding-steps.php';
-}
+/** «hoy», «ayer» o la fecha. */
+$cuando = static function (string $fecha): string {
+    $dia = substr($fecha, 0, 10);
+    if ($dia === date('Y-m-d')) {
+        return 'hoy';
+    }
+    if ($dia === date('Y-m-d', strtotime('-1 day'))) {
+        return 'ayer';
+    }
+    return format_date($dia);
+};
 ?>
-<div class="page-head">
-    <div class="page-head__main">
-        <?php if ($onboard) : ?>
-            <?= back_link('/bienvenida/objetivo', 'Tu objetivo') ?>
-        <?php else : ?>
-            <?= back_link('/gym', 'Gimnasio') ?>
-        <?php endif; ?>
-
-        <h1 class="page-title"><?= $onboard ? '¿Ya entrenas con pesas?' : 'Calcular mis máximos' ?></h1>
-        <?php if ($onboard) : ?>
-        <p class="page-lead">
-            Si sabes cuánto levantas en algún ejercicio, lo apuntas y tu rutina empieza con tus pesos.
-            Si no, no pasa nada: empiezas suave y la aplicación te va diciendo cuándo subir.
-        </p>
-        <?php else : ?>
-        <p class="page-lead">
-            Elige entre <?= e((string) StrengthTestService::MIN_EXERCISES) ?> y
-            <?= e((string) StrengthTestService::MAX_EXERCISES) ?> ejercicios y dinos, en cada uno,
-            un peso que puedas levantar y cuántas veces seguidas. Con eso calculamos tu máximo
-            y ponemos los pesos de arranque de tu rutina, para que no tengas que adivinarlos.
-        </p>
-        <?php endif; ?>
-    </div>
-</div>
-
 <?php if ($onboard) : ?>
-    <!-- Bienvenida: dos caminos claros. El de principiante no pide nada. -->
-    <div class="onboard-fork">
-        <a class="onboard-fork__option onboard-fork__option--main" href="<?= e(url('/bienvenida/rutina')) ?>">
-            <span class="onboard-fork__icon"><?= icon('sparkles') ?></span>
-            <span><strong>Soy principiante</strong><small>Empiezo suave, sin apuntar nada</small></span>
-            <?= icon('arrow-right') ?>
-        </a>
-        <button type="button" class="onboard-fork__option" data-reveal="#test-fuerza" aria-expanded="false">
-            <span class="onboard-fork__icon"><?= icon('dumbbell') ?></span>
-            <span><strong>Sí, apuntar mis pesos</strong><small>Un minuto: peso y repeticiones de 3 ejercicios</small></span>
-            <?= icon('chevron') ?>
-        </button>
+<?php
+$step     = 3;
+$stepBack = '/bienvenida/objetivo';
+$stepSkip = '/bienvenida/rutina';
+?>
+<div class="ac-screen">
+    <?php require VIEWS_PATH . '/partials/onboarding-steps.php'; ?>
+
+    <div class="ac-head">
+        <h1 class="ac-title">¿Con qué pesos empiezas?</h1>
+        <p class="ac-sub">Opcional. Dinos un peso que muevas bien y cuántas veces lo levantas.</p>
     </div>
-    <div id="test-fuerza" class="onboard-fork__form" data-reveal-target>
-<?php endif; ?>
 
-<div class="alert alert--info">
-    <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
-    <span>
-        No hace falta que hagas una prueba de máximos ni que te arriesgues: vale con un peso
-        cómodo que puedas mover entre 3 y 12 veces con buena técnica. Si te cuesta más de
-        15 repeticiones, el cálculo deja de ser fiable y no lo usamos.
-    </span>
-</div>
-
-<?php if ($exercises === []) : ?>
-    <section class="card">
-        <p class="empty-state">
-            Tu catálogo no tiene todavía ninguno de los ejercicios básicos del test.
-            <a href="<?= e(url('/gym/ejercicios')) ?>">Añade alguno</a> y vuelve por aquí.
-        </p>
-    </section>
-<?php else : ?>
-    <form method="post" action="<?= e($accion) ?>">
-        <?= csrf_field() ?>
-        <?php if ($onboard) : ?>
+    <?php if ($exercises === []) : ?>
+        <div class="alert alert--info">
+            <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
+            <span>Tu catálogo aún no tiene los ejercicios básicos del test. Puedes saltar este paso: lo afinamos en tus primeros entrenos.</span>
+        </div>
+        <div class="ac-dock patio-dock">
+            <a class="btn btn--primary" href="<?= e(url('/bienvenida/rutina')) ?>">Siguiente</a>
+        </div>
+    <?php else : ?>
+        <form method="post" action="<?= e($accion) ?>">
+            <?= csrf_field() ?>
             <input type="hidden" name="onboarding" value="1">
-        <?php endif; ?>
 
-        <section class="card">
-            <h2 class="card__title">Los básicos</h2>
-            <p class="card__note">
-                Rellena solo los que hagas. Deja en blanco los que no conozcas todavía.
+            <div class="ac-lifts">
+                <?php foreach ($exercises as $exercise) : ?>
+                    <?php $id = (string) $exercise['id']; ?>
+                    <section class="ac-lift" data-lift aria-labelledby="lift-<?= e($id) ?>">
+                        <h2 class="ac-lift__name" id="lift-<?= e($id) ?>"><?= e((string) $exercise['name']) ?></h2>
+                        <p class="ac-lift__hint"><?= e((string) $exercise['hint']) ?></p>
+                        <div class="ac-lift__inputs">
+                            <label class="ac-inline" for="peso-<?= e($id) ?>">
+                                <span class="ac-inline__label">Peso</span>
+                                <input type="number" id="peso-<?= e($id) ?>" name="peso[<?= e($id) ?>]"
+                                       min="0" max="1000" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="—"
+                                       data-lift-kg>
+                                <span class="ac-inline__unit" aria-hidden="true">kg</span>
+                            </label>
+                            <label class="ac-inline" for="reps-<?= e($id) ?>">
+                                <span class="ac-inline__label">Veces</span>
+                                <input type="number" id="reps-<?= e($id) ?>" name="reps[<?= e($id) ?>]"
+                                       min="1" max="15" step="1" inputmode="numeric" enterkeyhint="next" placeholder="—"
+                                       data-lift-reps>
+                            </label>
+                        </div>
+                        <p class="ac-lift__tip" data-lift-tip aria-live="polite"></p>
+                    </section>
+                <?php endforeach; ?>
+            </div>
+
+            <p class="ac-note ac-note--left">
+                Sin forzar: un peso con el que hagas las repeticiones limpias (hasta 15).
+                Apunta al menos <?= e((string) $minimo) ?>. Si no lo sabes, salta este paso y lo afinamos en tus primeros entrenos.
             </p>
 
-            <?php foreach ($exercises as $exercise) : ?>
-                <div class="strength-test__row">
-                    <div class="strength-test__name">
-                        <span class="list__title"><?= e((string) $exercise['name']) ?></span>
-                        <p class="list__meta"><?= e((string) $exercise['hint']) ?></p>
-                    </div>
+            <div class="ac-dock patio-dock">
+                <button type="submit" class="btn btn--primary">Siguiente</button>
+            </div>
+        </form>
+    <?php endif; ?>
 
-                    <div class="field">
-                        <label for="peso-<?= e((string) $exercise['id']) ?>">Peso (kg)</label>
-                        <input type="number" id="peso-<?= e((string) $exercise['id']) ?>"
-                               name="peso[<?= e((string) $exercise['id']) ?>]"
-                               min="0" max="1000" step="0.5" inputmode="decimal" placeholder="—">
-                    </div>
+    <form method="post" action="<?= e(url('/bienvenida/saltar')) ?>" class="ac-skip-all">
+        <?= csrf_field() ?>
+        <button type="submit" class="ac-link-btn">Lo hago después</button>
+    </form>
+</div>
+<script src="<?= e(asset('js/acceso.js')) ?>" defer></script>
 
-                    <div class="field">
-                        <label for="reps-<?= e((string) $exercise['id']) ?>">Repeticiones</label>
-                        <input type="number" id="reps-<?= e((string) $exercise['id']) ?>"
-                               name="reps[<?= e((string) $exercise['id']) ?>]"
-                               min="1" max="15" step="1" inputmode="numeric" placeholder="—">
+<?php else : ?>
+<?php
+$hero  = $records[0] ?? null;
+$resto = array_slice($records, 1);
+$total = count($exercises);
+?>
+<div class="ac-max">
+    <div class="page-head">
+        <div class="page-head__main">
+            <?= back_link('/gym', 'Gimnasio') ?>
+            <h1 class="page-title">Mis máximos</h1>
+        </div>
+    </div>
+
+    <?php if ($hero !== null) : ?>
+        <p class="ac-max__lead">Lo más que podrías levantar una sola vez en cada ejercicio, calculado con tus pesos. Es una estimación, no un número que tengas que intentar.</p>
+
+        <section class="ac-max__hero" aria-labelledby="max-hero">
+            <div class="ac-max__hero-head">
+                <h2 id="max-hero"><?= e((string) $hero['exercise_name']) ?></h2>
+                <span class="ac-max__when"><?= e($cuando((string) $hero['achieved_at'])) ?></span>
+            </div>
+            <p class="ac-max__big"><strong><?= e(format_number((float) $hero['value'], 1)) ?> kg</strong><span>fuerza estimada</span></p>
+            <p class="ac-max__start">Tu rutina empieza con <strong><?= e(format_number(StrengthTestService::startingLoad((float) $hero['value']), 1)) ?> kg</strong>.</p>
+        </section>
+
+        <?php if ($resto !== []) : ?>
+            <ul class="ac-max__list">
+                <?php foreach ($resto as $record) : ?>
+                    <li>
+                        <a class="ac-max__row" href="<?= e(url('/gym/progreso?ejercicio=' . (int) $record['exercise_id'])) ?>">
+                            <span class="ac-max__row-main">
+                                <strong><?= e((string) $record['exercise_name']) ?></strong>
+                                <small>
+                                    Empiezas con <?= e(format_number(StrengthTestService::startingLoad((float) $record['value']), 1)) ?> kg
+                                    · <?= e((string) $record['source'] === 'test' ? 'del test' : 'de tus entrenos') ?>
+                                    · <?= e($cuando((string) $record['achieved_at'])) ?>
+                                </small>
+                            </span>
+                            <span class="ac-max__row-val">
+                                <strong><?= e(format_number((float) $record['value'], 1)) ?> kg</strong>
+                                <small>estimada</small>
+                            </span>
+                            <?= icon('chevron-right') ?>
+                        </a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+
+        <?php if ($exercises !== []) : ?>
+            <div class="ac-max__cta">
+                <button type="button" class="btn btn--secondary" data-reveal="#test-fuerza" aria-expanded="true">
+                    <?= icon('dumbbell') ?> Hacer el test otra vez
+                </button>
+            </div>
+        <?php endif; ?>
+    <?php else : ?>
+        <p class="ac-max__lead">
+            Dinos, en <?= e((string) $minimo) ?> a <?= e((string) StrengthTestService::MAX_EXERCISES) ?> ejercicios,
+            un peso que puedas mover bien y cuántas veces seguidas. Con eso calculamos tu fuerza y ponemos
+            los pesos de arranque de tu rutina, para que no tengas que adivinarlos.
+        </p>
+    <?php endif; ?>
+
+    <?php if ($exercises === []) : ?>
+        <section class="card">
+            <p class="empty-state">
+                Tu catálogo no tiene todavía ninguno de los ejercicios básicos del test.
+                <a href="<?= e(url('/gym/ejercicios')) ?>">Añade alguno</a> y vuelve por aquí.
+            </p>
+        </section>
+    <?php else : ?>
+        <div id="test-fuerza" <?= $hero !== null ? 'data-reveal-target' : '' ?>>
+            <form method="post" action="<?= e($accion) ?>" class="ac-test" data-strength-wizard data-min="<?= e((string) $minimo) ?>">
+                <?= csrf_field() ?>
+
+                <div class="ac-test__progress">
+                    <span class="ac-test__count" data-test-count>Ejercicio 1 de <?= e((string) $total) ?></span>
+                    <div class="ac-test__bar" data-test-bar role="progressbar" aria-label="Ejercicio del test"
+                         aria-valuemin="1" aria-valuemax="<?= e((string) $total) ?>" aria-valuenow="1"
+                         style="--n: <?= e((string) $total) ?>">
+                        <?php for ($i = 0; $i < $total; $i++) : ?><span></span><?php endfor; ?>
                     </div>
                 </div>
-            <?php endforeach; ?>
-        </section>
 
-        <section class="card">
-            <div class="actions-row">
-                <button type="submit" class="btn btn--primary">
-                    <?= icon('check') ?> <?= $onboard ? 'Guardar y seguir' : 'Calcular mis máximos' ?>
-                </button>
+                <p class="ac-test__intro ac-test__intro--nojs">
+                    Rellena solo los que hagas (al menos <?= e((string) $minimo) ?>) y deja en blanco los demás.
+                    Vale un peso cómodo que muevas entre 3 y 12 veces con buena técnica: no hace falta probar tu máximo.
+                </p>
 
-            </div>
-        </section>
-    </form>
-<?php endif; ?>
+                <?php foreach ($exercises as $i => $exercise) : ?>
+                    <?php
+                    $id        = (string) $exercise['id'];
+                    $siguiente = $exercises[$i + 1] ?? null;
+                    ?>
+                    <section class="ac-test__step" data-test-step aria-labelledby="test-<?= e($id) ?>">
+                        <h2 class="ac-test__name" id="test-<?= e($id) ?>"><?= e((string) $exercise['name']) ?></h2>
+                        <p class="ac-test__hint"><?= e((string) $exercise['hint']) ?></p>
 
-<?php if ($onboard) : ?>
-    </div>
-<?php endif; ?>
+                        <ol class="ac-test__how">
+                            <li><span class="ac-test__num" aria-hidden="true">1</span><span>Calienta con la barra sola y luego con la mitad del peso.</span></li>
+                            <li><span class="ac-test__num" aria-hidden="true">2</span><span>Pon un peso que muevas bien y haz todas las repeticiones que puedas sin perder la técnica.</span></li>
+                            <li><span class="ac-test__num" aria-hidden="true">3</span><span>Para cuando te queden unas 2 en la recámara. Apunta peso y repeticiones.</span></li>
+                        </ol>
 
-<?php if ($records !== []) : ?>
-    <section class="card">
-        <h2 class="card__title"><?= icon('trophy') ?> Tus máximos estimados</h2>
-        <p class="card__note">
-            Calculados con la fórmula de Epley: peso × (1 + repeticiones ÷ 30). Es una
-            estimación, no un número que tengas que intentar levantar.
-        </p>
+                        <div class="ac-test__inputs">
+                            <label class="ac-test__field" for="peso-<?= e($id) ?>">
+                                <span>Peso</span>
+                                <span class="ac-unit">
+                                    <input type="number" id="peso-<?= e($id) ?>" name="peso[<?= e($id) ?>]"
+                                           min="0" max="1000" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="—"
+                                           data-test-kg>
+                                    <span class="ac-unit__suffix" aria-hidden="true">kg</span>
+                                </span>
+                            </label>
+                            <label class="ac-test__field" for="reps-<?= e($id) ?>">
+                                <span>Repeticiones</span>
+                                <span class="ac-unit">
+                                    <input type="number" id="reps-<?= e($id) ?>" name="reps[<?= e($id) ?>]"
+                                           min="1" max="15" step="1" inputmode="numeric" enterkeyhint="<?= $siguiente ? 'next' : 'done' ?>" placeholder="—"
+                                           data-test-reps>
+                                </span>
+                            </label>
+                        </div>
 
-        <ul class="list list--compact">
-            <?php foreach ($records as $record) : ?>
-                <li class="list__item">
-                    <span><?= e((string) $record['exercise_name']) ?></span>
-                    <span class="list__meta">
-                        <strong><?= e(format_number((float) $record['value'], 1)) ?> kg</strong> de 1RM
-                        · peso de arranque <?= e(format_number(StrengthTestService::startingLoad((float) $record['value']), 1)) ?> kg
-                        · <?= e(format_date(substr((string) $record['achieved_at'], 0, 10))) ?>
-                        <?php if ((string) $record['source'] === 'test') : ?>
-                            · <span class="tag tag--muted">del test</span>
+                        <div class="ac-test__estimate" data-test-estimate aria-live="polite"></div>
+
+                        <?php if ($siguiente !== null) : ?>
+                            <div class="ac-test__nav ac-dock ac-dock--two patio-dock">
+                                <button type="button" class="btn btn--primary" data-test-next>Siguiente: <?= e(mb_strtolower(mb_substr((string) $siguiente['name'], 0, 1)) . mb_substr((string) $siguiente['name'], 1)) ?></button>
+                                <button type="button" class="ac-link-btn ac-dock__extra" data-test-skip>Saltar este ejercicio</button>
+                            </div>
                         <?php endif; ?>
-                    </span>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    </section>
+                    </section>
+                <?php endforeach; ?>
+
+                <p class="ac-test__tally" data-test-tally aria-live="polite"></p>
+                <div class="ac-test__submit ac-dock patio-dock">
+                    <button type="submit" class="btn btn--primary"><?= icon('check') ?> Calcular mis máximos</button>
+                </div>
+            </form>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($hero !== null) : ?>
+        <p class="ac-max__note">Se calcula con la fórmula de Epley: peso × (1 + repeticiones ÷ 30). Tu rutina arranca con el 70 %.</p>
+    <?php endif; ?>
+</div>
+<script src="<?= e(asset('js/acceso.js')) ?>" defer></script>
 <?php endif; ?>

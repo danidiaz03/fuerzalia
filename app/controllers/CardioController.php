@@ -28,6 +28,8 @@ final class CardioController extends Controller
             'weekMinutes' => Activity::minutesThisWeek($userId),
             'byKind'      => Activity::byKind($userId, 28),
             'weightKg'    => BodyWeight::latestWeight($userId),
+            // Rediseño «Patio»: barras de minutos de las últimas 6 semanas.
+            'weeks'       => Activity::weeklyMinutes($userId, 6),
         ]);
     }
 

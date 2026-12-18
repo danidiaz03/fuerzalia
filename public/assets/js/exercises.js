@@ -39,13 +39,58 @@
         select.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
+    /**
+     * Rediseño «Patio»: la hoja «Añadir ejercicios» del editor de rutina
+     * es una lista de casillas. El ejercicio nuevo entra arriba, marcado.
+     */
+    function addToList(list, exercise) {
+        const item = document.createElement('li');
+        item.setAttribute('data-pick-item', '');
+        item.setAttribute('data-group', exercise.muscle_group);
+        item.setAttribute('data-name', exercise.name);
+
+        const label = document.createElement('label');
+        label.className = 'gy-pickrow';
+
+        const main = document.createElement('span');
+        main.className = 'gy-row__main';
+        const title = document.createElement('span');
+        title.className = 'gy-row__t';
+        title.textContent = exercise.name;
+        const sub = document.createElement('span');
+        sub.className = 'gy-row__s';
+        sub.textContent = (exercise.group_label || '') + ' · creado por ti';
+        main.appendChild(title);
+        main.appendChild(sub);
+
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.name = 'exercise_ids[]';
+        box.value = String(exercise.id);
+        box.checked = true;
+
+        const check = document.createElement('span');
+        check.className = 'gy-check';
+        check.setAttribute('aria-hidden', 'true');
+        check.innerHTML = '<svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+
+        label.appendChild(main);
+        label.appendChild(box);
+        label.appendChild(check);
+        item.appendChild(label);
+        list.insertBefore(item, list.firstChild);
+        list.dispatchEvent(new Event('gy:added'));
+        box.focus();
+    }
+
     function setup(details) {
         const form = details.querySelector('form');
         const picker = details.closest('[data-exercise-picker]');
         const select = picker ? picker.querySelector('select[name="exercise_id"]') : null;
+        const list = picker ? picker.querySelector('[data-pick-list]') : null;
         const errorBox = details.querySelector('[data-quick-error]');
 
-        if (!form || !select) {
+        if (!form || (!select && !list)) {
             return;
         }
 
@@ -85,10 +130,14 @@
                     equipment: data.get('equipment')
                 }
             }).then(function (response) {
-                addToSelect(select, response.exercise);
                 form.reset();
                 details.open = false;
-                select.focus();
+                if (list) {
+                    addToList(list, response.exercise);
+                } else {
+                    addToSelect(select, response.exercise);
+                    select.focus();
+                }
             }).catch(function (error) {
                 if (errorBox) {
                     errorBox.textContent = error.message;

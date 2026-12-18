@@ -526,7 +526,7 @@ if (!function_exists('back_link')) {
         // Rediseño: en el móvil es un botón cuadrado solo con la flecha (el
         // nombre queda para el lector de pantalla); en escritorio se ve.
         return '<a class="back-link" href="' . e(url($path)) . '" aria-label="Volver a ' . e($label) . '">'
-            . icon('chevron-left') . '<span class="back-link__label">' . e($label) . '</span></a>';
+            . icon('chevron-left') . '<span class="back-link__label sr-only">' . e($label) . '</span></a>';
     }
 }
 

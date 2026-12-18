@@ -21,6 +21,32 @@ final class Checkin extends Model
         'adherence' => ['label' => 'Adherencia', 'bajo' => 'No he podido',   'alto' => 'Clavada'],
     ];
 
+    /**
+     * rediseño «Patio»: el check-in pregunta con tres respuestas por
+     * escala, que se guardan como 1, 3 y 5 (la escala sigue siendo del 1
+     * al 5, así que las tendencias y los check-ins antiguos valen igual).
+     * Orden de las preguntas y sus textos.
+     */
+    public const PREGUNTAS = [
+        'adherence' => ['¿Qué tal la semana?', 'Semana', ['Mal', 'Normal', 'Buena']],
+        'energy'    => ['Energía', 'Energía', ['Baja', 'Normal', 'Alta']],
+        'sleep'     => ['Sueño', 'Sueño', ['Malo', 'Regular', 'Bueno']],
+        'hunger'    => ['Hambre', 'Hambre', ['Poca', 'Normal', 'Mucha']],
+    ];
+
+    /** Valor guardado (1..5) a palabra: 1-2 la baja, 3 la del medio, 4-5 la alta. */
+    public static function word(string $field, mixed $value): ?string
+    {
+        if ($value === null || $value === '' || !isset(self::PREGUNTAS[$field])) {
+            return null;
+        }
+
+        $v = (int) $value;
+        $i = $v <= 2 ? 0 : ($v === 3 ? 1 : 2);
+
+        return mb_strtolower(self::PREGUNTAS[$field][2][$i]);
+    }
+
     /** Deja un valor de escala en 1..5, o null si no lo han contestado. */
     public static function clampScale(mixed $value): ?int
     {

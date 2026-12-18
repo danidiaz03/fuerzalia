@@ -15,7 +15,7 @@ final class GymController extends Controller
         $user   = $this->requireAuth();
         $userId = (int) $user['id'];
 
-        $this->pageTitle = 'Gimnasio';
+        $this->pageTitle = 'Gym';
         $this->render('gym/index', [
             // «Hoy toca» arriba, como en el inicio (sin los anillos del día).
             'today'         => ['workout' => TodayService::workout($userId), 'week' => TodayService::week($userId), 'rings' => []],
@@ -28,6 +28,8 @@ final class GymController extends Controller
             'totalSessions' => WorkoutSession::totalFor($userId),
             'latestWeight'  => BodyWeight::latest($userId),
             'deload'        => DeloadService::status($userId),
+            // Rediseño «Patio»: la baldosa «Progreso» enseña el mayor avance.
+            'topGain'       => WorkoutSet::biggestGains($userId, 1)[0] ?? null,
         ]);
     }
 }

@@ -20,12 +20,13 @@ $activos = array_values(array_filter(
     static fn (array $c): bool => $c['status'] === 'active'
 ));
 ?>
+<div class="soc soc--wide soc-program-edit">
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/entrenador/programas', 'Programas') ?>
         <h1 class="page-title"><?= e($program['name']) ?></h1>
         <p class="page-lead">
-            <?= e(plural((int) $program['weeks'], 'semana', 'semanas')) ?>.
+            <?= (int) ($program['open_ended'] ?? 0) === 1 ? 'Sin fin: pasada la última semana, se repite.' : e(plural((int) $program['weeks'], 'semana', 'semanas')) . '.' ?>
             Pon la rutina de cada semana; puedes repetir la misma y cambiar solo la nota de progresión.
         </p>
     </div>
@@ -38,7 +39,7 @@ $activos = array_values(array_filter(
     <form method="post" action="<?= e(url('/entrenador/programas/' . $program['id'])) ?>" novalidate>
         <?= csrf_field() ?>
 
-        <div class="field-row">
+        <div class="soc-two soc-two--fields">
             <div class="field">
                 <label for="name">Nombre</label>
                 <input type="text" id="name" name="name" maxlength="120" required
@@ -82,7 +83,7 @@ $activos = array_values(array_filter(
                 <h3 class="program-week__title">
                     Semana <?= e((string) $week['week_number']) ?>
                     <?php if ($week['routine_id'] === null) : ?>
-                        <span class="tag">sin rutina</span>
+                        <span class="tag">sin rutina nueva</span>
                     <?php endif; ?>
                 </h3>
 
@@ -150,7 +151,7 @@ $activos = array_values(array_filter(
               data-confirm="Se le copiará la rutina de la semana 1 a su cuenta. ¿Seguimos?">
             <?= csrf_field() ?>
 
-            <div class="field-row">
+            <div class="soc-two soc-two--fields">
                 <div class="field">
                     <label for="client_id">Cliente</label>
                     <select id="client_id" name="client_id" required>
@@ -170,14 +171,14 @@ $activos = array_values(array_filter(
     <?php endif; ?>
 
     <?php if ($assignments !== []) : ?>
-        <ul class="list list--compact">
+        <ul class="soc-list soc-list--onbg">
             <?php foreach ($assignments as $assignment) : ?>
-                <li class="list__item">
-                    <span>
+                <li class="soc-row soc-row--compact">
+                    <span class="soc-row__main soc-row__title">
                         <?= e($assignment['client_name']) ?> ·
-                        semana <?= e((string) $assignment['current_week']) ?> de <?= e((string) $program['weeks']) ?>
+                        semana <?= e((string) $assignment['current_week']) ?><?= (int) ($program['open_ended'] ?? 0) === 1 ? '' : ' de ' . e((string) $program['weeks']) ?>
                     </span>
-                    <span class="list__meta">
+                    <span class="soc-row__end">
                         <?php if ((string) $assignment['status'] === 'active') : ?>
                             <form method="post"
                                   action="<?= e(url('/entrenador/asignaciones/' . $assignment['id'] . '/parar')) ?>"
@@ -196,15 +197,9 @@ $activos = array_values(array_filter(
     <?php endif; ?>
 </section>
 
-<section class="card card--danger">
-    <h2 class="card__title"><?= icon('trash') ?> Borrar el programa</h2>
-    <p class="card__note">
-        Deja de avanzar para todo el mundo. Lo que ya copiaste a tus clientes se queda en su cuenta.
-    </p>
-
-    <form method="post" action="<?= e(url('/entrenador/programas/' . $program['id'] . '/borrar')) ?>"
-          data-confirm="Se borrará el programa y sus asignaciones. ¿Seguro?">
-        <?= csrf_field() ?>
-        <button type="submit" class="btn btn--danger"><?= icon('trash') ?> Borrar</button>
-    </form>
-</section>
+<form method="post" action="<?= e(url('/entrenador/programas/' . $program['id'] . '/borrar')) ?>"
+      data-confirm="Se borrará el programa y deja de avanzar para todo el mundo. Lo que ya copiaste a tus clientes se queda en su cuenta. ¿Seguro?">
+    <?= csrf_field() ?>
+    <button type="submit" class="btn soc-plain soc-plain--danger btn--block"><?= icon('trash') ?> Borrar el programa</button>
+</form>
+</div>

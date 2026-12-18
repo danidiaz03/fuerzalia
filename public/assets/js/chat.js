@@ -271,6 +271,12 @@
         function scrollAlFinal() {
             if (log) {
                 log.scrollTop = log.scrollHeight;
+
+                // Rediseño «Patio»: en el móvil la conversación no tiene
+                // scroll propio, se desplaza la página entera.
+                if (log.scrollHeight <= log.clientHeight + 2) {
+                    window.scrollTo(0, document.documentElement.scrollHeight);
+                }
             }
         }
 

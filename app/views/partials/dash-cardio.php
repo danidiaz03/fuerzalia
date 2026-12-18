@@ -1,8 +1,7 @@
 <?php
 /**
- * Tarjeta compacta «Cardio» del inicio: los minutos de esta semana
- * (de lunes a hoy) frente a los 150 que recomienda la OMS de actividad
- * moderada a la semana.
+ * Tarjeta «Cardio» del inicio: los minutos de esta semana (de lunes a
+ * hoy) frente a los 150 que recomienda la OMS de actividad moderada.
  *
  * La barra no es un juicio: 40 minutos son mejor que ninguno, y el texto
  * lo dice así.
@@ -13,30 +12,30 @@ $meta    = Activity::WHO_WEEKLY_MINUTES;
 $percent = $meta > 0 ? min(100, round(($cardioWeekMinutes / $meta) * 100, 1)) : 0.0;
 $faltan  = max(0, $meta - $cardioWeekMinutes);
 ?>
-<section class="card card--compact cardio-card">
-    <div class="card__header">
-        <h2 class="card__title"><?= icon('flame') ?> Cardio</h2>
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/cardio')) ?>">Anotar</a>
+<section class="card home-card">
+    <div class="home-card__head">
+        <span class="home-card__icon" aria-hidden="true"><?= icon('heart') ?></span>
+        <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/gym/cardio')) ?>">Cardio</a></h2>
+        <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
     </div>
 
-    <p class="big-number">
-        <?= e((string) $cardioWeekMinutes) ?><span class="big-number__unit">min esta semana</span>
+    <p class="home-card__value">
+        <span class="home-card__num"><?= e((string) $cardioWeekMinutes) ?></span>
+        <span class="home-card__unit">de <?= e((string) $meta) ?> min esta semana</span>
     </p>
 
-    <div class="cardio-bar" role="img"
+    <div class="bar" role="img"
          aria-label="<?= e((string) $cardioWeekMinutes) ?> de <?= e((string) $meta) ?> minutos recomendados">
-        <div class="cardio-bar__fill<?= $cardioWeekMinutes >= $meta ? ' cardio-bar__fill--done' : '' ?>"
-             style="width: <?= e((string) $percent) ?>%"></div>
+        <span class="bar__fill<?= $cardioWeekMinutes >= $meta ? ' home-card__fill--ok' : '' ?>" style="width: <?= e((string) $percent) ?>%"></span>
     </div>
 
-    <p class="card__note">
+    <p class="home-card__detail">
         <?php if ($cardioWeekMinutes >= $meta) : ?>
-            Ya has pasado los <?= e((string) $meta) ?> min a la semana que recomienda la OMS. Bien.
+            <?= icon('check') ?> Ya pasas lo que recomienda la OMS. Bien.
         <?php elseif ($cardioWeekMinutes > 0) : ?>
-            Te faltan <?= e(plural($faltan, 'minuto', 'minutos')) ?> para los <?= e((string) $meta) ?> que
-            recomienda la OMS. Un paseo rápido también cuenta.
+            Te faltan <strong><?= e(plural($faltan, 'minuto', 'minutos')) ?></strong>. Un paseo rápido también cuenta.
         <?php else : ?>
-            La OMS recomienda <?= e((string) $meta) ?> min de actividad moderada a la semana. Andar cuenta.
+            La OMS recomienda <?= e((string) $meta) ?> min a la semana. Andar cuenta.
         <?php endif; ?>
     </p>
 </section>

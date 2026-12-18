@@ -261,7 +261,7 @@ final class WorkoutController extends Controller
             }
         }
 
-        $this->pageTitle = 'Registrar entreno';
+        $this->pageTitle = $session['finished_at'] !== null ? 'Detalle del entreno' : 'Registrar entreno';
         $this->render('gym/workout-log', [
             'session'          => $session,
             'blocks'           => $blocks,
@@ -284,6 +284,10 @@ final class WorkoutController extends Controller
             'repRecords'       => $repRecords,
             'mobilityRoutines' => MobilityRoutine::all(),
             'alternatives'     => $alternatives,
+            // Entreno ya cerrado (detalle desde el historial): sus récords.
+            'records'          => $session['finished_at'] !== null
+                ? PersonalRecord::forSession($userId, (int) $session['id'])
+                : [],
         ]);
     }
 

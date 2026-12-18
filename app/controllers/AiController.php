@@ -35,6 +35,8 @@ final class AiController extends Controller
             'plans'        => array_slice(DietPlan::listForUser($userId), 0, 5),
             'activePlan'   => DietPlan::activeFor($userId),
             'usage'        => AiConversation::usage($userId, 30),
+            'coachLatest'  => AiConversation::latestOfType($userId, 'coach'),
+            'connection'   => AIService::connectionFor($userId),
         ]);
     }
 

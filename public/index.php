@@ -71,6 +71,8 @@ $router->post('/perfil/borrar',   'ProfileController@destroyAccount');
 // Bienvenida: primeros pasos tras registrarse
 // ---------------------------------------------------------------------
 $router->get('/bienvenida',           'OnboardingController@start');
+$router->get('/bienvenida/uso',       'OnboardingController@usage');
+$router->post('/bienvenida/uso',      'OnboardingController@saveUsage');
 $router->get('/bienvenida/datos',     'OnboardingController@step1');
 $router->post('/bienvenida/datos',    'OnboardingController@saveStep1');
 $router->get('/bienvenida/objetivo',  'OnboardingController@step2');
@@ -158,6 +160,7 @@ $router->post('/gym/rutinas/{id}/dias',         'RoutineController@addDay');
 
 // Biblioteca pública de rutinas: las de Fuerzalia y las que publica la gente.
 $router->get('/gym/biblioteca',                       'RoutineLibraryController@index');
+$router->get('/gym/biblioteca/plantillas/{key}',      'RoutineLibraryController@showTemplate');
 $router->post('/gym/biblioteca/plantillas/{key}',     'RoutineLibraryController@copyTemplate');
 $router->get('/gym/biblioteca/{id}',                  'RoutineLibraryController@show');
 $router->post('/gym/biblioteca/{id}/copiar',          'RoutineLibraryController@copy');
@@ -271,6 +274,7 @@ $router->post('/nutricion/agua/deshacer',  'NutritionController@undoWater');
 $router->get('/nutricion/ayuno',            'FastingController@index');
 $router->post('/nutricion/ayuno/empezar',   'FastingController@start');
 $router->post('/nutricion/ayuno/terminar',  'FastingController@finish');
+$router->post('/nutricion/ayuno/protocolo', 'FastingController@protocol');
 
 // Plantillas de comidas. Las rutas literales van antes que las de {id}.
 $router->get('/nutricion/plantillas',                   'MealTemplateController@index');
@@ -358,8 +362,28 @@ $router->post('/entrenador/clientes/{id}/nota',            'TrainerController@se
 $router->post('/entrenador/clientes/{id}/apuntes',         'TrainerController@saveNotes');
 $router->post('/entrenador/clientes/{id}/terminar',        'TrainerController@endRelation');
 
+// alta-entrenador: hacerse entrenador (pasos 1 a 3), aceptar desde el
+// enlace propio /e/{slug} o con el código (paso 4) y mandar el programa
+// al cliente nuevo (paso 5). /e/{slug} se ve también sin sesión.
+$router->get('/entrenador/empezar',                        'TrainerController@start');
+$router->post('/entrenador/empezar',                       'TrainerController@activate');
+$router->get('/entrenador/perfil',                         'TrainerController@profile');
+$router->post('/entrenador/perfil',                        'TrainerController@saveProfile');
+$router->get('/entrenador/invitar',                        'TrainerController@invitePage');
+$router->post('/entrenador/invitar/{id}/reenviar',         'TrainerController@resendInvite');
+$router->post('/entrenador/invitar/{id}/retirar',          'TrainerController@cancelInvite');
+$router->get('/entrenador/clientes/{id}/programa',         'TrainerController@programForm');
+$router->post('/entrenador/clientes/{id}/programa',        'TrainerController@sendProgram');
+$router->get('/e',                                         'TrainerController@byCode');
+$router->get('/e/{slug}',                                  'TrainerController@landing');
+$router->get('/e/{slug}/foto',                             'TrainerController@photo');
+$router->post('/e/{slug}/aceptar',                         'TrainerController@acceptLink');
+$router->post('/mi-entrenador/{relacion}/compartir',       'ChatController@updateShares');
+$router->post('/mi-entrenador/{relacion}/objetivos',       'ChatController@adoptTargets');
+
 // El interruptor «Soy entrenador» y la revocación viven en el perfil.
 $router->post('/perfil/entrenador',                        'ProfileController@updateCoachMode');
+$router->post('/perfil/uso',                               'ProfileController@updateUsageMode');
 $router->post('/perfil/entrenadores/{id}/revocar',         'TrainerController@revoke');
 
 // ---------------------------------------------------------------------
@@ -512,6 +536,7 @@ $router->post('/mi-programa/checkin', 'ProgramController@saveCheckin');
 // Grupos.
 $router->get('/grupos',                             'GroupController@index');
 $router->post('/grupos',                            'GroupController@store');
+$router->get('/grupos/unirse',                      'GroupController@joinPasted');
 $router->get('/grupos/unirse/{code}',               'GroupController@joinByLink');
 $router->post('/grupos/publicaciones/{id}/gusta',   'GroupController@toggleLike');
 $router->post('/grupos/publicaciones/{id}/borrar',  'GroupController@deletePost');
@@ -530,6 +555,7 @@ $router->post('/grupos/{slug}/borrar',              'GroupController@destroy');
 // ---------------------------------------------------------------------
 $router->get('/metas',                        'GoalController@index');
 $router->post('/metas',                       'GoalController@store');
+$router->get('/metas/nueva',                  'GoalController@create');
 $router->get('/metas/{id}',                   'GoalController@show');
 $router->post('/metas/{id}/progreso',         'GoalController@checkin');
 $router->post('/metas/{id}/abandonar',        'GoalController@abandon');

@@ -776,7 +776,7 @@ body.is-focus > .footer { display: none; }
     .container { max-width: 1200px; padding: 32px 40px 48px; box-sizing: border-box; }
     body { padding-bottom: 0; }
     .back-link { width: auto; padding: 0 14px 0 10px; gap: 6px; }
-    .back-link__label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+    .back-link .back-link__label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: nowrap; }
     .page-title { font-size: 2rem; }
 
     /* «Más» en escritorio: panel que cae desde la cabecera. */
@@ -836,3 +836,49 @@ body.is-focus > .footer { display: none; }
 @media (min-width: 900px) {
     .patio-dock { position: static; }
 }
+.more-sheet__coach {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: var(--tint);
+    color: var(--tx);
+    text-decoration: none;
+}
+.more-sheet__coach:hover { text-decoration: none; color: var(--tx); filter: brightness(.98); }
+.more-sheet__coach-icon {
+    width: 40px; height: 40px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px; background: var(--bg); color: var(--acc-ink);
+}
+.more-sheet__coach-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.more-sheet__coach-text strong { font-size: 1rem; }
+.more-sheet__coach-text small { font-size: .875rem; color: var(--mu); }
+
+/* Campos dentro de .field: main.css los define con [type=…] (más
+   específico que «.field input»); aquí se igualan para que el sistema
+   nuevo gane en toda la app: gris, sin borde, 52 px y letra de 17 px. */
+.field :is(input[type="text"], input[type="email"], input[type="password"], input[type="number"],
+           input[type="date"], input[type="time"], input[type="datetime-local"], input[type="tel"],
+           input[type="url"], input[type="search"], input:not([type]), select, textarea) {
+    min-height: 52px;
+    padding: 0 16px;
+    border: 1.5px solid transparent;
+    border-radius: var(--r-sm);
+    background: var(--sf);
+    color: var(--tx);
+    font-size: max(16px, 1.0625rem);
+}
+.field textarea { padding: 14px 16px; }
+.card .field :is(input[type="text"], input[type="email"], input[type="password"], input[type="number"],
+                 input[type="date"], input[type="time"], input[type="datetime-local"], input[type="tel"],
+                 input[type="url"], input[type="search"], input:not([type]), select, textarea) { background: var(--bg); }
+.field :is(input, select, textarea):focus {
+    border-color: var(--acc);
+    background: var(--bg);
+    box-shadow: 0 0 0 4px var(--tint);
+}
+.field :is(input, select, textarea).has-error { border: 2px solid var(--err); background: var(--bg); }
+
+/* main.css da a .page-head__main «flex: 1 1 22rem» y deja ~350 px vacíos
+   bajo cada título en el móvil: la cabecera ocupa su ancho y nada más. */
+.page-head > .page-head__main { flex: 0 0 auto; width: 100%; min-width: 0; }

@@ -52,169 +52,44 @@ $openCreate = $labelAnalysis !== null || $hasError;
 ?>
 <div class="page-head">
     <div class="page-head__main">
-        <?= back_link('/nutricion', 'Diario') ?>
+        <?= back_link('/nutricion', 'Comida') ?>
         <h1 class="page-title">Alimentos</h1>
-        <p class="page-lead">Busca en la base local y en Open Food Facts (también por código de barras), o crea los tuyos con sus valores por 100 g.</p>
     </div>
 </div>
 
+<div class="nfo">
 <?php if (!$apiReady) : ?>
     <div class="alert alert--warning">
         <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
         <span>
-            Este servidor no tiene cURL habilitado, así que no se puede consultar Open Food Facts.
-            Puedes seguir usando la base local y crear tus propios alimentos.
+            Este servidor no puede consultar Open Food Facts. Puedes seguir usando la base local y crear tus propios alimentos.
         </span>
     </div>
 <?php endif; ?>
 
-<!-- Sueles tomar a esta hora -->
-<?php if ($suggestions !== []) : ?>
-    <section class="card suggest-card">
-        <h2 class="card__title">Sueles tomar a esta hora</h2>
-        <p class="card__note">
-            Lo que más repites en <?= e(mb_strtolower(MealEntry::mealLabel($suggestedMeal))) ?>,
-            con tu cantidad habitual. Un toque y va al diario de hoy.
-        </p>
-
-        <div class="chip-row">
-            <?php foreach ($suggestions as $suggestion) : ?>
-                <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="inline-form">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="entry_date" value="<?= e($today) ?>">
-                    <input type="hidden" name="meal_type" value="<?= e($suggestedMeal) ?>">
-                    <?php if ($suggestion['kind'] === 'recipe') : ?>
-                        <input type="hidden" name="recipe_id" value="<?= e((string) $suggestion['id']) ?>">
-                        <input type="hidden" name="servings" value="<?= e(number_value((float) $suggestion['quantity'], 2)) ?>">
-                    <?php else : ?>
-                        <input type="hidden" name="food_id" value="<?= e((string) $suggestion['id']) ?>">
-                        <input type="hidden" name="quantity_g" value="<?= e(number_value((float) $suggestion['quantity'], 0)) ?>">
-                    <?php endif; ?>
-                    <button type="submit" class="chip chip--suggest">
-                        <?= icon('plus') ?> <?= e($suggestion['name']) ?>
-                        <small>
-                            <?php if ($suggestion['kind'] === 'recipe') : ?>
-                                <?= e(plural((float) $suggestion['quantity'], 'ración', 'raciones', ((float) $suggestion['quantity']) == floor((float) $suggestion['quantity']) ? 0 : 2)) ?>
-                            <?php else : ?>
-                                <?= e(format_number((float) $suggestion['quantity'], 0)) ?> g
-                            <?php endif; ?>
-                            · ~<?= e(format_number((float) $suggestion['kcal'], 0)) ?> kcal
-                        </small>
-                    </button>
-                </form>
-            <?php endforeach; ?>
-        </div>
-    </section>
-<?php endif; ?>
-
-<!-- Búsqueda -->
-<section class="card">
-    <h2 class="card__title">Buscar</h2>
-
-    <form method="get" action="<?= e(url('/nutricion/alimentos')) ?>" class="filter-form">
-        <div class="field field--wide">
-            <label for="q">Nombre o código de barras</label>
-            <input type="search" id="q" name="q" value="<?= e($query) ?>"
-                   placeholder="Yogur griego, avena, 8410000000000…">
+<div class="nfo-create-row">
+    <!-- Crear desde la foto de la etiqueta -->
+    <details class="sheet nd-sheet nfo-make" id="etiqueta">
+        <summary class="sheet__trigger nd-add__ai-btn"><?= icon('camera') ?> Leer una etiqueta</summary>
+        <div class="sheet__panel" role="dialog" aria-label="Leer una etiqueta">
+            <div class="sheet__head nd-sheet__head">
+                <span class="nd-sheet__titles">
+                    <span class="nd-sheet__kicker">Nuevo alimento</span>
+                    <h2 class="sheet__title">Leer una etiqueta</h2>
+                </span>
+                <button type="button" class="nd-sq nd-sq--sf" data-sheet-close aria-label="Cerrar"><?= icon('x') ?></button>
+            </div>
             <p class="field__hint">
-                Se busca primero en la base local. Con menos de 5 resultados se consulta
-                también Open Food Facts, y cada producto queda guardado para la próxima vez.
+                Haz una foto a la tabla nutricional del envase y la IA rellena los datos por 100 g. Tú los revisas y guardas.
             </p>
-        </div>
-
-        <div class="field field--actions">
-            <button type="submit" class="btn btn--primary">Buscar</button>
-            <!-- Solo aparece con JavaScript y cámara: lo destapa barcode-scanner.js -->
-            <button type="button" class="btn btn--secondary" hidden
-                    data-barcode-scan data-scan-target="q" data-scan-action="submit"
-                    title="Escanear un código de barras con la cámara">
-                <?= icon('barcode') ?> Escanear
-            </button>
-            <?php if ($query !== '') : ?>
-                <a class="btn btn--ghost" href="<?= e(url('/nutricion/alimentos')) ?>">Limpiar</a>
+            <?php if (!$aiAvailable) : ?>
+                <div class="alert alert--warning" role="alert">
+                    <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
+                    <span>La lectura de etiquetas no está disponible. <?= e((string) $aiReason) ?> <a href="<?= e(url('/perfil')) ?>#ia">Ir al perfil</a></span>
+                </div>
             <?php endif; ?>
-        </div>
-    </form>
-
-    <div class="scanner" data-scanner-panel hidden></div>
-
-    <?php if ($apiNotice !== null) : ?>
-        <p class="card__note"><?= e($apiNotice) ?></p>
-    <?php endif; ?>
-
-    <?php if (!empty($offerRemoteSearch)) : ?>
-        <p class="card__note">
-            ¿No encuentras el que buscas entre estos <?= e((string) count($results)) ?>?
-        </p>
-        <a class="btn btn--secondary btn--sm"
-           href="<?= e(url('/nutricion/alimentos') . '?' . http_build_query(['q' => $query, 'remoto' => '1'])) ?>">
-            <?= icon('search') ?> Buscar más en Open Food Facts
-        </a>
-    <?php endif; ?>
-
-    <?php if ($query !== '') : ?>
-        <?php if ($results === []) : ?>
-            <p class="empty-state">
-                Sin resultados para «<?= e($query) ?>». Puedes crearlo tú mismo aquí abajo.
-            </p>
-        <?php else : ?>
-            <table class="sets-table">
-                <thead>
-                    <tr>
-                        <th scope="col">Alimento</th>
-                        <th scope="col">kcal</th>
-                        <th scope="col"><abbr title="Proteína">Prot.</abbr></th>
-                        <th scope="col"><abbr title="Hidratos de carbono">Hidr.</abbr></th>
-                        <th scope="col">Grasa</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($results as $food) : ?>
-                        <tr>
-                            <td>
-                                <?= e($food['name']) ?>
-                                <?php if (!empty($food['brand'])) : ?>
-                                    <span class="list__meta"><?= e($food['brand']) ?></span>
-                                <?php endif; ?>
-                                <?php if ($food['user_id'] !== null) : ?>
-                                    <span class="tag">propio</span>
-                                <?php elseif ($food['source'] === 'off') : ?>
-                                    <span class="tag tag--muted">OFF</span>
-                                <?php endif; ?>
-                            </td>
-                            <td><strong><?= e(format_number((float) $food['kcal_100g'], 0)) ?></strong></td>
-                            <td><?= e(format_number((float) $food['protein_100g'], 1)) ?></td>
-                            <td><?= e(format_number((float) $food['carbs_100g'], 1)) ?></td>
-                            <td><?= e(format_number((float) $food['fat_100g'], 1)) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-            <p class="card__note">
-                Valores por 100 g. Para añadirlos a tu día, ve al
-                <a href="<?= e(url('/nutricion')) ?>">diario</a> y búscalos allí.
-            </p>
-        <?php endif; ?>
-    <?php endif; ?>
-</section>
-
-<!-- Crear desde la foto de la etiqueta -->
-<section class="card" id="etiqueta">
-    <h2 class="card__title">Crear desde la etiqueta</h2>
-    <p class="field__hint">
-        Haz una foto a la tabla de información nutricional del envase y la IA rellena el
-        formulario de abajo con los valores por 100 g. Tú los revisas y guardas.
-    </p>
-
-    <?php if (!$aiAvailable) : ?>
-        <div class="alert alert--warning mt-md" role="alert">
-            <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
-            <span>La lectura de etiquetas no está disponible. <?= e((string) $aiReason) ?> <a href="<?= e(url('/perfil')) ?>#ia">Ir al perfil</a></span>
-        </div>
-    <?php endif; ?>
-
     <form method="post" action="<?= e(url('/nutricion/alimentos/etiqueta')) ?>" enctype="multipart/form-data"
-          class="photo-form mt-md" data-photo-form data-submit-text="Leyendo la etiqueta…" novalidate>
+          class="photo-form nd-form" data-photo-form data-submit-text="Leyendo la etiqueta…" novalidate>
         <?= csrf_field() ?>
 
         <label class="dropzone dropzone--label" for="label_photo" data-dropzone>
@@ -226,31 +101,36 @@ $openCreate = $labelAnalysis !== null || $hasError;
                 <span class="dropzone__title">Foto de la tabla nutricional</span>
                 <span class="dropzone__hint">JPG, PNG o WebP · hasta <?= e((string) round($maxBytes / 1048576)) ?> MB</span>
             </span>
-            <span class="dropzone__change" hidden data-dropzone-change>Cambiar la foto</span>
+            <span class="dropzone__change" hidden data-dropzone-change><?= icon('camera') ?> Cambiar la foto</span>
         </label>
 
         <p class="field__error" data-photo-error hidden></p>
 
-        <div class="form-footer">
-            <p class="quota">
-                <?= e((string) $labelQuota['left']) ?> de <?= e((string) $labelQuota['limit']) ?> etiquetas disponibles hoy.
-                <span class="quota__note">La foto se envía a la API para leerla y no se guarda en ningún sitio.</span>
-            </p>
-            <button type="submit" class="btn btn--primary" <?= $aiAvailable ? '' : 'disabled' ?> data-photo-submit>
-                <?= icon('sparkles') ?> Leer la etiqueta
-            </button>
-        </div>
+        <button type="submit" class="btn btn--primary btn--block" <?= $aiAvailable ? '' : 'disabled' ?> data-photo-submit>
+            <?= icon('sparkles') ?> Leer la etiqueta
+        </button>
+        <p class="field__hint">
+            Te quedan <?= e((string) $labelQuota['left']) ?> de <?= e((string) $labelQuota['limit']) ?> etiquetas hoy.
+            La foto solo se usa para leerla; no se guarda.
+        </p>
     </form>
-</section>
+        </div>
+    </details>
 
-<!-- Crear alimento propio -->
-<section class="card" id="crear">
-    <details <?= $openCreate ? 'open' : '' ?>>
-        <summary class="details-summary">Crear un alimento propio</summary>
-
+    <!-- Crear alimento propio -->
+    <details class="sheet nd-sheet nfo-make" id="crear" <?= $openCreate ? 'open' : '' ?>>
+        <summary class="sheet__trigger nd-add__ai-btn"><?= icon('edit') ?> Escribir los datos</summary>
+        <div class="sheet__panel" role="dialog" aria-label="Nuevo alimento">
+            <div class="sheet__head nd-sheet__head">
+                <span class="nd-sheet__titles">
+                    <span class="nd-sheet__kicker">Nuevo alimento</span>
+                    <h2 class="sheet__title">Por cada 100 g</h2>
+                </span>
+                <button type="button" class="nd-sq nd-sq--sf" data-sheet-close aria-label="Cerrar"><?= icon('x') ?></button>
+            </div>
         <?php if ($labelAnalysis !== null) : ?>
             <?php $confidence = $confidenceLabels[$labelAnalysis['confidence']] ?? $confidenceLabels['medium']; ?>
-            <div class="alert alert--info mt-md label-notice" role="status">
+            <div class="alert alert--info label-notice" role="status">
                 <span class="alert__icon" aria-hidden="true"><?= icon('sparkles') ?></span>
                 <span>
                     <span class="tag <?= e($confidence['class']) ?>"><?= e($confidence['label']) ?></span>
@@ -262,11 +142,11 @@ $openCreate = $labelAnalysis !== null || $hasError;
             </div>
         <?php endif; ?>
 
-        <p class="field__hint mt-md">
+        <p class="field__hint">
             Todos los valores son <strong>por 100 g de producto</strong>, como en las etiquetas.
         </p>
 
-        <form method="post" action="<?= e(url('/nutricion/alimentos')) ?>" novalidate>
+        <form method="post" action="<?= e(url('/nutricion/alimentos')) ?>" class="nd-form nfo-create" novalidate>
             <?= csrf_field() ?>
 
             <div class="field-row">
@@ -311,10 +191,10 @@ $openCreate = $labelAnalysis !== null || $hasError;
                 </div>
             </div>
 
-            <details <?= $hasOptional || $hasError ? 'open' : '' ?>>
-                <summary class="details-summary details-summary--sm">Más detalles</summary>
+            <details class="nd-fold" <?= $hasOptional || $hasError ? 'open' : '' ?>>
+                <summary>Fibra, azúcares, sal, raciones y porciones</summary>
 
-                <div class="field-row field-row--4 mt-md">
+                <div class="field-row field-row--4">
                     <div class="field">
                         <label for="fiber_100g">Fibra (g)</label>
                         <input type="number" id="fiber_100g" name="fiber_100g" min="0" max="100" step="0.1"
@@ -339,7 +219,7 @@ $openCreate = $labelAnalysis !== null || $hasError;
                     </div>
                 </div>
 
-                <div class="field-row mt-md">
+                <div class="field-row">
                     <div class="field">
                         <label for="serving_g">Ración (g)</label>
                         <input type="number" id="serving_g" name="serving_g" min="0" max="2000" step="1"
@@ -353,7 +233,7 @@ $openCreate = $labelAnalysis !== null || $hasError;
                 </div>
 
                 <!-- comer-mejor: porción real, para registrar sin pesar -->
-                <div class="field-row mt-md">
+                <div class="field-row">
                     <div class="field">
                         <label for="portion_label">Porción (opcional)</label>
                         <input type="text" id="portion_label" name="portion_label" maxlength="60"
@@ -371,85 +251,166 @@ $openCreate = $labelAnalysis !== null || $hasError;
                 </p>
             </details>
 
-            <button type="submit" class="btn btn--primary">Guardar alimento</button>
+            <button type="submit" class="btn btn--primary btn--block">Guardar alimento</button>
         </form>
+            <?php if ($labelAnalysis !== null) : ?>
+                <a class="btn btn--secondary btn--block" href="<?= e(url('/nutricion/alimentos')) ?>#etiqueta"><?= icon('camera') ?> Hacer otra foto de la etiqueta</a>
+            <?php endif; ?>
+        </div>
     </details>
-</section>
+</div>
+
+<!-- Búsqueda -->
+<form method="get" action="<?= e(url('/nutricion/alimentos')) ?>" class="nfo-search" role="search">
+    <div class="nd-search">
+        <label class="nd-search__box" for="q">
+            <?= icon('search') ?>
+            <span class="sr-only">Buscar un alimento o un código de barras</span>
+            <input type="search" id="q" name="q" value="<?= e($query) ?>" enterkeyhint="search"
+                   placeholder="Buscar un alimento o una marca">
+        </label>
+        <?php // Solo aparece con JavaScript y cámara: lo destapa barcode-scanner.js ?>
+        <button type="button" class="nd-search__scan" hidden
+                data-barcode-scan data-scan-target="q" data-scan-action="submit"
+                aria-label="Escanear el código de barras" title="Escanear el código de barras">
+            <?= icon('barcode') ?>
+        </button>
+    </div>
+    <div class="scanner" data-scanner-panel hidden></div>
+    <button type="submit" class="sr-only">Buscar</button>
+</form>
+
+<?php if ($query !== '') : ?>
+    <section class="nfo-block" aria-labelledby="nfo-results">
+        <div class="nfo-block__head">
+            <h2 class="nd-h2" id="nfo-results">Resultados para «<?= e($query) ?>»</h2>
+            <a class="nd-add__link" href="<?= e(url('/nutricion/alimentos')) ?>">Limpiar</a>
+        </div>
+        <?php if ($results === []) : ?>
+            <p class="nfo-empty">No hay nada con ese nombre. Puedes crearlo con «Escribir los datos».</p>
+        <?php else : ?>
+            <ul class="nd-list nd-list--card">
+                <?php foreach ($results as $food) : ?>
+                    <li class="nd-list__row">
+                        <span class="nd-list__main">
+                            <span class="nd-list__t">
+                                <?= e($food['name']) ?><?php if (!empty($food['brand'])) : ?> <span class="nfo-brand">· <?= e($food['brand']) ?></span><?php endif; ?>
+                                <?php if ($food['user_id'] !== null) : ?><span class="tag">tuyo</span><?php endif; ?>
+                            </span>
+                            <span class="nd-list__s">
+                                100 g · <?= e(format_number((float) $food['kcal_100g'], 0)) ?> kcal ·
+                                proteína <?= e(format_number((float) $food['protein_100g'], 0)) ?> g
+                            </span>
+                        </span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+            <p class="field__hint">Para apuntarlos, búscalos en «Añadir» de cada comida del diario.</p>
+        <?php endif; ?>
+        <?php if ($apiNotice !== null) : ?>
+            <p class="field__hint"><?= e($apiNotice) ?></p>
+        <?php endif; ?>
+        <?php if (!empty($offerRemoteSearch)) : ?>
+            <a class="btn btn--secondary btn--sm nfo-more"
+               href="<?= e(url('/nutricion/alimentos') . '?' . http_build_query(['q' => $query, 'remoto' => '1'])) ?>">
+                <?= icon('search') ?> Buscar más en Open Food Facts
+            </a>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
+
+<!-- Sueles tomar a esta hora -->
+<?php if ($suggestions !== [] && $query === '') : ?>
+    <section class="nfo-block" aria-labelledby="nfo-usual">
+        <h2 class="nd-h2" id="nfo-usual">Sueles tomar ahora</h2>
+        <ul class="nd-list nd-list--card">
+            <?php foreach ($suggestions as $suggestion) : ?>
+                <li class="nd-list__row">
+                    <span class="nd-list__main">
+                        <span class="nd-list__t"><?= e($suggestion['name']) ?></span>
+                        <span class="nd-list__s">
+                            <?php if ($suggestion['kind'] === 'recipe') : ?>
+                                <?= e(plural((float) $suggestion['quantity'], 'ración', 'raciones', ((float) $suggestion['quantity']) == floor((float) $suggestion['quantity']) ? 0 : 2)) ?>
+                            <?php else : ?>
+                                <?= e(format_number((float) $suggestion['quantity'], 0)) ?> g
+                            <?php endif; ?>
+                            · <?= e(format_number((float) $suggestion['kcal'], 0)) ?> kcal
+                        </span>
+                    </span>
+                    <form method="post" action="<?= e(url('/nutricion/comidas')) ?>" class="inline-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="entry_date" value="<?= e($today) ?>">
+                        <input type="hidden" name="meal_type" value="<?= e($suggestedMeal) ?>">
+                        <?php if ($suggestion['kind'] === 'recipe') : ?>
+                            <input type="hidden" name="recipe_id" value="<?= e((string) $suggestion['id']) ?>">
+                            <input type="hidden" name="servings" value="<?= e(number_value((float) $suggestion['quantity'], 2)) ?>">
+                        <?php else : ?>
+                            <input type="hidden" name="food_id" value="<?= e((string) $suggestion['id']) ?>">
+                            <input type="hidden" name="quantity_g" value="<?= e(number_value((float) $suggestion['quantity'], 0)) ?>">
+                        <?php endif; ?>
+                        <button type="submit" class="nd-sq nd-sq--bg nd-sq--ink"
+                                aria-label="Añadir <?= e($suggestion['name']) ?> a <?= e(mb_strtolower(MealEntry::mealLabel($suggestedMeal))) ?> de hoy"><?= icon('plus') ?></button>
+                    </form>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
+<?php endif; ?>
 
 <!-- Mis alimentos -->
-<section class="card">
-    <h2 class="card__title">Mis alimentos (<?= e((string) count($ownFoods)) ?>)</h2>
+<section class="nfo-block" id="mis-alimentos" aria-labelledby="nfo-own">
+    <div class="nd-seg nfo-tabs" role="navigation" aria-label="Listas">
+        <span class="is-active" aria-current="page" id="nfo-own">Creados por ti</span>
+        <a href="<?= e(url('/nutricion/recetas')) ?>">Recetas</a>
+        <a href="<?= e(url('/nutricion/plantillas')) ?>">Plantillas</a>
+    </div>
 
     <?php if ($ownFoods === []) : ?>
-        <p class="empty-state">Todavía no has creado ninguno.</p>
+        <p class="nfo-empty">Todavía no has creado ninguno. Lee una etiqueta o escribe los datos de un alimento que no encuentres.</p>
     <?php else : ?>
-        <table class="sets-table">
-            <thead>
-                <tr>
-                    <th scope="col">Alimento</th>
-                    <th scope="col">kcal</th>
-                    <th scope="col"><abbr title="Proteína">Prot.</abbr></th>
-                    <th scope="col"><abbr title="Hidratos de carbono">Hidr.</abbr></th>
-                    <th scope="col">Grasa</th>
-                    <th scope="col"><span class="sr-only">Acciones</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($ownFoods as $food) : ?>
-                    <tr>
-                        <td>
-                            <?= e($food['name']) ?>
-                            <?php if (!empty($food['brand'])) : ?>
-                                <span class="list__meta"><?= e($food['brand']) ?></span>
-                            <?php endif; ?>
-                        </td>
-                        <td><strong><?= e(format_number((float) $food['kcal_100g'], 0)) ?></strong></td>
-                        <td><?= e(format_number((float) $food['protein_100g'], 1)) ?></td>
-                        <td><?= e(format_number((float) $food['carbs_100g'], 1)) ?></td>
-                        <td><?= e(format_number((float) $food['fat_100g'], 1)) ?></td>
-                        <td class="sets-table__actions">
-                            <form method="post" action="<?= e(url('/nutricion/alimentos/' . $food['id'] . '/borrar')) ?>"
-                                  class="inline-form"
-                                  data-confirm="¿Borrar «<?= e($food['name']) ?>»?">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar">×</button>
-                            </form>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    <?php endif; ?>
-</section>
-
-<!-- ============================================================ -->
-<!-- comer-mejor: porciones reales de tus alimentos               -->
-<!-- ============================================================ -->
-<section class="card" id="mis-alimentos">
-    <h2 class="card__title"><?= icon('utensils') ?> Porciones de tus alimentos</h2>
-    <p class="card__note">
-        Una porción es «cuánto pesa una de esas»: 1 huevo M son 60 g, una rebanada de pan 30 g.
-        Definidas aquí, en el diario puedes apuntar «2 rebanadas» sin sacar la báscula.
-    </p>
-
-    <?php if ($ownFoods === []) : ?>
-        <p class="empty-state">Crea antes un alimento propio y aquí podrás darle porciones.</p>
-    <?php else : ?>
-        <?php foreach ($ownFoods as $food) : ?>
-            <?php $foodPortions = ($portions ?? [])[(int) $food['id']] ?? []; ?>
-            <details class="portion-food">
-                <summary class="details-summary details-summary--sm">
-                    <?= e($food['name']) ?>
-                    <small><?= e(plural(count($foodPortions), 'porción', 'porciones')) ?></small>
-                </summary>
-
+        <ul class="nd-list nd-list--card">
+            <?php foreach ($ownFoods as $food) : ?>
+                <?php
+                $foodPortions = ($portions ?? [])[(int) $food['id']] ?? [];
+                $foodServing  = (float) ($food['serving_g'] ?? 0);
+                ?>
+                <li class="nd-list__row">
+                    <details class="sheet nd-sheet nfo-food">
+                        <summary class="sheet__trigger nd-list__main">
+                            <span class="nd-list__t"><?= e($food['name']) ?><?php if (!empty($food['brand'])) : ?> <span class="nfo-brand">· <?= e($food['brand']) ?></span><?php endif; ?></span>
+                            <span class="nd-list__s">
+                                <?php if ($foodServing > 0) : ?>
+                                    <?= e(!empty($food['serving_label']) ? $food['serving_label'] . ' · ' : '') ?><?= e(format_number($foodServing, 0)) ?> g · <?= e(format_number((float) $food['kcal_100g'] * $foodServing / 100, 0)) ?> kcal
+                                <?php else : ?>
+                                    100 g · <?= e(format_number((float) $food['kcal_100g'], 0)) ?> kcal
+                                <?php endif; ?>
+                                <?php if ($foodPortions !== []) : ?> · <?= e(plural(count($foodPortions), 'porción', 'porciones')) ?><?php endif; ?>
+                            </span>
+                        </summary>
+                        <div class="sheet__panel" role="dialog" aria-label="<?= e($food['name']) ?>">
+                            <div class="sheet__head nd-sheet__head">
+                                <span class="nd-sheet__titles">
+                                    <span class="nd-sheet__kicker">Tu alimento</span>
+                                    <h2 class="sheet__title"><?= e($food['name']) ?></h2>
+                                </span>
+                                <button type="button" class="nd-sq nd-sq--sf" data-sheet-close aria-label="Cerrar"><?= icon('x') ?></button>
+                            </div>
+                            <div class="nd-preview">
+                                <div><strong><?= e(format_number((float) $food['kcal_100g'], 0)) ?></strong><span>kcal</span></div>
+                                <div><strong><?= e(format_number((float) $food['protein_100g'], 1)) ?> g</strong><span>proteína</span></div>
+                                <div><strong><?= e(format_number((float) $food['carbs_100g'], 1)) ?> g</strong><span>hidratos</span></div>
+                                <div><strong><?= e(format_number((float) $food['fat_100g'], 1)) ?> g</strong><span>grasa</span></div>
+                            </div>
+                            <p class="field__hint">Cada 100 g.</p>
+                            <h3 class="nd-label">Porciones</h3>
+                            <p class="field__hint">Cuánto pesa «una de esas»: así apuntas «2 rebanadas» sin sacar la báscula.</p>
                 <?php if ($foodPortions !== []) : ?>
-                    <ul class="list">
+                    <ul class="nd-list">
                         <?php foreach ($foodPortions as $portion) : ?>
-                            <li class="list__item">
-                                <div>
-                                    <span class="list__title"><?= e($portion['label']) ?></span>
-                                    <p class="list__meta">
+                            <li class="nd-list__row">
+                                <div class="nd-list__main">
+                                    <span class="nd-list__t"><?= e($portion['label']) ?></span>
+                                    <p class="nd-list__s">
                                         <?= e(format_number((float) $portion['grams'], 0)) ?> g
                                         <?php if ((int) $portion['is_default'] === 1) : ?>
                                             <span class="tag tag--muted">por defecto</span>
@@ -459,7 +420,7 @@ $openCreate = $labelAnalysis !== null || $hasError;
                                 <form method="post" action="<?= e(url('/nutricion/porciones/' . $portion['id'] . '/borrar')) ?>"
                                       class="inline-form">
                                     <?= csrf_field() ?>
-                                    <button type="submit" class="btn-link btn-link--danger"
+                                    <button type="submit" class="nd-sq nd-sq--bg nd-sq--danger"
                                             aria-label="Borrar la porción <?= e($portion['label']) ?>"
                                             title="Borrar porción"><?= icon('trash') ?></button>
                                 </form>
@@ -469,10 +430,10 @@ $openCreate = $labelAnalysis !== null || $hasError;
                 <?php endif; ?>
 
                 <form method="post" action="<?= e(url('/nutricion/alimentos/' . $food['id'] . '/porciones')) ?>"
-                      class="target-form">
+                      class="nd-form">
                     <?= csrf_field() ?>
 
-                    <div class="field field--wide">
+                    <div class="field">
                         <label for="portion-label-<?= e((string) $food['id']) ?>">Cómo se llama</label>
                         <input type="text" id="portion-label-<?= e((string) $food['id']) ?>" name="label"
                                maxlength="60" required placeholder="1 rebanada">
@@ -482,7 +443,7 @@ $openCreate = $labelAnalysis !== null || $hasError;
                         <input type="number" id="portion-grams-<?= e((string) $food['id']) ?>" name="grams"
                                min="0.1" max="2000" step="0.1" inputmode="decimal" required placeholder="30">
                     </div>
-                    <div class="field field--actions">
+                    <div class="nfo-portion-actions">
                         <label class="switch">
                             <input type="checkbox" name="is_default" value="1">
                             <span>Usar esta por defecto</span>
@@ -490,10 +451,20 @@ $openCreate = $labelAnalysis !== null || $hasError;
                         <button type="submit" class="btn btn--secondary btn--sm"><?= icon('plus') ?> Añadir porción</button>
                     </div>
                 </form>
-            </details>
-        <?php endforeach; ?>
+                            <form method="post" action="<?= e(url('/nutricion/alimentos/' . $food['id'] . '/borrar')) ?>"
+                                  data-confirm="¿Borrar «<?= e($food['name']) ?>»?">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn--danger btn--block"><?= icon('trash') ?> Borrar este alimento</button>
+                            </form>
+                        </div>
+                    </details>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     <?php endif; ?>
 </section>
+</div>
 
 <script src="<?= e(asset('js/photo.js')) ?>" defer></script>
 <script src="<?= e(asset('js/barcode-scanner.js')) ?>" defer></script>
+<script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>

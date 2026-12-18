@@ -21,6 +21,61 @@ final class CoachClient extends Model
     /** Clientes que puede tener un entrenador a la vez (invitados incluidos). */
     private const MAX_CLIENTES = 100;
 
+    /**
+     * Lo que el cliente decide compartir (alta de entrenador): columna =>
+     * [título, explicación]. Se respeta en todo lo que lee el entrenador
+     * (CoachService::adherence y dossier, fotos del check-in).
+     */
+    public const COMPARTIR = [
+        'share_workouts' => ['Entrenos', 'Series, kilos y récords'],
+        'share_meals'    => ['Comidas', 'Tu diario y tus calorías'],
+        'share_body'     => ['Peso y medidas', 'Para ver tu evolución'],
+        'share_photos'   => ['Fotos de progreso', 'Solo las que envíes en el check-in'],
+    ];
+
+    /** Lo que se propone marcado al aceptar. */
+    public const COMPARTIR_POR_DEFECTO = [
+        'share_workouts' => 1,
+        'share_meals'    => 1,
+        'share_body'     => 1,
+        'share_photos'   => 0,
+    ];
+
+    /**
+     * Los permisos de una fila de relación como booleanos. Si la fila no
+     * los trae (consulta antigua), no se comparte nada.
+     *
+     * @param array<string, mixed>|null $relation
+     * @return array{share_workouts:bool, share_meals:bool, share_body:bool, share_photos:bool}
+     */
+    public static function shares(?array $relation): array
+    {
+        $out = [];
+
+        foreach (array_keys(self::COMPARTIR) as $col) {
+            $out[$col] = $relation !== null && (int) ($relation[$col] ?? 0) === 1;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Normaliza lo que llega de un formulario de casillas.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, int>
+     */
+    public static function sharesFromInput(array $input): array
+    {
+        $out = [];
+
+        foreach (array_keys(self::COMPARTIR) as $col) {
+            $out[$col] = !empty($input[$col]) ? 1 : 0;
+        }
+
+        return $out;
+    }
+
     // =================================================================
     // Consultas de control de acceso
     // =================================================================
@@ -71,6 +126,7 @@ final class CoachClient extends Model
     {
         return Database::fetchAll(
             "SELECT cc.id, cc.status, cc.invited_at, cc.accepted_at, cc.notes,
+                    cc.share_workouts, cc.share_meals, cc.share_body, cc.share_photos,
                     u.id AS client_id, u.name
              FROM coach_clients cc
              INNER JOIN users u ON u.id = cc.client_id
@@ -89,6 +145,7 @@ final class CoachClient extends Model
     {
         return Database::fetch(
             "SELECT cc.id, cc.status, cc.invited_at, cc.accepted_at, cc.notes,
+                    cc.share_workouts, cc.share_meals, cc.share_body, cc.share_photos,
                     u.id AS client_id, u.name
              FROM coach_clients cc
              INNER JOIN users u ON u.id = cc.client_id
@@ -129,7 +186,8 @@ final class CoachClient extends Model
     public static function coachesOf(int $clientId): array
     {
         return Database::fetchAll(
-            "SELECT cc.id, cc.accepted_at, u.id AS coach_id, u.name AS coach_name
+            "SELECT cc.id, cc.accepted_at, cc.share_workouts, cc.share_meals, cc.share_body, cc.share_photos,
+                    u.id AS coach_id, u.name AS coach_name
              FROM coach_clients cc
              INNER JOIN users u ON u.id = cc.coach_id
              WHERE cc.client_id = ? AND cc.status = 'active' AND u.is_active = 1
@@ -224,6 +282,75 @@ final class CoachClient extends Model
             "DELETE FROM coach_clients WHERE id = ? AND client_id = ? AND status = 'pending'",
             [$id, $clientId]
         )->rowCount() > 0;
+    }
+
+    /**
+     * El cliente acepta a un entrenador desde su enlace (/e/{slug}),
+     * eligiendo qué le deja ver. Sirve igual si había una invitación
+     * pendiente, si la relación se cortó antes o si ya era cliente (en
+     * ese caso solo cambia lo que comparte).
+     *
+     * @param array<string, int> $shares
+     * @return array{ok:bool, message:string, id?:int}
+     */
+    public static function acceptWithShares(int $coachId, int $clientId, array $shares): array
+    {
+        if ($coachId === $clientId) {
+            return ['ok' => false, 'message' => 'No puedes ser tu propio cliente.'];
+        }
+
+        $shares   = self::sharesFromInput($shares);
+        $existing = self::between($coachId, $clientId);
+
+        if ($existing === null) {
+            if (self::countFor($coachId) >= self::MAX_CLIENTES) {
+                return ['ok' => false, 'message' => 'Este entrenador no admite más clientes ahora mismo.'];
+            }
+
+            $id = Database::insert('coach_clients', array_merge([
+                'coach_id'    => $coachId,
+                'client_id'   => $clientId,
+                'status'      => 'active',
+                'accepted_at' => date('Y-m-d H:i:s'),
+            ], $shares));
+
+            return ['ok' => true, 'message' => 'Aceptado.', 'id' => $id];
+        }
+
+        $sets = ['status = \'active\''];
+        $vals = [];
+
+        if ((string) $existing['status'] !== 'active') {
+            $sets[] = 'accepted_at = NOW()';
+        }
+
+        foreach ($shares as $col => $val) {
+            $sets[] = $col . ' = ?';
+            $vals[] = $val;
+        }
+
+        $vals[] = (int) $existing['id'];
+
+        Database::query('UPDATE coach_clients SET ' . implode(', ', $sets) . ' WHERE id = ?', $vals);
+
+        return ['ok' => true, 'message' => 'Aceptado.', 'id' => (int) $existing['id']];
+    }
+
+    /**
+     * El cliente cambia lo que comparte con un entrenador.
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function updateShares(int $relationId, int $clientId, array $input): bool
+    {
+        $shares = self::sharesFromInput($input);
+
+        return Database::query(
+            "UPDATE coach_clients
+             SET share_workouts = ?, share_meals = ?, share_body = ?, share_photos = ?
+             WHERE id = ? AND client_id = ? AND status = 'active'",
+            [$shares['share_workouts'], $shares['share_meals'], $shares['share_body'], $shares['share_photos'], $relationId, $clientId]
+        )->rowCount() >= 0;
     }
 
     /**

@@ -18,112 +18,97 @@
 
 $volver = $backTo !== '' ? $backTo : '/gym/movilidad';
 ?>
-<div class="page-head">
+<div class="page-head gy-ph">
     <div class="page-head__main">
         <?= back_link('/gym/movilidad', 'Movilidad') ?>
         <h1 class="page-title"><?= e($routine['name']) ?></h1>
-        <p class="page-lead">
-            <?= e($routine['description']) ?>
-        </p>
     </div>
 </div>
 
-<section class="card card--compact">
-    <div class="stats">
-        <div class="stat">
-            <span class="stat__label">Posturas</span>
-            <span class="stat__value"><?= e((string) count($poses)) ?></span>
-        </div>
-        <div class="stat stat--highlight">
-            <span class="stat__label">Duración</span>
-            <span class="stat__value"><?= e(MobilityRoutine::durationLabel($totalSec)) ?></span>
-        </div>
-    </div>
+<div class="gy-page gy-narrow gy-mob">
+<section class="gy-hero gy-mob-hero">
+    <p class="gy-hero__sub">
+        <?= e(plural(count($poses), 'postura', 'posturas')) ?> · <?= e(MobilityRoutine::durationLabel($totalSec)) ?> · sin material
+    </p>
+    <?php if (!empty($routine['description'])) : ?>
+        <p class="gy-body"><?= e($routine['description']) ?></p>
+    <?php endif; ?>
 
     <!-- Solo tiene sentido con JavaScript: mobility.js lo muestra. -->
-    <div class="mobility-start" data-mobility-start hidden>
-        <button type="button" class="btn btn--primary" data-mobility-play>
-            <?= icon('timer') ?> Empezar con el temporizador
+    <div class="gy-mob-start" data-mobility-start hidden>
+        <button type="button" class="btn btn--primary gy-hero__btn" data-mobility-play>
+            <?= icon('play') ?> Empezar guiada
         </button>
-        <p class="card__note">
-            Te avisa al cambiar de postura y de lado con un pitido y una vibración corta.
-            Puedes pausar o saltar en cualquier momento.
-        </p>
+        <p class="gy-note">Te avisa al cambiar de postura y de lado con un pitido y una vibración corta.</p>
     </div>
 </section>
 
 <!-- =====================================================================
-     El temporizador. Está vacío en el HTML y lo rellena mobility.js con
-     los datos de la lista de abajo, así que sin JavaScript no estorba.
+     El temporizador a pantalla completa. Está vacío en el HTML y lo
+     rellena mobility.js con los datos de la lista de abajo.
      ===================================================================== -->
-<section class="mobility-player" data-mobility-player hidden aria-live="polite">
-    <p class="mobility-player__step" data-mobility-step></p>
-    <h2 class="mobility-player__name" data-mobility-name></h2>
-    <p class="mobility-player__side" data-mobility-side></p>
-
-    <div class="mobility-player__media" data-mobility-media></div>
-
-    <p class="mobility-player__time" data-mobility-time>--</p>
-
-    <div class="mobility-player__bar" aria-hidden="true">
-        <span class="mobility-player__bar-fill" data-mobility-bar></span>
+<section class="gy-player" data-mobility-player hidden aria-live="polite" aria-label="Sesión guiada">
+    <div class="gy-player__top">
+        <button type="button" class="gy-icon-btn" data-mobility-stop aria-label="Salir de la sesión"><?= icon('x') ?></button>
+        <div class="gy-player__segs" data-mobility-segs aria-hidden="true"></div>
+        <p class="gy-player__step" data-mobility-step></p>
     </div>
 
-    <p class="mobility-player__desc" data-mobility-desc></p>
+    <div class="gy-player__media" data-mobility-media></div>
 
-    <div class="mobility-player__controls">
-        <button type="button" class="btn btn--secondary" data-mobility-prev>
-            <?= icon('arrow-left') ?> Anterior
-        </button>
-        <button type="button" class="btn btn--primary" data-mobility-pause aria-pressed="false">
+    <div class="gy-player__text">
+        <h2 class="gy-player__name" data-mobility-name></h2>
+        <p class="gy-player__desc" data-mobility-desc></p>
+    </div>
+
+    <div class="gy-player__clock">
+        <p class="gy-player__time" data-mobility-time role="timer">--</p>
+        <p class="gy-player__side" data-mobility-side></p>
+    </div>
+    <div class="gy-player__bar" aria-hidden="true"><span data-mobility-bar></span></div>
+
+    <div class="gy-player__controls">
+        <button type="button" class="gy-round" data-mobility-prev aria-label="Postura anterior"><?= icon('chevron-left') ?></button>
+        <button type="button" class="btn btn--primary gy-player__pause" data-mobility-pause aria-pressed="false">
             <?= icon('clock') ?> <span data-mobility-pause-label>Pausar</span>
         </button>
-        <button type="button" class="btn btn--secondary" data-mobility-next>
-            Siguiente <?= icon('arrow-right') ?>
-        </button>
+        <button type="button" class="gy-round" data-mobility-next aria-label="Siguiente postura"><?= icon('chevron-right') ?></button>
     </div>
-
-    <button type="button" class="btn-link" data-mobility-stop>
-        <?= icon('x') ?> Salir del temporizador
-    </button>
 </section>
 
 <!-- Las posturas, una a una -->
-<section class="card" data-mobility-list>
-    <h2 class="card__title">Las posturas, paso a paso</h2>
+<section class="gy-sec" data-mobility-list aria-labelledby="gy-poses">
+    <h2 class="gy-sec__title" id="gy-poses">Las posturas, paso a paso</h2>
 
-    <ol class="mobility-poses">
+    <ol class="gy-poses">
         <?php foreach ($poses as $index => $pose) : ?>
             <?php $exercise = $media[(int) $pose['id']] ?? null; ?>
-            <li class="mobility-pose" data-mobility-pose
+            <li class="gy-pose" data-mobility-pose
                 data-name="<?= e((string) $pose['name']) ?>"
                 data-desc="<?= e((string) $pose['description']) ?>"
                 data-seconds="<?= e((string) $pose['duration_sec']) ?>"
                 data-per-side="<?= (int) $pose['per_side'] === 1 ? '1' : '0' ?>"
                 data-image="<?= e($exercise === null ? '' : (string) (ExerciseMediaService::publicUrl($exercise['media_url']) ?? '')) ?>">
 
-                <div class="mobility-pose__media">
+                <div class="gy-pose__media">
                     <?php if ($exercise !== null) : ?>
                         <?php
                         $mediaSize = 'sm';
                         require VIEWS_PATH . '/partials/exercise-media.php';
                         ?>
                     <?php else : ?>
-                        <span class="mobility-pose__icon" aria-hidden="true"><?= icon('repeat') ?></span>
+                        <span class="gy-pose__n" aria-hidden="true"><?= e((string) ($index + 1)) ?></span>
                     <?php endif; ?>
                 </div>
 
-                <div class="mobility-pose__body">
-                    <p class="mobility-pose__name">
-                        <span class="mobility-pose__n"><?= e((string) ($index + 1)) ?></span>
-                        <?= e((string) $pose['name']) ?>
-                    </p>
-                    <p class="mobility-pose__time">
+                <div class="gy-pose__body">
+                    <p class="gy-pose__name"><?= e((string) $pose['name']) ?></p>
+                    <p class="gy-pose__time">
                         <?= icon('clock') ?>
                         <?= e((string) $pose['duration_sec']) ?> s
                         <?= (int) $pose['per_side'] === 1 ? 'por lado' : '' ?>
                     </p>
-                    <p class="mobility-pose__desc"><?= e((string) $pose['description']) ?></p>
+                    <p class="gy-pose__desc"><?= e((string) $pose['description']) ?></p>
                 </div>
             </li>
         <?php endforeach; ?>
@@ -131,9 +116,9 @@ $volver = $backTo !== '' ? $backTo : '/gym/movilidad';
 </section>
 
 <!-- Registrar la sesión -->
-<section class="card">
-    <h2 class="card__title">Al terminar</h2>
-    <p class="card__note">
+<section class="gy-card">
+    <h2 class="gy-card__title">Al terminar</h2>
+    <p class="gy-note">
         Se guarda como sesión de movilidad en tu historial. No cuenta como entreno de
         fuerza, así que no te descuadra las cifras ni las gráficas de volumen.
     </p>
@@ -144,10 +129,11 @@ $volver = $backTo !== '' ? $backTo : '/gym/movilidad';
         <input type="hidden" name="return_to" value="<?= e($volver) ?>">
         <input type="hidden" name="seconds" value="<?= e((string) $totalSec) ?>" data-mobility-seconds>
 
-        <button type="submit" class="btn btn--primary">
+        <button type="submit" class="btn btn--primary btn--block">
             <?= icon('check') ?> He terminado
         </button>
     </form>
 </section>
+</div>
 
 <script src="<?= e(asset('js/mobility.js')) ?>" defer></script>

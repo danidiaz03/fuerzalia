@@ -136,8 +136,23 @@
             return;
         }
 
-        $('[data-mobility-step]').textContent =
-            'Postura ' + (paso.postura + 1) + ' de ' + document.querySelectorAll('[data-mobility-pose]').length;
+        const totalPosturas = document.querySelectorAll('[data-mobility-pose]').length;
+        $('[data-mobility-step]').textContent = (paso.postura + 1) + ' de ' + totalPosturas;
+
+        // Rediseño «Patio»: una rayita por postura; las hechas con el
+        // acento y la de ahora a medias.
+        const segs = $('[data-mobility-segs]');
+        if (segs) {
+            if (segs.children.length !== totalPosturas) {
+                segs.innerHTML = '';
+                for (let i = 0; i < totalPosturas; i++) {
+                    segs.appendChild(document.createElement('span'));
+                }
+            }
+            Array.prototype.forEach.call(segs.children, function (seg, i) {
+                seg.className = i < paso.postura ? 'is-done' : (i === paso.postura ? 'is-now' : '');
+            });
+        }
         $('[data-mobility-name]').textContent = paso.nombre;
         $('[data-mobility-side]').textContent = paso.lado;
         $('[data-mobility-desc]').textContent = paso.desc;

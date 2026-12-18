@@ -1,5 +1,6 @@
 /* =====================================================================
-   Fuerzalia - Tarjeta «Agua» (inicio y diario de nutrición).
+   Fuerzalia - Tarjeta «Agua» (inicio y diario de nutrición): un vaso
+   por cada 250 ml.
 
    Mejora progresiva: los tres formularios (+250 ml, +500 ml, deshacer)
    son POST normales; si hay JS y el cliente fetch de app.js está listo,
@@ -22,19 +23,29 @@
         return base && url.indexOf(base) === 0 ? url.slice(base.length) : url;
     }
 
-    /** Actualiza la barra, la cifra y el estado del botón «Deshacer». */
+    /** Actualiza los vasos, los litros y el estado del botón «Deshacer». */
     function renderWater(card, water) {
-        const fill = card.querySelector('[data-water-fill]');
+        const litres = card.querySelector('[data-water-l]');
         const text = card.querySelector('[data-water-ml]');
         const undo = card.querySelector('[data-water-undo-btn]');
+        const glassesBox = card.querySelector('[data-water-glasses]');
 
-        const percent = water.goal > 0 ? Math.min(100, (water.ml / water.goal) * 100) : 0;
-
-        if (fill) {
-            fill.style.width = percent.toFixed(1) + '%';
+        if (litres) {
+            litres.textContent = (water.ml / 1000).toLocaleString('es-ES', {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1
+            });
         }
         if (text) {
             text.textContent = String(water.ml);
+        }
+        if (glassesBox) {
+            const glasses = glassesBox.querySelectorAll('.water-glass');
+            const full = Math.min(glasses.length, Math.floor(water.ml / 250));
+            glasses.forEach(function (glass, i) {
+                glass.classList.toggle('is-full', i < full);
+            });
+            glassesBox.setAttribute('aria-label', full + (full === 1 ? ' vaso' : ' vasos') + ' de ' + glasses.length);
         }
         if (undo) {
             undo.disabled = !water.has_entries;

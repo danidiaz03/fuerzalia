@@ -1,0 +1,722 @@
+/* =====================================================================
+   Fuerzalia · «Patio» · Acceso, bienvenida, máximos y páginas sueltas
+
+   Entrar, registro, recuperar y restablecer la contraseña, guardar la
+   cuenta de prueba, la bienvenida (4 pasos), el test de fuerza y «Mis
+   máximos», errores 404/429/500, la baja de emails y las páginas
+   legales. La página /offline NO usa este archivo: el service worker
+   solo guarda main.css y patio.css, así que lleva su estilo en línea.
+
+   Lienzo: hojas Entrar, Recuperar, GuardarCuenta, Bienvenida,
+   TestFuerza, MisMaximos, Error404, BajaEmails, Legal y Teclado.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   Columna de las pantallas de acceso y bienvenida: el ancho de un móvil,
+   centrada en escritorio.
+   --------------------------------------------------------------------- */
+.ac-screen {
+    width: 100%;
+    max-width: 28rem;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.ac-screen--wide { max-width: 40rem; }
+.ac-screen form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.ac-screen .field { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.ac-screen .field input { width: 100%; box-sizing: border-box; }
+/* main.css pone borde gris a .field input[type=…] (más específico que el
+   de patio.css): aquí los campos van grises y sin borde, como en el diseño. */
+.ac-screen .field :is(input, select, textarea) { border: 1.5px solid transparent; padding-left: 16px; padding-right: 16px; }
+.ac-screen .field :is(input, select, textarea):focus { border-color: var(--acc); }
+:root[data-contrast="alto"] .ac-screen .field :is(input, select, textarea) { border: 2px solid var(--tx); }
+.ac-screen > p, .ac-screen > form > p { margin: 0; }
+.ac-screen .field label, .ac-screen .ac-label-row label { margin: 0; }
+.ac-screen .ac-head + form, .ac-screen .ac-head + .btn-google { margin-top: 8px; }
+.ac-screen .field__error, .ac-screen .field__hint { margin: 0; }
+
+.ac-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 2rem;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+}
+.ac-sub { margin: 4px 0 0; color: var(--mu); font-size: 1rem; line-height: 1.45; }
+.ac-head { display: flex; flex-direction: column; gap: 0; }
+.ac-head .back-link { margin-bottom: 12px; align-self: flex-start; }
+.ac-badge + .ac-title { margin-top: 14px; }
+
+/* Icono grande en un cuadrado tintado (recuperar, errores). */
+.ac-badge {
+    width: 4rem; height: 4rem;
+    flex-shrink: 0;
+    border-radius: 20px;
+    background: var(--tint);
+    color: var(--acc-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.ac-badge svg, .ac-badge .icon { width: 2rem; height: 2rem; stroke-width: 1.8; }
+
+/* ---------------------------------------------------------------------
+   Entrar: cabecera tintada con la marca grande. En el móvil sustituye a
+   la barra de arriba (que solo repetiría la marca).
+   --------------------------------------------------------------------- */
+.ac-hero {
+    margin: 0 -16px 10px;
+    padding: 3rem 24px 28px;
+    border-radius: 0 0 32px 32px;
+    background: var(--tint);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+}
+.ac-hero__mark {
+    width: 4.25rem; height: 4.25rem;
+    border-radius: 20px;
+    background: var(--acc);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(-6deg);
+}
+.ac-hero__mark .icon { width: 2.5rem; height: 2.5rem; stroke-width: 2.2; }
+.ac-hero__name {
+    margin: 6px 0 0;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 2.25rem;
+    line-height: 1.05;
+    letter-spacing: -.02em;
+}
+.ac-hero__lead { margin: 0; max-width: 18rem; color: var(--mu); font-size: 1.0625rem; line-height: 1.45; }
+
+@media (max-width: 899px) {
+    body:has(.ac-hero) > .topbar--guest { display: none; }
+    body:has(.ac-hero) #contenido { padding-top: 0; }
+}
+@media (min-width: 900px) {
+    .ac-hero { margin: 0 0 10px; border-radius: var(--r-xl); padding: 2.5rem 24px 28px; }
+}
+
+/* Continuar con Google: botón blanco con la «G» de colores (guía de
+   marca de Google), también en oscuro. */
+.ac-screen .btn-google {
+    min-height: 52px;
+    margin: 4px 0 0;
+    padding: 0 16px;
+    gap: 10px;
+    border: 1.5px solid #747775;
+    border-radius: var(--r-sm);
+    background: #fff;
+    color: #1f1f1f;
+    font-family: var(--font-text);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    transition: transform var(--t-press) ease, background-color var(--t-press) ease;
+}
+.ac-screen .btn-google:hover { background: #f8f9fa; color: #1f1f1f; box-shadow: none; }
+.ac-screen .btn-google:active { transform: scale(.97); }
+.ac-screen .btn-google:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ac-screen .btn-google__logo { width: 1.375rem; height: 1.375rem; }
+.ac-screen .auth-divider { margin: 0; gap: 10px; color: var(--mu); font-size: .875rem; }
+.ac-screen .auth-divider::before, .ac-screen .auth-divider::after { background: var(--ln); }
+
+/* Etiqueta con enlace a la derecha («La he olvidado»). */
+.ac-label-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; }
+.ac-label-row a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    font-size: .9375rem;
+    font-weight: 600;
+    color: var(--acc-ink);
+    text-decoration: none;
+}
+.ac-label-row a:hover { text-decoration: underline; }
+
+/* Contraseña con el ojo para verla. */
+.ac-pass { position: relative; }
+.ac-screen .ac-pass input { padding-right: 52px; }
+.ac-pass__eye {
+    position: absolute;
+    top: 50%; right: 4px;
+    transform: translateY(-50%);
+    width: 44px; height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--mu);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.ac-js .ac-pass__eye { display: inline-flex; }
+.ac-pass__eye:hover { color: var(--tx); }
+.ac-pass__eye .icon { width: 22px; height: 22px; }
+.ac-pass__eye .icon:last-child { display: none; }
+.ac-pass__eye[aria-pressed="true"] .icon:first-child { display: none; }
+.ac-pass__eye[aria-pressed="true"] .icon:last-child { display: block; }
+
+/* Requisitos de la contraseña: con ✓ cuando se cumplen (no solo color). */
+.ac-reqs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .875rem; color: var(--mu); }
+.ac-reqs li { display: inline-flex; align-items: center; gap: 6px; min-height: 1.5rem; }
+.ac-reqs svg { width: 16px; height: 16px; flex-shrink: 0; }
+.ac-reqs .ac-reqs__ok { display: none; }
+.ac-reqs li.is-ok { color: var(--ok); font-weight: 600; }
+.ac-reqs li.is-ok .ac-reqs__ok { display: block; }
+.ac-reqs li.is-ok .ac-reqs__no { display: none; }
+
+.ac-screen .btn--primary { width: 100%; margin-top: 4px; font-size: 1.1875rem; }
+
+/* «¿Primera vez? Crear una cuenta» */
+.ac-alt {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 .35em;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--tx);
+}
+.ac-alt a { color: var(--acc-ink); font-weight: 700; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.ac-alt a:hover { text-decoration: underline; }
+
+.ac-note { margin: 0; color: var(--mu); font-size: .875rem; line-height: 1.45; text-align: center; }
+.ac-note a { color: var(--acc-ink); font-weight: 600; }
+
+/* Probar sin cuenta, al pie. */
+.ac-try { margin-top: 20px; display: flex; flex-direction: column; gap: 6px; }
+.ac-try form { gap: 6px; }
+.ac-try .btn { width: 100%; }
+
+/* Aviso en línea (recuperar: «Enviado…»). */
+.ac-status {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: var(--r-sm);
+    background: var(--ok-bg);
+    color: var(--ok);
+    display: flex;
+    gap: 8px;
+    font-size: .9375rem;
+    line-height: 1.4;
+}
+.ac-status svg { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; }
+
+/* Interruptor con texto (guardar cuenta: conservar los ejemplos). */
+.ac-switch-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: var(--sf);
+    cursor: pointer;
+}
+.ac-switch-row__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ac-switch-row__text strong { font-size: 1rem; font-weight: 700; }
+.ac-switch-row__text small { font-size: .875rem; color: var(--mu); line-height: 1.4; }
+.ac-switch-row.switch { color: var(--tx); font-size: 1rem; }
+
+.ac-link-btn {
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: none;
+    color: var(--tx);
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    cursor: pointer;
+    width: 100%;
+}
+.ac-link-btn:hover { background: var(--sf); text-decoration: none; color: var(--tx); }
+
+/* ---------------------------------------------------------------------
+   Botón principal anclado abajo (bienvenida, test): sube con el teclado
+   (.patio-dock + --kb). En escritorio queda en su sitio.
+   --------------------------------------------------------------------- */
+.ac-dock { display: flex; flex-direction: column; gap: 6px; }
+.ac-dock .btn { width: 100%; margin: 0; }
+@media (max-width: 899px) {
+    .ac-dock.patio-dock {
+        left: 0; right: 0;
+        bottom: var(--kb);
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+        background: var(--bg);
+        box-shadow: 0 -1px 0 var(--ln);
+    }
+    :root.has-keyboard .ac-dock.patio-dock { padding-bottom: 10px; }
+    :root.has-keyboard .ac-dock.patio-dock .ac-dock__extra { display: none; }
+    body:has(.ac-dock.patio-dock) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8.5rem); }
+    body:has(.ac-dock--two.patio-dock) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 11.5rem); }
+}
+@media (min-width: 900px) {
+    .ac-dock { margin-top: 12px; }
+}
+
+/* ---------------------------------------------------------------------
+   Bienvenida: cabecera con «volver», «Paso N de 4», «Saltar» y la barra
+   de progreso en cuatro tramos.
+   --------------------------------------------------------------------- */
+.ac-steps { display: flex; flex-direction: column; gap: 12px; margin-bottom: 6px; }
+.ac-steps__row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ac-steps__count { flex: 1 1 auto; min-width: 0; font-size: .9375rem; font-weight: 600; color: var(--mu); }
+.ac-steps__skip {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--sf);
+    color: var(--tx);
+    font-size: .9375rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
+.ac-steps__skip:hover { text-decoration: none; color: var(--tx); filter: brightness(.97); }
+.ac-steps__bar, .ac-test__bar { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0 4px; }
+.ac-steps__bar > span, .ac-test__bar > span { height: 6px; border-radius: 3px; background: var(--sf); }
+.ac-steps__bar > span.is-done, .ac-test__bar > span.is-done { background: var(--acc); }
+:root[data-contrast="alto"] :is(.ac-steps__bar, .ac-test__bar) > span { box-shadow: inset 0 0 0 1px var(--ln); }
+
+/* Opciones grandes (radio): gris; la elegida con tinte y borde. */
+.ac-choices { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ac-choices > legend { padding: 0; margin: 0 0 6px; font-size: .9375rem; font-weight: 600; }
+.ac-opt {
+    position: relative;
+    min-height: 58px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: var(--sf);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: background-color var(--t-press) ease, box-shadow var(--t-press) ease, transform var(--t-press) ease;
+}
+.ac-opt:active { transform: scale(.99); }
+.ac-opt input {
+    position: absolute;
+    opacity: 0;
+    width: 1px; height: 1px;
+    margin: 0;
+    pointer-events: none;
+}
+.ac-opt:has(input:checked) { background: var(--tint); box-shadow: inset 0 0 0 2px var(--acc); }
+.ac-opt:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.ac-opt:has(input:checked:focus-visible) { box-shadow: inset 0 0 0 2px var(--acc), var(--focus-ring); }
+.ac-opt__dot {
+    width: 24px; height: 24px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 2px solid var(--mu);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ac-opt:has(input:checked) .ac-opt__dot { border: 0; background: var(--acc); }
+.ac-opt:has(input:checked) .ac-opt__dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.ac-opt__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.ac-opt__title { font-size: 1rem; font-weight: 700; line-height: 1.3; }
+.ac-opt__desc { font-size: .875rem; color: var(--mu); line-height: 1.4; }
+.ac-opt__icon {
+    width: 44px; height: 44px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--acc-ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ac-opt__icon svg { width: 22px; height: 22px; }
+.ac-opt__check {
+    width: 26px; height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--acc);
+    color: #fff;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+.ac-opt__check svg { width: 16px; height: 16px; }
+.ac-opt:has(input:checked) .ac-opt__check { display: flex; }
+.ac-opt--goal { min-height: 72px; }
+.ac-opt--goal .ac-opt__title { font-size: 1.0625rem; }
+
+/* Sexo: dos mitades, la elegida en blanco. */
+.ac-seg { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ac-seg > legend { padding: 0; margin: 0 0 6px; font-size: .9375rem; font-weight: 600; }
+.ac-seg__track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: var(--sf); }
+.ac-seg__item { position: relative; display: block; min-width: 0; cursor: pointer; }
+.ac-seg__item input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.ac-seg__item span {
+    min-height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--mu);
+    transition: background-color var(--t-press) ease, color var(--t-press) ease;
+}
+.ac-seg__item input:checked + span { background: var(--bg); color: var(--tx); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.ac-seg__item input:focus-visible + span { box-shadow: var(--focus-ring); }
+
+/* Fechas y medidas: nacimiento a lo ancho; altura y peso a dos columnas. */
+.ac-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
+.ac-grid > .field--full { grid-column: 1 / -1; }
+@media (min-width: 600px) {
+    .ac-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ac-grid--3 > .field--full { grid-column: auto; }
+}
+:root[data-font-size="muy-grande"] .ac-grid { grid-template-columns: minmax(0, 1fr); }
+
+/* Campo con unidad dentro (cm, kg). */
+.ac-unit {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.ac-unit input, .ac-screen .field .ac-unit input { width: 100%; min-width: 0; padding-right: 3rem; font-weight: 700; }
+.ac-unit__suffix {
+    position: absolute;
+    right: 14px;
+    color: var(--mu);
+    font-size: 1rem;
+    pointer-events: none;
+}
+.ac-screen input[type="date"] { min-width: 0; -webkit-appearance: none; appearance: none; }
+
+/* Tus números (objetivo): se ve el del objetivo elegido, sin JS. */
+.ac-numbers {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px;
+    border-radius: 24px;
+    background: var(--tint);
+}
+.ac-numbers__label { font-size: .875rem; font-weight: 700; color: var(--acc-ink); }
+.ac-numbers__kcal { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+.ac-numbers__kcal strong { font-family: var(--font-display); font-weight: 800; font-size: 2.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.ac-numbers__kcal span { font-size: 1rem; font-weight: 600; }
+.ac-numbers__macros { margin: 0; font-size: .9375rem; font-weight: 600; }
+.ac-numbers__why { margin: 0; font-size: .875rem; line-height: 1.45; color: var(--mu); }
+.ac-goal-form:has(input[value="lose_fat"]:checked) .ac-numbers[data-goal="lose_fat"],
+.ac-goal-form:has(input[value="maintain"]:checked) .ac-numbers[data-goal="maintain"],
+.ac-goal-form:has(input[value="gain_muscle"]:checked) .ac-numbers[data-goal="gain_muscle"] { display: flex; }
+
+/* Pesos de partida: una ficha por ejercicio con peso y veces. */
+.ac-lifts { display: flex; flex-direction: column; gap: 8px; }
+.ac-lift {
+    padding: 14px;
+    border-radius: 20px;
+    background: var(--sf);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.ac-lift__name { font-size: 1rem; font-weight: 700; margin: 0; }
+.ac-lift__hint { margin: -6px 0 0; font-size: .875rem; color: var(--mu); line-height: 1.4; }
+.ac-lift__inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+:root[data-font-size="muy-grande"] .ac-lift__inputs { grid-template-columns: minmax(0, 1fr); }
+.ac-inline {
+    position: relative;
+    min-height: 48px;
+    border-radius: 12px;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    cursor: text;
+}
+.ac-inline:focus-within { box-shadow: 0 0 0 2px var(--acc), 0 0 0 6px var(--tint); }
+.ac-inline__label { font-size: .875rem; color: var(--mu); flex-shrink: 0; }
+.ac-inline__unit { font-size: .875rem; color: var(--mu); flex-shrink: 0; }
+.ac-screen .ac-inline input,
+.ac-inline input {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    text-align: right;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--tx);
+}
+.ac-inline input:focus { border: 0; box-shadow: none; background: none; }
+:root[data-contrast="alto"] .ac-inline input { border: 0; }
+:root[data-contrast="alto"] .ac-inline { box-shadow: inset 0 0 0 2px var(--tx); }
+.ac-lift__tip { margin: 0; font-size: .875rem; font-weight: 600; color: var(--acc-ink); }
+.ac-lift__tip:empty { display: none; }
+
+/* Primera rutina: tarjetas con la semana sugerida. */
+.ac-opt--plan { flex-direction: column; align-items: stretch; gap: 8px; padding: 14px; }
+.ac-opt--plan .ac-opt__head { display: flex; align-items: center; gap: 8px; }
+.ac-opt--plan .ac-opt__title { flex: 1 1 auto; min-width: 0; font-size: 1.0625rem; }
+.ac-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; }
+.ac-week > span {
+    height: 30px;
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--mu);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .8125rem;
+    font-weight: 700;
+}
+.ac-week > span.is-on { background: var(--acc-strong); color: #fff; }
+.ac-demo { margin-top: 16px; }
+.ac-demo .btn { width: 100%; }
+
+.ac-skip-all { display: flex; justify-content: center; margin-top: 4px; }
+.ac-skip-all .ac-link-btn { width: auto; padding: 0 16px; color: var(--mu); font-weight: 600; font-size: .9375rem; }
+
+/* ---------------------------------------------------------------------
+   Mis máximos y test de fuerza
+   --------------------------------------------------------------------- */
+.ac-max { max-width: 44rem; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.ac-max .page-head { margin-bottom: 0; }
+.ac-max__lead { margin: 0 4px; color: var(--mu); font-size: .9375rem; line-height: 1.45; }
+.ac-max__hero {
+    padding: 16px;
+    border-radius: 24px;
+    background: var(--tint);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ac-max__hero-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
+.ac-max__hero-head h2 { margin: 0; flex: 1 1 auto; min-width: 0; font-family: var(--font-text); font-size: 1.125rem; font-weight: 700; }
+.ac-max__when { font-size: .875rem; color: var(--mu); }
+.ac-max__big { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.ac-max__big strong { font-family: var(--font-display); font-weight: 800; font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ac-max__big span { font-size: .875rem; color: var(--mu); }
+.ac-max__start { margin: 0; font-size: .9375rem; }
+.ac-max__list { margin: 0; padding: 0 8px 0 16px; list-style: none; border-radius: var(--r-card); background: var(--sf); }
+.ac-max__list li + li { border-top: 1px solid var(--ln); }
+.ac-max__row {
+    min-height: 64px;
+    padding: 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--tx);
+    text-decoration: none;
+}
+.ac-max__row:hover { text-decoration: none; color: var(--tx); }
+.ac-max__row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ac-max__row-main strong { font-size: 1rem; font-weight: 700; }
+.ac-max__row-main small { font-size: .875rem; color: var(--mu); }
+.ac-max__row-val { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.ac-max__row-val strong { font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ac-max__row-val small { font-size: .8125rem; color: var(--mu); }
+.ac-max__row > .icon { width: 18px; height: 18px; color: var(--mu); flex-shrink: 0; }
+.ac-max__note { margin: 0 4px; font-size: .875rem; color: var(--mu); line-height: 1.45; }
+.ac-max__cta .btn { width: 100%; }
+@media (min-width: 600px) { .ac-max__cta .btn { width: auto; } }
+
+.ac-test { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.ac-test__intro { margin: 0; color: var(--mu); font-size: .9375rem; line-height: 1.45; }
+.ac-test__progress { display: none; flex-direction: column; gap: 8px; }
+.ac-test.is-wizard .ac-test__progress { display: flex; }
+.ac-test__count { font-size: 1rem; font-weight: 700; }
+.ac-test__step { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--r-card); background: var(--sf); }
+.ac-test.is-wizard .ac-test__step { padding: 0; background: none; }
+.ac-test.is-wizard .ac-test__step:not(.is-current) { display: none; }
+.ac-test__name { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 1.15; }
+.ac-test.is-wizard .ac-test__name { font-size: 1.75rem; }
+.ac-test__hint { margin: -6px 0 0; font-size: .9375rem; color: var(--mu); line-height: 1.4; }
+.ac-test__how { margin: 0; padding: 0; list-style: none; display: none; flex-direction: column; gap: 8px; }
+.ac-test.is-wizard .ac-test__how { display: flex; }
+.ac-test__how li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--sf); font-size: .9375rem; line-height: 1.45; }
+.ac-test__num {
+    width: 26px; height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--acc-strong);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: .8125rem;
+}
+.ac-test__inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+:root[data-font-size="muy-grande"] .ac-test__inputs { grid-template-columns: minmax(0, 1fr); }
+.ac-test__field { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.ac-test__field > span:first-child { font-size: .875rem; color: var(--mu); }
+.ac-test__field .ac-unit input { min-height: 56px; font-size: 1.375rem; font-weight: 800; }
+.ac-test:not(.is-wizard) .ac-test__field .ac-unit input { background: var(--bg); }
+.ac-test__estimate {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border-radius: var(--r-card);
+    background: var(--tint);
+    font-size: .9375rem;
+}
+.ac-test__estimate.is-on { display: flex; }
+.ac-test__nav { display: none; flex-direction: column; gap: 8px; }
+.ac-test.is-wizard .ac-test__nav { display: flex; }
+.ac-test__nav .btn { width: 100%; }
+.ac-test__submit { display: flex; flex-direction: column; gap: 8px; }
+.ac-test__submit .btn { width: 100%; }
+.ac-test.is-wizard:not(.is-last) .ac-test__submit { display: none; }
+.ac-test__tally { margin: 0; font-size: .875rem; color: var(--mu); text-align: center; }
+@media (min-width: 900px) {
+    .ac-test__nav .btn, .ac-test__submit .btn { width: auto; align-self: flex-start; }
+}
+
+/* ---------------------------------------------------------------------
+   Errores (404, 429, 500): sin layout; columna centrada.
+   --------------------------------------------------------------------- */
+.ac-error-page { margin: 0; padding: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.ac-error {
+    flex: 1 0 auto;
+    width: 100%;
+    max-width: 30rem;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 6rem 24px calc(28px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.ac-error .ac-badge { width: 6rem; height: 6rem; border-radius: var(--r-xl); }
+.ac-error .ac-badge svg { width: 3rem; height: 3rem; stroke-width: 1.7; }
+.ac-error__code { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: .9375rem; color: var(--mu); }
+.ac-error__title { margin: -6px 0 0; font-family: var(--font-display); font-weight: 800; font-size: 2.125rem; line-height: 1.1; letter-spacing: -.02em; }
+.ac-error__text { margin: 0; font-size: 1.0625rem; line-height: 1.5; color: var(--mu); }
+.ac-error__ref { margin: 0; font-size: .9375rem; color: var(--mu); }
+.ac-error__ref code { color: var(--tx); font-weight: 700; }
+.ac-error__actions { margin-top: auto; padding-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.ac-error__actions .btn { width: 100%; }
+.ac-error__actions .btn--secondary { min-height: 48px; }
+.ac-error .debug-box { max-width: 100%; overflow: auto; }
+@media (min-width: 900px) {
+    .ac-error { padding-top: 8rem; }
+    .ac-error__actions { margin-top: 12px; flex-direction: row; flex-wrap: wrap; }
+    .ac-error__actions .btn { width: auto; }
+}
+
+/* ---------------------------------------------------------------------
+   Baja de emails
+   --------------------------------------------------------------------- */
+.ac-mail .alert { display: flex; gap: 10px; border-radius: 18px; font-size: 1rem; line-height: 1.45; }
+.ac-mail .alert svg, .ac-mail .alert .icon { width: 22px; height: 22px; flex-shrink: 0; }
+.ac-mail__list { margin: 0; padding: 0 14px; list-style: none; border-radius: var(--r-card); background: var(--sf); }
+.ac-mail__list li { min-height: 64px; padding: 10px 0; display: flex; align-items: center; gap: 12px; }
+.ac-mail__list li + li { border-top: 1px solid var(--ln); }
+.ac-mail__list .icon { width: 22px; height: 22px; flex-shrink: 0; color: var(--acc-ink); }
+.ac-mail__list span { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ac-mail__list strong { font-size: 1rem; font-weight: 600; }
+.ac-mail__list small { font-size: .875rem; color: var(--mu); }
+.ac-mail .ac-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.ac-mail .ac-actions .btn { width: 100%; }
+
+/* ---------------------------------------------------------------------
+   Páginas legales: índice arriba en el móvil, a la izquierda en escritorio.
+   --------------------------------------------------------------------- */
+.ac-legal { max-width: 44rem; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.ac-legal__title { margin: 10px 0 0; font-family: var(--font-display); font-weight: 800; font-size: 2rem; line-height: 1.1; }
+.ac-legal__date { margin: -6px 0 0; font-size: .875rem; color: var(--mu); }
+.ac-legal__lead { margin: 0; font-size: 1.0625rem; line-height: 1.5; color: var(--mu); }
+.ac-legal__toc { padding: 12px 16px; border-radius: 18px; background: var(--sf); display: flex; flex-direction: column; }
+.ac-legal__toc-title { margin: 0 0 2px; font-size: .875rem; font-weight: 700; color: var(--mu); }
+.ac-legal__toc ul { margin: 0; padding: 0; list-style: none; }
+.ac-legal__toc a {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    font-size: .9375rem;
+    font-weight: 600;
+    color: var(--acc-ink);
+    text-decoration: none;
+}
+.ac-legal__toc a:hover { text-decoration: underline; }
+.ac-legal__body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ac-legal section { display: flex; flex-direction: column; gap: 6px; scroll-margin-top: 88px; }
+.ac-legal h2 { margin: 6px 0 0; font-family: var(--font-text); font-size: 1.1875rem; font-weight: 700; line-height: 1.3; }
+.ac-legal p, .ac-legal li { margin: 0; font-size: 1rem; line-height: 1.6; }
+.ac-legal ul:not(.ac-legal__toc ul) { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 6px; }
+.ac-legal a { overflow-wrap: anywhere; }
+.ac-legal__also { margin: 8px 0 0; padding-top: 14px; border-top: 1px solid var(--ln); font-size: .9375rem; }
+@media (min-width: 900px) {
+    .ac-legal { max-width: 64rem; display: grid; grid-template-columns: 15rem minmax(0, 1fr); column-gap: 48px; align-items: start; }
+    .ac-legal__intro { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; }
+    .ac-legal__toc { position: sticky; top: 96px; }
+}
+.ac-legal__intro { display: contents; }
+@media (min-width: 900px) { .ac-legal__intro { display: flex; } }
+
+/* Movimiento: aparecer suave (solo si no se pide reducirlo). */
+@media (prefers-reduced-motion: no-preference) {
+    .ac-test.is-wizard .ac-test__step.is-current { animation: patio-in var(--t-in) var(--ease); }
+    .ac-numbers { animation: patio-in var(--t-in) var(--ease); }
+}
+
+/* Ajustes sueltos */
+.ac-note--left { text-align: left; }
+.ac-test.is-wizard .ac-test__intro--nojs { display: none; }
+.ac-test__tally:empty { display: none; }
+.ac-test.is-wizard:not(.is-last) .ac-test__tally { display: none; }
+
+/* Avisos al vuelo (más de 15 repeticiones): color de aviso y su icono. */
+.ac-lift__tip.is-warn, .ac-test__estimate.is-warn { color: var(--warn); }
+.ac-test__estimate.is-warn { background: var(--warn-bg); }
+.ac-lift__tip.is-warn { display: flex; gap: 6px; align-items: flex-start; }
+.ac-lift__tip.is-warn::before, .ac-test__estimate.is-warn > span::before {
+    content: "";
+    flex-shrink: 0;
+    width: 18px; height: 18px;
+    margin-top: 1px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4l9 16H3zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4l9 16H3zM12 10v4M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.ac-test__estimate.is-warn > span { display: flex; gap: 8px; align-items: flex-start; }
+.ac-switch-row__text strong { line-height: 1.3; }
+
+/* ¿Para qué vas a usar Fuerzalia? */
+.ac-hello { margin: 0 0 8px; font-size: .9375rem; font-weight: 600; color: var(--mu); }
+.ac-uso { padding-top: 1.5rem; }
+.ac-opt--uso { min-height: 84px; border-radius: 20px; }
+.ac-opt--uso .ac-opt__icon { width: 48px; height: 48px; border-radius: 14px; }
+.ac-opt--uso .ac-opt__icon svg { width: 24px; height: 24px; }
+.ac-opt--uso .ac-opt__title { font-size: 1.0625rem; }
+
+/* «¿Eres entrenador? Empieza aquí» bajo «Probar sin cuenta». */
+.ac-coach { margin-top: 4px; font-size: .9375rem; }

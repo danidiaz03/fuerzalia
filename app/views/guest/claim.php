@@ -1,66 +1,82 @@
 <?php
 /**
- * Probar sin cuenta: convertir la cuenta de invitado en una normal.
+ * Probar sin cuenta: guardar la cuenta de prueba como una normal.
+ * El aviso de «Cuenta de prueba: se borra en…» lo pone el layout
+ * (partials/invitado-aviso.php) encima de todo.
  *
  * @var int $hoursLeft
  */
 ?>
-<div class="auth-card">
-    <h1 class="auth-card__title">Guardar mi cuenta</h1>
-    <p class="auth-card__subtitle">
-        Ahora mismo es una cuenta de prueba y se borra sola en
-        <?= e(plural($hoursLeft, 'hora', 'horas')) ?>. Ponle email y contraseña
-        y será tuya para siempre, con todo lo que hayas registrado.
-    </p>
+<div class="ac-screen">
+    <div class="ac-head">
+        <?= back_link('/', 'Inicio') ?>
+        <h1 class="ac-title">Guarda tu cuenta</h1>
+        <p class="ac-sub">
+            Ponle email y contraseña y será tuya, con todo lo que hayas apuntado.
+            Si no, se borra sola en <?= e(plural($hoursLeft, 'hora', 'horas')) ?>.
+        </p>
+    </div>
 
     <form method="post" action="<?= e(url('/probar/guardar')) ?>" novalidate>
         <?= csrf_field() ?>
 
         <div class="field">
-            <label for="name">Nombre</label>
+            <label for="name">¿Cómo te llamas?</label>
             <input type="text" id="name" name="name" autocomplete="name" maxlength="100" required
+                   enterkeyhint="next" autocapitalize="words"
                    value="<?= e(old('name')) ?>"
                    class="<?= has_error('name') ? 'has-error' : '' ?>">
             <?php if (has_error('name')) : ?>
-                <p class="field__error"><?= e(error_for('name')) ?></p>
+                <p class="field__error"><?= icon('alert') ?> <?= e(error_for('name')) ?></p>
             <?php endif; ?>
         </div>
 
         <div class="field">
             <label for="email">Email</label>
             <input type="email" id="email" name="email" autocomplete="email" maxlength="190" required
+                   inputmode="email" enterkeyhint="next" placeholder="tu@email.com"
                    value="<?= e(old('email')) ?>"
                    class="<?= has_error('email') ? 'has-error' : '' ?>">
             <?php if (has_error('email')) : ?>
-                <p class="field__error"><?= e(error_for('email')) ?></p>
+                <p class="field__error"><?= icon('alert') ?> <?= e(error_for('email')) ?></p>
             <?php endif; ?>
         </div>
 
         <div class="field">
             <label for="password">Contraseña</label>
-            <input type="password" id="password" name="password" autocomplete="new-password" required
-                   class="<?= has_error('password') ? 'has-error' : '' ?>">
-            <p class="field__hint">Mínimo 8 caracteres, con letras y números.</p>
+            <div class="ac-pass">
+                <input type="password" id="password" name="password" autocomplete="new-password" required
+                       enterkeyhint="next" aria-describedby="password-reqs"
+                       class="<?= has_error('password') ? 'has-error' : '' ?>">
+                <button type="button" class="ac-pass__eye" data-pass-toggle="password" aria-pressed="false" aria-label="Mostrar la contraseña"><?= icon('eye') ?><?= icon('eye-off') ?></button>
+            </div>
+            <?php require VIEWS_PATH . '/partials/acceso-pass-reqs.php'; ?>
             <?php if (has_error('password')) : ?>
-                <p class="field__error"><?= e(error_for('password')) ?></p>
+                <p class="field__error"><?= icon('alert') ?> <?= e(error_for('password')) ?></p>
             <?php endif; ?>
         </div>
 
         <div class="field">
             <label for="password_confirm">Repite la contraseña</label>
             <input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" required
+                   enterkeyhint="done"
                    class="<?= has_error('password_confirm') ? 'has-error' : '' ?>">
             <?php if (has_error('password_confirm')) : ?>
-                <p class="field__error"><?= e(error_for('password_confirm')) ?></p>
+                <p class="field__error"><?= icon('alert') ?> <?= e(error_for('password_confirm')) ?></p>
             <?php endif; ?>
         </div>
 
-        <label class="switch">
+        <label class="switch ac-switch-row" for="keep_demo">
+            <span class="ac-switch-row__text">
+                <strong>Conservar los datos de ejemplo</strong>
+                <small>Apagado, empiezas de cero. Encendido, los borras cuando quieras.</small>
+            </span>
             <input type="checkbox" name="keep_demo" value="1" id="keep_demo">
-            <span>Conservar los datos de ejemplo</span>
         </label>
-        <p class="field__hint">Si lo dejas apagado, empiezas de cero. Si lo enciendes, podrás borrarlos cuando quieras.</p>
 
-        <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar mi cuenta</button>
+        <button type="submit" class="btn btn--primary"><?= icon('check') ?> Guardar mi cuenta</button>
     </form>
+
+    <a class="ac-link-btn" href="<?= e(url('/')) ?>">Seguir probando</a>
 </div>
+<script src="<?= e(asset('js/acceso.js')) ?>" defer></script>

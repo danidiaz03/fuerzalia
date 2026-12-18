@@ -101,13 +101,17 @@ final class AiConversation extends Model
                     MIN(c.created_at) AS started_at,
                     MAX(c.created_at) AS last_at,
                     COUNT(*)          AS messages,
-                    SUBSTRING(MIN(CASE WHEN c.role = 'user' THEN c.content END), 1, 90) AS preview
+                    -- La vista previa es el PRIMER mensaje del usuario en el hilo
+                    -- (antes MIN(content) cogía el menor por orden alfabético).
+                    SUBSTRING((SELECT f.content FROM ai_conversations f
+                               WHERE f.user_id = ? AND f.thread_id = c.thread_id AND f.role = 'user'
+                               ORDER BY f.id ASC LIMIT 1), 1, 90) AS preview
              FROM ai_conversations c
              WHERE c.user_id = ? AND c.type = 'chat'
              GROUP BY c.thread_id
              ORDER BY last_at DESC
              LIMIT " . $limit,
-            [$userId]
+            [$userId, $userId]
         );
     }
 

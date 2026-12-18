@@ -35,8 +35,27 @@ final class GoalController extends Controller
         $this->render('goals/index', [
             'active'       => $withProgress,
             'finished'     => array_values($finished),
-            'kinds'        => GoalService::KINDS,
+        ]);
+    }
+
+    /** GET /metas/nueva: el asistente para crear una meta. */
+    public function create(): void
+    {
+        $user = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        // Dónde estás ahora en lo que no depende de un ejercicio, para
+        // que al elegir el tipo se vea el punto de partida.
+        $current = [];
+        foreach (['weight', 'workouts_per_week', 'streak', 'waist_cm'] as $kind) {
+            $current[$kind] = GoalService::currentValueFor($userId, $kind, null);
+        }
+
+        $this->pageTitle = 'Nueva meta';
+        $this->render('goals/new', [
+            'kinds'          => GoalService::KINDS,
             'exerciseGroups' => Exercise::groupedForSelect($userId),
+            'current'        => $current,
         ]);
     }
 
@@ -72,23 +91,25 @@ final class GoalController extends Controller
         $v->required('target_value', 'Pon el valor objetivo.');
 
         if ($v->fails()) {
-            $this->backWithErrors($v->errors(), '/metas');
+            $this->backWithErrors($v->errors(), '/metas/nueva');
         }
+
+        // Los números admiten coma decimal («82,5»).
+        $number = static fn (string $key): string => str_replace(',', '.', trim((string) input($key, '')));
 
         $result = GoalService::create((int) $user['id'], [
             'kind'         => $v->string('kind'),
-            'target_value' => input('target_value', ''),
+            'target_value' => $number('target_value'),
             'target_date'  => input('target_date', ''),
             'weeks'        => input('weeks', ''),
             'exercise_id'  => input('exercise_id', ''),
             'label'        => input('label', ''),
             'unit'         => input('unit', ''),
-            'start_value'  => input('start_value', ''),
+            'start_value'  => $number('start_value'),
         ]);
 
         if (!$result['ok']) {
-            flash('error', $result['message']);
-            redirect('/metas');
+            $this->backWithErrors(['goal' => $result['message']], '/metas/nueva');
         }
 
         flash('success', 'Meta creada. Aquí puedes ver cómo vas.');
@@ -113,7 +134,7 @@ final class GoalController extends Controller
             $this->backWithErrors($v->errors(), '/metas/' . $id);
         }
 
-        GoalService::recordCheckin((int) $id, (int) $user['id'], today(), (float) input('value', 0));
+        GoalService::recordCheckin((int) $id, (int) $user['id'], today(), (float) str_replace(',', '.', (string) input('value', 0)));
 
         flash('success', 'Progreso actualizado.');
         redirect('/metas/' . $id);

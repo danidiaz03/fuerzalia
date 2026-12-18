@@ -1,6 +1,10 @@
 <?php
 /**
- * Perfil: datos personales, objetivos, macros y contraseña.
+ * Perfil y ajustes.
+ *
+ * Arriba quién eres y lo que te toca comer; debajo, cada apartado plegado
+ * en una fila con su resumen (app.js, data-fold-sections: sin JavaScript
+ * se ve todo desplegado). El resumen de cada fila sale de data-fold-hint.
  *
  * @var array<string, mixed>      $profile
  * @var array<string, mixed>|null $latestWeight
@@ -18,81 +22,107 @@
 
 $weightValue = $latestWeight === null ? '' : rtrim(rtrim((string) $latestWeight['weight_kg'], '0'), '.');
 $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
+$noPassword  = (int) ($user['has_password'] ?? 1) === 0;
+$withGoogle  = !empty($user['google_sub']);
+
+$userName  = trim((string) ($user['name'] ?? ''));
+$initial   = $userName !== '' ? mb_strtoupper(mb_substr($userName, 0, 1)) : '?';
+$goalKey   = (string) ($profile['goal'] ?? 'maintain');
+$goalLabel = NutritionCalculator::GOAL_LABELS[$goalKey] ?? '';
+
+// Resúmenes de cada fila plegada.
+$hintDatos = implode(' · ', array_filter([
+    ($profile['sex'] ?? '') === 'f' ? 'Mujer' : (($profile['sex'] ?? '') === 'm' ? 'Hombre' : ''),
+    !empty($profile['height_cm']) ? (int) $profile['height_cm'] . ' cm' : '',
+    $weightValue !== '' ? format_number((float) $weightValue, 1) . ' kg' : '',
+    mb_strtolower($goalLabel),
+])) ?: 'Peso, altura, actividad y objetivo';
+
+$aiHasKey    = UserAiSettings::hasKey($aiSettings);
+$aiProvider  = $aiSettings !== null && isset(UserAiSettings::PROVIDERS[$aiSettings['provider']])
+    ? (string) $aiSettings['provider'] : 'anthropic';
+$aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
+$hintIa      = $aiHasKey
+    ? UserAiSettings::providerLabel($aiProvider) . ' · activado'
+    : ($aiHasSharedKey ? 'Activado con la clave del servidor' : 'Sin activar');
+
+$hintPush = !$pushReady ? 'No disponibles en este servidor'
+    : ($pushDevices > 0 ? 'Activados en ' . plural($pushDevices, 'dispositivo', 'dispositivos') : 'Desactivados');
+$hintEmail = (int) ($profile['weekly_email'] ?? 1) === 1 ? 'Resumen semanal los domingos' : 'Ninguno';
+$hintAyuno = FastingWindow::PROTOCOL_LABELS[$fastingProtocol] ?? 'Sin ayuno intermitente';
+$hintApariencia = (AppearanceService::ACCENTS[$appearance['accent']]['label'] ?? '') . ' · letra '
+    . mb_strtolower(AppearanceService::FONT_SIZES[$appearance['font_size']] ?? 'normal')
+    . ($appearance['contrast'] ? ' · alto contraste' : '');
+$hintPrivacidad = (int) ($user['public_enabled'] ?? 0) === 1 ? 'Tu perfil es público' : 'Tu perfil es privado';
+$hintQuien = ($myCoaches ?? []) === [] ? 'Nadie más ve tus datos' : 'Lo ven ' . plural(count($myCoaches), 'persona', 'personas');
+$hintAcceso = $withGoogle
+    ? ($noPassword ? 'Entras con Google · puedes crear una contraseña' : 'Entras con Google o con tu contraseña')
+    : 'Cambiar la contraseña y conectar Apple Salud';
+$hintMacros = $manual ? 'Ajustados a mano' : 'Automáticos según tu objetivo';
+$hintSemanal = $weeklyBudget ? 'Repartes las calorías por semana' : 'Objetivo fijo cada día';
+$hintSalud = (int) ($user['cycle_enabled'] ?? 0) === 1 ? 'Ciclo menstrual activado · sueño' : 'Sueño, cardio y ciclo';
 ?>
-<div class="page-head">
+<div class="page-head pf-head">
     <div class="page-head__main">
-        <h1 class="page-title">Mi perfil</h1>
-        <p class="page-lead">Tus datos y objetivo, el reparto de macros, la clave del asistente de IA, los avisos, la privacidad y la contraseña.</p>
+        <?= back_link('/', 'Inicio') ?>
     </div>
 </div>
 
-<nav class="jump-nav" aria-label="Apartados del perfil">
-    <a href="#datos">Datos</a>
-    <a href="#macros">Macros</a>
-    <a href="#objetivo-semanal">Objetivo semanal</a>
-    <a href="#ia">Asistente de IA</a>
-    <a href="#avisos">Avisos</a>
-    <a href="#ayuno">Ayuno</a>
-    <a href="#salud">Salud</a>
-    <a href="#apariencia">Apariencia</a>
-    <a href="#privacidad">Privacidad</a>
-    <a href="#entrenador">Entrenador</a>
-    <a href="#conexiones">Conexiones</a>
-    <a href="#contrasena">Contraseña</a>
-    <a href="#exportar">Tus datos</a>
-    <a href="#seguridad">Seguridad</a>
-</nav>
+<section class="pf-id" aria-labelledby="pf-nombre">
+    <span class="pf-id__avatar" aria-hidden="true"><?= e($initial) ?></span>
+    <span class="pf-id__text">
+        <h1 class="pf-id__name" id="pf-nombre"><?= e($userName !== '' ? $userName : 'Mi perfil') ?></h1>
+        <?php if (!empty($user['email']) && !GuestAccountService::isGuest($user)) : ?>
+            <span class="pf-id__email"><?= e((string) $user['email']) ?></span>
+        <?php endif; ?>
+    </span>
+</section>
 
 <?php if (!UserProfile::isComplete($profile)) : ?>
     <div class="alert alert--info">
         <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
-        <span>Completa tu fecha de nacimiento, altura y peso para calcular tus calorías objetivo.</span>
+        <span>Completa tu fecha de nacimiento, altura y peso para calcular tus calorías. <a href="#datos">Completar mis datos</a></span>
     </div>
 <?php endif; ?>
 
-<!-- ============================================================ -->
-<!-- Resumen calculado                                            -->
-<!-- ============================================================ -->
-<section class="card">
-    <h2 class="card__title">Tus números</h2>
-
-    <div class="stats">
-        <div class="stat">
-            <span class="stat__label">Gastas en reposo</span>
-            <span class="stat__value"><?= $profile['tmb_kcal'] ? e(format_number((float) $profile['tmb_kcal'], 0)) : '—' ?></span>
-            <span class="stat__unit">kcal/día</span>
-        </div>
-        <div class="stat">
-            <span class="stat__label">Gastas al día</span>
-            <span class="stat__value"><?= $profile['tdee_kcal'] ? e(format_number((float) $profile['tdee_kcal'], 0)) : '—' ?></span>
-            <span class="stat__unit">kcal/día</span>
-        </div>
-        <div class="stat stat--highlight">
-            <span class="stat__label">Te toca comer</span>
-            <span class="stat__value"><?= $profile['target_kcal'] ? e(format_number((float) $profile['target_kcal'], 0)) : '—' ?></span>
-            <span class="stat__unit">kcal/día</span>
-        </div>
-        <div class="stat">
-            <span class="stat__label"><abbr title="Índice de masa corporal">IMC</abbr></span>
-            <span class="stat__value"><?= $bmi === null ? '—' : e(format_number($bmi, 1)) ?></span>
-            <span class="stat__unit"><?= e($bmiLabel) ?></span>
-        </div>
-    </div>
-
-    <p class="card__note">
-        Son estimaciones a partir de tu edad, altura, peso y actividad. Si en 2 o 3 semanas
-        tu peso no va hacia donde quieres, ajusta el objetivo.
-    </p>
+<!-- Tus números: lo que te toca comer, en una frase -->
+<section class="pf-numbers" aria-labelledby="pf-numeros">
+    <h2 class="pf-numbers__kicker" id="pf-numeros">Tus números</h2>
+    <?php if (!empty($profile['target_kcal'])) : ?>
+        <p class="pf-numbers__big">
+            <span class="pf-numbers__value"><?= e(format_number((float) $profile['target_kcal'], 0)) ?></span>
+            <span>kcal al día</span>
+        </p>
+        <p class="pf-numbers__text">
+            <?= $goalLabel !== '' ? 'Para ' . e(mb_strtolower($goalLabel)) . ': ' : '' ?>con
+            <?= e(format_number((float) ($profile['target_protein_g'] ?? 0), 0)) ?> g de proteína,
+            <?= e(format_number((float) ($profile['target_carbs_g'] ?? 0), 0)) ?> g de hidratos y
+            <?= e(format_number((float) ($profile['target_fat_g'] ?? 0), 0)) ?> g de grasa.
+        </p>
+        <p class="pf-numbers__more">
+            <?php if (!empty($profile['tdee_kcal'])) : ?>
+                Gastas unas <?= e(format_number((float) $profile['tdee_kcal'], 0)) ?> kcal al día
+                <?php if (!empty($profile['tmb_kcal'])) : ?>(<?= e(format_number((float) $profile['tmb_kcal'], 0)) ?> en reposo)<?php endif; ?>.
+            <?php endif; ?>
+            <?php if ($bmi !== null) : ?>
+                <abbr title="Índice de masa corporal">IMC</abbr> <?= e(format_number($bmi, 1)) ?> (<?= e(mb_strtolower($bmiLabel)) ?>).
+            <?php endif; ?>
+            Son estimaciones: si en 2 o 3 semanas tu peso no va hacia donde quieres, ajusta el objetivo.
+        </p>
+    <?php else : ?>
+        <p class="pf-numbers__text">Con tu edad, altura, peso y actividad te calculamos cuánto te toca comer.</p>
+    <?php endif; ?>
 </section>
 
 <?php // profile-fold: app.js pliega cada apartado bajo su título (sin JS se ve todo). ?>
 <span data-fold-sections hidden></span>
 
-<!-- ============================================================ -->
-<!-- Datos personales y objetivo                                  -->
-<!-- ============================================================ -->
-<section class="card" id="datos">
-    <h2 class="card__title">Datos y objetivo</h2>
+<div class="pf-sections">
+
+<!-- Datos personales y objetivo -->
+<section class="card" id="datos" data-fold-hint="<?= e($hintDatos) ?>">
+    <h2 class="card__title">Tus datos y objetivo</h2>
+
 
     <form method="post" action="<?= e(url('/perfil')) ?>" novalidate>
         <?= csrf_field() ?>
@@ -227,27 +257,24 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
             </div>
         </div>
 
-        <button type="submit" class="btn btn--primary">Guardar y recalcular</button>
+        <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar y recalcular</button>
     </form>
 </section>
 
-<!-- ============================================================ -->
-<!-- Tu gasto real: recalibrar el objetivo con datos propios      -->
-<!-- ============================================================ -->
+<!-- Tu gasto real: recalibrar el objetivo con datos propios -->
 <?php require VIEWS_PATH . '/partials/gasto-real.php'; ?>
 
-<!-- ============================================================ -->
-<!-- Reparto de macros                                            -->
-<!-- ============================================================ -->
-<section class="card" id="macros">
+<!-- Reparto de macros -->
+<section class="card" id="macros" data-fold-hint="<?= e($hintMacros) ?>">
     <h2 class="card__title">Reparto de macros</h2>
+
 
     <form method="post" action="<?= e(url('/perfil/macros')) ?>" novalidate>
         <?= csrf_field() ?>
 
-        <label class="switch">
-            <input type="checkbox" name="macros_manual" value="1" id="macros_manual" <?= $manual ? 'checked' : '' ?>>
-            <span>Ajustar mis macros a mano</span>
+        <label class="pf-toggle">
+            <span class="pf-toggle__text"><strong>Ajustar mis macros a mano</strong></span>
+            <span class="switch"><input type="checkbox" name="macros_manual" value="1" id="macros_manual" <?= $manual ? 'checked' : '' ?>></span>
         </label>
         <p class="field__hint">
             Si lo desactivas, Fuerzalia los recalcula solo a partir de tu peso y tu objetivo.
@@ -278,25 +305,133 @@ $manual      = (int) ($profile['macros_manual'] ?? 0) === 1;
 
         <p class="field__hint" id="macros-sum" aria-live="polite"></p>
 
-        <button type="submit" class="btn btn--primary">Guardar macros</button>
+        <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar macros</button>
     </form>
 </section>
 
-<!-- ============================================================ -->
-<!-- Contraseña                                                   -->
-<!-- ============================================================ -->
-<!-- Asistente de IA: proveedor, modelo y clave propia -->
-<?php
-$aiHasKey    = UserAiSettings::hasKey($aiSettings);
-$aiProvider  = $aiSettings !== null && isset(UserAiSettings::PROVIDERS[$aiSettings['provider']])
-    ? (string) $aiSettings['provider'] : 'anthropic';
-$aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
-?>
-<section class="card" id="ia">
-    <h2 class="card__title">Asistente de IA</h2>
+<!-- comer-mejor: objetivo semanal (día flexible) -->
+<section class="card" id="objetivo-semanal" data-fold-hint="<?= e($hintSemanal) ?>">
+    <h2 class="card__title">Calorías por semana</h2>
+
     <p class="card__note mb-md">
-        El chat, los planes de dieta, las alternativas y el análisis de fotos usan
-        <strong>tu propia clave de API</strong>: el gasto va a tu cuenta del proveedor.
+        En vez de un objetivo fijo todos los días, tienes un presupuesto para la semana entera
+        (tu objetivo × 7) y cada día se ajusta según lo que hayas comido en los anteriores.
+        Va bien si tienes comidas familiares o cenas fuera: un día grande no estropea la semana,
+        se compensa solo en los siguientes. Ningún día se aleja más de un 25 % de tu objetivo base,
+        para que no salgan cifras raras.
+    </p>
+
+    <form method="post" action="<?= e(url('/perfil/objetivo-semanal')) ?>">
+        <?= csrf_field() ?>
+
+        <label class="pf-toggle">
+            <span class="pf-toggle__text"><strong>Repartir mis calorías por semana (de lunes a domingo)</strong></span>
+            <span class="switch"><input type="checkbox" name="weekly_budget" value="1" <?= $weeklyBudget ? 'checked' : '' ?>></span>
+        </label>
+
+        <button type="submit" class="btn btn--primary btn--sm mt-md">
+            <?= icon('check') ?> Guardar
+        </button>
+    </form>
+
+    <?php if ($weeklySummary !== null) : ?>
+        <div class="stats mt-md">
+            <div class="stat">
+                <span class="stat__label">Presupuesto de la semana</span>
+                <span class="stat__value"><?= e(format_number((float) $weeklySummary['budget'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+            <div class="stat">
+                <span class="stat__label">Llevas comidas</span>
+                <span class="stat__value"><?= e(format_number((float) $weeklySummary['consumed'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+            <div class="stat stat--highlight">
+                <span class="stat__label">Objetivo de hoy</span>
+                <span class="stat__value"><?= e(format_number((float) $weeklySummary['day_target'], 0)) ?></span>
+                <span class="stat__unit">kcal</span>
+            </div>
+        </div>
+
+        <p class="card__note"><?= e($weeklySummary['sentence']) ?>.</p>
+    <?php elseif (!$weeklyBudget) : ?>
+        <p class="field__hint">
+            Ahora mismo usas el objetivo diario fijo de arriba.
+        </p>
+    <?php else : ?>
+        <p class="field__hint">
+            Te faltan las calorías objetivo para poder repartirlas: completa tus datos arriba.
+        </p>
+    <?php endif; ?>
+</section>
+
+<!-- experiencia: apariencia (tema, acento, tamaño de letra, contraste) -->
+<section class="card" id="apariencia" data-fold-hint="<?= e($hintApariencia) ?>">
+    <h2 class="card__title">Apariencia</h2>
+
+    <form method="post" action="<?= e(url('/perfil/apariencia')) ?>" class="pf-form" novalidate data-appearance-form>
+        <?= csrf_field() ?>
+
+        <?php // El tema lo guarda el navegador (theme.js); sin JavaScript no hay nada que elegir. ?>
+        <fieldset class="pf-group" data-theme-choice hidden>
+            <legend>Tema</legend>
+            <div class="pf-seg">
+                <?php foreach (['auto' => 'Automático', 'light' => 'Claro', 'dark' => 'Oscuro'] as $themeKey => $themeLabel) : ?>
+                    <label class="pf-seg__opt">
+                        <input type="radio" name="tema" value="<?= e($themeKey) ?>" <?= $themeKey === 'auto' ? 'checked' : '' ?>>
+                        <span><?= e($themeLabel) ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <fieldset class="pf-group">
+            <legend>Color</legend>
+            <div class="pf-swatches">
+                <?php foreach (AppearanceService::ACCENTS as $accentKey => $accentInfo) : ?>
+                    <label class="pf-swatch">
+                        <input type="radio" name="accent" value="<?= e($accentKey) ?>"
+                            <?= $appearance['accent'] === $accentKey ? 'checked' : '' ?>>
+                        <span class="pf-swatch__dot" style="background: <?= e($accentInfo['swatch']) ?>" aria-hidden="true"><?= icon('check') ?></span>
+                        <span class="pf-swatch__name"><?= e($accentInfo['label']) ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <fieldset class="pf-group">
+            <legend>Tamaño de letra</legend>
+            <div class="pf-seg pf-seg--sizes">
+                <?php foreach (AppearanceService::FONT_SIZES as $sizeKey => $sizeLabel) : ?>
+                    <label class="pf-seg__opt pf-seg__opt--<?= e($sizeKey) ?>">
+                        <input type="radio" name="font_size" value="<?= e($sizeKey) ?>"
+                            <?= $appearance['font_size'] === $sizeKey ? 'checked' : '' ?>>
+                        <span><?= e($sizeLabel) ?></span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+        </fieldset>
+
+        <label class="pf-toggle">
+            <span class="pf-toggle__text">
+                <strong>Alto contraste</strong>
+                <small>Textos y bordes más marcados</small>
+            </span>
+            <span class="switch"><input type="checkbox" name="contrast" value="1" <?= $appearance['contrast'] ? 'checked' : '' ?>></span>
+        </label>
+
+        <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar color y letra</button>
+        <p class="field__hint">El tema se aplica al momento en este dispositivo. El color y la letra se guardan en tu cuenta y se ven igual en todos.</p>
+    </form>
+</section>
+
+
+<!-- Asistente de IA: proveedor, modelo y clave propia -->
+<section class="card" id="ia" data-fold-hint="<?= e($hintIa) ?>">
+    <h2 class="card__title">Asistente de IA</h2>
+    <p class="card__note">
+        El chat, los planes de dieta, las alternativas y la foto de comida usan
+        <strong>tu propia clave</strong>: lo que gastes va a tu cuenta del proveedor.
         La clave se guarda cifrada y nunca llega al navegador.
     </p>
 
@@ -329,7 +464,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
         </div>
     <?php endif; ?>
 
-    <form method="post" action="<?= e(url('/perfil/ia')) ?>" novalidate data-ai-settings>
+    <form method="post" action="<?= e(url('/perfil/ia')) ?>" class="pf-form" novalidate data-ai-settings>
         <?= csrf_field() ?>
 
         <fieldset class="field">
@@ -382,10 +517,10 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
                 Clave de API
                 <?php if ($aiHasKey) : ?><span class="field__optional">(déjala en blanco para conservar la guardada)</span><?php endif; ?>
             </label>
-            <input type="password" id="api_key" name="api_key" autocomplete="off" spellcheck="false"
+            <input type="password" id="api_key" name="api_key" autocomplete="off" spellcheck="false" autocapitalize="off"
                    placeholder="<?= $aiHasKey ? '••••••••••••' : 'Pega aquí tu clave' ?>"
                    class="<?= has_error('api_key') ? 'has-error' : '' ?>">
-            <?php if (has_error('api_key')) : ?><p class="field__error"><?= e(error_for('api_key')) ?></p><?php endif; ?>
+            <?php if (has_error('api_key')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('api_key')) ?></p><?php endif; ?>
             <p class="field__hint">
                 La consigues en
                 <a href="<?= e(UserAiSettings::CONSOLE_URLS['anthropic']) ?>" target="_blank" rel="noopener">console.anthropic.com</a> o en
@@ -400,12 +535,12 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
                 <?= e((string) $aiQuotas['plan']) ?> planes · <?= e((string) $aiQuotas['alt']) ?> alternativas ·
                 <?= e((string) $aiQuotas['photo']) ?> fotos.
             </p>
-            <button type="submit" class="btn btn--primary">Guardar</button>
+            <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar</button>
         </div>
     </form>
 
     <?php if ($aiHasKey) : ?>
-        <div class="actions-row mt-md" style="margin-bottom:0">
+        <div class="pf-actions">
             <form method="post" action="<?= e(url('/perfil/ia/probar')) ?>" class="inline-form" data-submit-text="Probando…">
                 <?= csrf_field() ?>
                 <button type="submit" class="btn btn--secondary btn--sm"><?= icon('sparkles') ?> Probar la conexión</button>
@@ -413,45 +548,18 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             <form method="post" action="<?= e(url('/perfil/ia/quitar')) ?>" class="inline-form"
                   data-confirm="Se borrará tu clave y el asistente dejará de funcionar para tu cuenta. ¿Continuar?">
                 <?= csrf_field() ?>
-                <button type="submit" class="btn-link btn-link--danger">Quitar mi clave</button>
+                <button type="submit" class="btn btn--danger btn--sm"><?= icon('trash') ?> Quitar mi clave</button>
             </form>
         </div>
     <?php endif; ?>
 </section>
 
-<!-- ============================================================ -->
-<!-- Avisos                                                       -->
-<!-- ============================================================ -->
-<section class="card" id="avisos">
-    <h2 class="card__title">Avisos</h2>
-
-    <form method="post" action="<?= e(url('/perfil/avisos-push')) ?>" novalidate>
-        <?= csrf_field() ?>
-
-        <label class="switch">
-            <input type="checkbox" name="weekly_email" value="1" id="weekly_email"
-                   <?= (int) ($profile['weekly_email'] ?? 1) === 1 ? 'checked' : '' ?>>
-            <span>Resumen semanal por correo</span>
-        </label>
-        <p class="field__hint">
-            Un correo los domingos con tus entrenos, récords, nutrición media y variación de peso de la semana,
-            y un par de ideas para la que viene. También puedes darte de baja desde el enlace del propio correo.
-        </p>
-
-        <button type="submit" class="btn btn--primary">Guardar</button>
-    </form>
-</section>
-
-<!-- ============================================================ -->
-<!-- Avisos en el móvil (Web Push)                                -->
-<!-- ============================================================ -->
+<!-- Avisos en el móvil (Web Push) -->
 <section class="card" id="avisos-push" data-push-section
-         data-push-devices="<?= e((string) $pushDevices) ?>">
+         data-push-devices="<?= e((string) $pushDevices) ?>" data-fold-hint="<?= e($hintPush) ?>">
     <h2 class="card__title">Avisos en el móvil</h2>
-    <p class="card__note mb-md">
-        Recordatorios que llegan al móvil aunque no tengas Fuerzalia abierto:
-        el entreno que toca hoy y un aviso por la tarde si el diario de comidas
-        sigue vacío. Como mucho, uno de cada al día.
+    <p class="card__note">
+        Recordatorios que llegan al móvil aunque no tengas Fuerzalia abierto. Como mucho, uno de cada al día.
     </p>
 
     <?php if (!$pushReady) : ?>
@@ -482,101 +590,133 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             <?php endif; ?>
         </p>
 
-        <div class="actions-row mt-md">
+        <div class="pf-actions">
             <button type="button" class="btn btn--primary" data-push-enable hidden>
                 <?= icon('bell') ?> Activar avisos
             </button>
             <button type="button" class="btn btn--secondary" data-push-test hidden>
-                <?= icon('bell') ?> Enviar aviso de prueba
+                <?= icon('bell') ?> Enviarme un aviso de prueba
             </button>
-            <button type="button" class="btn-link btn-link--danger" data-push-disable hidden>
-                Desactivar
+            <button type="button" class="btn btn--danger btn--sm" data-push-disable hidden>
+                <?= icon('bell-off') ?> Desactivar en este dispositivo
             </button>
         </div>
 
         <!-- Las preferencias van por formulario normal: una vez activados
              los avisos, se pueden cambiar sin JavaScript. -->
-        <form method="post" action="<?= e(url('/perfil/avisos-push')) ?>" class="mt-md" novalidate>
+        <form method="post" action="<?= e(url('/perfil/avisos-push')) ?>" class="pf-form" novalidate>
             <?= csrf_field() ?>
+            <?php
+            $horaElegida = PushPref::clampHour((int) ($pushPrefs['push_hour'] ?? 9));
+            $horaAgua    = PushPref::clampHour((int) ($pushPrefs['water_reminder_hour'] ?? 17));
+            ?>
 
-            <fieldset class="field">
-                <legend>Qué quieres que te recuerde</legend>
+            <fieldset class="pf-list">
+                <legend class="sr-only">Qué quieres que te recuerde</legend>
 
-                <label class="switch">
-                    <input type="checkbox" name="push_workout" value="1"
-                           <?= (int) ($pushPrefs['push_workout'] ?? 1) === 1 ? 'checked' : '' ?>>
-                    <span>El entreno que toca hoy, si aún no lo has hecho</span>
+                <label class="pf-toggle">
+                    <span class="pf-toggle__text">
+                        <strong>Día de entreno</strong>
+                        <small>Si aún no has entrenado, a las <?= e(PushPref::hourLabel($horaElegida)) ?></small>
+                    </span>
+                    <span class="switch"><input type="checkbox" name="push_workout" value="1"
+                        <?= (int) ($pushPrefs['push_workout'] ?? 1) === 1 ? 'checked' : '' ?>></span>
                 </label>
 
-                <label class="switch mt-sm">
-                    <input type="checkbox" name="push_meals" value="1"
-                           <?= (int) ($pushPrefs['push_meals'] ?? 1) === 1 ? 'checked' : '' ?>>
-                    <span>Apuntar las comidas, si a las <?= e(PushPref::hourLabel(PushPref::MEALS_HOUR)) ?> el diario sigue vacío</span>
+                <label class="pf-toggle">
+                    <span class="pf-toggle__text">
+                        <strong>Apuntar la comida</strong>
+                        <small>Si a las <?= e(PushPref::hourLabel(PushPref::MEALS_HOUR)) ?> el diario sigue vacío</small>
+                    </span>
+                    <span class="switch"><input type="checkbox" name="push_meals" value="1"
+                        <?= (int) ($pushPrefs['push_meals'] ?? 1) === 1 ? 'checked' : '' ?>></span>
                 </label>
 
-                <label class="switch mt-sm">
-                    <input type="checkbox" name="water_reminder" value="1"
-                           <?= (int) ($pushPrefs['water_reminder'] ?? 0) === 1 ? 'checked' : '' ?>>
-                    <span>Beber agua, si a esa hora llevas menos de la mitad de tu objetivo</span>
+                <label class="pf-toggle">
+                    <span class="pf-toggle__text">
+                        <strong>Beber agua</strong>
+                        <small>Si a las <?= e(PushPref::hourLabel($horaAgua)) ?> llevas menos de la mitad</small>
+                    </span>
+                    <span class="switch"><input type="checkbox" name="water_reminder" value="1"
+                        <?= (int) ($pushPrefs['water_reminder'] ?? 0) === 1 ? 'checked' : '' ?>></span>
                 </label>
 
-                <label class="switch mt-sm">
-                    <input type="checkbox" name="fasting_reminder" value="1"
-                           <?= (int) ($pushPrefs['fasting_reminder'] ?? 1) === 1 ? 'checked' : '' ?>>
-                    <span>Que cumpliste el objetivo de horas de tu ayuno intermitente</span>
+                <label class="pf-toggle">
+                    <span class="pf-toggle__text">
+                        <strong>Fin del ayuno</strong>
+                        <small>Cuando cumples las horas de tu ayuno intermitente</small>
+                    </span>
+                    <span class="switch"><input type="checkbox" name="fasting_reminder" value="1"
+                        <?= (int) ($pushPrefs['fasting_reminder'] ?? 1) === 1 ? 'checked' : '' ?>></span>
                 </label>
             </fieldset>
 
-            <div class="field">
-                <label for="water_reminder_hour">Hora del recordatorio de agua</label>
-                <?php $horaAgua = PushPref::clampHour((int) ($pushPrefs['water_reminder_hour'] ?? 17)); ?>
-                <select id="water_reminder_hour" name="water_reminder_hour"
-                        class="<?= has_error('water_reminder_hour') ? 'has-error' : '' ?>">
-                    <?php for ($h = PushPref::MIN_HOUR; $h <= PushPref::MAX_HOUR; $h++) : ?>
-                        <option value="<?= e((string) $h) ?>" <?= $horaAgua === $h ? 'selected' : '' ?>>
-                            <?= e(PushPref::hourLabel($h)) ?>
-                        </option>
-                    <?php endfor; ?>
-                </select>
-                <?php if (has_error('water_reminder_hour')) : ?><p class="field__error"><?= e(error_for('water_reminder_hour')) ?></p><?php endif; ?>
-            </div>
+            <div class="field-row">
+                <div class="field">
+                    <label for="push_hour">Hora del aviso de entreno</label>
+                    <select id="push_hour" name="push_hour"
+                            class="<?= has_error('push_hour') ? 'has-error' : '' ?>">
+                        <?php for ($h = PushPref::MIN_HOUR; $h <= PushPref::MAX_HOUR; $h++) : ?>
+                            <option value="<?= e((string) $h) ?>" <?= $horaElegida === $h ? 'selected' : '' ?>>
+                                <?= e(PushPref::hourLabel($h)) ?>
+                            </option>
+                        <?php endfor; ?>
+                    </select>
+                    <?php if (has_error('push_hour')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('push_hour')) ?></p><?php endif; ?>
+                </div>
 
-            <div class="field">
-                <label for="push_hour">Hora del recordatorio de entreno</label>
-                <?php $horaElegida = PushPref::clampHour((int) ($pushPrefs['push_hour'] ?? 9)); ?>
-                <select id="push_hour" name="push_hour"
-                        class="<?= has_error('push_hour') ? 'has-error' : '' ?>">
-                    <?php for ($h = PushPref::MIN_HOUR; $h <= PushPref::MAX_HOUR; $h++) : ?>
-                        <option value="<?= e((string) $h) ?>" <?= $horaElegida === $h ? 'selected' : '' ?>>
-                            <?= e(PushPref::hourLabel($h)) ?>
-                        </option>
-                    <?php endfor; ?>
-                </select>
-                <?php if (has_error('push_hour')) : ?><p class="field__error"><?= e(error_for('push_hour')) ?></p><?php endif; ?>
-                <p class="field__hint">
-                    El aviso sale a esa hora con un margen de una hora, según cuándo pase
-                    la tarea programada del servidor.
-                </p>
+                <div class="field">
+                    <label for="water_reminder_hour">Hora del aviso de agua</label>
+                    <select id="water_reminder_hour" name="water_reminder_hour"
+                            class="<?= has_error('water_reminder_hour') ? 'has-error' : '' ?>">
+                        <?php for ($h = PushPref::MIN_HOUR; $h <= PushPref::MAX_HOUR; $h++) : ?>
+                            <option value="<?= e((string) $h) ?>" <?= $horaAgua === $h ? 'selected' : '' ?>>
+                                <?= e(PushPref::hourLabel($h)) ?>
+                            </option>
+                        <?php endfor; ?>
+                    </select>
+                    <?php if (has_error('water_reminder_hour')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('water_reminder_hour')) ?></p><?php endif; ?>
+                </div>
             </div>
+            <p class="field__hint">El aviso sale a esa hora con un margen de una hora.</p>
 
-            <button type="submit" class="btn btn--secondary">Guardar preferencias</button>
+            <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar avisos</button>
         </form>
 
-        <p class="card__note mt-md">
+        <p class="card__note">
             <strong>En iPhone y iPad</strong> los avisos solo funcionan si antes has
             añadido Fuerzalia a la pantalla de inicio (Compartir › Añadir a pantalla de
-            inicio) y tienes iOS 16.4 o superior. Desde Safari sin instalar, Apple no
-            permite activarlos. En Android y en el ordenador basta con dar permiso.
+            inicio) y tienes iOS 16.4 o superior. En Android y en el ordenador basta con dar permiso.
         </p>
     <?php endif; ?>
 </section>
 
-<!-- ============================================================ -->
-<!-- Ayuno intermitente: protocolo                                -->
-<!-- ============================================================ -->
-<section class="card" id="ayuno">
-    <h2 class="card__title"><?= icon('hourglass') ?> Ayuno intermitente</h2>
-    <p class="card__note mb-md">
+<!-- Avisos por email -->
+<section class="card" id="avisos" data-fold-hint="<?= e($hintEmail) ?>">
+    <h2 class="card__title">Avisos por email</h2>
+
+    <form method="post" action="<?= e(url('/perfil/avisos-push')) ?>" class="pf-form" novalidate>
+        <?= csrf_field() ?>
+
+        <label class="pf-toggle">
+            <span class="pf-toggle__text">
+                <strong>Resumen semanal</strong>
+                <small>Los domingos: entrenos, récords, comidas y peso de la semana, con un par de ideas para la siguiente.</small>
+            </span>
+            <span class="switch"><input type="checkbox" name="weekly_email" value="1" id="weekly_email"
+                <?= (int) ($profile['weekly_email'] ?? 1) === 1 ? 'checked' : '' ?>></span>
+        </label>
+        <p class="field__hint">También puedes darte de baja desde el enlace del propio correo.</p>
+
+        <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar</button>
+    </form>
+</section>
+
+
+<!-- Ayuno intermitente: protocolo -->
+<section class="card" id="ayuno" data-fold-hint="<?= e($hintAyuno) ?>">
+    <h2 class="card__title">Ayuno intermitente</h2>
+    <p class="card__note">
         Elige un protocolo para ver el temporizador y el historial en
         <a href="<?= e(url('/nutricion/ayuno')) ?>">Ayuno</a>. «Ninguno» oculta esa
         página del inicio y no deja empezar ayunos.
@@ -616,85 +756,68 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             <?php if (has_error('fasting_custom_hours')) : ?><p class="field__error"><?= e(error_for('fasting_custom_hours')) ?></p><?php endif; ?>
         </div>
 
-        <button type="submit" class="btn btn--primary">Guardar protocolo</button>
+        <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar protocolo</button>
     </form>
 </section>
 
-<!-- ============================================================ -->
-<!-- experiencia: apariencia (acento, tamaño de letra, contraste) -->
-<!-- ============================================================ -->
-<section class="card" id="apariencia">
-    <h2 class="card__title"><?= icon('palette') ?> Apariencia</h2>
-    <p class="card__note mb-md">
-        Cómo se ve Fuerzalia en todos tus dispositivos. El claro y el oscuro se
-        cambian con el botón de la barra de arriba; esto es lo demás.
+<!-- Salud: seguimiento del ciclo menstrual (cardio-y-salud) -->
+<section class="card" id="salud" data-fold-hint="<?= e($hintSalud) ?>">
+    <h2 class="card__title">Salud</h2>
+    <p class="card__note">
+        Un seguimiento opcional del ciclo menstrual. Viene apagado: solo se guarda algo si lo
+        enciendes. Sirve para estimar en qué fase estás y ajustar lo que esperas de un entreno o
+        de la báscula, sin dramatizar y sin que lo vea nadie más.
     </p>
 
-    <form method="post" action="<?= e(url('/perfil/apariencia')) ?>" novalidate>
+    <form method="post" action="<?= e(url('/perfil/salud')) ?>" novalidate>
         <?= csrf_field() ?>
 
-        <fieldset class="field">
-            <legend>Color de acento</legend>
-            <div class="radio-group accent-group">
-                <?php foreach (AppearanceService::ACCENTS as $accentKey => $accentInfo) : ?>
-                    <label class="radio-card accent-card">
-                        <input type="radio" name="accent" value="<?= e($accentKey) ?>"
-                            <?= $appearance['accent'] === $accentKey ? 'checked' : '' ?>>
-                        <span>
-                            <span class="accent-dot" style="background: <?= e($accentInfo['swatch']) ?>" aria-hidden="true"></span>
-                            <?= e($accentInfo['label']) ?>
-                        </span>
-                    </label>
-                <?php endforeach; ?>
-            </div>
-            <p class="field__hint">Tiñe los botones, los enlaces, los anillos y las gráficas.</p>
-        </fieldset>
-
-        <fieldset class="field">
-            <legend>Tamaño de letra</legend>
-            <div class="radio-group">
-                <?php foreach (AppearanceService::FONT_SIZES as $sizeKey => $sizeLabel) : ?>
-                    <label class="radio-card">
-                        <input type="radio" name="font_size" value="<?= e($sizeKey) ?>"
-                            <?= $appearance['font_size'] === $sizeKey ? 'checked' : '' ?>>
-                        <span><?= e($sizeLabel) ?></span>
-                    </label>
-                <?php endforeach; ?>
-            </div>
-            <p class="field__hint">Agranda todo a la vez, sin romper la maquetación.</p>
-        </fieldset>
-
-        <label class="switch">
-            <input type="checkbox" name="contrast" value="1" <?= $appearance['contrast'] ? 'checked' : '' ?>>
-            <span>Alto contraste: bordes y textos más marcados, sin grises flojos.</span>
+        <label class="pf-toggle">
+            <span class="pf-toggle__text"><strong>Seguir mi ciclo menstrual</strong></span>
+            <span class="switch"><input type="checkbox" name="cycle_enabled" value="1"
+                <?= (int) ($user['cycle_enabled'] ?? 0) === 1 ? 'checked' : '' ?>></span>
         </label>
 
-        <button type="submit" class="btn btn--primary mt-md">
-            <?= icon('check') ?> Guardar apariencia
-        </button>
+        <p class="field__hint">
+            Lo único que se guarda son las fechas de inicio y fin de cada regla. No se comparte con
+            tu entrenador, no sale en el perfil público ni en las tarjetas que se comparten.
+            Apagarlo no borra lo anotado: para eso están los botones de borrar de la propia página.
+        </p>
+
+        <div class="pf-actions">
+            <button type="submit" class="btn btn--primary"><?= icon('check') ?> Guardar</button>
+            <?php if ((int) ($user['cycle_enabled'] ?? 0) === 1) : ?>
+                <a class="btn btn--secondary" href="<?= e(url('/salud/ciclo')) ?>">
+                    <?= icon('calendar') ?> Anotar la regla
+                </a>
+            <?php endif; ?>
+        </div>
     </form>
+
+    <div class="pf-actions">
+        <a class="btn btn--secondary" href="<?= e(url('/salud/sueno')) ?>"><?= icon('moon') ?> Sueño y recuperación</a>
+        <a class="btn btn--secondary" href="<?= e(url('/gym/cardio')) ?>"><?= icon('flame') ?> Cardio</a>
+    </div>
 </section>
 
-<!-- ============================================================ -->
-<!-- Privacidad: perfil público opcional                          -->
-<!-- ============================================================ -->
-<section class="card" id="privacidad">
-    <h2 class="card__title"><?= icon('user') ?> Privacidad</h2>
-    <p class="card__note mb-md">
+<!-- Privacidad: perfil público opcional -->
+<section class="card" id="privacidad" data-fold-hint="<?= e($hintPrivacidad) ?>">
+    <h2 class="card__title">Perfil público y privacidad</h2>
+    <p class="card__note">
         Una página pública de solo lectura, sin necesidad de cuenta, con lo que tú decidas enseñar.
         Nunca se ve tu peso, tus comidas ni ningún otro dato personal.
     </p>
 
-    <form method="post" action="<?= e(url('/perfil/privacidad')) ?>" novalidate>
+    <form method="post" action="<?= e(url('/perfil/privacidad')) ?>" class="pf-form" novalidate>
         <?= csrf_field() ?>
 
-        <label class="switch">
-            <input type="checkbox" name="public_enabled" value="1" id="public_enabled"
-                   <?= (int) ($user['public_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
-            <span>Perfil público</span>
+        <label class="pf-toggle">
+            <span class="pf-toggle__text"><strong>Perfil público</strong></span>
+            <span class="switch"><input type="checkbox" name="public_enabled" value="1" id="public_enabled"
+                   <?= (int) ($user['public_enabled'] ?? 0) === 1 ? 'checked' : '' ?>></span>
         </label>
 
-        <div class="field mt-sm">
+        <div class="field">
             <label for="public_slug">Tu enlace</label>
             <div class="field__prefix-group">
                 <span class="field__prefix"><?= e(rtrim((string) config('app.url', ''), '/')) ?>/u/</span>
@@ -719,120 +842,38 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
         <fieldset class="field">
             <legend>Qué se ve en tu página</legend>
 
-            <label class="switch">
-                <input type="checkbox" name="public_show_streak" value="1"
-                       <?= (int) ($user['public_show_streak'] ?? 1) === 1 ? 'checked' : '' ?>>
-                <span>Tu racha de días seguidos y tus entrenos de los últimos 30 días</span>
+            <label class="pf-toggle">
+                <span class="pf-toggle__text"><strong>Tu racha de días seguidos y tus entrenos de los últimos 30 días</strong></span>
+                <span class="switch"><input type="checkbox" name="public_show_streak" value="1"
+                       <?= (int) ($user['public_show_streak'] ?? 1) === 1 ? 'checked' : '' ?>></span>
             </label>
 
-            <label class="switch mt-sm">
-                <input type="checkbox" name="public_show_prs" value="1"
-                       <?= (int) ($user['public_show_prs'] ?? 1) === 1 ? 'checked' : '' ?>>
-                <span>Tus récords personales (mejor peso y fuerza estimada de cada ejercicio)</span>
+            <label class="pf-toggle">
+                <span class="pf-toggle__text"><strong>Tus récords personales (mejor peso y fuerza estimada de cada ejercicio)</strong></span>
+                <span class="switch"><input type="checkbox" name="public_show_prs" value="1"
+                       <?= (int) ($user['public_show_prs'] ?? 1) === 1 ? 'checked' : '' ?>></span>
             </label>
 
-            <label class="switch mt-sm">
-                <input type="checkbox" name="public_show_routine" value="1"
-                       <?= (int) ($user['public_show_routine'] ?? 1) === 1 ? 'checked' : '' ?>>
-                <span>Tu rutina activa, en solo lectura</span>
+            <label class="pf-toggle">
+                <span class="pf-toggle__text"><strong>Tu rutina activa, en solo lectura</strong></span>
+                <span class="switch"><input type="checkbox" name="public_show_routine" value="1"
+                       <?= (int) ($user['public_show_routine'] ?? 1) === 1 ? 'checked' : '' ?>></span>
             </label>
 
-            <label class="switch mt-sm">
-                <input type="checkbox" name="public_indexable" value="1"
-                       <?= (int) ($user['public_indexable'] ?? 1) === 1 ? 'checked' : '' ?>>
-                <span>Permitir que los buscadores la indexen</span>
+            <label class="pf-toggle">
+                <span class="pf-toggle__text"><strong>Permitir que los buscadores la indexen</strong></span>
+                <span class="switch"><input type="checkbox" name="public_indexable" value="1"
+                       <?= (int) ($user['public_indexable'] ?? 1) === 1 ? 'checked' : '' ?>></span>
             </label>
         </fieldset>
 
-        <button type="submit" class="btn btn--primary">Guardar</button>
+        <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar</button>
     </form>
 </section>
 
-<?php $noPassword = (int) ($user['has_password'] ?? 1) === 0; ?>
-<section class="card" id="contrasena"<?= $noPassword ? ' data-fold-hint="Para entrar también con tu email"' : '' ?>>
-    <h2 class="card__title"><?= $noPassword ? 'Crear una contraseña' : 'Cambiar contraseña' ?></h2>
-    <?php if (!empty($user['google_sub'])) : ?>
-        <p class="card__note mb-md">
-            <?= icon('check-circle') ?> Tu cuenta está enlazada con Google: puedes entrar con «Continuar con Google».
-            <?= $noPassword ? 'Si quieres entrar también con tu email, crea una contraseña.' : '' ?>
-        </p>
-    <?php endif; ?>
-
-    <form method="post" action="<?= e(url('/perfil/password')) ?>" novalidate>
-        <?= csrf_field() ?>
-
-        <?php if (!$noPassword) : ?>
-        <div class="field">
-            <label for="current_password">Contraseña actual</label>
-            <input type="password" id="current_password" name="current_password" autocomplete="current-password" required
-                   class="<?= has_error('current_password') ? 'has-error' : '' ?>">
-            <?php if (has_error('current_password')) : ?><p class="field__error"><?= e(error_for('current_password')) ?></p><?php endif; ?>
-        </div>
-        <?php endif; ?>
-
-        <div class="field-row">
-            <div class="field">
-                <label for="new_password"><?= $noPassword ? 'Contraseña' : 'Contraseña nueva' ?></label>
-                <input type="password" id="new_password" name="password" autocomplete="new-password" required
-                       class="<?= has_error('password') ? 'has-error' : '' ?>">
-                <?php if (has_error('password')) : ?><p class="field__error"><?= e(error_for('password')) ?></p><?php endif; ?>
-            </div>
-            <div class="field">
-                <label for="password_confirm">Repítela</label>
-                <input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" required
-                       class="<?= has_error('password_confirm') ? 'has-error' : '' ?>">
-                <?php if (has_error('password_confirm')) : ?><p class="field__error"><?= e(error_for('password_confirm')) ?></p><?php endif; ?>
-            </div>
-        </div>
-
-        <button type="submit" class="btn btn--secondary"><?= $noPassword ? 'Crear contraseña' : 'Cambiar contraseña' ?></button>
-    </form>
-</section>
-
-<!-- ============================================================ -->
-<!-- Modo entrenador (entrenador-y-admin)                         -->
-<!-- ============================================================ -->
-<section class="card" id="entrenador">
-    <h2 class="card__title"><?= icon('friends') ?> Soy entrenador</h2>
-
-    <form method="post" action="<?= e(url('/perfil/entrenador')) ?>" novalidate>
-        <?= csrf_field() ?>
-
-        <label class="switch">
-            <input type="checkbox" name="is_coach" value="1" id="is_coach"
-                   <?= !empty($isCoach) ? 'checked' : '' ?>
-                   <?= !empty($isAdmin) ? 'disabled' : '' ?>>
-            <span>Entreno a otras personas</span>
-        </label>
-        <p class="field__hint">
-            Te aparece el apartado <strong>Clientes</strong> en el menú, desde donde invitas a quien
-            entrenas por su email. No ves nada de nadie hasta que esa persona acepta, y puede cortarlo
-            cuando quiera.
-        </p>
-
-        <?php if (!empty($isAdmin)) : ?>
-            <p class="field__hint">Como administrador ya tienes el apartado Clientes disponible.</p>
-        <?php else : ?>
-            <button type="submit" class="btn btn--primary"><?= icon('check') ?> Guardar</button>
-        <?php endif; ?>
-    </form>
-
-    <?php if (!empty($isCoach)) : ?>
-        <p class="card__note">
-            Ahora mismo tienes <?= e(plural((int) ($coachClients ?? 0), 'relación', 'relaciones')) ?>
-            abiertas.
-        </p>
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('/entrenador')) ?>">
-            <?= icon('friends') ?> Ir a Clientes
-        </a>
-    <?php endif; ?>
-</section>
-
-<!-- ============================================================ -->
-<!-- Privacidad: quién ve tus datos (entrenador-y-admin)          -->
-<!-- ============================================================ -->
-<section class="card" id="privacidad-datos">
-    <h2 class="card__title"><?= icon('shield') ?> Privacidad: quién ve tus datos</h2>
+<!-- Privacidad: quién ve tus datos (entrenador-y-admin) -->
+<section class="card" id="privacidad-datos" data-fold-hint="<?= e($hintQuien) ?>">
+    <h2 class="card__title">Quién ve tus datos</h2>
 
     <?php if (($myCoaches ?? []) === []) : ?>
         <p class="empty-state">
@@ -840,7 +881,7 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
             te lo preguntaremos en tu pantalla de inicio antes de compartir nada.
         </p>
     <?php else : ?>
-        <p class="card__note mb-md">
+        <p class="card__note">
             Estas personas ven tus entrenos, tus comidas, tu peso y tu adherencia. No pueden cambiar
             nada tuyo ni ver tu contraseña, tu email o tu clave de IA.
         </p>
@@ -872,195 +913,159 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
     <?php endif; ?>
 </section>
 
-<!-- ============================================================ -->
-<!-- Tus datos: exportación                                       -->
-<!-- ============================================================ -->
-<section class="card" id="exportar">
-    <h2 class="card__title"><?= icon('download') ?> Tus datos</h2>
-    <p class="card__note mb-md">
-        Descarga todo lo que hemos guardado sobre ti: perfil y objetivos, pesos,
-        entrenos, rutinas, diario de comidas, alimentos y recetas propios, planes
-        de dieta y conversaciones con la IA. Puedes pedirlo cuantas veces quieras.
-    </p>
-    <div class="actions-row">
-        <a class="btn btn--secondary" href="<?= e(url('/perfil/exportar')) ?>">
-            <?= icon('download') ?> Descargar mis datos
-        </a>
-        <a class="btn btn--secondary" href="<?= e(url('/perfil/importar')) ?>">
-            <?= icon('cloud-up') ?> Importar datos
-        </a>
-        <a class="btn btn--secondary" href="<?= e(url('/cuerpo')) ?>">
-            <?= icon('user') ?> Medidas y fotos
-        </a>
+<!-- ¿Para qué usas Fuerzalia? (user_profiles.usage_mode, si ya existe la columna) -->
+<?php if (ProfileController::hasUsageMode()) : ?>
+    <?php $usoActual = (string) ($profile['usage_mode'] ?? ''); ?>
+    <div class="pf-uso" id="uso">
+        <form method="post" action="<?= e(url('/perfil/uso')) ?>" novalidate>
+            <?= csrf_field() ?>
+            <fieldset class="pf-group">
+                <legend>¿Para qué usas Fuerzalia?</legend>
+                <div class="pf-seg">
+                    <?php foreach (ProfileController::USAGE_MODES as $usoKey => $usoLabel) : ?>
+                        <label class="pf-seg__opt">
+                            <input type="radio" name="usage_mode" value="<?= e($usoKey) ?>" data-autosubmit
+                                <?= $usoActual === $usoKey ? 'checked' : '' ?>>
+                            <span><?= e($usoLabel) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <?php if (has_error('usage_mode')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('usage_mode')) ?></p><?php endif; ?>
+            </fieldset>
+            <button type="submit" class="btn btn--secondary btn--block" data-autosubmit-button><?= icon('check') ?> Guardar</button>
+            <p class="field__hint">Cambia lo que te enseñamos: tus entrenos y comidas, tus clientes o las dos cosas.</p>
+        </form>
     </div>
-</section>
+<?php endif; ?>
 
-<!-- ============================================================ -->
-<!-- comer-mejor: objetivo semanal (día flexible)                 -->
-<!-- ============================================================ -->
-<section class="card" id="objetivo-semanal">
-    <h2 class="card__title"><?= icon('calendar') ?> Repartir calorías por semana</h2>
-
-    <p class="card__note mb-md">
-        En vez de un objetivo fijo todos los días, tienes un presupuesto para la semana entera
-        (tu objetivo × 7) y cada día se ajusta según lo que hayas comido en los anteriores.
-        Va bien si tienes comidas familiares o cenas fuera: un día grande no estropea la semana,
-        se compensa solo en los siguientes. Ningún día se aleja más de un 25 % de tu objetivo base,
-        para que no salgan cifras raras.
-    </p>
-
-    <form method="post" action="<?= e(url('/perfil/objetivo-semanal')) ?>">
-        <?= csrf_field() ?>
-
-        <label class="switch">
-            <input type="checkbox" name="weekly_budget" value="1" <?= $weeklyBudget ? 'checked' : '' ?>>
-            <span>Repartir mis calorías por semana (de lunes a domingo)</span>
-        </label>
-
-        <button type="submit" class="btn btn--primary btn--sm mt-md">
-            <?= icon('check') ?> Guardar
-        </button>
-    </form>
-
-    <?php if ($weeklySummary !== null) : ?>
-        <div class="stats mt-md">
-            <div class="stat">
-                <span class="stat__label">Presupuesto de la semana</span>
-                <span class="stat__value"><?= e(format_number((float) $weeklySummary['budget'], 0)) ?></span>
-                <span class="stat__unit">kcal</span>
-            </div>
-            <div class="stat">
-                <span class="stat__label">Llevas comidas</span>
-                <span class="stat__value"><?= e(format_number((float) $weeklySummary['consumed'], 0)) ?></span>
-                <span class="stat__unit">kcal</span>
-            </div>
-            <div class="stat stat--highlight">
-                <span class="stat__label">Objetivo de hoy</span>
-                <span class="stat__value"><?= e(format_number((float) $weeklySummary['day_target'], 0)) ?></span>
-                <span class="stat__unit">kcal</span>
-            </div>
-        </div>
-
-        <p class="card__note"><?= e($weeklySummary['sentence']) ?>.</p>
-    <?php elseif (!$weeklyBudget) : ?>
-        <p class="field__hint">
-            Ahora mismo usas el objetivo diario fijo de arriba.
-        </p>
-    <?php else : ?>
-        <p class="field__hint">
-            Te faltan las calorías objetivo para poder repartirlas: completa tus datos arriba.
-        </p>
-    <?php endif; ?>
-</section>
-
-<!-- ============================================================ -->
-<!-- Salud: seguimiento del ciclo menstrual (cardio-y-salud)      -->
-<!-- ============================================================ -->
-<section class="card" id="salud">
-    <h2 class="card__title"><?= icon('calendar') ?> Salud</h2>
-    <p class="card__note mb-md">
-        Un seguimiento opcional del ciclo menstrual. Viene apagado: solo se guarda algo si lo
-        enciendes. Sirve para estimar en qué fase estás y ajustar lo que esperas de un entreno o
-        de la báscula, sin dramatizar y sin que lo vea nadie más.
-    </p>
-
-    <form method="post" action="<?= e(url('/perfil/salud')) ?>" novalidate>
-        <?= csrf_field() ?>
-
-        <label class="switch">
-            <input type="checkbox" name="cycle_enabled" value="1"
-                   <?= (int) ($user['cycle_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
-            <span>Seguir mi ciclo menstrual</span>
-        </label>
-
-        <p class="field__hint">
-            Lo único que se guarda son las fechas de inicio y fin de cada regla. No se comparte con
-            tu entrenador, no sale en el perfil público ni en las tarjetas que se comparten.
-            Apagarlo no borra lo anotado: para eso están los botones de borrar de la propia página.
-        </p>
-
-        <div class="actions-row mt-md">
-            <button type="submit" class="btn btn--primary"><?= icon('check') ?> Guardar</button>
-            <?php if ((int) ($user['cycle_enabled'] ?? 0) === 1) : ?>
-                <a class="btn btn--secondary" href="<?= e(url('/salud/ciclo')) ?>">
-                    <?= icon('calendar') ?> Anotar la regla
-                </a>
+<!-- Modo entrenador: una fila que lleva a su propio apartado -->
+<?php $coachHref = !empty($isCoach) ? '/entrenador' : '/entrenador/empezar'; ?>
+<a class="pf-row" href="<?= e(url($coachHref)) ?>" id="entrenador">
+    <span class="pf-row__text">
+        <strong>Modo entrenador</strong>
+        <small>
+            <?php if (!empty($isCoach)) : ?>
+                Activado · <?= e(plural((int) ($coachClients ?? 0), 'relación abierta', 'relaciones abiertas')) ?>
+            <?php else : ?>
+                Desactivado · para entrenar a otras personas
             <?php endif; ?>
-        </div>
-    </form>
+        </small>
+    </span>
+    <?= icon('chevron-right') ?>
+</a>
 
-    <div class="actions-row mt-md">
-        <a class="btn btn--secondary" href="<?= e(url('/salud/sueno')) ?>"><?= icon('moon') ?> Sueño y recuperación</a>
-        <a class="btn btn--secondary" href="<?= e(url('/gym/cardio')) ?>"><?= icon('flame') ?> Cardio</a>
-    </div>
-</section>
+<!-- Contraseña y conexiones -->
+<section class="card" id="contrasena" data-fold-hint="<?= e($hintAcceso) ?>">
+    <h2 class="card__title">Contraseña y conexiones</h2>
+    <?php if ($withGoogle) : ?>
+        <p class="pf-note-ok"><?= icon('check') ?> <span>Tu cuenta está enlazada con Google: puedes entrar con «Continuar con Google».
+            <?= $noPassword ? 'Si quieres entrar también con tu email, crea una contraseña.' : '' ?></span></p>
+    <?php endif; ?>
 
-<!-- ============================================================ -->
-<!-- Conexiones: tokens de la API de salud (cardio-y-salud)       -->
-<!-- ============================================================ -->
-<section class="card" id="conexiones">
-    <h2 class="card__title"><?= icon('smartphone') ?> Conexiones</h2>
-    <p class="card__note mb-md">
-        Crea un token personal para que tu iPhone mande entrenos, sueño, peso y actividades a
-        Fuerzalia sin abrir la aplicación: con un Atajo de iOS o con Health Auto Export.
-    </p>
-
-    <div class="actions-row">
-        <a class="btn btn--primary" href="<?= e(url('/perfil/conexiones')) ?>">
-            <?= icon('smartphone') ?> Tokens y conexiones
-        </a>
-        <a class="btn btn--secondary" href="<?= e(url('/perfil/conexiones/atajos')) ?>">
-            <?= icon('list') ?> Guía para Atajos
-        </a>
-    </div>
-</section>
-
-<!-- ============================================================ -->
-<!-- Zona de peligro: borrar la cuenta (RGPD)                     -->
-<!-- ============================================================ -->
-<section class="card card--danger">
-    <h2 class="card__title"><?= icon('shield') ?> Borrar la cuenta</h2>
-    <p class="card__note mb-md">
-        Se borra todo lo tuyo: tu perfil, tus pesos, tus rutinas y entrenos, tu
-        diario de comidas, tus alimentos y recetas propios, tus planes de dieta y
-        conversaciones con la IA, tus amistades y las rutinas que hayas
-        compartido. <strong>Es irreversible: no hay forma de recuperar nada después.</strong>
-        Si quieres conservar una copia, descárgala primero en «Tus datos».
-    </p>
-
-    <form method="post" action="<?= e(url('/perfil/borrar')) ?>" novalidate
-          data-confirm="Esto borra tu cuenta y todos tus datos para siempre. ¿Seguro que quieres continuar?">
+    <h3 class="pf-sub"><?= $noPassword ? 'Crear una contraseña' : 'Cambiar la contraseña' ?></h3>
+    <form method="post" action="<?= e(url('/perfil/password')) ?>" class="pf-form" novalidate>
         <?= csrf_field() ?>
 
-        <?php // Una cuenta creada con Google no tiene contraseña que pedir: basta la casilla y la confirmación. ?>
         <?php if (!$noPassword) : ?>
         <div class="field">
-            <label for="delete_current_password">Contraseña actual</label>
-            <input type="password" id="delete_current_password" name="current_password" autocomplete="current-password" required
+            <label for="current_password">Contraseña actual</label>
+            <input type="password" id="current_password" name="current_password" autocomplete="current-password" required
                    class="<?= has_error('current_password') ? 'has-error' : '' ?>">
-            <?php if (has_error('current_password')) : ?><p class="field__error"><?= e(error_for('current_password')) ?></p><?php endif; ?>
+            <?php if (has_error('current_password')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('current_password')) ?></p><?php endif; ?>
         </div>
         <?php endif; ?>
 
-        <label class="switch">
-            <input type="checkbox" name="confirm" value="1" required
-                   class="<?= has_error('confirm') ? 'has-error' : '' ?>">
-            <span>Sé que esto borra mi cuenta y todos mis datos, y que no se puede deshacer.</span>
-        </label>
-        <?php if (has_error('confirm')) : ?><p class="field__error"><?= e(error_for('confirm')) ?></p><?php endif; ?>
+        <div class="field-row">
+            <div class="field">
+                <label for="new_password"><?= $noPassword ? 'Contraseña' : 'Contraseña nueva' ?></label>
+                <input type="password" id="new_password" name="password" autocomplete="new-password" required
+                       class="<?= has_error('password') ? 'has-error' : '' ?>">
+                <?php if (has_error('password')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('password')) ?></p><?php endif; ?>
+            </div>
+            <div class="field">
+                <label for="password_confirm">Repítela</label>
+                <input type="password" id="password_confirm" name="password_confirm" autocomplete="new-password" required
+                       class="<?= has_error('password_confirm') ? 'has-error' : '' ?>">
+                <?php if (has_error('password_confirm')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('password_confirm')) ?></p><?php endif; ?>
+            </div>
+        </div>
 
-        <button type="submit" class="btn btn--danger mt-md">
-            <?= icon('trash') ?> Borrar mi cuenta para siempre
-        </button>
+        <button type="submit" class="btn btn--secondary btn--block"><?= icon('check') ?> <?= $noPassword ? 'Crear contraseña' : 'Cambiar contraseña' ?></button>
     </form>
+
+    <div class="pf-subblock" id="conexiones">
+        <h3 class="pf-sub">Apple Salud y atajos</h3>
+        <p class="card__note">
+            Crea un token personal para que tu iPhone mande entrenos, sueño, peso y actividades a
+            Fuerzalia sin abrir la aplicación: con un Atajo de iOS o con Health Auto Export.
+        </p>
+        <div class="pf-actions">
+            <a class="btn btn--secondary" href="<?= e(url('/perfil/conexiones')) ?>"><?= icon('smartphone') ?> Tokens y conexiones</a>
+            <a class="btn btn--secondary" href="<?= e(url('/perfil/conexiones/atajos')) ?>"><?= icon('list') ?> Guía para Atajos</a>
+        </div>
+    </div>
 </section>
 
-<!-- ============================================================ -->
-<!-- Seguridad: tus últimos eventos (infraestructura)             -->
-<!-- ============================================================ -->
+<!-- Tus datos: descargar, importar o borrar la cuenta -->
+<section class="card" id="exportar" data-fold-hint="Descargar todo o borrar la cuenta">
+    <h2 class="card__title">Tus datos</h2>
+
+    <div class="pf-box">
+        <h3 class="pf-sub">Descargar todo</h3>
+        <p class="card__note">
+            Todo lo que hemos guardado sobre ti: perfil, pesos, entrenos, rutinas, diario de comidas,
+            alimentos y recetas propios, planes de dieta y conversaciones con la IA.
+        </p>
+        <div class="pf-actions">
+            <a class="btn btn--secondary" href="<?= e(url('/perfil/exportar')) ?>"><?= icon('download') ?> Descargar mis datos</a>
+            <a class="btn btn--secondary" href="<?= e(url('/perfil/importar')) ?>"><?= icon('cloud-up') ?> Importar datos</a>
+            <a class="btn btn--secondary" href="<?= e(url('/cuerpo')) ?>"><?= icon('body') ?> Medidas y fotos</a>
+        </div>
+    </div>
+
+    <!-- Zona de peligro: borrar la cuenta (RGPD) -->
+    <div class="pf-box pf-box--danger" id="borrar">
+        <h3 class="pf-sub pf-sub--danger"><?= icon('alert') ?> Borrar la cuenta</h3>
+        <p>
+            Se borra todo para siempre: tu perfil, tus pesos, tus rutinas y entrenos, tu diario de
+            comidas, tus alimentos y recetas, tus planes y conversaciones con la IA y tus amistades.
+            <strong>No se puede deshacer.</strong> Si quieres una copia, descárgala antes.
+        </p>
+
+        <form method="post" action="<?= e(url('/perfil/borrar')) ?>" class="pf-form" novalidate data-delete-account
+              data-confirm="Esto borra tu cuenta y todos tus datos para siempre. ¿Seguro que quieres continuar?">
+            <?= csrf_field() ?>
+
+            <?php // Una cuenta creada con Google no tiene contraseña que pedir: basta escribir BORRAR. ?>
+            <?php if (!$noPassword) : ?>
+            <div class="field">
+                <label for="delete_current_password">Tu contraseña</label>
+                <input type="password" id="delete_current_password" name="current_password" autocomplete="current-password" required
+                       class="<?= has_error('current_password') ? 'has-error' : '' ?>">
+                <?php if (has_error('current_password')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('current_password')) ?></p><?php endif; ?>
+            </div>
+            <?php endif; ?>
+
+            <div class="field">
+                <label for="confirm_word">Para confirmar, escribe BORRAR</label>
+                <input type="text" id="confirm_word" name="confirm_word" autocomplete="off" autocapitalize="characters"
+                       spellcheck="false" enterkeyhint="done" data-delete-word
+                       class="<?= has_error('confirm') ? 'has-error' : '' ?>">
+                <?php if (has_error('confirm')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('confirm')) ?></p><?php endif; ?>
+            </div>
+
+            <button type="submit" class="btn btn--danger-solid btn--block" data-delete-button>
+                <?= icon('trash') ?> Borrar mi cuenta para siempre
+            </button>
+        </form>
+    </div>
+</section>
+
+
+<!-- Seguridad: tus últimos eventos (infraestructura) -->
 <section class="card" id="seguridad">
-    <h2 class="card__title"><?= icon('shield') ?> Sesiones e inicios recientes</h2>
-    <p class="card__note mb-md">
+    <h2 class="card__title">Sesiones e inicios recientes</h2>
+    <p class="card__note">
         Tus últimos <?= e((string) count($securityEvents ?? [])) ?> eventos de seguridad: inicios de
         sesión, cambios de contraseña, exportaciones y todo lo relacionado con claves de IA y con tu
         entrenador. Si ves algo que no reconoces, cambia tu contraseña cuanto antes.
@@ -1081,10 +1086,19 @@ $aiModel     = $aiSettings !== null ? (string) $aiSettings['model'] : '';
                         </span>
                     </span>
                     <?php if ((string) $evento['action'] === 'login_failed') : ?>
-                        <span class="tag tag--danger">fallido</span>
+                        <span class="tag tag--danger"><?= icon('x') ?> Fallido</span>
                     <?php endif; ?>
                 </li>
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>
 </section>
+
+</div>
+
+<form method="post" action="<?= e(url('/logout')) ?>" class="pf-logout">
+    <?= csrf_field() ?>
+    <button type="submit" class="btn btn--ghost btn--block"><?= icon('logout') ?> Cerrar sesión</button>
+</form>
+
+<script src="<?= e(asset('js/perfil.js')) ?>" defer></script>

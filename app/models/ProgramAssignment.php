@@ -17,7 +17,7 @@ final class ProgramAssignment extends Model
     public static function withProgram(int $id): ?array
     {
         return Database::fetch(
-            'SELECT a.*, p.name AS program_name, p.weeks, p.coach_id, u.name AS coach_name
+            'SELECT a.*, p.name AS program_name, p.weeks, p.open_ended, p.coach_id, u.name AS coach_name
              FROM program_assignments a
              INNER JOIN coach_programs p ON p.id = a.program_id
              INNER JOIN users u ON u.id = p.coach_id
@@ -30,7 +30,7 @@ final class ProgramAssignment extends Model
     public static function activeForClient(int $clientId): ?array
     {
         return Database::fetch(
-            "SELECT a.*, p.name AS program_name, p.weeks, p.coach_id, u.name AS coach_name
+            "SELECT a.*, p.name AS program_name, p.weeks, p.open_ended, p.coach_id, u.name AS coach_name
              FROM program_assignments a
              INNER JOIN coach_programs p ON p.id = a.program_id
              INNER JOIN users u ON u.id = p.coach_id
@@ -50,7 +50,7 @@ final class ProgramAssignment extends Model
     public static function forCoachAndClient(int $coachId, int $clientId): array
     {
         return Database::fetchAll(
-            'SELECT a.*, p.name AS program_name, p.weeks
+            'SELECT a.*, p.name AS program_name, p.weeks, p.open_ended
              FROM program_assignments a
              INNER JOIN coach_programs p ON p.id = a.program_id
              WHERE p.coach_id = ? AND a.client_id = ?
@@ -67,7 +67,7 @@ final class ProgramAssignment extends Model
     public static function allActive(): array
     {
         return Database::fetchAll(
-            "SELECT a.*, p.name AS program_name, p.weeks, p.coach_id, u.name AS coach_name
+            "SELECT a.*, p.name AS program_name, p.weeks, p.open_ended, p.coach_id, u.name AS coach_name
              FROM program_assignments a
              INNER JOIN coach_programs p ON p.id = a.program_id
              INNER JOIN users u ON u.id = p.coach_id

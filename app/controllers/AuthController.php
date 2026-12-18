@@ -51,6 +51,10 @@ final class AuthController extends Controller
 
         Logger::info('Usuario registrado', ['user_id' => $userId]);
 
+        // Desde «¿Eres entrenador? Empieza aquí»: el paso «¿Para qué vas a
+        // usar Fuerzalia?» sale ya marcado.
+        $this->rememberUsage($userId, (string) input('uso', ''));
+
         Auth::login($userId);
 
         flash('success', '¡Cuenta creada! Vamos a configurar lo básico.');
@@ -126,6 +130,14 @@ final class AuthController extends Controller
             redirect('/login');
         }
 
+        // Registro de entrenador con Google: se recuerda para la vuelta.
+        $uso = (string) input('uso', '');
+        if (in_array($uso, self::USAGE_MODES, true)) {
+            Session::set('signup_usage', $uso);
+        } else {
+            Session::forget('signup_usage');
+        }
+
         if (!headers_sent()) {
             header('Location: ' . GoogleAuthService::authorizationUrl(), true, 302);
         }
@@ -181,6 +193,7 @@ final class AuthController extends Controller
                 Audit::log((int) $user['id'], (int) $user['id'], 'google_linked', 'user', (int) $user['id']);
             } else {
                 $userId = User::registerWithGoogle((string) $result['name'], $email, $sub);
+                $this->rememberUsage($userId, (string) Session::get('signup_usage', ''));
                 $user   = User::find($userId);
                 $isNew  = true;
                 Logger::info('Usuario registrado con Google', ['user_id' => $userId]);
@@ -192,6 +205,7 @@ final class AuthController extends Controller
             redirect('/login');
         }
 
+        Session::forget('signup_usage');
         Auth::login((int) $user['id']);
         Audit::log((int) $user['id'], (int) $user['id'], 'login_success', 'user', (int) $user['id'], ['via' => 'google']);
 
@@ -240,7 +254,10 @@ final class AuthController extends Controller
         $this->requireGuest();
 
         $this->pageTitle = 'Recuperar contraseña';
-        $this->render('auth/forgot');
+        $this->render('auth/forgot', [
+            'sent'       => (string) input('enviado', '') === '1',
+            'ttlMinutes' => (int) config('security.reset_token_ttl', 60),
+        ]);
     }
 
     /** POST /recuperar */
@@ -291,8 +308,8 @@ final class AuthController extends Controller
             );
         }
 
-        flash('info', 'Si ese email está registrado, te hemos enviado un enlace para restablecer la contraseña. Revisa también la carpeta de spam.');
-        redirect('/login');
+        // Se vuelve a la misma pantalla, que lo dice en línea («Enviado…»).
+        redirect('/recuperar?enviado=1');
     }
 
     /** GET /restablecer?token=... */
@@ -345,5 +362,17 @@ final class AuthController extends Controller
 
         flash('success', 'Contraseña actualizada. Ya puedes iniciar sesión.');
         redirect('/login');
+    }
+
+    /** Valores de user_profiles.usage_mode. */
+    private const USAGE_MODES = ['self', 'coach', 'both'];
+
+    /** Guarda para qué va a usar la app quien se registra con ?uso=… */
+    private function rememberUsage(int $userId, string $usage): void
+    {
+        if (in_array($usage, self::USAGE_MODES, true)) {
+            UserProfile::forUser($userId);
+            UserProfile::saveFor($userId, ['usage_mode' => $usage]);
+        }
     }
 }

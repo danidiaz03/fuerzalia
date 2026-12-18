@@ -35,7 +35,13 @@ final class ChatController extends Controller
         $this->renderChat($relation, (int) $user['id'], '/entrenador/clientes/' . $clientId, 'Ficha de ' . $client['name']);
     }
 
-    /** GET /mi-entrenador — la pantalla del cliente */
+    /**
+     * GET /mi-entrenador — la pantalla del cliente.
+     *
+     * alta-entrenador: ya no salta directo al chat. Con un entrenador es
+     * su «casa»: quién es, el programa, el check-in, los últimos
+     * mensajes y qué le deja ver (que se cambia aquí mismo).
+     */
     public function client(): void
     {
         $user   = $this->requireAuth();
@@ -47,26 +53,97 @@ final class ChatController extends Controller
         ));
 
         $this->activeNav = 'dashboard';
+        $this->pageTitle = 'Mi entrenador';
 
-        // Con un solo entrenador (lo normal) se entra directo al chat.
-        if (count($conversaciones) === 1) {
-            $relation = ChatService::relationFor((int) $conversaciones[0]['id'], $userId);
+        $assignment = ProgramAssignment::activeForClient($userId);
+        $coaches    = [];
 
-            if ($relation !== null) {
-                $this->pageTitle = 'Chat con ' . $relation['other_name'];
-                $this->renderChat($relation, $userId, '/', 'Inicio');
+        foreach ($conversaciones as $conversacion) {
+            $coachId  = (int) $conversacion['coach_id'];
+            $relacion = CoachClient::between($coachId, $userId);
+            $profile  = CoachProfile::forUser($coachId);
 
-                return;
-            }
+            $coaches[] = [
+                'conversation' => $conversacion,
+                'profile'      => $profile,
+                'labels'       => CoachProfile::specialtyLabels($profile),
+                'hasPhoto'     => CoachProfile::hasPhoto($profile),
+                'shares'       => CoachClient::shares($relacion),
+                'messages'     => array_slice(CoachMessage::conversation($coachId, $userId, 3), -3),
+                'assignment'   => $assignment !== null && (int) $assignment['coach_id'] === $coachId ? $assignment : null,
+            ];
         }
 
-        $this->pageTitle = 'Mi entrenador';
+        $invites = CoachClient::pendingInvitesFor($userId);
+
+        foreach ($invites as $i => $invite) {
+            $invites[$i]['profile'] = CoachProfile::forUser((int) $invite['coach_id']);
+        }
+
         $this->render('coach/my-coach', [
-            'conversations' => $conversaciones,
-            'invites'       => CoachClient::pendingInvitesFor($userId),
-            'assignment'    => ProgramAssignment::activeForClient($userId),
-            'due'           => ProgramService::dueCheckin($userId),
+            'coaches'    => $coaches,
+            'invites'    => $invites,
+            'assignment' => $assignment,
+            'due'        => ProgramService::dueCheckin($userId),
+            'compartir'  => CoachClient::COMPARTIR,
+            'me'         => $userId,
         ]);
+    }
+
+    /** POST /mi-entrenador/{relacion}/compartir — el cliente cambia qué comparte */
+    public function updateShares(string $relacion): void
+    {
+        $user     = $this->requireAuth();
+        $relation = $this->requireRelation((int) $relacion, (int) $user['id']);
+
+        if ($relation['role'] !== 'client') {
+            $this->denyAccess('Eso lo decide tu cliente.');
+        }
+
+        CoachClient::updateShares((int) $relation['id'], (int) $user['id'], $_POST);
+        Audit::log((int) $user['id'], (int) $user['id'], 'coach_shares', 'coach_clients', (int) $relation['id']);
+
+        flash('success', 'Guardado. ' . $relation['coach_name'] . ' ya solo ve lo que has dejado marcado.');
+        redirect('/mi-entrenador');
+    }
+
+    /**
+     * POST /mi-entrenador/{relacion}/objetivos — el cliente adopta las
+     * calorías y la proteína que le propone su entrenador. Lo hace él:
+     * el entrenador nunca cambia sus objetivos.
+     */
+    public function adoptTargets(string $relacion): void
+    {
+        $user       = $this->requireAuth();
+        $userId     = (int) $user['id'];
+        $relation   = $this->requireRelation((int) $relacion, $userId);
+        $assignment = ProgramAssignment::activeForClient($userId);
+
+        if ($relation['role'] !== 'client'
+            || $assignment === null
+            || (int) $assignment['coach_id'] !== (int) $relation['coach_id']
+            || (int) ($assignment['target_kcal'] ?? 0) <= 0
+        ) {
+            flash('error', 'Tu entrenador no te ha propuesto objetivos.');
+            redirect('/mi-entrenador');
+        }
+
+        $kcal    = (int) $assignment['target_kcal'];
+        $protein = (int) ($assignment['target_protein_g'] ?? 0);
+        $protein = $protein > 0 ? $protein : (int) round($kcal * 0.25 / 4);
+        $fat     = (int) round($kcal * 0.25 / 9);
+        $carbs   = max(0, (int) round(($kcal - $protein * 4 - $fat * 9) / 4));
+
+        UserProfile::saveFor($userId, [
+            'macros_manual'    => 1,
+            'target_kcal'      => $kcal,
+            'target_protein_g' => $protein,
+            'target_carbs_g'   => $carbs,
+            'target_fat_g'     => $fat,
+        ]);
+
+        flash('success', 'Listo: tu objetivo es ' . format_number($kcal, 0) . ' kcal y ' . $protein . ' g de proteína. Lo cambias en Perfil cuando quieras.');
+        redirect('/mi-entrenador');
     }
 
     /** GET /mi-entrenador/{relacion} — con más de un entrenador, uno concreto */
@@ -233,7 +310,7 @@ final class ChatController extends Controller
     {
         return (int) $relation['coach_id'] === $userId
             ? '/entrenador/clientes/' . (int) $relation['client_id'] . '/chat'
-            : '/mi-entrenador';
+            : '/mi-entrenador/' . (int) $relation['id'];
     }
 
     /**

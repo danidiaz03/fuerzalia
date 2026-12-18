@@ -1,108 +1,90 @@
 <?php
 /**
- * Rutinas compartidas: las que te han pasado y las que has pasado tú.
+ * Rutinas compartidas (rediseño «Patio»): las que te han pasado y las
+ * que has pasado tú.
  *
  * @var array<int, array<string, mixed>> $received
  * @var array<int, array<string, mixed>> $sent
  */
 ?>
-<div class="page-head">
+<div class="page-head gy-ph">
     <div class="page-head__main">
         <?= back_link('/amigos', 'Amigos') ?>
         <h1 class="page-title">Rutinas compartidas</h1>
-        <p class="page-lead">Compartir da acceso de lectura: la rutina sigue siendo de quien la hizo. Si te interesa, cópiala y tendrás la tuya para cambiarla a tu gusto.</p>
     </div>
 </div>
 
-<!-- Recibidas -->
-<section class="card">
-    <h2 class="card__title">Te han compartido</h2>
+<div class="gy-page gy-narrow">
+    <p class="gy-lead">Las ves tal cual las tiene quien las hizo. Si te gusta una, cópiala y tendrás la tuya para cambiarla.</p>
 
-    <?php if ($received === []) : ?>
-        <div class="empty-state">
-            <p>Nadie te ha compartido ninguna rutina todavía. Mientras tanto, en la biblioteca hay rutinas listas para copiar.</p>
-            <a class="btn btn--secondary btn--sm" href="<?= e(url('/gym/biblioteca')) ?>"><?= icon('book') ?> Ver la biblioteca</a>
-        </div>
-    <?php else : ?>
-        <ul class="list">
-            <?php foreach ($received as $share) : ?>
-                <li class="list__item list__item--stacked">
-                    <div>
-                        <a class="list__title" href="<?= e(url('/rutinas-compartidas/' . $share['id'])) ?>">
-                            <?= e($share['name']) ?>
-                        </a>
-                        <?php if (!empty($share['copied_at'])) : ?>
-                            <span class="tag tag--muted">ya copiada</span>
-                        <?php endif; ?>
+    <section class="gy-sec" aria-labelledby="gy-rec">
+        <h2 class="gy-sec__title" id="gy-rec">Te han compartido</h2>
 
-                        <p class="list__meta">
-                            De <?= e($share['owner_name']) ?>
-                            · <?= e(plural((int) $share['days_count'], 'día', 'días')) ?>
+        <?php if ($received === []) : ?>
+            <div class="gy-empty">
+                <p>Nadie te ha compartido ninguna rutina todavía. Mientras, hay rutinas listas para copiar.</p>
+                <a class="btn btn--secondary" href="<?= e(url('/gym/biblioteca')) ?>"><?= icon('book') ?> Rutinas listas</a>
+            </div>
+        <?php else : ?>
+            <div class="gy-libgrid">
+                <?php foreach ($received as $share) : ?>
+                    <article class="gy-libcard gy-libcard--static">
+                        <a class="gy-libcard__t gy-libcard__link" href="<?= e(url('/rutinas-compartidas/' . $share['id'])) ?>"><?= e($share['name']) ?></a>
+                        <span class="gy-libcard__s">
+                            <?= e(plural((int) $share['days_count'], 'día', 'días')) ?>
                             · <?= e(format_date(substr((string) $share['created_at'], 0, 10))) ?>
-                        </p>
-
+                        </span>
                         <?php if (!empty($share['message'])) : ?>
-                            <p class="list__meta">«<?= e($share['message']) ?>»</p>
+                            <span class="gy-libcard__s">«<?= e($share['message']) ?>»</span>
                         <?php endif; ?>
-                    </div>
-
-                    <div class="list__actions">
-                        <a class="btn btn--ghost btn--sm" href="<?= e(url('/rutinas-compartidas/' . $share['id'])) ?>">Ver</a>
-
-                        <form method="post" action="<?= e(url('/rutinas-compartidas/' . $share['id'] . '/copiar')) ?>" class="inline-form">
-                            <?= csrf_field() ?>
-                            <button type="submit" class="btn btn--primary btn--sm">Copiar a las mías</button>
-                        </form>
-
-                        <form method="post" action="<?= e(url('/rutinas-compartidas/' . $share['id'] . '/quitar')) ?>"
-                              class="inline-form"
-                              data-confirm="Se quitará de tu lista. Si quieres volver a verla, tendrá que compartírtela otra vez. ¿Continuar?">
-                            <?= csrf_field() ?>
-                            <button type="submit" class="btn-link btn-link--danger">Quitar</button>
-                        </form>
-                    </div>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-</section>
-
-<!-- Enviadas -->
-<section class="card">
-    <h2 class="card__title">Has compartido</h2>
-
-    <?php if ($sent === []) : ?>
-        <p class="empty-state">
-            Todavía no has compartido ninguna rutina.
-            Entra en <a href="<?= e(url('/gym/rutinas')) ?>">una rutina tuya</a> y compártela con un amigo.
-        </p>
-    <?php else : ?>
-        <ul class="list">
-            <?php foreach ($sent as $share) : ?>
-                <li class="list__item list__item--stacked">
-                    <div>
-                        <a class="list__title" href="<?= e(url('/gym/rutinas/' . $share['routine_id'])) ?>">
-                            <?= e($share['name']) ?>
-                        </a>
-                        <p class="list__meta">
-                            Con <?= e($share['friend_name']) ?>
-                            · <?= e(format_date(substr((string) $share['created_at'], 0, 10))) ?>
+                        <span class="gy-libcard__by">
+                            <span class="gy-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) $share['owner_name'], 0, 1))) ?></span>
+                            <span class="gy-libcard__author"><?= e($share['owner_name']) ?></span>
                             <?php if (!empty($share['copied_at'])) : ?>
-                                · ya la ha copiado
+                                <span class="gy-flag gy-flag--ok"><?= icon('check') ?> ya copiada</span>
                             <?php endif; ?>
-                        </p>
-                    </div>
+                        </span>
+                        <div class="gy-libcard__actions">
+                            <form method="post" action="<?= e(url('/rutinas-compartidas/' . $share['id'] . '/copiar')) ?>">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn--primary btn--sm"><?= icon('copy') ?> Copiar a las mías</button>
+                            </form>
+                            <form method="post" action="<?= e(url('/rutinas-compartidas/' . $share['id'] . '/quitar')) ?>"
+                                  data-confirm="Se quitará de tu lista. Si quieres volver a verla, tendrá que compartírtela otra vez. ¿Continuar?">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn--sm gy-btn-danger-text"><?= icon('x') ?> Quitar</button>
+                            </form>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
 
-                    <div class="list__actions">
+    <section class="gy-sec" aria-labelledby="gy-sent">
+        <h2 class="gy-sec__title" id="gy-sent">Has compartido</h2>
+
+        <?php if ($sent === []) : ?>
+            <p class="gy-empty">Todavía no has compartido ninguna. Abre una rutina tuya y, en su menú, elige «Compartir con un amigo».</p>
+        <?php else : ?>
+            <div class="gy-list">
+                <?php foreach ($sent as $share) : ?>
+                    <div class="gy-row">
+                        <a class="gy-row__main gy-row__link" href="<?= e(url('/gym/rutinas/' . $share['routine_id'])) ?>">
+                            <span class="gy-row__t"><?= e($share['name']) ?></span>
+                            <span class="gy-row__s">
+                                Con <?= e($share['friend_name']) ?> · <?= e(format_date(substr((string) $share['created_at'], 0, 10))) ?>
+                                <?php if (!empty($share['copied_at'])) : ?> · ya la ha copiado<?php endif; ?>
+                            </span>
+                        </a>
                         <form method="post" action="<?= e(url('/rutinas-compartidas/' . $share['id'] . '/quitar')) ?>"
-                              class="inline-form"
                               data-confirm="Dejará de verla. La copia que ya hubiera hecho sigue siendo suya. ¿Continuar?">
                             <?= csrf_field() ?>
-                            <button type="submit" class="btn-link btn-link--danger">Dejar de compartir</button>
+                            <button type="submit" class="btn btn--sm gy-btn-danger-text">Dejar de compartir</button>
                         </form>
                     </div>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-</section>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
+</div>

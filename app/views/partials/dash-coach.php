@@ -1,11 +1,10 @@
 <?php
 /**
- * Coach semanal en la pantalla de inicio.
+ * Coach semanal en el inicio.
  *
- * Si hay un análisis de los últimos siete días se muestra el resumen y
- * las acciones; si no (o si caducó), un botón para pedir uno nuevo. El
- * botón lleva a /ia/coach en vez de hacer el POST desde aquí: así el
- * inicio nunca se queda esperando a la API.
+ * Si hay un análisis de los últimos siete días se muestra el resumen; si
+ * no (o si caducó), se ofrece pedir uno nuevo. Se va a /ia/coach en vez
+ * de hacer el POST desde aquí: así el inicio nunca espera a la API.
  *
  * @var array<string, mixed>|null $coachLatest    fila de ai_conversations con 'data'
  * @var bool                      $coachAvailable ¿hay clave de IA configurada?
@@ -21,41 +20,25 @@ $coachFresh = $coachSummary !== ''
     && $coachDate !== null
     && $coachDate >= date('Y-m-d', strtotime('-7 days'));
 ?>
-<section class="card">
-    <div class="card__header">
-        <h2 class="card__title">Tu coach</h2>
-        <?php if ($coachFresh) : ?>
-            <span class="list__meta"><?= e(format_date((string) $coachDate)) ?></span>
-        <?php endif; ?>
+<section class="card home-card">
+    <div class="home-card__head">
+        <span class="home-card__icon" aria-hidden="true"><?= icon('chat') ?></span>
+        <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/ia/coach')) ?>">Tu coach</a></h2>
+        <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
     </div>
 
     <?php if ($coachFresh) : ?>
-        <p class="dash-coach__summary"><?= e($coachSummary) ?></p>
-
-        <?php if (!empty($coachData['actions'])) : ?>
-            <ul class="list list--compact">
-                <?php foreach ($coachData['actions'] as $coachAction) : ?>
-                    <li class="list__item">
-                        <span><?= e((string) ($coachAction['title'] ?? '')) ?></span>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
-
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('/ia/coach')) ?>">Ver el análisis completo</a>
-    <?php else : ?>
-        <p class="card__note">
-            Repasa tus entrenos, tus comidas y tu peso de los últimos días y te dice
-            en pocas frases cómo ha ido la semana y qué ajustar.
+        <p class="home-card__detail home-card__detail--clamp"><?= e($coachSummary) ?></p>
+        <p class="home-card__detail">
+            <?= e(format_date((string) $coachDate)) ?><?php if (!empty($coachData['actions'])) : ?> · <?= e(plural(count($coachData['actions']), 'cosa que ajustar', 'cosas que ajustar')) ?><?php endif; ?>
         </p>
-
-        <a class="btn btn--secondary btn--sm" href="<?= e(url('/ia/coach')) ?>">
-            <?= icon('chart') ?> Pide a tu coach que analice la semana
-        </a>
-
+    <?php else : ?>
+        <p class="home-card__detail">
+            Repasa tus entrenos, comidas y peso de los últimos días y te dice en pocas frases qué ajustar.
+        </p>
         <?php if (!$coachAvailable) : ?>
-            <p class="field__hint">
-                Necesitas configurar tu clave de IA en <a href="<?= e(url('/perfil')) ?>#ia">el perfil</a>.
+            <p class="home-card__detail">
+                Necesitas tu clave de IA: <a href="<?= e(url('/perfil')) ?>#ia">configúrala en el perfil</a>.
             </p>
         <?php endif; ?>
     <?php endif; ?>

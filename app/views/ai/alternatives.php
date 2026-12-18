@@ -13,29 +13,27 @@
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/ia', 'Asistente') ?>
-        <h1 class="page-title">Cambiar una comida</h1>
-        <p class="page-lead">Dile qué comida quieres sustituir y te propone tres alternativas con calorías y macros parecidos.</p>
+        <h1 class="page-title">Alternativas</h1>
     </div>
+    <p class="page-lead">Dile qué comida quieres cambiar y te propone tres parecidas en calorías y macros.</p>
 </div>
-
-<?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 
 <?php if (!$available) : ?>
     <div class="alert alert--warning">
         <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
-        <span><?= e((string) $reason) ?> <a href="<?= e(url('/perfil')) ?>#ia">Ir al perfil</a></span>
+        <span><?= e((string) $reason) ?> <a href="<?= e(url('/ia')) ?>">Activarlo</a></span>
     </div>
 <?php endif; ?>
 
 <?php if ($answer !== null) : ?>
-    <section class="card">
-        <h2 class="card__title">Alternativas propuestas</h2>
+    <section class="card ia-answer">
+        <h2 class="card__title"><?= icon('sparkles') ?> Tres ideas para ti</h2>
 
         <?php if ($question !== null) : ?>
             <p class="card__note">Para: <?= e($question) ?></p>
         <?php endif; ?>
 
-        <div class="chat__body chat__body--standalone"><?= nl2br(e($answer)) ?></div>
+        <p class="ia-answer__text"><?= nl2br(e($answer)) ?></p>
 
         <p class="card__note">
             Si alguna te convence, añádela desde el
@@ -44,10 +42,10 @@
     </section>
 <?php endif; ?>
 
-<section class="card">
-    <div class="card__header">
+<section class="card ia-card">
+    <div class="ia-card__head">
         <h2 class="card__title">Describe la comida</h2>
-        <span class="quota"><?= e((string) $quota['left']) ?> de <?= e((string) $quota['limit']) ?> hoy</span>
+        <span class="ia-card__meta"><?= e((string) $quota['left']) ?> de <?= e((string) $quota['limit']) ?> hoy</span>
     </div>
 
     <form method="post" action="<?= e(url('/ia/alternativas')) ?>" novalidate>
@@ -62,7 +60,7 @@
             <p class="field__hint">
                 Cuanto más concreto seas con cantidades y calorías, mejor cuadrará la alternativa.
             </p>
-            <?php if (has_error('meal')) : ?><p class="field__error"><?= e(error_for('meal')) ?></p><?php endif; ?>
+            <?php if (has_error('meal')) : ?><p class="field__error"><?= icon('alert') ?> <?= e(error_for('meal')) ?></p><?php endif; ?>
         </div>
 
         <div class="field">
@@ -73,11 +71,13 @@
                    <?= $available && $quota['left'] > 0 ? '' : 'disabled' ?>>
         </div>
 
-        <button type="submit" class="btn btn--primary"
-                <?= $available && $quota['left'] > 0 ? '' : 'disabled' ?>>Pedir alternativas</button>
+        <button type="submit" class="btn btn--primary btn--block"
+                <?= $available && $quota['left'] > 0 ? '' : 'disabled' ?>><?= icon('repeat') ?> Pedir alternativas</button>
 
         <?php if ($quota['left'] <= 0) : ?>
             <p class="field__hint">Has agotado las peticiones de hoy.</p>
         <?php endif; ?>
     </form>
 </section>
+
+<?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>

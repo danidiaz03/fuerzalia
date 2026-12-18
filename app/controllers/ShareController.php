@@ -14,9 +14,10 @@ final class ShareController extends Controller
     {
         $this->requireAuth();
 
-        $this->pageTitle = 'Compartir mi semana';
+        $this->pageTitle = 'Compartir tu semana';
         $this->render('share/index', [
             'gdAvailable' => ShareCardService::isAvailable(),
+            'parts'       => self::parts(),
         ]);
     }
 
@@ -37,6 +38,22 @@ final class ShareController extends Controller
             http_response_code(501);
             header('Content-Type: text/plain; charset=utf-8');
             echo "Este hosting no tiene la extensión GD de PHP instalada: no se puede generar la imagen.\n";
+
+            return;
+        }
+
+        // Con otros datos u otro color que los de siempre se dibuja al
+        // momento (la caché es solo para la tarjeta por defecto).
+        $parts  = self::parts();
+        $accent = (string) input('acento', 'azul');
+        if (!isset(ShareCardService::ACCENTS[$accent])) {
+            $accent = 'azul';
+        }
+        if ($parts !== ShareCardService::DEFAULT_PARTS || $accent !== 'azul') {
+            header('Content-Type: image/png');
+            header('Content-Disposition: inline; filename="fuerzalia-semana.png"');
+            header('Cache-Control: private, max-age=0, no-store');
+            echo ShareCardService::render(ShareCardService::weeklyData($userId), $parts, $accent);
 
             return;
         }
@@ -65,5 +82,26 @@ final class ShareController extends Controller
         // dejar el archivo (disco lleno, permisos...), se genera al vuelo
         // para no dejar al usuario sin su imagen.
         echo ShareCardService::render(ShareCardService::weeklyData($userId));
+    }
+
+    /**
+     * Qué datos lleva la tarjeta (?ver=entrenos,kilos…). Sin el parámetro,
+     * los de siempre; solo se aceptan los conocidos.
+     *
+     * @return array<int, string>
+     */
+    private static function parts(): array
+    {
+        $raw = $_GET['ver'] ?? null;
+        if (is_array($raw)) {
+            $raw = implode(',', array_map('strval', $raw));
+        }
+        if (!is_string($raw)) {
+            return ShareCardService::DEFAULT_PARTS;
+        }
+
+        $asked = array_map('trim', explode(',', $raw));
+
+        return array_values(array_filter(array_keys(ShareCardService::PARTS), static fn (string $k): bool => in_array($k, $asked, true)));
     }
 }

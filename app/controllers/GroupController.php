@@ -26,8 +26,22 @@ final class GroupController extends Controller
         $user = $this->requireAuth();
 
         $this->pageTitle = 'Grupos';
+        $groups = Group::listForUser((int) $user['id']);
+
+        // Rediseño: el puesto de cada uno en el ranking del mes de cada grupo.
+        foreach ($groups as $i => $group) {
+            $groups[$i]['my_rank'] = null;
+
+            foreach (GroupService::monthlyRanking((int) $group['id']) as $fila) {
+                if ((int) $fila['user_id'] === (int) $user['id']) {
+                    $groups[$i]['my_rank'] = (int) $fila['rank'];
+                    break;
+                }
+            }
+        }
+
         $this->render('groups/index', [
-            'groups'       => Group::listForUser((int) $user['id']),
+            'groups'       => $groups,
             'visibilities' => Group::VISIBILIDADES,
         ]);
     }
@@ -70,6 +84,25 @@ final class GroupController extends Controller
 
         flash($resultado['ok'] ? 'success' : 'error', $resultado['message']);
         redirect($resultado['ok'] ? '/grupos/' . (string) $resultado['slug'] : '/grupos');
+    }
+
+    /**
+     * GET /grupos/unirse?enlace=… — «Unirme con enlace»: se pega el enlace
+     * (o solo el código) y se entra como con el enlace de siempre.
+     */
+    public function joinPasted(): void
+    {
+        $this->requireRealAccount();
+
+        $texto = trim((string) input('enlace', ''));
+        $code  = preg_match('#unirse/([A-Za-z0-9]+)#', $texto, $m) === 1 ? $m[1] : preg_replace('/[^A-Za-z0-9]/', '', $texto);
+
+        if ($code === '' || $code === null) {
+            flash('error', 'Pega el enlace de invitación que te han pasado.');
+            redirect('/grupos');
+        }
+
+        redirect('/grupos/unirse/' . $code);
     }
 
     // =================================================================

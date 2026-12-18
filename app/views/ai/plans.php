@@ -14,16 +14,14 @@
     <div class="page-head__main">
         <?= back_link('/ia', 'Asistente') ?>
         <h1 class="page-title">Planes de dieta</h1>
-        <p class="page-lead">Un menú completo ajustado a tus calorías y macros, que puedes volcar día a día a tu diario.</p>
     </div>
+    <p class="page-lead">Un menú completo ajustado a tus calorías y macros, que puedes pasar día a día a tu diario.</p>
 </div>
-
-<?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 
 <?php if (!$available) : ?>
     <div class="alert alert--warning">
         <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
-        <span><?= e((string) $reason) ?> <a href="<?= e(url('/perfil')) ?>#ia">Ir al perfil</a></span>
+        <span><?= e((string) $reason) ?> <a href="<?= e(url('/ia')) ?>">Activarlo</a></span>
     </div>
 <?php endif; ?>
 
@@ -38,10 +36,10 @@
 <?php endif; ?>
 
 <!-- Generar -->
-<section class="card">
-    <div class="card__header">
-        <h2 class="card__title">Generar un plan</h2>
-        <span class="quota"><?= e((string) $quota['left']) ?> de <?= e((string) $quota['limit']) ?> hoy</span>
+<section class="card ia-card">
+    <div class="ia-card__head">
+        <h2 class="card__title">Crear un plan</h2>
+        <span class="ia-card__meta"><?= e((string) $quota['left']) ?> de <?= e((string) $quota['limit']) ?> hoy</span>
     </div>
 
     <?php if ($profileReady) : ?>
@@ -87,8 +85,8 @@
                       <?= $canGenerate ? '' : 'disabled' ?>><?= e(old('notes')) ?></textarea>
         </div>
 
-        <button type="submit" class="btn btn--primary" <?= $canGenerate ? '' : 'disabled' ?>>
-            Generar plan
+        <button type="submit" class="btn btn--primary btn--block" <?= $canGenerate ? '' : 'disabled' ?>>
+            <?= icon('sparkles') ?> Crear el plan
         </button>
 
         <p class="field__hint">
@@ -98,49 +96,48 @@
 </section>
 
 <!-- Guardados -->
-<section class="card">
-    <h2 class="card__title">Planes guardados</h2>
+<section class="ia-section" aria-labelledby="planes-guardados">
+    <h2 class="ia-section__title" id="planes-guardados">Tus planes</h2>
 
     <?php if ($plans === []) : ?>
-        <p class="empty-state">Todavía no has generado ningún plan.</p>
+        <p class="empty-state">Todavía no has creado ningún plan.</p>
     <?php else : ?>
-        <ul class="list">
+        <ul class="ia-rows">
             <?php foreach ($plans as $plan) : ?>
-                <li class="list__item list__item--stacked">
-                    <div>
-                        <a class="list__title" href="<?= e(url('/ia/dietas/' . $plan['id'])) ?>">
+                <li class="ia-plan-row">
+                    <a class="ia-row" href="<?= e(url('/ia/dietas/' . $plan['id'])) ?>">
+                        <span class="ia-row__text">
+                        <strong>
                             <?= e($plan['name']) ?>
-                        </a>
-                        <?php if ($plan['status'] === 'active') : ?>
-                            <span class="tag tag--success">activo</span>
-                        <?php elseif ($plan['status'] === 'archived') : ?>
-                            <span class="tag tag--muted">archivado</span>
-                        <?php endif; ?>
-
-                        <p class="list__meta">
+                            <?php if ($plan['status'] === 'active') : ?>
+                                <span class="tag tag--success"><?= icon('check') ?> El que sigues</span>
+                            <?php elseif ($plan['status'] === 'archived') : ?>
+                                <span class="tag">Archivado</span>
+                            <?php endif; ?>
+                        </strong>
+                        <small>
                             <?= e(plural((int) $plan['days_count'], 'día', 'días')) ?>
                             · <?= e(plural((int) $plan['meals_count'], 'comida', 'comidas')) ?>
                             <?php if (!empty($plan['target_kcal'])) : ?>
                                 · <?= e(format_number((float) $plan['target_kcal'], 0)) ?> kcal objetivo
                             <?php endif; ?>
                             · <?= e(format_date(substr((string) $plan['created_at'], 0, 10))) ?>
-                        </p>
-                    </div>
-
-                    <div class="list__actions">
-                        <a class="btn btn--ghost btn--sm" href="<?= e(url('/ia/dietas/' . $plan['id'])) ?>">Ver</a>
-
-                        <form method="post" action="<?= e(url('/ia/dietas/' . $plan['id'] . '/borrar')) ?>"
-                              class="inline-form"
-                              data-confirm="¿Borrar el plan «<?= e($plan['name']) ?>»? Las comidas que ya hayas volcado al diario se conservan.">
-                            <?= csrf_field() ?>
-                            <button type="submit" class="btn-link btn-link--danger">Borrar</button>
-                        </form>
-                    </div>
+                        </small>
+                        </span>
+                        <?= icon('chevron-right') ?>
+                    </a>
+                    <form method="post" action="<?= e(url('/ia/dietas/' . $plan['id'] . '/borrar')) ?>"
+                          class="ia-plan-row__del"
+                          data-confirm="¿Borrar el plan «<?= e($plan['name']) ?>»? Las comidas que ya hayas pasado al diario se conservan.">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="icon-btn" aria-label="Borrar el plan <?= e($plan['name']) ?>" title="Borrar"><?= icon('trash') ?></button>
+                    </form>
                 </li>
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>
 </section>
+
+<?php require VIEWS_PATH . '/partials/ai-disclaimer.php'; ?>
 
 <script src="<?= e(asset('js/ai-chat.js')) ?>" defer></script>

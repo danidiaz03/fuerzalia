@@ -1,15 +1,18 @@
 /* =====================================================================
-   Fuerzalia - Botón "Compartir" de la tarjeta de progreso semanal.
+   Fuerzalia - Compartir tu semana.
 
-   El enlace de descarga funciona siempre, sin JavaScript (es un <a
-   download>). Este script solo se ocupa de mostrar y activar el botón
-   "Compartir" cuando el navegador admite compartir archivos con
-   navigator.share(); si no lo admite, el botón se queda oculto (lo
-   marca el propio HTML con "hidden") y no aparece para nadie.
+   Sin JavaScript todo funciona: las casillas «Qué se ve» se aplican con
+   su botón y «Guardar imagen» es un <a download>. Esto añade:
+     - la vista previa cambia al momento al marcar o desmarcar,
+     - la imagen sale con el color del acento que tengas elegido,
+     - «Compartir» (oculto con hidden en el HTML) aparece solo si el
+       navegador sabe compartir archivos con navigator.share().
    ===================================================================== */
 
 (function () {
     'use strict';
+
+    const ACCENTS = ['azul', 'naranja', 'verde', 'morado', 'rosa'];
 
     function canShareFiles() {
         if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
@@ -25,10 +28,46 @@
     }
 
     function init() {
+        const img = document.querySelector('[data-share-preview]');
+        const form = document.querySelector('[data-share-form]');
+        const download = document.querySelector('[data-share-download]');
         const btn = document.getElementById('btn-compartir');
-        const img = document.querySelector('.share-preview');
 
-        if (!btn || !img || !canShareFiles()) {
+        if (!img || !form) {
+            return;
+        }
+
+        const base = img.getAttribute('src').split('?')[0];
+        const accent = document.documentElement.getAttribute('data-accent');
+
+        function currentUrl() {
+            const parts = [];
+            form.querySelectorAll('input[name="ver[]"]:checked').forEach(function (input) {
+                parts.push(input.value);
+            });
+            let url = base + '?ver=' + encodeURIComponent(parts.join(','));
+            if (accent && ACCENTS.indexOf(accent) !== -1 && accent !== 'azul') {
+                url += '&acento=' + accent;
+            }
+            return url;
+        }
+
+        function refresh() {
+            const url = currentUrl();
+            if (img.getAttribute('src') !== url) {
+                img.setAttribute('src', url);
+            }
+            if (download) { download.setAttribute('href', url); }
+        }
+
+        // Con JS, el botón «Ver cómo queda» sobra: se aplica al momento.
+        const apply = form.querySelector('[data-share-apply]');
+        if (apply) { apply.hidden = true; }
+        form.addEventListener('change', refresh);
+        form.addEventListener('submit', function (event) { event.preventDefault(); refresh(); });
+        refresh();
+
+        if (!btn || !canShareFiles()) {
             return;
         }
 
@@ -37,7 +76,7 @@
         btn.addEventListener('click', function () {
             btn.disabled = true;
 
-            fetch(img.src)
+            fetch(currentUrl(), { credentials: 'same-origin' })
                 .then(function (response) {
                     if (!response.ok) {
                         throw new Error('No se pudo generar la imagen.');
@@ -57,8 +96,7 @@
                     });
                 })
                 .catch(function () {
-                    // El usuario puede haber cancelado el diálogo de compartir:
-                    // no es un error que haya que mostrar.
+                    // Cancelar el menú de compartir no es un error que mostrar.
                 })
                 .finally(function () {
                     btn.disabled = false;

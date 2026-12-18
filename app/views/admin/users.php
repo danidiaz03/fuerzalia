@@ -15,6 +15,7 @@
 
 $pagina = (int) $listado['page'];
 ?>
+<div class="soc soc--wide soc-admin">
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/admin', 'Administración') ?>
@@ -25,6 +26,8 @@ $pagina = (int) $listado['page'];
         </p>
     </div>
 </div>
+
+<?php $tab = 'usuarios'; require VIEWS_PATH . '/admin/_tabs.php'; ?>
 
 <section class="card">
     <form method="get" action="<?= e(url('/admin/usuarios')) ?>" class="admin-search">
@@ -137,3 +140,4 @@ $pagina = (int) $listado['page'];
         </nav>
     <?php endif; ?>
 </section>
+</div>

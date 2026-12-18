@@ -81,8 +81,14 @@ final class ProgramService
      *
      * @return array{ok:bool, message:string, assignment_id?:int}
      */
-    public static function assign(int $programId, int $coachId, int $clientId, string $startedOn, string $coachName): array
-    {
+    public static function assign(
+        int $programId,
+        int $coachId,
+        int $clientId,
+        string $startedOn,
+        string $coachName,
+        array $extra = []
+    ): array {
         $program = CoachProgram::findForCoach($programId, $coachId);
 
         if ($program === null) {
@@ -108,6 +114,12 @@ final class ProgramService
 
         $startedOn = self::validDate($startedOn);
 
+        // alta-entrenador: objetivos, día del check-in y bienvenida.
+        $kcal    = (int) ($extra['target_kcal'] ?? 0);
+        $protein = (int) ($extra['target_protein_g'] ?? 0);
+        $dia     = (int) ($extra['checkin_day'] ?? 0);
+        $hola    = trim((string) ($extra['welcome_message'] ?? ''));
+
         $assignmentId = Database::insert('program_assignments', [
             'program_id'       => $programId,
             'client_id'        => $clientId,
@@ -115,7 +127,25 @@ final class ProgramService
             'current_week'     => 1,
             'status'           => 'active',
             'last_advanced_on' => $startedOn,
+            'target_kcal'      => $kcal >= 800 && $kcal <= 8000 ? $kcal : null,
+            'target_protein_g' => $protein > 0 && $protein <= 500 ? $protein : null,
+            'checkin_day'      => $dia >= 1 && $dia <= 7 ? $dia : null,
+            'welcome_message'  => $hola === '' ? null : mb_substr($hola, 0, 1000),
         ]);
+
+        // Si ya seguía otro programa de este entrenador, ese se para: se
+        // sigue uno cada vez.
+        Database::query(
+            "UPDATE program_assignments a
+             INNER JOIN coach_programs p ON p.id = a.program_id
+             SET a.status = 'cancelled'
+             WHERE a.client_id = ? AND p.coach_id = ? AND a.status = 'active' AND a.id <> ?",
+            [$clientId, $coachId, $assignmentId]
+        );
+
+        if ($hola !== '') {
+            CoachMessage::sendFrom($coachId, $clientId, $coachId, $hola);
+        }
 
         self::applyWeek($assignmentId, $programId, $clientId, $coachId, $coachName, 1, (string) $program['name']);
 
@@ -140,10 +170,23 @@ final class ProgramService
         int $weekNumber,
         string $programName
     ): bool {
-        $week = CoachProgram::week($programId, $weekNumber);
+        $program = CoachProgram::find($programId);
+        $week    = CoachProgram::weekFor(
+            $programId,
+            $weekNumber,
+            (int) ($program['weeks'] ?? 0),
+            (int) ($program['open_ended'] ?? 0) === 1
+        );
 
         if ($week === null) {
             return false;
+        }
+
+        // En un «sin fin», pasada la plantilla no se vuelve a copiar la
+        // rutina cada lunes: ya la tiene.
+        if ((int) ($program['open_ended'] ?? 0) === 1 && $weekNumber > (int) ($program['weeks'] ?? 0)) {
+            $week['routine_id']   = null;
+            $week['diet_plan_id'] = null;
         }
 
         $nota = trim((string) ($week['progression_note'] ?? ''));
@@ -161,8 +204,10 @@ final class ProgramService
         CoachService::notify(
             $clientId,
             $programName . ' · semana ' . $weekNumber,
-            $nota !== '' ? $nota : 'Ya tienes la rutina de esta semana en tu cuenta.',
-            '/'
+            $nota !== '' ? $nota : ($hecho
+                ? 'Ya tienes la rutina de esta semana en tu cuenta.'
+                : 'Empieza la semana ' . $weekNumber . ' de tu programa.'),
+            '/mi-entrenador'
         );
 
         return $hecho;
@@ -204,7 +249,7 @@ final class ProgramService
 
             $siguiente = (int) $assignment['current_week'] + 1;
 
-            if ($siguiente > (int) $assignment['weeks']) {
+            if ((int) ($assignment['open_ended'] ?? 0) !== 1 && $siguiente > (int) $assignment['weeks']) {
                 Database::update('program_assignments', [
                     'status'           => 'finished',
                     'last_advanced_on' => $hoy,
@@ -261,7 +306,12 @@ final class ProgramService
             return null;
         }
 
-        $week = CoachProgram::week((int) $assignment['program_id'], (int) $assignment['current_week']);
+        $week = CoachProgram::weekFor(
+            (int) $assignment['program_id'],
+            (int) $assignment['current_week'],
+            (int) $assignment['weeks'],
+            (int) ($assignment['open_ended'] ?? 0) === 1
+        );
 
         if ($week === null || (int) $week['checkin_required'] !== 1) {
             return null;
@@ -293,8 +343,19 @@ final class ProgramService
             return ['ok' => false, 'message' => 'Ese programa ya no está en marcha.'];
         }
 
-        // Solo se admiten fotos que sean suyas de verdad.
-        $fotos = [];
+        // Solo se admiten fotos que sean suyas de verdad, y solo si deja
+        // que su entrenador vea fotos (alta-entrenador).
+        $fotos    = [];
+        $relacion = CoachClient::between((int) $assignment['coach_id'], $clientId);
+
+        if (!CoachClient::shares($relacion)['share_photos']) {
+            $photoIds = [];
+        }
+
+        // Si no comparte su peso, el check-in tampoco lo lleva.
+        if (!CoachClient::shares($relacion)['share_body']) {
+            $data['weight_kg'] = null;
+        }
 
         foreach ($photoIds as $photoId) {
             if (ProgressPhoto::findForUser((int) $photoId, $clientId) !== null) {

@@ -301,8 +301,13 @@ final class ProfileController extends Controller
         $v        = new Validator($_POST);
         $provider = (string) $v->value('provider', 'anthropic');
 
+        // Desde «Tu asistente» (/ia) se activa ahí mismo: los errores y el
+        // resultado vuelven a esa pantalla y la clave se prueba al momento.
+        $desdeIa = $v->string('volver') === 'ia';
+        $vuelta  = $desdeIa ? '/ia' : '/perfil#ia';
+
         if (!isset(UserAiSettings::PROVIDERS[$provider])) {
-            $this->backWithErrors(['provider' => 'Elige un proveedor válido.'], '/perfil#ia');
+            $this->backWithErrors(['provider' => 'Elige un proveedor válido.'], $vuelta);
         }
 
         // Cada proveedor tiene su propio desplegable; se lee el del elegido.
@@ -326,10 +331,10 @@ final class ProfileController extends Controller
 
         if ($apiKey !== '') {
             if (mb_strlen($apiKey) < 20 || mb_strlen($apiKey) > 512 || preg_match('/\s/', $apiKey) === 1) {
-                $this->backWithErrors(['api_key' => 'Esa clave no tiene pinta de ser válida: revisa que la hayas copiado entera.'], '/perfil#ia');
+                $this->backWithErrors(['api_key' => 'Esa clave no tiene pinta de ser válida: revisa que la hayas copiado entera.'], $vuelta);
             }
         } elseif (!UserAiSettings::hasKey($existing)) {
-            $this->backWithErrors(['api_key' => 'Pega tu clave de API para activar el asistente.'], '/perfil#ia');
+            $this->backWithErrors(['api_key' => 'Pega tu clave de API para activar el asistente.'], $vuelta);
         }
 
         UserAiSettings::save($userId, $provider, $model, $apiKey !== '' ? $apiKey : null);
@@ -340,10 +345,23 @@ final class ProfileController extends Controller
             Audit::log($userId, $userId, 'ai_key_created', 'user_ai_settings', $userId, ['provider' => $provider]);
         }
 
+        if ($desdeIa) {
+            $connection = AIService::connectionFor($userId);
+            $result     = $connection !== null ? AIService::testConnection($connection) : ['ok' => false, 'error' => 'No se ha podido leer la clave.'];
+
+            if ($result['ok']) {
+                UserAiSettings::markVerified($userId);
+                flash('success', 'Asistente activado. Ya puedes preguntarle lo que quieras.');
+            } else {
+                flash('error', 'Clave guardada, pero la prueba ha fallado: ' . $result['error'] . ' Revísala en tu perfil.');
+            }
+            redirect('/ia');
+        }
+
         flash('success', $apiKey !== ''
             ? 'Clave guardada. Pulsa «Probar la conexión» para comprobar que funciona.'
             : 'Proveedor y modelo actualizados.');
-        redirect('/perfil#ia');
+        redirect($vuelta);
     }
 
     /** POST /perfil/ia/probar — una petición mínima para validar clave y modelo */
@@ -556,6 +574,52 @@ final class ProfileController extends Controller
         redirect('/perfil#entrenador');
     }
 
+    /** Valores de user_profiles.usage_mode («¿Para qué usas Fuerzalia?»). */
+    public const USAGE_MODES = [
+        'self'  => 'Entrenar yo',
+        'coach' => 'Llevar clientes',
+        'both'  => 'Las dos cosas',
+    ];
+
+    /** ¿Existe ya la columna user_profiles.usage_mode? (la crea su migración) */
+    public static function hasUsageMode(): bool
+    {
+        static $hay = null;
+
+        if ($hay === null) {
+            try {
+                $hay = Database::fetch("SHOW COLUMNS FROM user_profiles LIKE 'usage_mode'") !== null;
+            } catch (Throwable) {
+                $hay = false;
+            }
+        }
+
+        return $hay;
+    }
+
+    /** POST /perfil/uso — para qué usa la app: entrenar, llevar clientes o las dos */
+    public function updateUsageMode(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        if (!self::hasUsageMode()) {
+            flash('error', 'Esta opción aún no está disponible en este servidor.');
+            redirect('/perfil');
+        }
+
+        $mode = (string) (new Validator($_POST))->string('usage_mode');
+
+        if (!isset(self::USAGE_MODES[$mode])) {
+            $this->backWithErrors(['usage_mode' => 'Elige una de las tres opciones.'], '/perfil#uso');
+        }
+
+        UserProfile::saveFor($userId, ['usage_mode' => $mode]);
+
+        flash('success', 'Guardado: usas Fuerzalia para ' . mb_strtolower(self::USAGE_MODES[$mode]) . '.');
+        redirect('/perfil#uso');
+    }
+
     /** POST /perfil/password — cambio de contraseña desde dentro */
     public function updatePassword(): void
     {
@@ -712,7 +776,9 @@ final class ProfileController extends Controller
         if ($hasPassword) {
             $v->required('current_password', 'Escribe tu contraseña actual para confirmar.');
         }
-        $v->check('confirm', $v->bool('confirm'), 'Marca la casilla para confirmar que quieres borrar tu cuenta.');
+        // Se confirma escribiendo BORRAR (o, como antes, con la casilla «confirm»).
+        $palabra = mb_strtoupper(trim($v->string('confirm_word')));
+        $v->check('confirm', $v->bool('confirm') || $palabra === 'BORRAR', 'Escribe BORRAR para confirmar que quieres borrar tu cuenta.');
 
         if ($hasPassword && $v->passes() && !password_verify((string) $v->value('current_password'), (string) $user['password_hash'])) {
             $v->check('current_password', false, 'La contraseña actual no es correcta.');

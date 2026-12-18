@@ -15,11 +15,28 @@ final class RoutineController extends Controller
     /** GET /gym/rutinas */
     public function index(): void
     {
-        $user = $this->requireAuth();
+        $user     = $this->requireAuth();
+        $userId   = (int) $user['id'];
+        $routines = Routine::listForUser($userId);
+
+        // «La que usas ahora»: la del día que toca hoy o, si no, la
+        // primera activa. Con sus días, para enseñarlos en la tarjeta.
+        $next      = Routine::suggestNextDay($userId);
+        $currentId = $next !== null ? (int) $next['routine_id'] : null;
+        if ($currentId === null) {
+            foreach ($routines as $routine) {
+                if ((int) $routine['is_active'] === 1) {
+                    $currentId = (int) $routine['id'];
+                    break;
+                }
+            }
+        }
 
         $this->pageTitle = 'Mis rutinas';
         $this->render('gym/routines', [
-            'routines' => Routine::listForUser((int) $user['id']),
+            'routines' => $routines,
+            'current'  => $currentId !== null ? Routine::withDays($currentId, $userId) : null,
+            'nextDay'  => $next,
         ]);
     }
 
@@ -104,7 +121,10 @@ final class RoutineController extends Controller
         ]);
 
         flash('success', 'Rutina actualizada.');
-        redirect('/gym/rutinas/' . $routineId);
+
+        // «Usar esta» desde Mis rutinas vuelve a la lista.
+        $back = (string) input('volver', '');
+        redirect($back !== '' && is_safe_internal_path($back) ? $back : '/gym/rutinas/' . $routineId);
     }
 
     /** POST /gym/rutinas/{id}/duplicar */
@@ -159,10 +179,10 @@ final class RoutineController extends Controller
             $this->backWithErrors($v->errors(), '/gym/rutinas/' . $routineId);
         }
 
-        RoutineDay::addTo($routineId, $v->string('name'), $v->string('notes') ?: null);
+        $dayId = RoutineDay::addTo($routineId, $v->string('name'), $v->string('notes') ?: null);
 
         flash('success', 'Día añadido.');
-        redirect('/gym/rutinas/' . $routineId);
+        redirect('/gym/rutinas/' . $routineId . '#dia-' . $dayId);
     }
 
     /** POST /gym/dias/{id}/renombrar */
@@ -186,7 +206,7 @@ final class RoutineController extends Controller
             Session::setErrors($v->errors());
         }
 
-        redirect('/gym/rutinas/' . $day['routine_id']);
+        redirect('/gym/rutinas/' . $day['routine_id'] . '#dia-' . $day['id']);
     }
 
     /** POST /gym/dias/{id}/mover */
@@ -202,7 +222,7 @@ final class RoutineController extends Controller
         $direction = input('direccion') === 'up' ? 'up' : 'down';
         RoutineDay::move((int) $id, (int) $user['id'], $direction);
 
-        redirect('/gym/rutinas/' . $day['routine_id']);
+        redirect('/gym/rutinas/' . $day['routine_id'] . '#dia-' . $day['id']);
     }
 
     /** POST /gym/dias/{id}/borrar */
@@ -238,6 +258,42 @@ final class RoutineController extends Controller
         }
 
         $v = new Validator($_POST);
+
+        $targets = [
+            'superset_group'  => $v->string('superset_group'),
+            'target_sets'     => $v->int('target_sets') ?? 3,
+            'target_reps_min' => $v->int('target_reps_min') ?? 8,
+            'target_reps_max' => $v->int('target_reps_max') ?? 12,
+            'target_rest_sec' => $v->int('target_rest_sec') ?? 90,
+            'notes'           => $v->string('notes'),
+        ];
+
+        // Rediseño «Patio»: la hoja «Añadir ejercicios» deja elegir varios
+        // a la vez (exercise_ids[]). Se siguen aceptando de uno en uno.
+        $many = $_POST['exercise_ids'] ?? null;
+        if (is_array($many)) {
+            $ids = array_values(array_unique(array_filter(
+                array_map('intval', array_slice($many, 0, 40)),
+                static fn (int $exerciseId): bool => $exerciseId > 0
+            )));
+            $added = 0;
+
+            foreach ($ids as $exerciseId) {
+                // Global o suyo: nadie mete en su rutina el ejercicio privado de otro.
+                if (Exercise::findAvailable($exerciseId, $userId) !== null) {
+                    RoutineExercise::addTo($day['id'], $exerciseId, $targets);
+                    $added++;
+                }
+            }
+
+            if ($added === 0) {
+                flash('error', 'Elige al menos un ejercicio.');
+            } else {
+                flash('success', $added === 1 ? 'Ejercicio añadido al día.' : $added . ' ejercicios añadidos al día.');
+            }
+            redirect('/gym/rutinas/' . $day['routine_id'] . '#dia-' . $day['id']);
+        }
+
         $v->required('exercise_id', 'Elige un ejercicio.');
 
         $exerciseId = (int) $v->int('exercise_id');
@@ -252,14 +308,7 @@ final class RoutineController extends Controller
             $this->backWithErrors($v->errors(), '/gym/rutinas/' . $day['routine_id']);
         }
 
-        RoutineExercise::addTo($day['id'], $exerciseId, [
-            'superset_group'  => $v->string('superset_group'),
-            'target_sets'     => $v->int('target_sets') ?? 3,
-            'target_reps_min' => $v->int('target_reps_min') ?? 8,
-            'target_reps_max' => $v->int('target_reps_max') ?? 12,
-            'target_rest_sec' => $v->int('target_rest_sec') ?? 90,
-            'notes'           => $v->string('notes'),
-        ]);
+        RoutineExercise::addTo($day['id'], $exerciseId, $targets);
 
         flash('success', 'Ejercicio añadido al día.');
         redirect('/gym/rutinas/' . $day['routine_id'] . '#dia-' . $day['id']);
@@ -441,7 +490,7 @@ final class RoutineController extends Controller
 
         if (!ProgressionService::isScheme($scheme)) {
             flash('error', 'Ese plan de progresión no existe.');
-            redirect('/gym/rutinas/' . $row['routine_id']);
+            redirect('/gym/rutinas/' . $row['routine_id'] . '#dia-' . $row['routine_day_id']);
         }
 
         ProgressionService::setScheme((int) $id, (int) $user['id'], $scheme);

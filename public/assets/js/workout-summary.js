@@ -1,9 +1,10 @@
 /* =====================================================================
-   Fuerzalia - Resumen del entreno: confeti cuando cae un récord.
+   Fuerzalia - Resumen del entreno: confeti al terminar (rediseño «Patio»).
 
    Adorno y nada más: la página se entiende igual sin JavaScript. Son
-   papelitos <span> que cae cada uno con su animación CSS (ver la
-   sección 18 de main.css), sin librerías ni imágenes.
+   papelitos <span> que caen una vez detrás de la medalla, cada uno con
+   su retraso (animación sum-caer de patio-entreno.css), sin librerías ni
+   imágenes. Colores: el acento y los de estado, tomados de los tokens.
 
    Se respeta prefers-reduced-motion: si el sistema pide menos
    movimiento, no se pinta ni un papelito.
@@ -13,42 +14,47 @@
     'use strict';
 
     /** Cuántos papelitos. Los justos para que se note sin marear. */
-    const PIECES = 36;
+    const PIECES = 28;
 
-    /** Colores: los de la marca y los de estado, nada nuevo. */
-    const COLORS = [
-        'var(--color-primary)',
-        'var(--color-success)',
-        'var(--color-warning)',
-        'var(--color-info)'
-    ];
+    const COLORS = ['var(--acc)', 'var(--acc-ink-dark)', 'var(--ok-fill)', 'var(--warn)', 'var(--acc-ink)', 'var(--danger)'];
 
-    /** ¿El sistema pide menos movimiento? */
     function reducedMotion() {
         return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
     function launch(container) {
+        const width = container.clientWidth || 360;
+        const middle = width / 2;
+
         for (let i = 0; i < PIECES; i++) {
             const piece = document.createElement('span');
+            const round = Math.random() > 0.7;
+            const big = Math.random() > 0.5;
+            let x = Math.random() * (width - 12);
+            let y = 20 + Math.random() * 250;
 
-            piece.className = 'confetti__piece';
-            piece.style.left = (Math.random() * 100).toFixed(2) + '%';
+            // Que no tapen la medalla ni el título.
+            if (Math.abs(x - middle) < 70 && y > 40 && y < 180) {
+                y += 120;
+            }
+
+            piece.className = 'sum-confetti__piece';
+            piece.style.left = Math.round(x) + 'px';
+            piece.style.top = Math.round(y) + 'px';
+            piece.style.width = (round ? 8 : big ? 7 : 5) + 'px';
+            piece.style.height = (round ? 8 : big ? 14 : 10) + 'px';
+            piece.style.borderRadius = round ? '50%' : '2px';
             piece.style.background = COLORS[i % COLORS.length];
-            // Cada papelito sale con su retraso, su duración y su giro,
-            // así no caen todos como un bloque.
-            piece.style.animationDelay = (Math.random() * 0.9).toFixed(2) + 's';
-            piece.style.animationDuration = (2.2 + Math.random() * 1.4).toFixed(2) + 's';
-            piece.style.setProperty('--confetti-drift', (Math.random() * 80 - 40).toFixed(1) + 'px');
-            piece.style.setProperty('--confetti-turn', Math.round(Math.random() * 540 - 270) + 'deg');
+            piece.style.transform = 'rotate(' + Math.round(Math.random() * 180) + 'deg)';
+            piece.style.animationDelay = Math.round(Math.random() * 400) + 'ms';
 
             container.appendChild(piece);
         }
 
-        // Cuando termina la lluvia se limpia el DOM.
+        // Se quedan quietos un rato y se van.
         window.setTimeout(function () {
             container.textContent = '';
-        }, 5000);
+        }, 6000);
     }
 
     document.addEventListener('DOMContentLoaded', function () {

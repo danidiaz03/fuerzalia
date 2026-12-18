@@ -18,19 +18,30 @@
         return value || fallback;
     }
 
+    // Rediseño «Patio»: el acento solo para lo destacado, gris para el
+    // resto y línea discontinua para los objetivos. Las variables cambian
+    // con el tema (claro u oscuro) y el acento que elija cada persona.
     const COLORS = {
-        primary: cssVar('--color-primary', '#c2410c'),
-        blue: cssVar('--color-protein', '#1c7ed6'),
-        amber: cssVar('--color-carbs', '#f59f00'),
-        purple: cssVar('--color-fat', '#ae3ec9'),
-        green: cssVar('--color-success', '#087346'),
-        grid: cssVar('--color-border', 'rgba(31, 41, 51, .08)'),
-        text: cssVar('--color-text-muted', '#52606d')
+        primary: cssVar('--acc', '#0284C7'),
+        muted: cssVar('--mu', '#5A5D66'),
+        blue: cssVar('--mu', '#5A5D66'),
+        amber: cssVar('--color-carbs', '#E8A317'),
+        purple: cssVar('--color-fat', '#9775FA'),
+        green: cssVar('--ok', '#1E6A2E'),
+        grid: cssVar('--ln', '#E2E2E8'),
+        text: cssVar('--mu', '#5A5D66'),
+        surface: cssVar('--sf', '#F3F3F6'),
+        ink: cssVar('--tx', '#17171A')
     };
 
     /** Versión translúcida del color principal para los rellenos. */
-    const PRIMARY_FILL = 'color-mix(in srgb, ' + COLORS.primary + ' 15%, transparent)';
-    const PRIMARY_BAR = 'color-mix(in srgb, ' + COLORS.primary + ' 80%, transparent)';
+    const PRIMARY_FILL = 'color-mix(in srgb, ' + COLORS.primary + ' 12%, transparent)';
+    const PRIMARY_BAR = COLORS.primary;
+
+    if (window.Chart && window.Chart.defaults) {
+        window.Chart.defaults.font.family = cssVar('--font-text', 'Figtree, system-ui, sans-serif');
+        window.Chart.defaults.color = COLORS.text;
+    }
 
     /** Instancias activas, para poder destruirlas al recargar datos. */
     const charts = {};
@@ -72,6 +83,70 @@
                 }
             }
         };
+    }
+
+    /** Radio de los puntos: pequeños y el último, más grande. */
+    function lastBig(count, small, big) {
+        const radii = [];
+        for (let i = 0; i < count; i++) { radii.push(i === count - 1 ? big : small); }
+        return radii;
+    }
+
+    /** Las gráficas del rediseño llevan su leyenda en HTML. */
+    function withoutLegend(options) {
+        options.plugins.legend = { display: false };
+        options.scales.y.grid.drawTicks = false;
+        options.scales.y.border = { display: false };
+        options.scales.x.border = { display: false };
+        return options;
+    }
+
+    // -----------------------------------------------------------------
+    // Línea pequeña del «mayor avance» (SVG, sin Chart.js)
+    // -----------------------------------------------------------------
+    function loadSpark() {
+        const svg = document.querySelector('[data-gy-spark]');
+        if (!svg) {
+            return;
+        }
+
+        const url = '/api/gym/stats/ejercicio?id=' + encodeURIComponent(svg.getAttribute('data-gy-spark')) + '&dias=1825';
+
+        window.Fuerzalia.apiFetch(url).then(function (data) {
+            const values = data.series.best_1rm.filter(function (v) { return v !== null; });
+            if (values.length < 2) {
+                return;
+            }
+            const min = Math.min.apply(null, values);
+            const max = Math.max.apply(null, values);
+            const span = max - min || 1;
+            const w = 320;
+            const h = 64;
+            const pad = 7;
+            const points = values.map(function (v, i) {
+                const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+                const y = h - pad - ((v - min) / span) * (h - pad * 2);
+                return [x.toFixed(1), y.toFixed(1)];
+            });
+            const ns = 'http://www.w3.org/2000/svg';
+            const line = document.createElementNS(ns, 'polyline');
+            line.setAttribute('points', points.map(function (p) { return p.join(','); }).join(' '));
+            line.setAttribute('fill', 'none');
+            // var() no vale en los atributos de presentación: va en style.
+            line.style.stroke = 'var(--acc)';
+            line.setAttribute('stroke-width', '3');
+            line.setAttribute('stroke-linecap', 'round');
+            line.setAttribute('stroke-linejoin', 'round');
+            svg.replaceChildren(line);
+            const end = points[points.length - 1];
+            const dot = document.createElementNS(ns, 'circle');
+            dot.setAttribute('cx', end[0]);
+            dot.setAttribute('cy', end[1]);
+            dot.setAttribute('r', '5');
+            dot.style.fill = 'var(--acc)';
+            svg.appendChild(dot);
+            svg.removeAttribute('hidden');
+        }).catch(function () { /* sin línea: el texto ya lo dice todo */ });
     }
 
     /** Convierte '2026-09-09' en '09/09'. */
@@ -141,24 +216,37 @@
                             data: data.series.best_1rm,
                             borderColor: COLORS.primary,
                             backgroundColor: PRIMARY_FILL,
-                            tension: .25,
+                            borderWidth: 3,
+                            tension: .3,
                             spanGaps: true,
                             fill: true,
-                            pointRadius: 3
+                            pointRadius: lastBig(data.series.best_1rm.length, 3, 6),
+                            pointBackgroundColor: COLORS.primary,
+                            pointBorderColor: COLORS.surface,
+                            pointBorderWidth: 2
                         },
                         {
-                            label: 'Peso máximo (kg)',
+                            label: 'Peso más alto (kg)',
                             data: data.series.top_weight,
-                            borderColor: COLORS.blue,
+                            borderColor: COLORS.muted,
                             backgroundColor: 'transparent',
-                            borderDash: [5, 4],
-                            tension: .25,
-                            pointRadius: 2
+                            borderWidth: 1.5,
+                            tension: .3,
+                            pointRadius: 0
                         }
                     ]
                 },
-                options: baseOptions('kg')
+                options: withoutLegend(baseOptions(''))
             });
+
+            // La cifra grande: la última fuerza estimada con datos.
+            const now = document.querySelector('[data-gy-now]');
+            const nowValue = document.querySelector('[data-gy-now-value]');
+            const last = data.series.best_1rm.filter(function (v) { return v !== null; }).pop();
+            if (now && nowValue && last !== undefined) {
+                nowValue.textContent = Number(last).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' kg';
+                now.hidden = false;
+            }
         }).catch(function (error) {
             showEmpty('chart-progress', error.message);
         });
@@ -185,8 +273,10 @@
                     datasets: [{
                         label: 'Kilos levantados',
                         data: data.series.volume,
-                        backgroundColor: PRIMARY_BAR,
-                        borderRadius: 4
+                        backgroundColor: data.series.volume.map(function (v, i, all) {
+                            return i === all.length - 1 ? PRIMARY_BAR : COLORS.muted;
+                        }),
+                        borderRadius: 6
                     }]
                 },
                 options: baseOptions('kg levantados')
@@ -259,13 +349,12 @@
                 {
                     label: 'Peso (kg)',
                     data: data.series.weight,
-                    borderColor: 'color-mix(in srgb, ' + COLORS.primary + ' 45%, transparent)',
+                    borderColor: 'transparent',
                     backgroundColor: 'transparent',
-                    borderDash: [3, 3],
-                    borderWidth: 1.5,
+                    borderWidth: 0,
                     tension: .2,
-                    pointRadius: 2,
-                    pointBackgroundColor: 'color-mix(in srgb, ' + COLORS.primary + ' 45%, transparent)',
+                    pointRadius: 2.5,
+                    pointBackgroundColor: COLORS.muted,
                     order: 2
                 },
                 {
@@ -289,8 +378,9 @@
                 datasets.push({
                     label: 'Grasa (%)',
                     data: data.series.fat,
-                    borderColor: COLORS.purple,
+                    borderColor: COLORS.muted,
                     backgroundColor: 'transparent',
+                    borderWidth: 1.5,
                     tension: .25,
                     spanGaps: true,
                     pointRadius: 2,
@@ -371,6 +461,7 @@
             return;
         }
 
+        loadSpark();
         loadExerciseProgress();
         loadWeeklyVolume();
         loadMuscleVolume();

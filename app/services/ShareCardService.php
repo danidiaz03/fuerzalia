@@ -2,9 +2,9 @@
 /**
  * Fuerzalia - Tarjeta de progreso semanal en PNG, para compartir.
  *
- * Genera una imagen 1080x1080 con GD: fondo de marca, y los números de
- * la semana (kg levantados, entrenos, récord destacado, kcal medias
- * frente al objetivo). No guarda nada: se genera al vuelo en cada
+ * Genera una imagen 1080x1350 con GD: fondo del acento del sistema
+ * «Patio» y los números de la semana que el usuario elija (entrenos,
+ * kilos, récords, racha y calorías). No guarda nada: se genera al vuelo en cada
  * petición a GET /compartir/semana.png.
  *
  * Tipografía: usa Inter (SIL OFL) en public/assets/fonts/ si GD tiene
@@ -82,78 +82,97 @@ final class ShareCardService
             'avg_kcal'     => $avg['kcal'],
             'avg_days'     => $avg['days'],
             'target_kcal'  => (int) ($profile['target_kcal'] ?? 0),
+            'records'      => count(WorkoutSet::recentRecords($userId, 7, 50)),
+            'streak'       => AchievementService::streakFor($userId),
         ];
     }
 
-    /** Genera el PNG y devuelve sus bytes. */
-    public static function render(array $data): string
+    /** Qué datos puede llevar la tarjeta, en su orden, y cuáles salen sin tocar nada. */
+    public const PARTS = ['entrenos' => 'Entrenos', 'kilos' => 'Kilos', 'records' => 'Récords', 'racha' => 'Racha', 'calorias' => 'Calorías'];
+    public const DEFAULT_PARTS = ['entrenos', 'kilos', 'records', 'racha'];
+
+    /**
+     * Fondo de la tarjeta: el acento fuerte del sistema «Patio» (lleva
+     * texto blanco con contraste AA). Se elige con ?acento= desde la
+     * página, que conoce el acento del usuario.
+     */
+    public const ACCENTS = [
+        'azul'    => [0x03, 0x69, 0xA1],
+        'naranja' => [0xC2, 0x41, 0x0C],
+        'verde'   => [0x23, 0x70, 0x32],
+        'morado'  => [0x5F, 0x3D, 0xC4],
+        'rosa'    => [0xA6, 0x1E, 0x4D],
+    ];
+
+    /** Alto de la tarjeta: 4:5, el formato vertical que mejor se ve en las redes. */
+    private const CARD_HEIGHT = 1350;
+
+    /**
+     * Genera el PNG y devuelve sus bytes.
+     *
+     * @param array<int, string> $parts qué datos se ven (claves de PARTS)
+     */
+    public static function render(array $data, array $parts = self::DEFAULT_PARTS, string $accent = 'azul'): string
     {
-        $img = imagecreatetruecolor(self::WIDTH, self::HEIGHT);
+        $w = self::WIDTH;
+        $h = self::CARD_HEIGHT;
+        $img = imagecreatetruecolor($w, $h);
 
-        // Degradado vertical naranja de marca -> naranja oscuro.
-        self::gradient($img, [0xe8, 0x59, 0x0c], [0xa8, 0x3a, 0x05]);
+        [$r, $g, $b] = self::ACCENTS[$accent] ?? self::ACCENTS['azul'];
+        $bg        = imagecolorallocate($img, $r, $g, $b);
+        $white     = imagecolorallocate($img, 255, 255, 255);
+        $whiteSoft = imagecolorallocatealpha($img, 255, 255, 255, 22);
+        imagefilledrectangle($img, 0, 0, $w, $h, $bg);
 
-        $white   = imagecolorallocate($img, 255, 255, 255);
-        $whiteSoft = imagecolorallocatealpha($img, 255, 255, 255, 40);
-        $cardBg  = imagecolorallocate($img, 255, 255, 255);
-        $textMuted = imagecolorallocate($img, 120, 100, 90);
-        $accent  = imagecolorallocate($img, 232, 89, 12);
+        $pad = 84;
 
-        $margin = 60;
-        $cardX1 = $margin;
-        $cardY1 = 190;
-        $cardX2 = self::WIDTH - $margin;
-        $cardY2 = self::HEIGHT - 60;
+        // Marca: cuadrado blanco con la mancuerna y el nombre.
+        self::roundedRect($img, $pad, $pad, $pad + 84, $pad + 84, 26, $white);
+        $bar = 9;
+        $cx = $pad + 42;
+        $cy = $pad + 42;
+        imagesetthickness($img, $bar);
+        imageline($img, $cx - 22, $cy - 15, $cx - 22, $cy + 15, $bg);
+        imageline($img, $cx + 22, $cy - 15, $cx + 22, $cy + 15, $bg);
+        imageline($img, $cx - 22, $cy, $cx + 22, $cy, $bg);
+        imageline($img, $cx - 33, $cy - 7, $cx - 33, $cy + 7, $bg);
+        imageline($img, $cx + 33, $cy - 7, $cx + 33, $cy + 7, $bg);
+        imagesetthickness($img, 1);
+        self::text($img, $pad + 110, $pad + 62, 'Fuerzalia', 54, $white, true);
 
-        self::roundedRect($img, $cardX1, $cardY1, $cardX2, $cardY2, 36, $cardBg);
+        self::text($img, $pad, $pad + 190, 'Mi semana · ' . self::rangeLabel((string) $data['from'], (string) $data['to']), 38, $whiteSoft, false);
 
-        // --- Cabecera: marca y rango de fechas ---
-        self::text($img, 64, 92, 'Fuerzalia', 40, $white, true);
-        self::text($img, 64, 140, self::rangeLabel((string) $data['from'], (string) $data['to']), 22, $whiteSoft, false);
+        // La cifra grande: los entrenos (o, si se quitan, la primera que quede).
+        $lines = [];
+        $sessions = (int) $data['sessions'];
+        $lines['entrenos'] = [(string) $sessions, $sessions === 1 ? 'entreno esta semana' : 'entrenos esta semana'];
+        $lines['kilos'] = [number_format((float) $data['volume'], 0, ',', '.') . ' kg', 'levantados'];
+        $records = (int) ($data['records'] ?? 0);
+        $lines['records'] = [(string) $records, $records === 1 ? 'récord nuevo' : 'récords nuevos'];
+        $streak = (int) ($data['streak'] ?? 0);
+        $lines['racha'] = [$streak . ($streak === 1 ? ' día' : ' días'), 'de racha'];
+        $lines['calorias'] = [number_format((float) $data['avg_kcal'], 0, ',', '.') . ' kcal', 'de media al día'];
 
-        // --- Cuerpo de la tarjeta ---
-        $padX = $cardX1 + 56;
-        $y    = $cardY1 + 90;
-
-        self::text($img, $padX, $y, 'Tu semana', 26, $textMuted, false);
-        $y += 60;
-
-        self::statLine($img, $padX, $y, number_format((float) $data['volume'], 0, ',', '.') . ' kg', 'levantados en total', $accent, $textMuted);
-        $y += 118;
-
-        self::statLine($img, $padX, $y, (string) $data['sessions'], $data['sessions'] === 1 ? 'entreno esta semana' : 'entrenos esta semana', $accent, $textMuted);
-        $y += 118;
-
-        if ($data['record'] !== null) {
-            $label = $data['record_is_new'] ? 'récord esta semana' : 'tu mejor marca';
-            self::statLine(
-                $img,
-                $padX,
-                $y,
-                number_format((float) $data['record']['estimated_1rm'], 1, ',', '.') . ' kg',
-                $label . ' · ' . (string) $data['record']['exercise_name'],
-                $accent,
-                $textMuted
-            );
-            $y += 118;
+        $chosen = array_values(array_filter(array_keys(self::PARTS), static fn (string $k): bool => in_array($k, $parts, true)));
+        if ($chosen === []) {
+            $chosen = ['entrenos'];
         }
 
-        $kcalLine = number_format((float) $data['avg_kcal'], 0, ',', '.') . ' kcal';
-        $kcalNote = (int) $data['target_kcal'] > 0
-            ? 'media/día · objetivo ' . number_format((float) $data['target_kcal'], 0, ',', '.')
-            : 'media diaria registrada';
+        $big = array_shift($chosen);
+        self::text($img, $pad, $pad + 470, $lines[$big][0], 190, $white, true);
+        self::text($img, $pad, $pad + 560, $lines[$big][1], 46, $white, true);
 
-        self::statLine($img, $padX, $y, $kcalLine, $kcalNote, $accent, $textMuted);
-
-        // --- Pie: el dominio de la app, sin esquema ni barras ---
-        $host = (string) (parse_url((string) config('app.url', ''), PHP_URL_HOST) ?: 'fuerzalia.com');
-        self::text($img, $padX, $cardY2 - 36, $host, 22, $textMuted, false);
+        // El resto, abajo: cifra en negrita y lo que es al lado.
+        $y = $h - $pad - (count($chosen) - 1) * 92;
+        foreach ($chosen as $key) {
+            [$value, $label] = $lines[$key];
+            self::text($img, $pad, $y, $value, 50, $white, true);
+            self::text($img, $pad + self::textWidth($value, 50, true) + 20, $y, $label, 50, $whiteSoft, false);
+            $y += 92;
+        }
 
         if (!self::hasTtfFonts()) {
-            // Fallback documentado: sin FreeType no hay tildes ni negrita
-            // real, pero la tarjeta se genera igual con las fuentes
-            // internas de GD en vez de fallar.
-            imagestring($img, 2, $cardX1 + 20, $cardY2 - 20, '(fuente basica: sin FreeType en este servidor)', $textMuted);
+            imagestring($img, 2, $pad, $h - 30, '(fuente basica: sin FreeType en este servidor)', $white);
         }
 
         ob_start();
@@ -162,6 +181,18 @@ final class ShareCardService
         unset($img);
 
         return $bytes;
+    }
+
+    /** Ancho aproximado de un texto, para colocar lo que va detrás. */
+    private static function textWidth(string $text, int $size, bool $bold): int
+    {
+        if (self::hasTtfFonts()) {
+            $box = imagettfbbox($size * 0.75, 0, self::fontPath($bold ? 'Bold' : 'Regular'), $text);
+
+            return $box === false ? 0 : (int) abs($box[2] - $box[0]);
+        }
+
+        return strlen(self::stripAccents($text)) * imagefontwidth($bold ? 5 : 3);
     }
 
     /**
@@ -300,7 +331,12 @@ final class ShareCardService
 
     private static function rangeLabel(string $from, string $to): string
     {
-        return format_date($from) . ' - ' . format_date($to);
+        $months = [1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        $a = (int) strtotime($from);
+        $b = (int) strtotime($to);
+        $left = date('n', $a) === date('n', $b) ? date('j', $a) : date('j', $a) . ' de ' . $months[(int) date('n', $a)];
+
+        return $left . ' al ' . date('j', $b) . ' de ' . $months[(int) date('n', $b)];
     }
 
     // =================================================================

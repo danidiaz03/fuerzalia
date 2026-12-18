@@ -206,6 +206,7 @@ final class ProgramController extends Controller
         if ($checkin === null
             || (int) $checkin['coach_id'] !== (int) $user['id']
             || !CoachClient::isCoachOf((int) $user['id'], (int) $checkin['client_id'])
+            || !CoachClient::shares(CoachClient::between((int) $user['id'], (int) $checkin['client_id']))['share_photos']
             || !in_array((int) $fotoId, Checkin::photoIds($checkin), true)
         ) {
             http_response_code(404);
@@ -247,12 +248,20 @@ final class ProgramController extends Controller
         $user = $this->requireAuth();
         $due  = ProgramService::dueCheckin((int) $user['id']);
 
+        $assignment  = ProgramAssignment::activeForClient((int) $user['id']);
+        $compartido  = $assignment !== null
+            ? CoachClient::shares(CoachClient::between((int) $assignment['coach_id'], (int) $user['id']))
+            : CoachClient::shares(null);
+        $sharePhotos = $compartido['share_photos'];
+
         $this->activeNav = 'dashboard';
         $this->pageTitle = 'Check-in de la semana';
         $this->render('coach/checkin', [
+            'sharePhotos' => $sharePhotos,
+            'shareBody'   => $compartido['share_body'],
             'due'         => $due,
-            'assignment'  => ProgramAssignment::activeForClient((int) $user['id']),
-            'photos'      => ProgressPhoto::listFor((int) $user['id']),
+            'assignment'  => $assignment,
+            'photos'      => $sharePhotos ? ProgressPhoto::listFor((int) $user['id']) : [],
             'lastWeight'  => BodyWeight::latest((int) $user['id']),
             'escalas'     => Checkin::ESCALAS,
         ]);
@@ -286,6 +295,6 @@ final class ProgramController extends Controller
         );
 
         flash($resultado['ok'] ? 'success' : 'error', $resultado['message']);
-        redirect('/');
+        redirect($resultado['ok'] ? '/mi-entrenador' : '/mi-programa/checkin');
     }
 }

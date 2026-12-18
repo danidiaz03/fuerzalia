@@ -20,11 +20,12 @@ foreach ($routines as $routine) {
 usort($startDays, static fn (array $a, array $b): int
     => (int) ((int) $b['id'] === $suggestedDay) <=> (int) ((int) $a['id'] === $suggestedDay));
 ?>
+<div class="start">
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/gym', 'Gimnasio') ?>
         <h1 class="page-title">Empezar entreno</h1>
-        <p class="page-lead">Toca el día que vas a hacer y empieza.</p>
+        <p class="page-lead"><?= e(implode(' · ', array_unique(array_map(static fn (array $r): string => (string) $r['name'], $routines)))) ?><?= $routines !== [] ? ' · ' : '' ?>toca un día y empieza</p>
     </div>
 </div>
 
@@ -43,9 +44,9 @@ usort($startDays, static fn (array $a, array $b): int
     <?= csrf_field() ?>
 
     <?php if ($startDays === []) : ?>
-        <div class="card empty-state">
+        <div class="start-empty">
             <p>Aún no tienes rutinas con días. Copia una ya hecha o entrena libre.</p>
-            <a class="btn btn--secondary" href="<?= e(url('/gym/biblioteca')) ?>"><?= icon('book') ?> Ver rutinas listas</a>
+            <a class="btn" href="<?= e(url('/gym/biblioteca')) ?>"><?= icon('book') ?> Ver rutinas listas</a>
         </div>
     <?php else : ?>
         <ul class="start-days">
@@ -58,7 +59,7 @@ usort($startDays, static fn (array $a, array $b): int
                     <button type="submit" name="routine_day_id" value="<?= e((string) $day['id']) ?>"
                             class="start-day<?= $isNext ? ' is-next' : '' ?>">
                         <span class="start-day__text">
-                            <?php if ($isNext) : ?><span class="start-day__badge">Te toca hoy</span><?php endif; ?>
+                            <?php if ($isNext) : ?><span class="start-day__badge">Toca hoy</span><?php endif; ?>
                             <strong class="start-day__name"><?= e((string) $day['name']) ?></strong>
                             <span class="start-day__meta">
                                 <?= e($day['routine_name']) ?>
@@ -76,19 +77,17 @@ usort($startDays, static fn (array $a, array $b): int
     <?php endif; ?>
 
     <section class="card start-free">
-        <h2 class="card__title">Entreno libre</h2>
-        <p class="card__note">Vas eligiendo los ejercicios sobre la marcha.</p>
-        <div class="start-free__row">
-            <div class="field">
-                <label for="title">Nombre (opcional)</label>
-                <input type="text" id="title" name="title" maxlength="120" placeholder="Pecho y tríceps">
-            </div>
-            <button type="submit" name="routine_day_id" value="0" class="btn btn--secondary"><?= icon('plus') ?> Empezar libre</button>
+        <h2 class="start-free__title">Entreno libre</h2>
+        <p class="card__note">Sin rutina: vas añadiendo ejercicios sobre la marcha.</p>
+        <div class="field">
+            <label for="title" class="sr-only">Nombre del entreno (opcional)</label>
+            <input type="text" id="title" name="title" maxlength="120" placeholder="Ponle nombre (opcional)" enterkeyhint="go">
         </div>
+        <button type="submit" name="routine_day_id" value="0" class="btn btn--block start-free__go"><?= icon('play') ?> Empezar entreno libre</button>
     </section>
 
     <details class="start-date">
-        <summary><?= icon('calendar') ?> ¿Es un entreno de otro día?</summary>
+        <summary><?= icon('calendar') ?> ¿Es un entreno de otro día? <span class="start-date__chev" aria-hidden="true"><?= icon('chevron-down') ?></span></summary>
         <div class="field">
             <label for="session_date">Día del entreno</label>
             <input type="date" id="session_date" name="session_date"
@@ -97,3 +96,4 @@ usort($startDays, static fn (array $a, array $b): int
         </div>
     </details>
 </form>
+</div>

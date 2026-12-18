@@ -24,13 +24,15 @@ $goalsAchieved = $report['goals']['achieved'];
     <title>Informe de <?= e($report['label']) ?> · Fuerzalia</title>
     <script src="<?= e(asset('js/theme.js')) ?>"></script>
     <link rel="stylesheet" href="<?= e(asset('css/main.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/patio.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/patio-cuerpo.css')) ?>">
     <link rel="icon" href="<?= e(asset('img/icon.svg')) ?>" type="image/svg+xml">
 </head>
 <body class="report-page">
 <div class="container report">
 
     <div class="report__toolbar no-print">
-        <?= back_link($isCoachView ? '/entrenador/clientes/' . $client['client_id'] : '/informes', $isCoachView ? 'Ficha del cliente' : 'Informes') ?>
+        <?= back_link($isCoachView ? '/entrenador/clientes/' . $client['client_id'] : '/informes?mes=' . $report['month'], $isCoachView ? 'Ficha del cliente' : 'Informes') ?>
         <div class="report__toolbar-actions">
             <a class="btn btn--secondary btn--sm" href="<?= e(url('/informes/' . $report['month'] . '/pdf')) ?>">
                 <?= icon('download') ?> Descargar PDF

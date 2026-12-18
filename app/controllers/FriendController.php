@@ -18,9 +18,29 @@ final class FriendController extends Controller
         $user   = $this->requireAuth();
         $userId = (int) $user['id'];
 
+        $friends = Friendship::friendsOf($userId);
+
+        // Rediseño: la fila de un amigo abre su perfil público si lo tiene
+        // activado (no se enseña nada que él no haya hecho público).
+        $ids     = array_map(static fn (array $f): int => (int) $f['id'], $friends);
+        $publics = [];
+
+        if ($ids !== []) {
+            $marks = implode(',', array_fill(0, count($ids), '?'));
+
+            foreach (Database::fetchAll(
+                "SELECT id, public_slug FROM users
+                 WHERE id IN ($marks) AND public_enabled = 1 AND public_slug IS NOT NULL",
+                $ids
+            ) as $row) {
+                $publics[(int) $row['id']] = (string) $row['public_slug'];
+            }
+        }
+
         $this->pageTitle = 'Amigos';
         $this->render('social/friends', [
-            'friends'  => Friendship::friendsOf($userId),
+            'publics'  => $publics,
+            'friends'  => $friends,
             'incoming' => Friendship::incoming($userId),
             'outgoing' => Friendship::outgoing($userId),
             'received' => RoutineShare::receivedBy($userId),

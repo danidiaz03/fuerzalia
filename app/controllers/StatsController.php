@@ -47,7 +47,40 @@ final class StatsController extends Controller
             // cardio-y-salud: ¿levantas más las semanas que duermes bien?
             'sleepVsVolume'   => RecoveryService::sleepVsVolume($userId),
             'cardioWeeks'     => Activity::summaryLastDays($userId, 28),
+
+            // Rediseño «Patio»: kilos por semana de las últimas 8 semanas,
+            // con las semanas sin entreno a cero, para la gráfica de barras.
+            'volumeWeeks'     => self::lastWeeksVolume($userId, 8),
         ]);
+    }
+
+    /**
+     * Kilos levantados en cada una de las últimas N semanas (lunes a
+     * domingo), de la más antigua a la actual; las semanas sin entreno
+     * salen con 0.
+     *
+     * @return array<int, array{week_start:string, volume:float, current:bool}>
+     */
+    private static function lastWeeksVolume(int $userId, int $weeks): array
+    {
+        $byWeek = [];
+        foreach (WorkoutSet::weeklyVolume($userId, $weeks + 1) as $row) {
+            $byWeek[(string) $row['year_week']] = (float) $row['volume'];
+        }
+
+        $monday = strtotime('monday this week', (int) strtotime(today()));
+        $series = [];
+
+        for ($i = $weeks - 1; $i >= 0; $i--) {
+            $start    = (int) strtotime('-' . $i . ' week', $monday);
+            $series[] = [
+                'week_start' => date('Y-m-d', $start),
+                'volume'     => $byWeek[date('oW', $start)] ?? 0.0,
+                'current'    => $i === 0,
+            ];
+        }
+
+        return $series;
     }
 
     // =================================================================

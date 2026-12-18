@@ -20,8 +20,17 @@ final class BodyWeightController extends Controller
         $height  = (int) ($profile['height_cm'] ?? 0);
         $kg      = $latest === null ? null : (float) $latest['weight_kg'];
 
-        $this->pageTitle = 'Peso corporal';
+        // Un año de pesadas para la gráfica (1 mes, 3 meses y 1 año se
+        // dibujan en el servidor, sin librerías) con su media de 7 días.
+        $series = BodyWeight::history($userId, 366);
+
+        $this->pageTitle = 'Peso';
         $this->render('gym/body-weight', [
+            'series'   => $series,
+            'trend'    => BodyWeight::movingAverage7($series),
+            'trendChange30' => BodyWeight::trendChange($userId, 30),
+            // La pesada que se acaba de guardar, para marcarla en la lista.
+            'savedOn'  => is_string($_GET['guardado'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['guardado']) ? $_GET['guardado'] : null,
             'entries'  => Database::fetchAll(
                 'SELECT * FROM body_weights WHERE user_id = ? ORDER BY measured_on DESC LIMIT 60',
                 [$userId]
@@ -87,8 +96,8 @@ final class BodyWeightController extends Controller
             flash('success', 'Logro conseguido: ' . $achievement['title'] . '.');
         }
 
-        flash('success', 'Peso registrado.');
-        redirect('/gym/peso');
+        flash('success', 'Guardado: ' . format_number((float) $v->float('weight_kg'), 1) . ' kg.');
+        redirect('/gym/peso?guardado=' . $date);
     }
 
     /** POST /gym/peso/{id}/borrar */

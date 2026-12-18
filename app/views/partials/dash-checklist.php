@@ -1,78 +1,82 @@
 <?php
 /**
- * Tarjeta «Empieza bien»: checklist de primeros pasos en el inicio.
+ * Tarjeta «Empieza bien»: los primeros pasos, debajo de «Hoy».
  *
- * Se oculta sola (OnboardingChecklist::forUser devuelve null) cuando todo
- * lo comprobable está hecho o cuando el usuario pulsó «Ocultar».
+ * Una fila por paso: círculo (verde con ✓ si está hecho), el nombre y
+ * una flecha; la fila entera lleva al sitio donde se hace. Se oculta sola
+ * (OnboardingChecklist::forUser devuelve null) cuando todo lo comprobable
+ * está hecho o cuando el usuario pulsó «Ocultar».
  *
  * @var array{items:array<int, array<string, mixed>>, done:int, total:int, resume_onboarding:bool}|null $checklist
  */
 ?>
 <?php if ($checklist !== null) : ?>
-    <section class="card checklist-card">
-        <div class="card__header">
-            <h2 class="card__title">Empieza bien</h2>
-            <span class="tag tag--muted"><?= e((string) $checklist['done']) ?>/<?= e((string) $checklist['total']) ?></span>
+    <?php $checklistPct = $checklist['total'] > 0 ? round($checklist['done'] / $checklist['total'] * 100, 1) : 0; ?>
+    <section class="steps-card" aria-labelledby="steps-title">
+        <div class="steps-card__head">
+            <h2 class="steps-card__title" id="steps-title">Empieza bien</h2>
+            <span class="steps-card__count"><?= e((string) $checklist['done']) ?> de <?= e((string) $checklist['total']) ?></span>
         </div>
+        <span class="steps-card__bar" role="img" aria-label="<?= e((string) $checklist['done']) ?> de <?= e((string) $checklist['total']) ?> pasos hechos">
+            <span style="width: <?= e((string) $checklistPct) ?>%"></span>
+        </span>
 
         <?php if ($checklist['resume_onboarding']) : ?>
-            <p class="card__note mb-md">
+            <p class="steps-card__note">
                 Dejaste la bienvenida a medias.
                 <a href="<?= e(url('/bienvenida')) ?>">Continuar donde lo dejaste</a>.
             </p>
         <?php endif; ?>
 
-        <?php
-        // Primero lo que falta; lo hecho, al final y en una línea.
-        $checklistItems = $checklist['items'];
-        usort($checklistItems, static fn (array $a, array $b): int => (int) ($a['done'] === true) <=> (int) ($b['done'] === true));
-        ?>
-        <ul class="checklist">
-            <?php foreach ($checklistItems as $item) : ?>
-                <li class="checklist__item <?= $item['done'] === true ? 'checklist__item--done' : '' ?>">
+        <ul class="steps-card__list">
+            <?php foreach ($checklist['items'] as $item) : ?>
+                <?php $itemDone = $item['done'] === true; ?>
+                <li class="steps-card__item<?= $itemDone ? ' is-done' : '' ?>">
                     <?php if (!empty($item['install'])) : ?>
-                        <span class="checklist__icon" aria-hidden="true"><?= icon('smartphone') ?></span>
-                        <div class="checklist__body">
-                            <p class="checklist__label"><?= e($item['label']) ?></p>
-                            <p class="checklist__hint"><?= e($item['hint']) ?></p>
-                            <details class="checklist__install">
-                                <summary>Cómo instalarla</summary>
-                                <p><strong>iPhone / iPad (Safari):</strong> pulsa el icono de compartir
+                        <details class="steps-card__install">
+                            <summary class="steps-card__row">
+                                <span class="steps-card__mark" aria-hidden="true"></span>
+                                <span class="steps-card__label"><?= e($item['label']) ?></span>
+                                <?= icon('chevron-down') ?>
+                            </summary>
+                            <div class="steps-card__help">
+                                <p><?= e($item['hint']) ?></p>
+                                <p><strong>iPhone o iPad (Safari):</strong> pulsa compartir
                                     <?= icon('share') ?> y luego «Añadir a pantalla de inicio».</p>
                                 <p><strong>Android (Chrome):</strong> abre el menú (⋮) y elige
                                     «Añadir a pantalla de inicio» o «Instalar app».</p>
-                            </details>
-                        </div>
-                    <?php else : ?>
-                        <span class="checklist__icon <?= $item['done'] ? 'checklist__icon--done' : '' ?>" aria-hidden="true">
-                            <?= icon($item['done'] ? 'check-circle' : 'circle') ?>
+                            </div>
+                        </details>
+                    <?php elseif ($itemDone) : ?>
+                        <span class="steps-card__row">
+                            <span class="steps-card__mark" aria-hidden="true"><?= icon('check') ?></span>
+                            <span class="steps-card__label"><?= e($item['label']) ?><span class="sr-only"> (hecho)</span></span>
                         </span>
-                        <div class="checklist__body">
-                            <p class="checklist__label"><?= e($item['label']) ?></p>
-                            <p class="checklist__hint"><?= e($item['hint']) ?></p>
-                        </div>
-                        <?php if (!$item['done']) : ?>
-                            <a class="btn btn--secondary btn--sm" href="<?= e(url($item['url'])) ?>"><?= e($item['action']) ?></a>
-                        <?php endif; ?>
+                    <?php else : ?>
+                        <a class="steps-card__row" href="<?= e(url($item['url'])) ?>" title="<?= e($item['hint']) ?>">
+                            <span class="steps-card__mark" aria-hidden="true"></span>
+                            <span class="steps-card__label"><?= e($item['label']) ?></span>
+                            <?= icon('chevron-right') ?>
+                        </a>
                     <?php endif; ?>
                 </li>
             <?php endforeach; ?>
         </ul>
 
-        <?php /* experiencia: ver la app llena sin haber registrado nada todavía. */ ?>
-        <?php if (!DemoDataService::hasDemoData((int) $user['id'])) : ?>
-            <form method="post" action="<?= e(url('/demo/cargar')) ?>" class="demo-load">
+        <div class="steps-card__foot">
+            <?php /* experiencia: ver la app llena sin haber registrado nada todavía. */ ?>
+            <?php if (!DemoDataService::hasDemoData((int) $user['id'])) : ?>
+                <form method="post" action="<?= e(url('/demo/cargar')) ?>">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn--secondary btn--sm">
+                        <?= icon('sparkles') ?> Cargar una semana de ejemplo
+                    </button>
+                </form>
+            <?php endif; ?>
+            <form method="post" action="<?= e(url('/checklist/ocultar')) ?>">
                 <?= csrf_field() ?>
-                <button type="submit" class="btn btn--secondary btn--sm">
-                    <?= icon('sparkles') ?> Cargar una semana de ejemplo
-                </button>
-                <span class="card__note">Entrenos, comidas y pesos de mentira para curiosear. Se borran de un botón.</span>
+                <button type="submit" class="btn btn--ghost btn--sm"><?= icon('eye-off') ?> Ocultar esta tarjeta</button>
             </form>
-        <?php endif; ?>
-
-        <form method="post" action="<?= e(url('/checklist/ocultar')) ?>" class="checklist__hide">
-            <?= csrf_field() ?>
-            <button type="submit" class="btn-link">Ocultar esta tarjeta</button>
-        </form>
+        </div>
     </section>
 <?php endif; ?>

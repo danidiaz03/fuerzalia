@@ -43,55 +43,52 @@ $initial   = mb_strtoupper(mb_substr((string) $publicUser['name'], 0, 1));
 
     <link rel="icon" href="<?= e(asset('img/icon.svg')) ?>" type="image/svg+xml">
     <link rel="stylesheet" href="<?= e(asset('css/main.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/patio.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/patio-social.css')) ?>">
 </head>
-<body>
-<main class="public-profile">
-    <div class="public-profile__header">
-        <a class="brand" href="<?= e(url('/')) ?>">
-            <span class="brand__mark" aria-hidden="true"><?= icon('dumbbell') ?></span>
-            <span class="brand__text">Fuerza<span class="brand__accent">lia</span></span>
-        </a>
-        <a class="btn btn--primary btn--sm" href="<?= e(url('/registro')) ?>">Crear mi cuenta</a>
-    </div>
+<body class="soc-public-page">
+<header class="soc-public-top">
+    <a class="brand" href="<?= e(url('/')) ?>">
+        <span class="brand__mark" aria-hidden="true"><?= icon('dumbbell') ?></span>
+        <span class="brand__text">Fuerzalia</span>
+    </a>
+    <a class="btn btn--secondary btn--sm" href="<?= e(url('/login')) ?>">Entrar</a>
+</header>
 
-    <div class="public-profile__hero">
-        <div class="public-profile__avatar" aria-hidden="true"><?= e($initial) ?></div>
-        <h1 class="public-profile__name"><?= e((string) $publicUser['name']) ?></h1>
-        <p class="page-lead">Perfil de entrenamiento en Fuerzalia.</p>
-    </div>
+<main class="soc soc-public">
+    <section class="soc-public-hero">
+        <span class="soc-avatar" aria-hidden="true"><?= e($initial) ?></span>
+        <h1><?= e((string) $publicUser['name']) ?></h1>
+        <span class="soc-muted">@<?= e($slug) ?> · perfil de entrenamiento en Fuerzalia</span>
+    </section>
 
     <?php if ($showStreak) : ?>
-        <section class="card">
-            <div class="stats">
-                <div class="stat stat--highlight">
-                    <span class="stat__label">Racha</span>
-                    <span class="stat__value"><?= e((string) $streak) ?></span>
-                    <span class="stat__unit"><?= e(plural($streak, 'día seguido', 'días seguidos')) ?></span>
-                </div>
-                <div class="stat">
-                    <span class="stat__label">Últimos 30 días</span>
-                    <span class="stat__value"><?= e((string) $workouts30) ?></span>
-                    <span class="stat__unit"><?= e(plural($workouts30, 'entreno', 'entrenos')) ?></span>
-                </div>
+        <div class="soc-stats">
+            <div class="soc-stat soc-stat--center">
+                <span class="soc-stat__value"><?= e((string) $workouts30) ?></span>
+                <span class="soc-stat__label"><?= e($workouts30 === 1 ? 'entreno' : 'entrenos') ?> en 30 días</span>
             </div>
-        </section>
+            <div class="soc-stat soc-stat--center">
+                <span class="soc-stat__value"><?= e(plural($streak, 'día', 'días')) ?></span>
+                <span class="soc-stat__label">de racha</span>
+            </div>
+        </div>
     <?php endif; ?>
 
     <?php if ($showPrs) : ?>
-        <section class="card">
-            <h2 class="card__title">Récords personales</h2>
-
+        <section class="soc-section" aria-labelledby="h-marcas">
+            <h2 class="soc-h2" id="h-marcas">Mejores marcas</h2>
             <?php if ($records === []) : ?>
-                <p class="empty-state empty-state--sm">Todavía no hay récords que enseñar.</p>
+                <p class="soc-muted soc-pad">Todavía no hay marcas que enseñar.</p>
             <?php else : ?>
-                <ul class="list list--compact">
+                <ul class="soc-list soc-list--pad">
                     <?php foreach ($records as $record) : ?>
-                        <li class="list__item">
-                            <span><?= e($record['exercise_name']) ?></span>
-                            <span class="list__meta">
-                                <strong><?= e(format_number((float) $record['best_1rm'], 1)) ?> kg</strong> 1RM ·
-                                <?= e(format_number((float) $record['top_weight'], 1)) ?> kg máx.
+                        <li class="soc-row soc-row--compact">
+                            <span class="soc-row__main">
+                                <span class="soc-row__title soc-row__title--normal"><?= e($record['exercise_name']) ?></span>
+                                <span class="soc-row__sub">1RM estimado: <?= e(format_number((float) $record['best_1rm'], 1)) ?> kg</span>
                             </span>
+                            <span class="soc-row__end"><?= e(format_number((float) $record['top_weight'], 1)) ?> kg</span>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -100,44 +97,44 @@ $initial   = mb_strtoupper(mb_substr((string) $publicUser['name'], 0, 1));
     <?php endif; ?>
 
     <?php if ($showRoutine) : ?>
-        <section class="card">
-            <h2 class="card__title">Rutina activa</h2>
-
+        <section class="soc-section" aria-labelledby="h-rutina">
+            <h2 class="soc-h2" id="h-rutina">Su rutina<?= $routine !== null ? ': ' . e($routine['name']) : '' ?></h2>
             <?php if ($routine === null) : ?>
-                <p class="empty-state empty-state--sm">No tiene ninguna rutina activa ahora mismo.</p>
+                <p class="soc-muted soc-pad">No tiene ninguna rutina activa ahora mismo.</p>
             <?php else : ?>
-                <p class="card__note mb-md"><?= e($routine['name']) ?></p>
-
-                <?php foreach ($routine['days'] as $day) : ?>
-                    <div class="public-routine-day">
-                        <p class="public-routine-day__name"><?= e($day['name']) ?></p>
-                        <?php if ($day['exercises'] === []) : ?>
-                            <p class="empty-state empty-state--sm">Sin ejercicios.</p>
-                        <?php else : ?>
-                            <ul class="public-routine-day__exercises">
-                                <?php foreach ($day['exercises'] as $exercise) : ?>
-                                    <li>
-                                        <?= e($exercise['name']) ?>
-                                        <?php if ((int) ($exercise['target_sets'] ?? 0) > 0) : ?>
-                                            — <?= e((string) $exercise['target_sets']) ?>×<?= e((string) ($exercise['target_reps_min'] ?? '?')) ?>-<?= e((string) ($exercise['target_reps_max'] ?? '?')) ?>
-                                        <?php endif; ?>
-                                    </li>
-                                <?php endforeach; ?>
-                            </ul>
-                        <?php endif; ?>
-                    </div>
-                <?php endforeach; ?>
+                <div class="soc-card">
+                    <?php foreach ($routine['days'] as $day) : ?>
+                        <div class="soc-routine-day">
+                            <p><?= e($day['name']) ?></p>
+                            <?php if ($day['exercises'] === []) : ?>
+                                <span class="soc-muted">Sin ejercicios.</span>
+                            <?php else : ?>
+                                <ul>
+                                    <?php foreach ($day['exercises'] as $exercise) : ?>
+                                        <li>
+                                            <?= e($exercise['name']) ?>
+                                            <?php if ((int) ($exercise['target_sets'] ?? 0) > 0) : ?>
+                                                · <?= e((string) $exercise['target_sets']) ?> × <?= e((string) ($exercise['target_reps_min'] ?? '?')) ?>-<?= e((string) ($exercise['target_reps_max'] ?? '?')) ?>
+                                            <?php endif; ?>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
             <?php endif; ?>
         </section>
     <?php endif; ?>
 
     <?php if (!$showStreak && !$showPrs && !$showRoutine) : ?>
-        <p class="empty-state">Esta persona no ha decidido enseñar nada todavía.</p>
+        <p class="soc-muted soc-pad">Esta persona no ha decidido enseñar nada todavía.</p>
     <?php endif; ?>
 
-    <div class="public-profile__footer">
-        <p>Hecho con Fuerzalia. <a href="<?= e(url('/registro')) ?>">Crea tu cuenta gratis</a> para seguir tus entrenos y tu nutrición.</p>
-    </div>
+    <section class="soc-tint soc-public-cta">
+        <strong>¿Quieres apuntar tus entrenos así?</strong>
+        <a class="btn btn--primary" href="<?= e(url('/registro')) ?>">Probar Fuerzalia gratis</a>
+    </section>
 </main>
 </body>
 </html>

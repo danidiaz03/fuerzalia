@@ -23,19 +23,15 @@ $listUrl = url('/nutricion/plan-semanal/compra') . '?semana=' . $monday;
 ?>
 <div class="page-head">
     <div class="page-head__main">
-        <?= back_link('/nutricion/plan-semanal?semana=' . $monday, 'Plan de la semana') ?>
+        <?= back_link('/nutricion/plan-semanal?semana=' . $monday, 'Plan semanal') ?>
         <h1 class="page-title">Lista de la compra</h1>
-        <p class="page-lead">
-            Todo lo que hace falta para la semana del <?= e(format_date($monday)) ?>
-            al <?= e(format_date($sunday)) ?>, con los gramos ya sumados por alimento.
-        </p>
     </div>
 </div>
 
 <?php if ($list['categories'] === []) : ?>
-    <section class="card">
-        <h2 class="card__title">No hay nada que comprar</h2>
-        <p class="empty-state">
+    <section class="nfo-empty nsl-empty">
+        <h2 class="nd-h2">No hay nada que comprar</h2>
+        <p>
             <?php if ($skipped > 0 && $skipDone) : ?>
                 Todo lo de esta semana ya ha pasado al diario.
                 <a href="<?= e($listUrl . '&todo=1') ?>">Ver la semana entera de todas formas</a>.
@@ -47,29 +43,29 @@ $listUrl = url('/nutricion/plan-semanal/compra') . '?semana=' . $monday;
     </section>
 <?php else : ?>
 
-<section class="card shopping" data-shopping data-plan="semana-<?= e($monday) ?>"
+<section class="shopping nsl" data-shopping data-plan="semana-<?= e($monday) ?>"
          data-text="<?= e($text) ?>"
          data-title="<?= e($title) ?>">
-    <div class="card__header">
-        <h2 class="card__title"><?= e(plural($list['total_items'], 'producto', 'productos')) ?></h2>
-        <span class="list__meta"><?= e(format_grams((float) $list['total_grams'])) ?> en total</span>
-    </div>
+    <p class="ntp-lead">
+        Para tu plan del <?= e(format_date($monday, 'd/m')) ?> al <?= e(format_date($sunday, 'd/m')) ?>:
+        <?= e(plural($list['total_items'], 'producto', 'productos')) ?>, <?= e(format_grams((float) $list['total_grams'])) ?> en total<span data-shopping-count aria-live="polite"></span>.
+    </p>
 
-    <div class="actions-row shopping__tools">
+    <div class="shopping__tools nsl-tools">
         <label class="switch">
             <input type="checkbox" data-shopping-days>
             <span>Ver el desglose por días</span>
         </label>
 
-        <button type="button" class="btn btn--ghost btn--sm" data-shopping-copy hidden>
+        <button type="button" class="btn btn--secondary btn--sm" data-shopping-copy hidden>
             <?= icon('copy') ?> Copiar lista
         </button>
 
-        <button type="button" class="btn btn--ghost btn--sm" data-shopping-share hidden>
-            <?= icon('list') ?> Compartir
+        <button type="button" class="btn btn--secondary btn--sm" data-shopping-share hidden>
+            <?= icon('share') ?> Compartir
         </button>
 
-        <a class="btn btn--ghost btn--sm" href="<?= e($skipDone ? $listUrl . '&todo=1' : $listUrl) ?>">
+        <a class="btn btn--secondary btn--sm" href="<?= e($skipDone ? $listUrl . '&todo=1' : $listUrl) ?>">
             <?= icon('repeat') ?>
             <?= $skipDone ? 'Incluir lo que ya está en el diario' : 'Dejar fuera lo que ya está en el diario' ?>
         </a>
@@ -78,15 +74,16 @@ $listUrl = url('/nutricion/plan-semanal/compra') . '?semana=' . $monday;
     <p class="shopping__status" role="status" data-shopping-status></p>
 
     <?php foreach ($list['categories'] as $category) : ?>
-        <h3 class="card__subtitle"><?= e($category['label']) ?></h3>
+        <h2 class="nd-h2 nsl-group"><?= e($category['label']) ?></h2>
 
-        <ul class="shopping__list">
+        <ul class="shopping__list nsl-list">
             <?php foreach ($category['items'] as $item) : ?>
                 <?php $itemId = 'compra-semana-' . $category['key'] . '-' . md5($item['key']); ?>
                 <li class="shopping__item">
                     <label class="shopping__row" for="<?= e($itemId) ?>">
                         <input type="checkbox" id="<?= e($itemId) ?>"
                                data-shopping-item="<?= e($item['key']) ?>">
+                        <span class="nsl-box" aria-hidden="true"><?= icon('check') ?></span>
                         <span class="shopping__name"><?= e($item['name']) ?></span>
                         <span class="shopping__amount"><?= e(format_grams((float) $item['grams'])) ?></span>
                     </label>
@@ -108,7 +105,7 @@ $listUrl = url('/nutricion/plan-semanal/compra') . '?semana=' . $monday;
         </ul>
     <?php endforeach; ?>
 
-    <p class="card__note">
+    <p class="field__hint">
         Salen de <?= e(plural($slots, 'comida planificada', 'comidas planificadas')) ?> esta semana.
         <?php if ($skipDone && $skipped > 0) : ?>
             <?= e(plural($skipped, 'comida ya está', 'comidas ya están')) ?> en el diario y se ha dejado fuera.
@@ -118,7 +115,7 @@ $listUrl = url('/nutricion/plan-semanal/compra') . '?semana=' . $monday;
 </section>
 
 <!-- Sin JavaScript no hay portapapeles, pero el texto sigue estando a mano. -->
-<details class="card card--compact shopping__plain">
+<details class="nd-fold shopping__plain nsl-plain">
     <summary>Ver la lista en texto plano</summary>
     <pre class="shopping__pre"><?= e($text) ?></pre>
 </details>

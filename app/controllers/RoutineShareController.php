@@ -91,7 +91,7 @@ final class RoutineShareController extends Controller
         }
 
         flash('success', $mensaje);
-        redirect('/gym/rutinas/' . $result['routine_id']);
+        redirect('/gym/rutinas/' . $result['routine_id'] . '?copiada=1');
     }
 
     /** POST /rutinas-compartidas/{id}/quitar */

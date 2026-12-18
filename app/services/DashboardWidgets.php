@@ -59,6 +59,40 @@ final class DashboardWidgets
         'coach', 'retos', 'logros', 'compartir',
     ];
 
+    /**
+     * Qué enseña cada tarjeta, en una línea, para «Personalizar inicio».
+     *
+     * @var array<string, string>
+     */
+    public const HINTS = [
+        'checklist'    => 'Los primeros pasos en la app',
+        'entrenador'   => 'Invitaciones y notas de tu entrenador',
+        'calorias'     => 'Lo comido y lo que queda',
+        'entreno'      => 'El entreno que toca',
+        'recuperacion' => 'Cómo has dormido y cómo llegas hoy',
+        'cardio'       => 'Minutos de esta semana',
+        'agua'         => 'Vasos y botones para sumar',
+        'ayuno'        => 'Tiempo en ayuno',
+        'peso'         => 'Tu último peso y la tendencia',
+        'metas'        => 'Cuánto te falta',
+        'records'      => 'Tus mejores marcas recientes',
+        'programa'     => 'Check-in, mensajes y grupos',
+        'sugerencias'  => 'Lo que más repites a esta hora',
+        'ciclo'        => 'Fase y cómo afecta al entreno',
+        'plan'         => 'Las comidas de tu plan para hoy',
+        'gasto-real'   => 'Cuánto gastas de verdad',
+        'coach'        => 'El análisis de la IA',
+        'retos'        => 'Tus retos activos',
+        'logros'       => 'Tus medallas',
+        'compartir'    => 'Imagen para redes',
+    ];
+
+    /** Línea de ayuda de una tarjeta. */
+    public static function hint(string $key): string
+    {
+        return self::HINTS[$key] ?? '';
+    }
+
     /** Claves válidas, en el orden por defecto. @return string[] */
     public static function keys(): array
     {

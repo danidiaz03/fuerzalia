@@ -1,152 +1,157 @@
 <?php
 /**
- * Ciclo menstrual: anotar el inicio y el final de la regla, y ver en qué
- * fase estás. Opcional: esta página solo existe si el interruptor de
- * Perfil > Salud está encendido.
+ * Ciclo menstrual: en qué fase estás (estimada por calendario), apuntar
+ * el inicio y el final de la regla y las reglas anotadas. Opcional: esta
+ * página solo existe si el interruptor de Perfil > Salud está encendido.
  *
  * @var array<int, array<string, mixed>> $periods
  * @var array<string, mixed>|null        $estimate
  * @var array<string, mixed>|null        $open   la regla que está sin cerrar, si la hay
  */
+
+$months = [1 => 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+$longDate = static function (string $date) use ($months): string {
+    $ts = strtotime($date);
+
+    return date('j', $ts) . ' de ' . $months[(int) date('n', $ts)] . (date('Y', $ts) !== date('Y') ? ' de ' . date('Y', $ts) : '');
+};
+$lockIcon = '<svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 ?>
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/perfil#salud', 'Mi perfil') ?>
         <h1 class="page-title">Ciclo</h1>
-        <p class="page-lead">
-            Anotando cuándo empieza y termina la regla se puede estimar en qué fase estás, y con eso
-            ajustar lo que esperas de un entreno o de la báscula. Es una estimación de calendario,
-            no una prueba médica.
-        </p>
     </div>
 </div>
 
-<!-- Fase estimada -->
+<div class="cu-layout">
+<div class="cu-layout__main">
+
 <?php if ($estimate !== null && ($estimate['phase'] ?? null) !== null) : ?>
-    <section class="card cycle-phase">
-        <div class="card__header">
-            <h2 class="card__title"><?= icon('calendar') ?> <?= e((string) $estimate['label']) ?></h2>
-            <span class="tag tag--info">día <?= e((string) $estimate['day']) ?></span>
-        </div>
-
-        <p class="card__note"><?= e((string) $estimate['note']) ?></p>
+    <section class="cu-hero" aria-labelledby="fase-titulo">
+        <span class="cu-hero__label">Día <?= e((string) $estimate['day']) ?> del ciclo</span>
+        <h2 class="cu-hero__value cu-hero__value--text" id="fase-titulo"><?= e((string) $estimate['label']) ?></h2>
+        <p class="cu-hero__text"><?= e((string) $estimate['note']) ?></p>
         <?php if (($estimate['tip'] ?? '') !== '') : ?>
-            <p class="card__note"><strong><?= e((string) $estimate['tip']) ?></strong></p>
+            <p class="cu-hero__text"><strong><?= e((string) $estimate['tip']) ?></strong></p>
         <?php endif; ?>
+    </section>
 
-        <div class="stats">
-            <div class="stat">
-                <span class="stat__label">Ciclo medio</span>
-                <span class="stat__value"><?= e((string) $estimate['cycle_length']) ?></span>
-                <span class="stat__unit">días</span>
-            </div>
-            <?php if (($estimate['next_period'] ?? null) !== null) : ?>
-                <div class="stat">
-                    <span class="stat__label">Siguiente regla</span>
-                    <span class="stat__value stat__value--date"><?= e(format_date((string) $estimate['next_period'])) ?></span>
-                    <span class="stat__unit">estimada</span>
-                </div>
-            <?php endif; ?>
+    <section class="cu-facts cu-facts--two" aria-label="Tu ciclo">
+        <div class="cu-fact">
+            <span class="cu-fact__value"><?= e((string) $estimate['cycle_length']) ?> días</span>
+            <span class="cu-fact__label">dura tu ciclo de media</span>
+        </div>
+        <div class="cu-fact">
+            <span class="cu-fact__value"><?= ($estimate['next_period'] ?? null) === null ? '—' : e(date('j', strtotime((string) $estimate['next_period'])) . ' ' . mb_substr($months[(int) date('n', strtotime((string) $estimate['next_period']))], 0, 3)) ?></span>
+            <span class="cu-fact__label">siguiente regla, más o menos</span>
         </div>
     </section>
-<?php elseif ($estimate !== null) : ?>
-    <div class="alert alert--info">
-        <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
-        <span><?= e((string) $estimate['note']) ?></span>
-    </div>
 <?php else : ?>
-    <div class="alert alert--info">
-        <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
-        <span>Anota el inicio de tu última regla y ya puedo estimar la fase. Con dos o tres ciclos, la estimación mejora.</span>
-    </div>
+    <section class="cu-hero">
+        <span class="cu-hero__name">¿En qué fase estás?</span>
+        <p class="cu-hero__text">
+            <?= $estimate !== null
+                ? e((string) $estimate['note'])
+                : 'Apunta el inicio de tu última regla y te diremos en qué fase estás. Con dos o tres ciclos, se afina.' ?>
+        </p>
+    </section>
 <?php endif; ?>
 
-<!-- Anotar -->
-<section class="card">
-    <h2 class="card__title"><?= icon('plus') ?> Anotar</h2>
+<section class="card cu-upload" aria-labelledby="apuntar-ciclo">
+    <h2 class="cu-section__title" id="apuntar-ciclo">Apuntar</h2>
 
-    <div class="grid grid--cards">
-        <form method="post" action="<?= e(url('/salud/ciclo/empezar')) ?>" novalidate>
+    <?php if ($open === null) : ?>
+        <form method="post" action="<?= e(url('/salud/ciclo/empezar')) ?>" novalidate class="cu-weigh">
             <?= csrf_field() ?>
-
-            <div class="field">
-                <label for="period_start">Empieza la regla</label>
+            <label class="cu-when" for="period_start">
+                <?= icon('calendar') ?>
+                <span class="cu-when__text">Empieza la regla</span>
                 <input type="date" id="period_start" name="period_start" max="<?= e(today()) ?>"
                        value="<?= e(old('period_start', today())) ?>"
                        class="<?= has_error('period_start') ? 'has-error' : '' ?>">
-                <?php if (has_error('period_start')) : ?><p class="field__error"><?= e(error_for('period_start')) ?></p><?php endif; ?>
-            </div>
-
+            </label>
+            <?php if (has_error('period_start')) : ?><p class="field__error"><?= e(error_for('period_start')) ?></p><?php endif; ?>
             <div class="field">
-                <label for="notes">Notas — opcional</label>
-                <input type="text" id="notes" name="notes" maxlength="255" value="<?= e(old('notes')) ?>">
+                <label for="notes">Nota (si quieres)</label>
+                <input type="text" id="notes" name="notes" maxlength="255" enterkeyhint="done" value="<?= e(old('notes')) ?>">
             </div>
-
-            <button type="submit" class="btn btn--primary"><?= icon('check') ?> Anotar inicio</button>
+            <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Apuntar el inicio</button>
         </form>
-
-        <form method="post" action="<?= e(url('/salud/ciclo/terminar')) ?>" novalidate>
+    <?php else : ?>
+        <form method="post" action="<?= e(url('/salud/ciclo/terminar')) ?>" novalidate class="cu-weigh">
             <?= csrf_field() ?>
-
-            <div class="field">
-                <label for="period_end">Termina la regla</label>
+            <p class="cu-note">Tienes abierta la regla que empezó el <?= e($longDate((string) $open['period_start'])) ?>.</p>
+            <label class="cu-when" for="period_end">
+                <?= icon('calendar') ?>
+                <span class="cu-when__text">Termina la regla</span>
                 <input type="date" id="period_end" name="period_end" max="<?= e(today()) ?>"
                        value="<?= e(old('period_end', today())) ?>"
                        class="<?= has_error('period_end') ? 'has-error' : '' ?>">
-                <p class="field__hint">
-                    <?= $open === null
-                        ? 'No hay ninguna regla abierta ahora mismo.'
-                        : 'Cierra la que empezó el ' . e(format_date((string) $open['period_start'])) . '.' ?>
-                </p>
-                <?php if (has_error('period_end')) : ?><p class="field__error"><?= e(error_for('period_end')) ?></p><?php endif; ?>
-            </div>
-
-            <button type="submit" class="btn btn--secondary" <?= $open === null ? 'disabled' : '' ?>>
-                <?= icon('check') ?> Anotar final
-            </button>
+            </label>
+            <?php if (has_error('period_end')) : ?><p class="field__error"><?= e(error_for('period_end')) ?></p><?php endif; ?>
+            <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Apuntar el final</button>
         </form>
-    </div>
+
+        <details class="cu-more">
+            <summary><?= icon('plus') ?> Apuntar otro inicio</summary>
+            <form method="post" action="<?= e(url('/salud/ciclo/empezar')) ?>" novalidate class="cu-weigh">
+                <?= csrf_field() ?>
+                <label class="cu-when" for="period_start">
+                    <?= icon('calendar') ?>
+                    <span class="cu-when__text">Empieza la regla</span>
+                    <input type="date" id="period_start" name="period_start" max="<?= e(today()) ?>"
+                           value="<?= e(old('period_start', today())) ?>">
+                </label>
+                <?php if (has_error('period_start')) : ?><p class="field__error"><?= e(error_for('period_start')) ?></p><?php endif; ?>
+                <button type="submit" class="btn btn--secondary btn--block"><?= icon('check') ?> Apuntar el inicio</button>
+            </form>
+        </details>
+    <?php endif; ?>
 </section>
 
-<!-- Histórico -->
-<section class="card">
-    <h2 class="card__title">Reglas anotadas</h2>
+</div>
+<div class="cu-layout__side">
 
+<section class="cu-section" aria-labelledby="reglas-titulo">
+    <div class="cu-section__head">
+        <h2 class="cu-section__title" id="reglas-titulo">Reglas apuntadas</h2>
+        <span class="cu-section__meta"><?= $lockIcon ?> Solo lo ves tú</span>
+    </div>
     <?php if ($periods === []) : ?>
-        <p class="empty-state">Todavía no hay nada anotado.</p>
+        <p class="cu-empty">Todavía no hay nada apuntado.</p>
     <?php else : ?>
-        <table class="sets-table sets-table--wrap">
-            <thead>
-                <tr>
-                    <th scope="col">Empezó</th>
-                    <th scope="col">Terminó</th>
-                    <th scope="col">Notas</th>
-                    <th scope="col"><span class="sr-only">Acciones</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($periods as $period) : ?>
-                    <tr>
-                        <td><strong><?= e(format_date((string) $period['period_start'])) ?></strong></td>
-                        <td><?= $period['period_end'] === null ? '—' : e(format_date((string) $period['period_end'])) ?></td>
-                        <td><?= e((string) ($period['notes'] ?? '')) ?></td>
-                        <td class="sets-table__actions">
-                            <form method="post" action="<?= e(url('/salud/ciclo/' . $period['id'] . '/borrar')) ?>"
-                                  class="inline-form" data-confirm="¿Borrar este registro?">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar registro">×</button>
-                            </form>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
+        <ul class="cu-list">
+            <?php foreach ($periods as $period) :
+                $start = (string) $period['period_start'];
+                $end = $period['period_end'] === null ? null : (string) $period['period_end'];
+                $length = $end === null ? null : (int) round((strtotime($end) - strtotime($start)) / 86400) + 1;
+            ?>
+                <li class="cu-list__row">
+                    <span class="cu-list__main">
+                        <span class="cu-list__title"><?= e($longDate($start)) ?></span>
+                        <span class="cu-list__sub">
+                            <?= $end === null ? 'sin cerrar' : 'hasta el ' . e($longDate($end)) ?><?= ($period['notes'] ?? '') !== '' ? ' · ' . e((string) $period['notes']) : '' ?>
+                        </span>
+                    </span>
+                    <?php if ($length !== null) : ?>
+                        <span class="cu-list__value"><?= e(plural($length, 'día', 'días')) ?></span>
+                    <?php endif; ?>
+                    <form method="post" action="<?= e(url('/salud/ciclo/' . $period['id'] . '/borrar')) ?>"
+                          class="cu-list__action" data-confirm="¿Borrar este registro?">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="icon-btn cu-del" aria-label="Borrar la regla del <?= e($longDate($start)) ?>"><?= icon('trash') ?></button>
+                    </form>
+                </li>
+            <?php endforeach; ?>
+        </ul>
     <?php endif; ?>
-
-    <p class="card__note">
-        <?= icon('shield') ?>
-        Esto no lo ve nadie más: ni tu entrenador, ni tu perfil público, ni aparece en las tarjetas
-        que se comparten. Puedes apagar el seguimiento en
-        <a href="<?= e(url('/perfil#salud')) ?>">Perfil → Salud</a> cuando quieras.
+    <p class="cu-note cu-note--pad">
+        No lo ve nadie más: ni tu entrenador, ni tu perfil público, ni sale en lo que compartes.
+        Puedes apagarlo en <a href="<?= e(url('/perfil#salud')) ?>">Perfil, Salud</a> cuando quieras.
+        Es una estimación de calendario, no una prueba médica.
     </p>
 </section>
+
+</div>
+</div>

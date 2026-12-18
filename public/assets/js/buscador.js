@@ -28,6 +28,35 @@
     /** Elementos <a> de resultado, en el orden en que se ven. */
     let opciones = [];
     let seleccion = -1;
+    let limpiarBtn = null;
+
+    /** Icono de línea de cada tipo de resultado (mismo trazo que icon() de PHP). */
+    const ICONOS = {
+        screens: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5',
+        exercises: 'M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11',
+        foods: 'M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11',
+        recipes: 'M4 19h16M6 15a6 6 0 0 1 12 0zM12 7V5',
+        routines: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+        templates: 'M8 4h11v13H8zM5 7v13h11',
+        friends: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a5 5 0 0 0-5-5'
+    };
+    const SVG = 'http://www.w3.org/2000/svg';
+
+    function svgIcono(d, clase) {
+        const svg = document.createElementNS(SVG, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.9');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('class', 'icon' + (clase ? ' ' + clase : ''));
+        const path = document.createElementNS(SVG, 'path');
+        path.setAttribute('d', d);
+        svg.appendChild(path);
+        return svg;
+    }
 
     function init() {
         dialog = document.getElementById('buscador-global');
@@ -60,6 +89,15 @@
         });
 
         input.addEventListener('input', alEscribir);
+
+        limpiarBtn = dialog.querySelector('[data-search-clear]');
+        if (limpiarBtn) {
+            limpiarBtn.addEventListener('click', function () {
+                input.value = '';
+                alEscribir();
+                input.focus();
+            });
+        }
         input.addEventListener('keydown', alPulsarEnElCampo);
         dialog.addEventListener('close', function () {
             limpiar();
@@ -93,6 +131,9 @@
         seleccion = -1;
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
+        if (limpiarBtn) {
+            limpiarBtn.hidden = true;
+        }
         pintarPista();
     }
 
@@ -108,6 +149,10 @@
         window.clearTimeout(temporizador);
 
         const texto = input.value.trim();
+
+        if (limpiarBtn) {
+            limpiarBtn.hidden = input.value === '';
+        }
 
         if (texto.length < 2) {
             pintarPista();
@@ -166,7 +211,7 @@
         if (grupos.length === 0) {
             const vacio = document.createElement('p');
             vacio.className = 'search-dialog__hint';
-            vacio.textContent = 'No hemos encontrado nada con eso.';
+            vacio.textContent = 'No hemos encontrado nada con «' + input.value.trim() + '».';
             results.appendChild(vacio);
             input.setAttribute('aria-expanded', 'false');
             return;
@@ -174,11 +219,21 @@
 
         const base = (window.Fuerzalia && window.Fuerzalia.baseUrl) || '';
 
-        grupos.forEach(function (grupo) {
+        grupos.forEach(function (grupo, g) {
+            const bloque = document.createElement('div');
+            bloque.className = 'search-group-block';
+            bloque.setAttribute('role', 'group');
+
             const titulo = document.createElement('p');
             titulo.className = 'search-group';
+            titulo.id = 'buscador-grupo-' + g;
             titulo.textContent = grupo.label;
-            results.appendChild(titulo);
+            bloque.setAttribute('aria-labelledby', titulo.id);
+            bloque.appendChild(titulo);
+
+            const lista = document.createElement('div');
+            lista.className = 'search-group__list';
+            bloque.appendChild(lista);
 
             (grupo.items || []).forEach(function (item) {
                 const enlace = document.createElement('a');
@@ -188,25 +243,37 @@
                 enlace.setAttribute('role', 'option');
                 enlace.setAttribute('aria-selected', 'false');
 
+                const icono = document.createElement('span');
+                icono.className = 'search-result__icon';
+                icono.appendChild(svgIcono(ICONOS[grupo.key] || ICONOS.screens));
+                enlace.appendChild(icono);
+
+                const texto = document.createElement('span');
+                texto.className = 'search-result__text';
+
                 const nombre = document.createElement('span');
                 nombre.className = 'search-result__title';
                 nombre.textContent = item.title;
-                enlace.appendChild(nombre);
+                texto.appendChild(nombre);
 
                 if (item.section) {
                     const detalle = document.createElement('span');
                     detalle.className = 'search-result__meta';
                     detalle.textContent = item.section;
-                    enlace.appendChild(detalle);
+                    texto.appendChild(detalle);
                 }
+                enlace.appendChild(texto);
+                enlace.appendChild(svgIcono('M9 6l6 6-6 6', 'search-result__chev'));
 
                 enlace.addEventListener('mouseenter', function () {
                     marcar(opciones.indexOf(enlace));
                 });
 
-                results.appendChild(enlace);
+                lista.appendChild(enlace);
                 opciones.push(enlace);
             });
+
+            results.appendChild(bloque);
         });
 
         input.setAttribute('aria-expanded', opciones.length > 0 ? 'true' : 'false');

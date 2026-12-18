@@ -162,6 +162,8 @@ CREATE TABLE `user_profiles` (
     -- sesión o en localStorage) para que sea coherente entre dispositivos.
     `onboarded_at`      DATETIME NULL DEFAULT NULL
                         COMMENT 'Cuándo terminó o saltó la bienvenida; NULL = pendiente',
+    `usage_mode`        ENUM('self','coach','both') NULL DEFAULT NULL
+                        COMMENT 'Para qué usa la app: self, coach o both; NULL = sin elegir',
     `hide_checklist`    TINYINT(1) NOT NULL DEFAULT 0
                         COMMENT '1 = el usuario ocultó la tarjeta «Empieza bien» del inicio',
 
@@ -1219,6 +1221,12 @@ CREATE TABLE `coach_clients` (
     `invited_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `accepted_at` DATETIME     NULL DEFAULT NULL,
     `notes`       TEXT         NULL DEFAULT NULL COMMENT 'Notas privadas del entrenador; el cliente no las ve',
+    -- alta-entrenador: qué deja ver el cliente (lo elige al aceptar y lo
+    -- cambia en Mi entrenador).
+    `share_workouts` TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Ve sus entrenos',
+    `share_meals`    TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Ve sus comidas',
+    `share_body`     TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Ve su peso y medidas',
+    `share_photos`   TINYINT(1) NOT NULL DEFAULT 1 COMMENT 'Ve las fotos del check-in',
     -- entrenador-y-grupos: freno de los avisos push del chat.
     `last_push_at` DATETIME    NULL DEFAULT NULL COMMENT 'Último aviso push del chat; como mucho uno cada 10 minutos',
     PRIMARY KEY (`id`),
@@ -1228,6 +1236,50 @@ CREATE TABLE `coach_clients` (
         FOREIGN KEY (`coach_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_coach_clients_client`
         FOREIGN KEY (`client_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- coach_profiles: el perfil profesional del entrenador (alta-entrenador).
+-- Lo ven sus clientes y quien abre su enlace /e/{slug}.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `coach_profiles`;
+CREATE TABLE `coach_profiles` (
+    `user_id`      INT UNSIGNED NOT NULL,
+    `display_name` VARCHAR(100) NOT NULL,
+    `slug`         VARCHAR(40)  NOT NULL COMMENT 'Enlace propio: /e/{slug}',
+    `code`         VARCHAR(12)  NOT NULL COMMENT 'Código corto, p. ej. RAUL-48',
+    `specialties`  VARCHAR(255) NULL DEFAULT NULL COMMENT 'Claves separadas por comas',
+    `bio`          VARCHAR(200) NULL DEFAULT NULL,
+    `photo_path`   VARCHAR(255) NULL DEFAULT NULL COMMENT 'Ruta relativa de la foto (uploads/progreso/{id}/...)',
+    `created_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`user_id`),
+    UNIQUE KEY `uq_coach_profiles_slug` (`slug`),
+    UNIQUE KEY `uq_coach_profiles_code` (`code`),
+    CONSTRAINT `fk_coach_profiles_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- coach_invites: invitaciones por email (también a quien aún no tiene
+-- cuenta). El correo lleva el enlace /e/{slug}; al aceptar se marca.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `coach_invites`;
+CREATE TABLE `coach_invites` (
+    `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `coach_id`     INT UNSIGNED NOT NULL,
+    `email`        VARCHAR(190) NOT NULL,
+    `status`       ENUM('pending','accepted','cancelled') NOT NULL DEFAULT 'pending',
+    `send_count`   TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    `created_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `last_sent_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `accepted_at`  DATETIME NULL DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_coach_invites_pair` (`coach_id`, `email`),
+    KEY `idx_coach_invites_email` (`email`, `status`),
+    CONSTRAINT `fk_coach_invites_coach`
+        FOREIGN KEY (`coach_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -1452,6 +1504,7 @@ CREATE TABLE `coach_programs` (
     `coach_id`    INT UNSIGNED NOT NULL,
     `name`        VARCHAR(120) NOT NULL,
     `weeks`       TINYINT UNSIGNED NOT NULL DEFAULT 4 COMMENT 'Entre 4 y 12',
+    `open_ended`  TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = sin fin: no se termina nunca',
     `description` TEXT NULL DEFAULT NULL,
     `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -1498,6 +1551,11 @@ CREATE TABLE `program_assignments` (
     `current_week`     TINYINT UNSIGNED NOT NULL DEFAULT 1,
     `status`           ENUM('active','finished','cancelled') NOT NULL DEFAULT 'active',
     `last_advanced_on` DATE NULL DEFAULT NULL COMMENT 'Última vez que el cron avanzó de semana',
+    -- alta-entrenador: lo que el entrenador fija al mandar el programa.
+    `target_kcal`      SMALLINT UNSIGNED NULL DEFAULT NULL COMMENT 'Calorías al día que propone el entrenador',
+    `target_protein_g` SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `checkin_day`      TINYINT UNSIGNED NULL DEFAULT NULL COMMENT '1 = lunes … 7 = domingo',
+    `welcome_message`  VARCHAR(1000) NULL DEFAULT NULL,
     `created_at`       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     KEY `idx_program_assignments_client` (`client_id`, `status`),

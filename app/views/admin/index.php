@@ -36,6 +36,7 @@ $tiposIa = [
 $maxAltas = max(1, max(array_map(static fn (array $s): int => $s['altas'], $signups)));
 $totalIa  = array_sum(array_map(static fn (array $r): int => (int) $r['peticiones'], $aiByType));
 ?>
+<div class="soc soc--wide soc-admin">
 <div class="page-head">
     <div class="page-head__main">
         <?= back_link('/', 'Inicio') ?>
@@ -46,6 +47,8 @@ $totalIa  = array_sum(array_map(static fn (array $r): int => (int) $r['peticione
         </p>
     </div>
 </div>
+
+<?php $tab = 'resumen'; require VIEWS_PATH . '/admin/_tabs.php'; ?>
 
 <!-- Resumen -->
 <section class="card">
@@ -327,3 +330,4 @@ $totalIa  = array_sum(array_map(static fn (array $r): int => (int) $r['peticione
         <?= icon('shield') ?> Ver el registro de auditoría
     </a>
 </section>
+</div>

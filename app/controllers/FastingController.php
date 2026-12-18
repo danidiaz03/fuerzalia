@@ -30,7 +30,50 @@ final class FastingController extends Controller
             'target'        => $target,
             'open'          => FastingWindow::openFor($userId),
             'history'       => FastingWindow::history($userId, 14),
+            'customHours'   => (int) ($user['fasting_custom_hours'] ?? 0),
         ]);
+    }
+
+    /**
+     * POST /nutricion/ayuno/protocolo
+     *
+     * Rediseño: el protocolo se elige en la propia pantalla del ayuno
+     * (antes solo en el perfil). Misma validación que el perfil.
+     */
+    public function protocol(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+
+        $v        = new Validator($_POST);
+        $protocol = (string) $v->value('fasting_protocol', 'none');
+
+        if (!isset(FastingWindow::PROTOCOLS[$protocol])) {
+            flash('error', 'Elige un protocolo válido.');
+            redirect('/nutricion/ayuno');
+        }
+
+        $customHours = null;
+
+        if ($protocol === 'custom') {
+            $customHours = $v->int('fasting_custom_hours');
+
+            if ($customHours === null || $customHours < FastingWindow::MIN_CUSTOM_HOURS || $customHours > FastingWindow::MAX_CUSTOM_HOURS) {
+                flash('error', sprintf(
+                    'Indica un número de horas entre %d y %d.',
+                    FastingWindow::MIN_CUSTOM_HOURS,
+                    FastingWindow::MAX_CUSTOM_HOURS
+                ));
+                redirect('/nutricion/ayuno');
+            }
+        }
+
+        User::updateFastingProtocol($userId, $protocol, $customHours);
+
+        flash('success', $protocol === 'none'
+            ? 'Ayuno intermitente desactivado.'
+            : 'Protocolo guardado: ' . FastingWindow::PROTOCOL_LABELS[$protocol] . '.');
+        redirect('/nutricion/ayuno');
     }
 
     /** POST /nutricion/ayuno/empezar */

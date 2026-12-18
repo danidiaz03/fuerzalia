@@ -17,11 +17,11 @@ $planId = (int) $plan['id'];
     <div class="page-head__main">
         <?= back_link('/ia/dietas/' . $planId, $plan['name']) ?>
         <h1 class="page-title">Lista de la compra</h1>
-        <p class="page-lead">
-            Todo lo que hace falta para <?= e($plan['name']) ?>, con los gramos ya sumados
-            de los <?= e(plural(count($list['days']), 'día', 'días')) ?> del plan.
-        </p>
     </div>
+    <p class="page-lead">
+        Todo lo que hace falta para <?= e($plan['name']) ?>, con los gramos ya sumados
+        de los <?= e(plural(count($list['days']), 'día', 'días')) ?> del plan.
+    </p>
 </div>
 
 <?php if ($list['categories'] === []) : ?>

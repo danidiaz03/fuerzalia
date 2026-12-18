@@ -18,22 +18,148 @@ $fridgeText = implode(', ', $ingredients);
 ?>
 <div class="page-head">
     <div class="page-head__main">
-        <?= back_link('/nutricion', 'Diario') ?>
-        <h1 class="page-title">Mis recetas</h1>
-        <p class="page-lead">Una receta agrupa varios alimentos y calcula los macros por ración. Después la añades al diario de una sola vez.</p>
+        <?= back_link('/nutricion', 'Comida') ?>
+        <h1 class="page-title">Recetas</h1>
     </div>
 </div>
 
+<div class="nrc">
+    <p class="ntp-lead">Una receta junta varios alimentos y calcula cada ración. Luego la añades al diario de una vez.</p>
+
+    <details class="sheet nd-sheet nrc-new" <?= has_error('name') || has_error('servings') ? 'open' : '' ?>>
+        <summary class="sheet__trigger btn btn--primary btn--block"><?= icon('plus') ?> Nueva receta</summary>
+        <div class="sheet__panel" role="dialog" aria-label="Nueva receta">
+            <div class="sheet__head nd-sheet__head">
+                <h2 class="sheet__title">Nueva receta</h2>
+                <button type="button" class="nd-sq nd-sq--sf" data-sheet-close aria-label="Cerrar"><?= icon('x') ?></button>
+            </div>
+            <form method="post" action="<?= e(url('/nutricion/recetas')) ?>" class="nd-form" novalidate>
+                <?= csrf_field() ?>
+                <div class="field">
+                    <label for="name">Nombre</label>
+                    <input type="text" id="name" name="name" maxlength="180" required enterkeyhint="next"
+                           placeholder="Tuppers de pollo con arroz"
+                           value="<?= e(old('name')) ?>"
+                           class="<?= has_error('name') ? 'has-error' : '' ?>">
+                    <?php if (has_error('name')) : ?><p class="field__error"><?= e(error_for('name')) ?></p><?php endif; ?>
+                </div>
+                <div class="field">
+                    <label for="servings">¿Cuántas raciones salen?</label>
+                    <input type="number" id="servings" name="servings" min="0.25" max="99" step="0.25" required inputmode="decimal"
+                           value="<?= e(old('servings', '4')) ?>"
+                           class="<?= has_error('servings') ? 'has-error' : '' ?>">
+                    <?php if (has_error('servings')) : ?><p class="field__error"><?= e(error_for('servings')) ?></p><?php endif; ?>
+                </div>
+                <div class="field">
+                    <label for="instructions">Cómo se hace (opcional)</label>
+                    <textarea id="instructions" name="instructions" rows="3" maxlength="5000"><?= e(old('instructions')) ?></textarea>
+                </div>
+                <button type="submit" class="btn btn--primary btn--block">Crear y añadir ingredientes</button>
+            </form>
+        </div>
+    </details>
+
+    <section class="nfo-block" aria-labelledby="nrc-saved">
+        <h2 class="nd-h2" id="nrc-saved">Tus recetas</h2>
+        <?php if ($recipes === []) : ?>
+            <p class="nfo-empty">Todavía no tienes recetas.</p>
+        <?php else : ?>
+            <ul class="nd-list nd-list--card">
+                <?php foreach ($recipes as $recipe) : ?>
+                    <?php
+                    $rid       = (string) $recipe['id'];
+                    $servings  = max(0.25, (float) $recipe['servings']);
+                    $perKcal   = ((float) $recipe['total_kcal']) / $servings;
+                    $batch     = ($batches ?? [])[(int) $recipe['id']] ?? null;
+                    ?>
+                    <li class="nd-list__row" id="receta-<?= e($rid) ?>">
+                        <a class="nd-list__main" href="<?= e(url('/nutricion/recetas/' . $rid)) ?>">
+                            <span class="nd-list__t"><?= e($recipe['name']) ?></span>
+                            <span class="nd-list__s">
+                                1 ración · <?= e(format_number($perKcal, 0)) ?> kcal
+                                · salen <?= e(format_number($servings, $servings == floor($servings) ? 0 : 2)) ?>
+                            </span>
+                            <?php if ($batch !== null) : ?>
+                                <span class="nrc-batch<?= $batch['stale'] ? ' is-stale' : '' ?>">
+                                    <?= icon($batch['stale'] ? 'alert' : 'check') ?>
+                                    <?= e(RecipeBatch::describe($batch)) ?><?php if ($batch['stale']) : ?> · lleva <?= e(plural((int) $batch['days'], 'día', 'días')) ?> hecha<?php endif; ?>
+                                </span>
+                            <?php endif; ?>
+                        </a>
+                        <details class="sheet nd-sheet nrc-more">
+                            <summary class="sheet__trigger nd-sq nd-sq--bg" aria-label="Opciones de <?= e($recipe['name']) ?>"><?= icon('more') ?></summary>
+                            <div class="sheet__panel" role="dialog" aria-label="Opciones de <?= e($recipe['name']) ?>">
+                                <div class="sheet__head nd-sheet__head">
+                                    <span class="nd-sheet__titles">
+                                        <span class="nd-sheet__kicker">Receta</span>
+                                        <h3 class="sheet__title"><?= e($recipe['name']) ?></h3>
+                                    </span>
+                                    <button type="button" class="nd-sq nd-sq--sf" data-sheet-close aria-label="Cerrar"><?= icon('x') ?></button>
+                                </div>
+                                <form method="post" action="<?= e(url('/nutricion/recetas/' . $rid . '/al-diario')) ?>" class="nd-form">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="entry_date" value="<?= e($today) ?>">
+                                    <fieldset class="nd-fieldset">
+                                        <legend class="nd-label">¿En qué comida?</legend>
+                                        <div class="nd-seg">
+                                            <?php foreach ($mealTypes as $mealKey => $mealLabel) : ?>
+                                                <label><input type="radio" name="meal_type" value="<?= e($mealKey) ?>" <?= $mealKey === $defaultMeal ? 'checked' : '' ?>><span><?= e($mealLabel) ?></span></label>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </fieldset>
+                                    <span class="nd-label">¿Cuántas raciones?</span>
+                                    <div class="nd-stepper" data-stepper>
+                                        <button type="button" class="nd-stepper__btn" data-step="-0.5" aria-label="Media ración menos"><?= icon('minus') ?></button>
+                                        <label class="nd-stepper__field"><span class="sr-only">Raciones</span>
+                                            <input type="number" name="servings" min="0.1" max="50" step="0.1" inputmode="decimal" value="1">
+                                            <span class="nd-stepper__unit">rac.</span></label>
+                                        <button type="button" class="nd-stepper__btn" data-step="0.5" aria-label="Media ración más"><?= icon('plus') ?></button>
+                                    </div>
+                                    <button type="submit" class="btn btn--primary btn--block"><?= icon('plus') ?> Añadir al diario de hoy</button>
+                                </form>
+                                <a class="btn btn--secondary btn--block" href="<?= e(url('/nutricion/recetas/' . $rid)) ?>"><?= icon('edit') ?> Ver y cambiar la receta</a>
+                                <details class="nd-fold">
+                                    <summary>La he cocinado</summary>
+                                    <form method="post" action="<?= e(url('/nutricion/recetas/' . $rid . '/cocinada')) ?>" class="nd-form">
+                                        <?= csrf_field() ?>
+                                        <div class="nd-form__two">
+                                            <div class="field">
+                                                <label for="batch-serv-<?= e($rid) ?>">Raciones hechas</label>
+                                                <input type="number" id="batch-serv-<?= e($rid) ?>" name="servings_total" min="0.25" max="99" step="0.25" inputmode="decimal"
+                                                       value="<?= e(number_value($servings, 2)) ?>">
+                                            </div>
+                                            <div class="field">
+                                                <label for="batch-day-<?= e($rid) ?>">Día</label>
+                                                <input type="date" id="batch-day-<?= e($rid) ?>" name="cooked_on" value="<?= e($today) ?>" max="<?= e($today) ?>">
+                                            </div>
+                                        </div>
+                                        <p class="field__hint">Cada vez que la apuntes en el diario se descuentan raciones.</p>
+                                        <button type="submit" class="btn btn--secondary btn--block"><?= icon('check') ?> Guardar la tanda</button>
+                                    </form>
+                                </details>
+                                <form method="post" action="<?= e(url('/nutricion/recetas/' . $rid . '/borrar')) ?>"
+                                      data-confirm="Se borrará la receta «<?= e($recipe['name']) ?>». Las comidas ya registradas en el diario se conservan. ¿Continuar?">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="btn btn--danger btn--block"><?= icon('trash') ?> Borrar la receta</button>
+                                </form>
+                            </div>
+                        </details>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
+
 <!-- ¿Qué tienes en la nevera? -->
-<section class="card fridge" id="nevera">
-    <h2 class="card__title">¿Qué tienes en la nevera?</h2>
-    <p class="card__note">
+<section class="nrc-fridge fridge" id="nevera" aria-labelledby="nevera-title">
+    <h2 class="nd-h2" id="nevera-title">¿Qué tienes en la nevera?</h2>
+    <p class="field__hint">
         Escribe los ingredientes separados por comas. Primero busco entre tus recetas
         las que más aprovechan lo que tienes.
     </p>
 
-    <form method="get" action="<?= e(url('/nutricion/recetas')) ?>" class="fridge__form" data-fridge>
-        <div class="field field--wide">
+    <form method="get" action="<?= e(url('/nutricion/recetas')) ?>" class="fridge__form nd-form" data-fridge>
+        <div class="field">
             <label for="tengo">Ingredientes</label>
             <input type="text" id="tengo" name="tengo" maxlength="500" autocomplete="off"
                    placeholder="huevo, arroz, calabacín…" value="<?= e($fridgeText) ?>"
@@ -44,8 +170,8 @@ $fridgeText = implode(', ', $ingredients);
         <!-- Los chips los pinta nutricion-avanzada.js; sin JavaScript se ve el texto tal cual -->
         <div class="chip-row fridge__chips" data-fridge-chips hidden></div>
 
-        <div class="field field--actions">
-            <button type="submit" class="btn btn--primary btn--sm"><?= icon('search') ?> Buscar recetas</button>
+        <div>
+            <button type="submit" class="btn btn--secondary btn--block"><?= icon('search') ?> Buscar recetas</button>
         </div>
     </form>
 
@@ -165,146 +291,7 @@ $fridgeText = implode(', ', $ingredients);
     <?php endif; ?>
 </section>
 
-<section class="card">
-    <h2 class="card__title">Nueva receta</h2>
+</div>
 
-    <form method="post" action="<?= e(url('/nutricion/recetas')) ?>" novalidate>
-        <?= csrf_field() ?>
-
-        <div class="field-row">
-            <div class="field">
-                <label for="name">Nombre</label>
-                <input type="text" id="name" name="name" maxlength="180" required
-                       placeholder="Tuppers de pollo con arroz"
-                       value="<?= e(old('name')) ?>"
-                       class="<?= has_error('name') ? 'has-error' : '' ?>">
-                <?php if (has_error('name')) : ?><p class="field__error"><?= e(error_for('name')) ?></p><?php endif; ?>
-            </div>
-
-            <div class="field">
-                <label for="servings">¿En cuántas raciones sale?</label>
-                <input type="number" id="servings" name="servings" min="0.25" max="99" step="0.25" required
-                       value="<?= e(old('servings', '4')) ?>"
-                       class="<?= has_error('servings') ? 'has-error' : '' ?>">
-                <?php if (has_error('servings')) : ?><p class="field__error"><?= e(error_for('servings')) ?></p><?php endif; ?>
-            </div>
-        </div>
-
-        <div class="field">
-            <label for="instructions">Preparación (opcional)</label>
-            <textarea id="instructions" name="instructions" rows="3" maxlength="5000"><?= e(old('instructions')) ?></textarea>
-        </div>
-
-        <button type="submit" class="btn btn--primary">Crear receta</button>
-    </form>
-</section>
-
-<section class="card">
-    <h2 class="card__title">Guardadas</h2>
-
-    <?php if ($recipes === []) : ?>
-        <p class="empty-state">Todavía no tienes recetas.</p>
-    <?php else : ?>
-        <ul class="list">
-            <?php foreach ($recipes as $recipe) : ?>
-                <?php
-                $servings  = max(0.25, (float) $recipe['servings']);
-                $perKcal   = ((float) $recipe['total_kcal']) / $servings;
-                $perWeight = ((float) $recipe['total_weight_g']) / $servings;
-                ?>
-                <?php $batch = ($batches ?? [])[(int) $recipe['id']] ?? null; ?>
-                <li class="list__item list__item--stacked" id="receta-<?= e((string) $recipe['id']) ?>">
-                    <div>
-                        <a class="list__title" href="<?= e(url('/nutricion/recetas/' . $recipe['id'])) ?>">
-                            <?= e($recipe['name']) ?>
-                        </a>
-                        <p class="list__meta">
-                            <?= e(plural((int) $recipe['items_count'], 'ingrediente', 'ingredientes')) ?>
-                            · <?= e(plural($servings, 'ración', 'raciones', $servings == floor($servings) ? 0 : 2)) ?>
-                            · <strong><?= e(format_number($perKcal, 0)) ?> kcal/ración</strong>
-                            (<?= e(format_number($perWeight, 0)) ?> g)
-                        </p>
-
-                        <!-- comer-mejor: batch cooking -->
-                        <?php if ($batch !== null) : ?>
-                            <p class="batch-note<?= $batch['stale'] ? ' batch-note--stale' : '' ?>">
-                                <?= icon($batch['stale'] ? 'alert' : 'check-circle') ?>
-                                <?= e(RecipeBatch::describe($batch)) ?><?php if ($batch['stale']) : ?>.
-                                    Lleva <?= e(plural((int) $batch['days'], 'día', 'días')) ?> hecha: échale un ojo antes de comértela<?php endif; ?>.
-                            </p>
-                        <?php endif; ?>
-
-                        <details class="batch-form">
-                            <summary class="btn-link"><?= icon('flame') ?> Marcar como cocinada</summary>
-                            <form method="post" action="<?= e(url('/nutricion/recetas/' . $recipe['id'] . '/cocinada')) ?>"
-                                  class="target-form">
-                                <?= csrf_field() ?>
-
-                                <div class="field">
-                                    <label for="batch-serv-<?= e((string) $recipe['id']) ?>">Raciones cocinadas</label>
-                                    <input type="number" id="batch-serv-<?= e((string) $recipe['id']) ?>"
-                                           name="servings_total" min="0.25" max="99" step="0.25" inputmode="decimal"
-                                           value="<?= e(number_value($servings, 2)) ?>">
-                                </div>
-
-                                <div class="field">
-                                    <label for="batch-day-<?= e((string) $recipe['id']) ?>">Día</label>
-                                    <input type="date" id="batch-day-<?= e((string) $recipe['id']) ?>"
-                                           name="cooked_on" value="<?= e($today) ?>" max="<?= e($today) ?>">
-                                </div>
-
-                                <div class="field field--actions">
-                                    <button type="submit" class="btn btn--secondary btn--sm">Guardar tanda</button>
-                                </div>
-
-                                <p class="field__hint">
-                                    Cada vez que registres esta receta en el diario se irán descontando raciones.
-                                </p>
-                            </form>
-                        </details>
-                    </div>
-
-                    <div class="list__actions">
-                        <form method="post" action="<?= e(url('/nutricion/recetas/' . $recipe['id'] . '/al-diario')) ?>"
-                              class="target-form">
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="entry_date" value="<?= e($today) ?>">
-
-                            <div class="field">
-                                <label class="sr-only" for="meal-<?= e((string) $recipe['id']) ?>">Comida</label>
-                                <select id="meal-<?= e((string) $recipe['id']) ?>" name="meal_type">
-                                    <?php foreach ($mealTypes as $mealKey => $mealLabel) : ?>
-                                        <option value="<?= e($mealKey) ?>" <?= $mealKey === $defaultMeal ? 'selected' : '' ?>>
-                                            <?= e($mealLabel) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-
-                            <div class="field">
-                                <label class="sr-only" for="serv-<?= e((string) $recipe['id']) ?>">Raciones</label>
-                                <input type="number" id="serv-<?= e((string) $recipe['id']) ?>" name="servings"
-                                       min="0.1" max="50" step="0.1" inputmode="decimal" value="1">
-                            </div>
-
-                            <button type="submit" class="btn btn--secondary btn--sm">
-                                <?= icon('plus') ?> Al diario
-                            </button>
-                        </form>
-
-                        <a class="btn btn--ghost btn--sm" href="<?= e(url('/nutricion/recetas/' . $recipe['id'])) ?>"><?= icon('edit') ?> Editar</a>
-
-                        <form method="post" action="<?= e(url('/nutricion/recetas/' . $recipe['id'] . '/borrar')) ?>"
-                              class="inline-form"
-                              data-confirm="Se borrará la receta «<?= e($recipe['name']) ?>». Las comidas ya registradas en el diario se conservan. ¿Continuar?">
-                            <?= csrf_field() ?>
-                            <button type="submit" class="btn-link btn-link--danger" aria-label="Borrar receta" title="Borrar receta"><?= icon('trash') ?></button>
-                        </form>
-                    </div>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-</section>
-
+<script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>
 <script src="<?= e(asset('js/nutricion-avanzada.js')) ?>" defer></script>

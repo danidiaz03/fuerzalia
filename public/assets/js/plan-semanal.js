@@ -15,7 +15,56 @@
         return !!(window.Fuerzalia && window.Fuerzalia.apiFetch);
     }
 
+    /**
+     * En el móvil, un día cada vez: pestañas L M X J V S D. Empieza por el
+     * día de la casilla que se está rellenando, por hoy o por el lunes.
+     * En escritorio (≥ 900 px) se ven los siete y las pestañas se ocultan.
+     */
+    function setupTabs() {
+        const tabs = document.querySelector('[data-plan-tabs]');
+        const days = document.querySelectorAll('[data-plan-day]');
+        if (!tabs || !days.length) {
+            return;
+        }
+        const buttons = tabs.querySelectorAll('[data-plan-tab]');
+        tabs.hidden = false;
+        document.documentElement.classList.add('has-plan-tabs');
+
+        function show(date) {
+            buttons.forEach(function (button) {
+                const on = button.getAttribute('data-plan-tab') === date;
+                button.setAttribute('aria-selected', on ? 'true' : 'false');
+                button.tabIndex = on ? 0 : -1;
+            });
+            days.forEach(function (day) {
+                day.classList.toggle('is-current', day.getAttribute('data-plan-day') === date);
+            });
+        }
+
+        buttons.forEach(function (button, i) {
+            button.addEventListener('click', function () { show(button.getAttribute('data-plan-tab')); });
+            button.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+                    return;
+                }
+                const next = buttons[(i + (event.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
+                next.focus();
+                show(next.getAttribute('data-plan-tab'));
+            });
+        });
+
+        const params = new URLSearchParams(window.location.search);
+        const today = document.querySelector('.plan-day--today');
+        let start = params.get('dia');
+        if (!start || !document.querySelector('[data-plan-day="' + start + '"]')) {
+            start = today ? today.getAttribute('data-plan-day') : days[0].getAttribute('data-plan-day');
+        }
+        show(start);
+    }
+
     function init() {
+        setupTabs();
+
         const grid = document.querySelector('[data-plan-grid]');
 
         if (!grid || !hasApi()) {

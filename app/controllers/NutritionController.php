@@ -68,6 +68,8 @@ final class NutritionController extends Controller
             'stimulants'    => StimulantLog::forDay($userId, $date),
             'planned'       => MealEntry::plannedCount($userId, $date),
             'dayStrip'      => $this->dayStrip($userId, $date, (int) ($this->targetsFrom($profile)['kcal'] ?? 0)),
+            // «Repetir un menú»: los tres días anteriores, con lo que se comió.
+            'recentDays'    => $this->recentDays($userId, $date),
         ]);
     }
 
@@ -251,16 +253,26 @@ final class NutritionController extends Controller
         $v        = new Validator($data);
         $quantity = $v->float('quantity');
 
-        if ($quantity === null || $quantity <= 0) {
+        // Rediseño: la hoja de editar también mueve la entrada a otra comida.
+        $meal  = (string) $v->value('meal_type', '');
+        $moved = isset(MealEntry::MEAL_TYPES[$meal]) && $meal !== (string) $entry['meal_type'];
+
+        if (($quantity === null || $quantity <= 0) && !$moved) {
             $this->respond(false, 'Indica una cantidad válida.', '/nutricion?fecha=' . $entry['entry_date']);
         }
 
-        MealEntry::updateQuantity((int) $id, $userId, $quantity);
+        if ($quantity !== null && $quantity > 0) {
+            MealEntry::updateQuantity((int) $id, $userId, $quantity);
+        }
+
+        if ($moved) {
+            Database::update('meal_entries', ['meal_type' => $meal], ['id' => (int) $id, 'user_id' => $userId]);
+        }
 
         // comer-mejor: tocar la cantidad de algo planificado es darlo por comido.
         MealEntry::confirmPlanned((int) $id, $userId);
 
-        $this->afterChange($userId, (string) $entry['entry_date'], 'Cantidad actualizada.');
+        $this->afterChange($userId, (string) $entry['entry_date'], $moved ? 'Movido a ' . mb_strtolower(MealEntry::MEAL_TYPES[$meal]) . '.' : 'Cantidad actualizada.');
     }
 
     /** POST /nutricion/comidas/{id}/borrar */
@@ -577,19 +589,39 @@ final class NutritionController extends Controller
         $userId = (int) $user['id'];
 
         $profile = UserProfile::forUser($userId);
-        $from    = date('Y-m-d', strtotime('-6 days'));
 
-        $this->pageTitle = 'Resumen semanal';
+        // Rediseño: la semana de lunes a domingo, con flechas para ir atrás.
+        // ?semana=-1 es la anterior; nunca se pasa de la de hoy.
+        $offset = min(0, max(-104, (int) input('semana', 0)));
+        $monday = date('Y-m-d', strtotime('monday this week ' . $offset . ' weeks'));
+        $sunday = date('Y-m-d', strtotime($monday . ' +6 days'));
+        $from   = $monday;
+        $to     = min($sunday, today());
+
+        $water = [];
+        foreach (Database::fetchAll(
+            'SELECT log_date, SUM(ml) AS ml FROM water_logs
+             WHERE user_id = ? AND log_date BETWEEN ? AND ? GROUP BY log_date',
+            [$userId, $from, $to]
+        ) as $waterRow) {
+            $water[(string) $waterRow['log_date']] = (int) $waterRow['ml'];
+        }
+
+        $this->pageTitle = 'Tu semana';
         $this->render('nutrition/week', [
             'from'    => $from,
-            'to'      => today(),
-            'rows'    => MealEntry::totalsBetween($userId, $from, today()),
+            'to'      => $to,
+            'monday'  => $monday,
+            'offset'  => $offset,
+            'rows'    => MealEntry::totalsBetween($userId, $from, $to),
             'average' => MealEntry::averageLastDays($userId, 7),
             'targets' => $this->targetsFrom($profile),
+            'water'   => $water,
+            'waterGoal' => (int) ($user['water_goal_ml'] ?? 2000),
 
             // --- comer-mejor ---
-            'budget'     => WeeklyBudgetService::forUser($userId),
-            'stimulants' => StimulantLog::totalsBetween($userId, $from, today()),
+            'budget'     => $offset === 0 ? WeeklyBudgetService::forUser($userId) : null,
+            'stimulants' => StimulantLog::totalsBetween($userId, $from, $to),
         ]);
     }
 
@@ -747,6 +779,31 @@ final class NutritionController extends Controller
             'prevWeek' => date('Y-m-d', strtotime($date . ' -7 days')),
             'nextWeek' => $nextMonday <= $limit ? min($limit, date('Y-m-d', strtotime($date . ' +7 days'))) : null,
         ];
+    }
+
+    /**
+     * Los tres días anteriores al que se mira, con sus calorías, para
+     * elegir de un toque cuál copiar en «Repetir un menú».
+     *
+     * @return array<int, array{date:string, kcal:int}>
+     */
+    private function recentDays(int $userId, string $date): array
+    {
+        $from = date('Y-m-d', strtotime($date . ' -3 days'));
+        $to   = date('Y-m-d', strtotime($date . ' -1 day'));
+
+        $kcalByDay = [];
+        foreach (MealEntry::totalsBetween($userId, $from, $to) as $row) {
+            $kcalByDay[(string) $row['entry_date']] = (int) round((float) $row['kcal']);
+        }
+
+        $days = [];
+        for ($i = 1; $i <= 3; $i++) {
+            $day    = date('Y-m-d', strtotime($date . ' -' . $i . ' days'));
+            $days[] = ['date' => $day, 'kcal' => $kcalByDay[$day] ?? 0];
+        }
+
+        return $days;
     }
 
     /** Fecha pedida por el usuario, validada y nunca en el futuro lejano. */

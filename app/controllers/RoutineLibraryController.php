@@ -67,7 +67,26 @@ final class RoutineLibraryController extends Controller
             . ($result['adopted'] > 0
                 ? ' ' . plural($result['adopted'], 'ejercicio nuevo se ha', 'ejercicios nuevos se han') . ' añadido a tu catálogo.'
                 : ''));
-        redirect('/gym/rutinas/' . $result['routine_id']);
+        redirect('/gym/rutinas/' . $result['routine_id'] . '?copiada=1');
+    }
+
+    /** GET /gym/biblioteca/plantillas/{key} — ver una plantilla antes de copiarla */
+    public function showTemplate(string $key): void
+    {
+        $this->requireAuth();
+
+        if (!RoutineTemplateService::exists($key)) {
+            flash('error', 'Esa plantilla no existe.');
+            redirect('/gym/biblioteca');
+        }
+
+        $template = RoutineTemplateService::TEMPLATES[$key];
+
+        $this->pageTitle = $template['name'];
+        $this->render('gym/library-template', [
+            'key'      => $key,
+            'template' => $template,
+        ]);
     }
 
     /** POST /gym/biblioteca/plantillas/{key} — una de las plantillas de Fuerzalia */
@@ -86,7 +105,7 @@ final class RoutineLibraryController extends Controller
             . ($result['skipped'] !== []
                 ? ' No estaban en el catálogo: ' . implode(', ', $result['skipped']) . '.'
                 : ''));
-        redirect('/gym/rutinas/' . $result['routine_id']);
+        redirect('/gym/rutinas/' . $result['routine_id'] . '?copiada=1');
     }
 
     /** POST /gym/rutinas/{id}/publicar */

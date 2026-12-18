@@ -40,38 +40,71 @@ final class CoachService
     /**
      * Resumen de los últimos 7 días de un cliente.
      *
+     * alta-entrenador: solo se mira lo que el cliente comparte. Lo que no
+     * comparte sale como null («no lo comparte») y el porcentaje se hace
+     * con las partes que sí se ven. Sin $shares (null) no se lee nada.
+     *
+     * @param array<string, bool>|null $shares CoachClient::shares()
      * @return array{
-     *     entrenos:int, planificados:int, dias_comidas:int,
+     *     entrenos:int|null, planificados:int, dias_comidas:int|null,
      *     peso:float|null, peso_fecha:string|null, tendencia:float|null,
-     *     porcentaje:int, nivel:string, etiqueta:string
+     *     porcentaje:int|null, nivel:string, etiqueta:string,
+     *     ultimo_entreno:string|null,
+     *     ve_entrenos:bool, ve_comidas:bool, ve_peso:bool
      * }
      */
-    public static function adherence(int $clientId): array
+    public static function adherence(int $clientId, ?array $shares = null): array
     {
+        $veEntrenos = (bool) ($shares['share_workouts'] ?? false);
+        $veComidas  = (bool) ($shares['share_meals'] ?? false);
+        $vePeso     = (bool) ($shares['share_body'] ?? false);
+
         $desde = date('Y-m-d', strtotime('-' . (self::DIAS - 1) . ' days'));
 
-        $entrenos = (int) Database::value(
-            'SELECT COUNT(*) FROM workout_sessions
-             WHERE user_id = ? AND session_date >= ?',
-            [$clientId, $desde]
-        );
+        $entrenos      = null;
+        $ultimoEntreno = null;
 
-        $diasComidas = (int) Database::value(
-            'SELECT COUNT(DISTINCT entry_date) FROM meal_entries
-             WHERE user_id = ? AND entry_date >= ?',
-            [$clientId, $desde]
-        );
+        if ($veEntrenos) {
+            $entrenos = (int) Database::value(
+                'SELECT COUNT(*) FROM workout_sessions
+                 WHERE user_id = ? AND session_date >= ?',
+                [$clientId, $desde]
+            );
+            $ultimoEntreno = Database::value(
+                'SELECT MAX(session_date) FROM workout_sessions WHERE user_id = ?',
+                [$clientId]
+            );
+        }
+
+        $diasComidas = $veComidas
+            ? (int) Database::value(
+                'SELECT COUNT(DISTINCT entry_date) FROM meal_entries
+                 WHERE user_id = ? AND entry_date >= ?',
+                [$clientId, $desde]
+            )
+            : null;
 
         $planificados = self::plannedSessions($clientId);
-        $ultimoPeso   = BodyWeight::latest($clientId);
+        $ultimoPeso   = $vePeso ? BodyWeight::latest($clientId) : null;
 
         // Dos mitades con el mismo peso: entrenar y apuntar lo que come.
         // Cada una se corta en 1 para que pasarse no compense la otra.
-        $parteEntrenos = $planificados > 0 ? min(1.0, $entrenos / $planificados) : 0.0;
-        $parteComidas  = min(1.0, $diasComidas / self::DIAS);
-        $porcentaje    = (int) round((($parteEntrenos + $parteComidas) / 2) * 100);
+        $partes = [];
 
-        if ($porcentaje >= 75) {
+        if ($entrenos !== null) {
+            $partes[] = $planificados > 0 ? min(1.0, $entrenos / $planificados) : 0.0;
+        }
+
+        if ($diasComidas !== null) {
+            $partes[] = min(1.0, $diasComidas / self::DIAS);
+        }
+
+        $porcentaje = $partes === [] ? null : (int) round((array_sum($partes) / count($partes)) * 100);
+
+        if ($porcentaje === null) {
+            $nivel    = 'oculto';
+            $etiqueta = 'No comparte entrenos ni comidas';
+        } elseif ($porcentaje >= 75) {
             $nivel    = 'bien';
             $etiqueta = 'Al día';
         } elseif ($porcentaje >= 40) {
@@ -83,15 +116,19 @@ final class CoachService
         }
 
         return [
-            'entrenos'     => $entrenos,
-            'planificados' => $planificados,
-            'dias_comidas' => $diasComidas,
-            'peso'         => $ultimoPeso !== null ? (float) $ultimoPeso['weight_kg'] : null,
-            'peso_fecha'   => $ultimoPeso !== null ? (string) $ultimoPeso['measured_on'] : null,
-            'tendencia'    => BodyWeight::change($clientId, 30),
-            'porcentaje'   => $porcentaje,
-            'nivel'        => $nivel,
-            'etiqueta'     => $etiqueta,
+            'entrenos'       => $entrenos,
+            'planificados'   => $planificados,
+            'dias_comidas'   => $diasComidas,
+            'peso'           => $ultimoPeso !== null ? (float) $ultimoPeso['weight_kg'] : null,
+            'peso_fecha'     => $ultimoPeso !== null ? (string) $ultimoPeso['measured_on'] : null,
+            'tendencia'      => $vePeso ? BodyWeight::change($clientId, 30) : null,
+            'porcentaje'     => $porcentaje,
+            'nivel'          => $nivel,
+            'etiqueta'       => $etiqueta,
+            'ultimo_entreno' => $ultimoEntreno !== null ? (string) $ultimoEntreno : null,
+            've_entrenos'    => $veEntrenos,
+            've_comidas'     => $veComidas,
+            've_peso'        => $vePeso,
         ];
     }
 
@@ -132,7 +169,7 @@ final class CoachService
 
         foreach ($clients as $index => $client) {
             $clients[$index]['adherence'] = $client['status'] === 'active'
-                ? self::adherence((int) $client['client_id'])
+                ? self::adherence((int) $client['client_id'], CoachClient::shares($client))
                 : null;
         }
 
@@ -145,20 +182,33 @@ final class CoachService
 
     /**
      * Todo lo que el entrenador puede ver de un cliente: sus últimos
-     * entrenos, cómo ha comido esta semana y cómo va el peso.
+     * entrenos, cómo ha comido esta semana y cómo va el peso, cada cosa
+     * solo si el cliente la comparte (alta-entrenador). Lo que no
+     * comparte llega vacío y la vista lo dice.
      *
      * Nada de esto incluye el email, la contraseña ni la clave de IA del
      * cliente: esos datos no salen de su cuenta.
      *
+     * @param array<string, bool>|null $shares CoachClient::shares()
      * @return array<string, mixed>
      */
-    public static function dossier(int $clientId): array
+    public static function dossier(int $clientId, ?array $shares = null): array
     {
+        $veEntrenos = (bool) ($shares['share_workouts'] ?? false);
+        $veComidas  = (bool) ($shares['share_meals'] ?? false);
+        $vePeso     = (bool) ($shares['share_body'] ?? false);
+
         $desde = date('Y-m-d', strtotime('-' . (self::DIAS - 1) . ' days'));
 
         return [
-            'adherence' => self::adherence($clientId),
-            'sessions'  => Database::fetchAll(
+            'shares'    => [
+                'workouts' => $veEntrenos,
+                'meals'    => $veComidas,
+                'body'     => $vePeso,
+                'photos'   => (bool) ($shares['share_photos'] ?? false),
+            ],
+            'adherence' => self::adherence($clientId, $shares),
+            'sessions'  => !$veEntrenos ? [] : Database::fetchAll(
                 'SELECT s.id, s.session_date, s.title, s.started_at, s.finished_at,
                         (SELECT COUNT(*) FROM workout_sets ws WHERE ws.session_id = s.id) AS sets_count,
                         (SELECT COALESCE(SUM(ws.weight_kg * ws.reps), 0) FROM workout_sets ws
@@ -167,10 +217,12 @@ final class CoachService
                  WHERE s.user_id = ?
                  ORDER BY s.session_date DESC, s.id DESC
                  LIMIT 8',
-            [$clientId]
+                [$clientId]
             ),
-            'nutrition' => MealEntry::averageLastDays($clientId, self::DIAS),
-            'mealDays'  => Database::fetchAll(
+            'nutrition' => $veComidas
+                ? MealEntry::averageLastDays($clientId, self::DIAS)
+                : ['days' => 0, 'kcal' => 0, 'protein_g' => 0, 'carbs_g' => 0, 'fat_g' => 0],
+            'mealDays'  => !$veComidas ? [] : Database::fetchAll(
                 'SELECT entry_date,
                         ROUND(SUM(kcal)) AS kcal,
                         ROUND(SUM(protein_g)) AS protein_g
@@ -180,8 +232,8 @@ final class CoachService
                  ORDER BY entry_date DESC',
                 [$clientId, $desde]
             ),
-            'weights'   => BodyWeight::history($clientId, 90),
-            'routines'  => Database::fetchAll(
+            'weights'   => $vePeso ? BodyWeight::history($clientId, 90) : [],
+            'routines'  => !$veEntrenos ? [] : Database::fetchAll(
                 'SELECT r.id, r.name, r.assigned_by, r.created_at,
                         (SELECT COUNT(*) FROM routine_days d WHERE d.routine_id = r.id) AS days_count
                  FROM routines r
@@ -190,7 +242,7 @@ final class CoachService
                  LIMIT 10',
                 [$clientId]
             ),
-            'plans'     => Database::fetchAll(
+            'plans'     => !$veComidas ? [] : Database::fetchAll(
                 'SELECT p.id, p.name, p.status, p.assigned_by, p.created_at, p.target_kcal
                  FROM diet_plans p
                  WHERE p.user_id = ?

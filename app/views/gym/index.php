@@ -1,6 +1,8 @@
 <?php
 /**
- * Portada del módulo de gimnasio.
+ * Portada del módulo de gimnasio (rediseño «Patio»): «Hoy toca» arriba,
+ * las herramientas en dos grupos de baldosas, los últimos entrenos y los
+ * récords recientes.
  *
  * @var array<int, array<string, mixed>> $routines
  * @var array<string, mixed>|null        $openSession
@@ -10,148 +12,147 @@
  * @var int                              $totalSessions
  * @var array<string, mixed>|null        $latestWeight
  * @var array<string, mixed>             $deload        DeloadService::status()
+ * @var array<string, mixed>|null        $topGain       WorkoutSet::biggestGains()[0]
  */
-?>
-<div class="page-head">
-    <div class="page-head__main">
-        <h1 class="page-title">Gimnasio</h1>
-    </div>
-</div>
 
-<?php require VIEWS_PATH . '/partials/hoy.php'; ?>
+require_once __DIR__ . '/_helpers.php';
 
-<?php require VIEWS_PATH . '/partials/descarga.php'; ?>
+// La rutina que se usa ahora: la primera activa (listForUser las ordena así).
+$gyActive = null;
+foreach ($routines as $gyRoutine) {
+    if ((int) $gyRoutine['is_active'] === 1) {
+        $gyActive = $gyRoutine;
+        break;
+    }
+}
 
-<?php
-// Herramientas en dos grupos, como iconos de aplicación con una línea que
-// dice para qué sirven. Antes eran diez botones iguales seguidos.
+$gyWeight = is_array($latestWeight ?? null) && isset($latestWeight['weight_kg'])
+    ? format_number((float) $latestWeight['weight_kg'], 1) . ' kg'
+    : 'Anota y mira la tendencia';
+
+$gyGain = is_array($topGain ?? null)
+    ? $topGain['name'] . ', +' . format_number((float) $topGain['percent'], 0) . ' %'
+    : 'Gráficas y récords';
+
 $gymTools = [
     'Entrenar' => [
-        ['/gym/rutinas',    'list',     'Mis rutinas',  'Tus días de entreno'],
-        ['/gym/biblioteca', 'book',     'Rutinas listas', 'Elige una y empieza'],
-        ['/gym/ejercicios', 'video',    'Ejercicios',   'Cómo se hace cada uno'],
-        ['/gym/movilidad',  'timer',    'Movilidad',    'Calentar y estirar'],
-        ['/gym/cardio',     'flame',    'Cardio',       'Correr, bici, nadar…'],
+        ['/gym/rutinas',    'list',     'Mis rutinas',    $gyActive !== null ? (string) $gyActive['name'] : 'Tus días de entreno'],
+        ['/gym/biblioteca', 'book',     'Rutinas listas', 'Para copiar y usar'],
+        ['/gym/ejercicios', 'dumbbell', 'Ejercicios',     'Con la técnica en vídeo'],
+        ['/gym/movilidad',  'mobility', 'Movilidad',      'Estiramientos guiados'],
+        ['/gym/cardio',     'heart',    'Cardio',         'Correr, bici, andar'],
+        ['/gym/maximos',    'target',   'Test de fuerza', 'Para ajustar tus kilos'],
     ],
     'Tu progreso' => [
-        ['/gym/progreso',   'chart',    'Progreso',     'Gráficas y récords'],
-        ['/gym/historial',  'calendar', 'Historial',    'Todos tus entrenos'],
-        ['/gym/maximos',    'target',   'Mis máximos',  'Cuánto levantas'],
-        ['/cuerpo',         'user',     'Cuerpo',       'Medidas y fotos'],
-        ['/gym/peso',       'scale',    'Peso',         'Anota y mira la tendencia'],
+        ['/gym/progreso',          'chart',    'Progreso',    $gyGain],
+        ['/gym/historial',         'clock',    'Historial',   'Todos tus entrenos'],
+        ['/gym/progreso#records',  'trophy',   'Mis máximos', 'Lo más que has levantado'],
+        ['/cuerpo',                'body',     'Cuerpo',      'Medidas y fotos'],
+        ['/gym/peso',              'scale',    'Peso',        $gyWeight],
+        ['/metas',                 'flag',     'Metas',       'Lo que quieres lograr'],
     ],
 ];
 ?>
-<?php $toolIndex = 0; ?>
-<?php foreach ($gymTools as $toolGroup => $toolList) : ?>
-    <?php $toolIndex++; ?>
-    <section class="tool-group" aria-labelledby="tg-<?= e((string) $toolIndex) ?>">
-        <h2 class="tool-group__title" id="tg-<?= e((string) $toolIndex) ?>"><?= e($toolGroup) ?></h2>
-        <div class="tool-tiles">
-            <?php foreach ($toolList as [$toolHref, $toolIcon, $toolLabel, $toolHint]) : ?>
-                <a class="tool-tile" href="<?= e(url($toolHref)) ?>">
-                    <span class="tool-tile__icon"><?= icon($toolIcon) ?></span>
-                    <span class="tool-tile__text">
-                        <strong><?= e($toolLabel) ?></strong>
-                        <small><?= e($toolHint) ?></small>
-                    </span>
-                </a>
-            <?php endforeach; ?>
-        </div>
-    </section>
-<?php endforeach; ?>
+<div class="page-head gy-ph gy-main-head">
+    <div class="page-head__main">
+        <h1 class="page-title">Gym</h1>
+    </div>
+</div>
 
-<!-- Rutinas -->
-<section class="card">
-    <div class="card__header">
-        <h2 class="card__title">Mis rutinas</h2>
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/rutinas')) ?>">Gestionar</a>
+<div class="gy-page gy-home">
+    <div class="gy-home__hoy">
+        <?php require VIEWS_PATH . '/partials/hoy.php'; ?>
+        <?php require VIEWS_PATH . '/partials/descarga.php'; ?>
     </div>
 
-    <?php if ($routines === []) : ?>
-        <p class="empty-state">
-            Todavía no tienes rutinas.
-            <a href="<?= e(url('/gym/rutinas')) ?>">Crea la primera</a> para organizar tus entrenos por días.
-        </p>
-    <?php else : ?>
-        <ul class="list">
-            <?php foreach (array_slice($routines, 0, 5) as $routine) : ?>
-                <li class="list__item">
-                    <a href="<?= e(url('/gym/rutinas/' . $routine['id'])) ?>"><?= e($routine['name']) ?></a>
-                    <span class="list__meta">
-                        <?= e((string) $routine['days_count']) ?> día<?= (int) $routine['days_count'] === 1 ? '' : 's' ?>
-                        <?php if ((int) $routine['is_active'] !== 1) : ?>
-                            · <span class="tag tag--muted">inactiva</span>
-                        <?php endif; ?>
-                    </span>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-</section>
-
-<!-- Últimos entrenos -->
-<section class="card">
-    <div class="card__header">
-        <h2 class="card__title">Últimos entrenos</h2>
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/historial')) ?>">Ver historial</a>
+    <div class="gy-home__tools">
+        <?php $toolIndex = 0; ?>
+        <?php foreach ($gymTools as $toolGroup => $toolList) : ?>
+            <?php $toolIndex++; ?>
+            <section class="gy-sec" aria-labelledby="tg-<?= e((string) $toolIndex) ?>">
+                <h2 class="gy-sec__title" id="tg-<?= e((string) $toolIndex) ?>"><?= e($toolGroup) ?></h2>
+                <div class="gy-tiles">
+                    <?php foreach ($toolList as [$toolHref, $toolIcon, $toolLabel, $toolHint]) : ?>
+                        <a class="gy-tile" href="<?= e(url($toolHref)) ?>">
+                            <span class="gy-tile__icon"><?= icon($toolIcon) ?></span>
+                            <span class="gy-tile__text">
+                                <strong><?= e($toolLabel) ?></strong>
+                                <small><?= e($toolHint) ?></small>
+                            </span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endforeach; ?>
     </div>
 
-    <?php if ($lastSessions === []) : ?>
-        <div class="empty-state">
-            <p>Aún no has registrado ningún entreno.</p>
-            <a class="btn btn--primary btn--sm" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar el primero</a>
-        </div>
-    <?php else : ?>
-        <ul class="list">
-            <?php foreach ($lastSessions as $session) : ?>
-                <li class="list__item">
-                    <a href="<?= e(url('/gym/entrenos/' . $session['id'])) ?>">
-                        <?= e($session['title'] ?: ($session['day_name'] ?? 'Entreno')) ?>
-                    </a>
-                    <span class="list__meta">
-                        <?= e(format_date($session['session_date'])) ?>
-                        <?php if (($session['kind'] ?? 'strength') === 'mobility') : ?>
-                            · <span class="tag tag--muted">movilidad</span>
-                            <?php $min = WorkoutSession::durationMinutes($session); ?>
-                            <?php if ($min !== null) : ?> · <?= e((string) $min) ?> min<?php endif; ?>
-                        <?php else : ?>
-                        · <?= e(plural((int) $session['sets_count'], 'serie', 'series')) ?>
-                        · <?= e(format_number((float) $session['volume'], 0)) ?> kg
-                        <?php endif; ?>
-                        <?php if ($session['finished_at'] === null) : ?>
-                            · <span class="tag tag--warning">sin cerrar</span>
-                        <?php endif; ?>
-                    </span>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-</section>
+    <div class="gy-home__side">
+        <section class="gy-sec" aria-labelledby="gy-last">
+            <div class="gy-sec__head">
+                <h2 class="gy-sec__title" id="gy-last">Últimos entrenos</h2>
+                <?php if ($lastSessions !== []) : ?>
+                    <a class="gy-sec__link" href="<?= e(url('/gym/historial')) ?>">Ver todos</a>
+                <?php endif; ?>
+            </div>
 
-<!-- Récords recientes -->
-<section class="card">
-    <div class="card__header">
-        <h2 class="card__title">Récords recientes</h2>
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/progreso')) ?>">Ver progreso</a>
+            <?php if ($lastSessions === []) : ?>
+                <div class="gy-empty">
+                    <p>Aún no has registrado ningún entreno.</p>
+                    <a class="btn btn--secondary" href="<?= e(url('/gym/entrenar')) ?>"><?= icon('dumbbell') ?> Registrar el primero</a>
+                </div>
+            <?php else : ?>
+                <div class="gy-list">
+                    <?php foreach (array_slice($lastSessions, 0, 3) as $session) : ?>
+                        <?php
+                        $gyMobility = ($session['kind'] ?? 'strength') === 'mobility';
+                        $gyMin      = WorkoutSession::durationMinutes($session);
+                        $gyBits     = [gy_when((string) $session['session_date'])];
+                        if ($gyMin !== null) {
+                            $gyBits[] = $gyMin . ' min';
+                        }
+                        if ($gyMobility) {
+                            $gyBits[] = 'movilidad';
+                        } else {
+                            $gyBits[] = plural((int) $session['sets_count'], 'serie', 'series');
+                        }
+                        ?>
+                        <a class="gy-row" href="<?= e(url('/gym/entrenos/' . $session['id'])) ?>">
+                            <span class="gy-row__main">
+                                <span class="gy-row__t"><?= e($session['title'] ?: ($session['day_name'] ?? 'Entreno')) ?></span>
+                                <span class="gy-row__s">
+                                    <?= e(implode(' · ', $gyBits)) ?>
+                                    <?php if ($session['finished_at'] === null) : ?>
+                                        · <span class="gy-flag gy-flag--warn"><?= icon('clock') ?> sin cerrar</span>
+                                    <?php endif; ?>
+                                </span>
+                            </span>
+                            <span class="gy-row__chev"><?= icon('chevron-right') ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <section class="gy-sec" aria-labelledby="gy-recs">
+            <h2 class="gy-sec__title" id="gy-recs">Récords recientes</h2>
+
+            <?php if ($recentRecords === []) : ?>
+                <p class="gy-empty">Registra algunos entrenos y aquí verás tus mejores marcas.</p>
+            <?php else : ?>
+                <?php foreach (array_slice($recentRecords, 0, 3) as $record) : ?>
+                    <div class="gy-rec">
+                        <span class="gy-rec__icon"><?= icon('trophy') ?></span>
+                        <span class="gy-row__main">
+                            <span class="gy-row__t"><?= e($record['exercise_name']) ?></span>
+                            <span class="gy-row__s">
+                                <?= e(format_number((float) $record['weight_kg'], 1)) ?> kg × <?= e((string) $record['reps']) ?>
+                                · fuerza estimada <?= e(format_number((float) $record['estimated_1rm'], 1)) ?> kg
+                            </span>
+                        </span>
+                        <span class="gy-rec__when"><?= e(gy_when((string) $record['session_date'])) ?></span>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </section>
     </div>
-
-    <?php if ($recentRecords === []) : ?>
-        <p class="empty-state">Registra algunos entrenos y aquí verás tus mejores marcas.</p>
-    <?php else : ?>
-        <ul class="list">
-            <?php foreach ($recentRecords as $record) : ?>
-                <li class="list__item">
-                    <span><?= e($record['exercise_name']) ?></span>
-                    <span class="list__meta">
-                        <strong><?= e(format_number((float) $record['estimated_1rm'], 1)) ?> kg</strong> de fuerza estimada
-                        · <?= e(format_number((float) $record['weight_kg'], 1)) ?> kg × <?= e((string) $record['reps']) ?>
-                        · <?= e(format_date($record['session_date'])) ?>
-                    </span>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
-</section>
-
-
+</div>

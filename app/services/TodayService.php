@@ -30,27 +30,30 @@ final class TodayService
         $workout = self::workout($userId);
         $week    = self::week($userId);
 
-        $kcal       = (float) ($todayTotals['kcal'] ?? 0);
-        $foodPct    = $targetKcal > 0 ? min(100.0, $kcal / $targetKcal * 100) : ($kcal > 0 ? 100.0 : 0.0);
-        $waterPct   = min(100.0, (float) ($water['percent'] ?? 0));
-        $trainPct   = match ($workout['state']) {
-            'done'        => 100.0,
-            'in_progress' => $workout['sets_target'] > 0
-                ? min(95.0, $workout['sets_done'] / $workout['sets_target'] * 100)
-                : ($workout['sets_done'] > 0 ? 50.0 : 5.0),
-            default       => 0.0,
-        };
+        $kcal     = (float) ($todayTotals['kcal'] ?? 0);
+        $foodPct  = $targetKcal > 0 ? min(100.0, $kcal / $targetKcal * 100) : ($kcal > 0 ? 100.0 : 0.0);
+        $waterPct = min(100.0, (float) ($water['percent'] ?? 0));
+        // El anillo de entreno es la semana: entrenos hechos frente a los
+        // que pide la rutina (como en el diseño, «2 de 3»).
+        $trainPct = $week['goal'] > 0 ? min(100.0, $week['trained'] / $week['goal'] * 100) : 0.0;
+
+        $liters = static fn (int $ml): string => format_number($ml / 1000, 1);
+        $waterMl   = (int) ($water['ml'] ?? 0);
+        $waterGoal = (int) ($water['goal'] ?? 2000);
 
         return [
             'workout' => $workout,
             'week'    => $week,
             'rings'   => [
                 ['key' => 'entreno', 'label' => 'Entreno', 'pct' => round($trainPct, 1),
-                 'value' => $workout['state'] === 'done' ? 'Hecho' : ($workout['state'] === 'in_progress' ? 'A medias' : 'Pendiente')],
+                 'value' => $week['trained'] . ' de ' . $week['goal'],
+                 'aria'  => 'Entreno: ' . $week['trained'] . ' de ' . $week['goal'] . ' esta semana'],
                 ['key' => 'comida', 'label' => 'Comida', 'pct' => round($foodPct, 1),
-                 'value' => $targetKcal > 0 ? format_number($kcal, 0) . ' / ' . format_number($targetKcal, 0) . ' kcal' : format_number($kcal, 0) . ' kcal'],
+                 'value' => format_number($kcal, 0) . ' kcal',
+                 'aria'  => 'Comida: ' . format_number($kcal, 0) . ($targetKcal > 0 ? ' de ' . format_number($targetKcal, 0) : '') . ' kcal'],
                 ['key' => 'agua', 'label' => 'Agua', 'pct' => round($waterPct, 1),
-                 'value' => format_number(((int) ($water['ml'] ?? 0)) / 1000, 1) . ' / ' . format_number(((int) ($water['goal'] ?? 2000)) / 1000, 1) . ' L'],
+                 'value' => $liters($waterMl) . ' de ' . $liters($waterGoal) . ' L',
+                 'aria'  => 'Agua: ' . $liters($waterMl) . ' de ' . $liters($waterGoal) . ' litros'],
             ],
         ];
     }
@@ -83,6 +86,8 @@ final class TodayService
                 'state' => 'in_progress',
                 'session_id' => (int) $open['id'],
                 'name' => self::sessionName($open),
+                'minutes' => self::minutesBetween($open['started_at'] ?? null, null),
+                'now' => self::nextUp((int) $open['id'], $open['routine_day_id'] !== null ? (int) $open['routine_day_id'] : null),
             ] + $progress;
         }
 
@@ -101,11 +106,16 @@ final class TodayService
         if ($done !== null) {
             $progress = self::progress((int) $done['id'], $done['routine_day_id'] !== null ? (int) $done['routine_day_id'] : null);
 
+            $records = PersonalRecord::forSession($userId, (int) $done['id']);
+
             return [
                 'state' => 'done',
                 'session_id' => (int) $done['id'],
                 'name' => self::sessionName($done),
                 'next_name' => $next !== null ? (string) $next['name'] : null,
+                'minutes' => self::minutesBetween($done['started_at'] ?? null, $done['finished_at'] ?? null),
+                'records' => count(array_unique(array_map(static fn (array $r): int => (int) $r['exercise_id'], $records))),
+                'best_record' => self::bestRecordLine($records),
             ] + $progress;
         }
 
@@ -114,7 +124,8 @@ final class TodayService
         }
 
         $exercises = Database::fetchAll(
-            'SELECT e.name, re.target_sets, re.target_rest_sec
+            'SELECT e.id AS exercise_id, e.name, e.muscle_group, re.target_sets, re.target_rest_sec,
+                    re.target_reps_min, re.target_reps_max
              FROM routine_exercises re
              INNER JOIN exercises e ON e.id = re.exercise_id
              WHERE re.routine_day_id = ?
@@ -129,6 +140,36 @@ final class TodayService
             $exerciseSets = max(1, (int) $exercise['target_sets']);
             $sets    += $exerciseSets;
             $seconds += $exerciseSets * (max(30, (int) $exercise['target_rest_sec']) + self::SECONDS_PER_SET);
+        }
+
+        // Cada ejercicio con su pista de progresión: «sube a 82,5 kg» solo
+        // cuando la sugerencia de siempre (StrengthCalculator) dice subir.
+        $items = [];
+        foreach ($exercises as $exercise) {
+            $hint = null;
+
+            if (count($items) < 8) {
+                $last = WorkoutSet::lastPerformance($userId, (int) $exercise['exercise_id']);
+                $suggestion = $last === null ? null : StrengthCalculator::suggestNextLoad(
+                    $last['sets'],
+                    $exercise,
+                    (string) ($exercise['muscle_group'] ?? '')
+                );
+
+                if ($suggestion !== null && $suggestion['action'] === 'increase') {
+                    $hint = 'sube a ' . format_number((float) $suggestion['weight_kg'], fmod((float) $suggestion['weight_kg'], 1.0) === 0.0 ? 0 : 1) . ' kg';
+                }
+            }
+
+            $repsMin = (int) ($exercise['target_reps_min'] ?? 0);
+            $repsMax = (int) ($exercise['target_reps_max'] ?? 0);
+            $reps    = $repsMin > 0 ? ($repsMax > $repsMin ? $repsMin . '-' . $repsMax : (string) $repsMin) : '';
+
+            $items[] = [
+                'name'   => (string) $exercise['name'],
+                'hint'   => $hint,
+                'scheme' => max(1, (int) $exercise['target_sets']) . ($reps !== '' ? ' × ' . $reps : ' series'),
+            ];
         }
 
         // Los demás días de la misma rutina, para cambiar de un toque si hoy
@@ -148,6 +189,7 @@ final class TodayService
             'name'         => (string) $next['name'],
             'routine_name' => (string) $next['routine_name'],
             'exercises'    => array_map(static fn (array $e): string => (string) $e['name'], $exercises),
+            'items'        => $items,
             'minutes'      => $seconds > 0 ? (int) (ceil($seconds / 60 / 5) * 5) : null,
             'sets_done'    => 0,
             'sets_target'  => $sets,
@@ -171,6 +213,76 @@ final class TodayService
         $title = trim((string) ($session['title'] ?? ''));
 
         return $title !== '' ? $title : 'Entreno libre';
+    }
+
+    /** Minutos entre dos fechas (o hasta ahora); null si falta el inicio. */
+    private static function minutesBetween(mixed $start, mixed $end): ?int
+    {
+        if ($start === null || $start === '') {
+            return null;
+        }
+
+        $from = strtotime((string) $start);
+        $to   = $end === null || $end === '' ? time() : strtotime((string) $end);
+
+        if ($from === false || $to === false || $to < $from) {
+            return null;
+        }
+
+        return (int) round(($to - $from) / 60);
+    }
+
+    /**
+     * Lo que toca ahora en un entreno a medias: el primer ejercicio de la
+     * rutina al que le faltan series, con la serie que va.
+     *
+     * @return array{name:string, set:int, of:int}|null
+     */
+    private static function nextUp(int $sessionId, ?int $routineDayId): ?array
+    {
+        if ($routineDayId === null) {
+            return null;
+        }
+
+        $rows = Database::fetchAll(
+            'SELECT e.name, re.target_sets,
+                    (SELECT COUNT(*) FROM workout_sets ws
+                      WHERE ws.session_id = ? AND ws.exercise_id = re.exercise_id AND ws.is_warmup = 0) AS done
+             FROM routine_exercises re
+             INNER JOIN exercises e ON e.id = re.exercise_id
+             WHERE re.routine_day_id = ?
+             ORDER BY re.position ASC, re.id ASC',
+            [$sessionId, $routineDayId]
+        );
+
+        foreach ($rows as $row) {
+            $target = max(1, (int) $row['target_sets']);
+
+            if ((int) $row['done'] < $target) {
+                return ['name' => (string) $row['name'], 'set' => (int) $row['done'] + 1, 'of' => $target];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * «Sentadilla: 82,5 kg, tu mejor marca», del mejor récord de peso de
+     * la sesión (o el primero que haya).
+     *
+     * @param array<int, array<string, mixed>> $records PersonalRecord::forSession()
+     */
+    private static function bestRecordLine(array $records): ?string
+    {
+        foreach ($records as $record) {
+            if (in_array($record['kind'], ['weight', 'rm1', 'rm3', 'rm5', 'rm10'], true)) {
+                $kg = (float) $record['value'];
+
+                return $record['exercise_name'] . ': ' . format_number($kg, fmod($kg, 1.0) === 0.0 ? 0 : 1) . ' kg, tu mejor marca';
+            }
+        }
+
+        return $records === [] ? null : $records[0]['exercise_name'] . ': récord nuevo';
     }
 
     /**

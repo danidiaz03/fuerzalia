@@ -1,114 +1,109 @@
 <?php
 /**
- * /metas/{id} - Detalle de una meta: progreso, proyección y gráfica.
+ * /metas/{id} - Detalle de una meta: cómo vas, cuándo llegas y gráfica.
  *
  * @var array<string, mixed> $goal
  * @var array<string, mixed> $progress
  * @var string $chart SVG ya generado por GoalService::chartSvg()
  */
 
-$diff = $goal['target_date'] !== null ? GoalService::diffDays($goal, $progress['projection']) : null;
+['unit' => $unitOf, 'num' => $num, 'title' => $title, 'when' => $when, 'tip' => $tip, 'longDate' => $longDate] = require VIEWS_PATH . '/goals/_helpers.php';
+
+$pct = $progress['percent'] === null ? null : (int) round(min(100, max(0, $progress['percent'])));
+$unit = $unitOf($goal);
 ?>
 <div class="page-head">
     <div class="page-head__main">
-        <?= back_link('/metas', 'Tus metas') ?>
-        <h1 class="page-title"><?= icon(GoalService::kindIcon($goal['kind'])) ?> <?= e(GoalService::goalTitle($goal)) ?></h1>
+        <?= back_link('/metas', 'Metas') ?>
+        <h1 class="page-title"><?= e($title($goal)) ?></h1>
     </div>
 </div>
 
-<section class="card goal-card goal-card--<?= e($progress['semaphore']) ?>">
-    <div class="stats">
-        <div class="stat">
-            <span class="stat__label">Ahora</span>
-            <span class="stat__value"><?= $progress['current'] === null ? '—' : e(format_number($progress['current'], 1)) ?> <small><?= e($goal['unit']) ?></small></span>
-        </div>
-        <div class="stat">
-            <span class="stat__label">Objetivo</span>
-            <span class="stat__value"><?= e(format_number((float) $goal['target_value'], 1)) ?> <small><?= e($goal['unit']) ?></small></span>
-        </div>
-        <?php if ($goal['target_date'] !== null) : ?>
-            <div class="stat">
-                <span class="stat__label">Para el</span>
-                <span class="stat__value" style="font-size:1.1rem"><?= e(format_date($goal['target_date'])) ?></span>
-            </div>
-        <?php endif; ?>
-    </div>
+<div class="cu-layout">
+<div class="cu-layout__main">
 
-    <?php if ($progress['percent'] !== null) : ?>
-        <div class="goal-progress-bar" role="img" aria-label="Progreso: <?= e((string) round($progress['percent'])) ?>%">
-            <span class="goal-progress-bar__fill" style="--pct: <?= e((string) min(100, max(0, round($progress['percent'], 1)))) ?>"></span>
-        </div>
+<section class="cu-hero" aria-label="Cómo vas">
+    <span class="cu-hero__label"><?= e(ucfirst($when($goal))) ?></span>
+    <span class="cu-hero__value">
+        <?= $progress['current'] === null ? 'Sin datos' : e($num((float) $progress['current'])) . ' ' . e($unit) ?>
+    </span>
+    <span class="cu-hero__text">de <?= e($num((float) $goal['target_value'])) ?> <?= e($unit) ?><?= $pct !== null ? ' · <strong>' . e((string) $pct) . ' %</strong> conseguido' : '' ?></span>
+    <?php if ($pct !== null) : ?>
+        <span class="cu-bar cu-bar--onhero" role="img" aria-label="<?= e((string) $pct) ?> % conseguido">
+            <span class="cu-bar__fill" style="--cu-pct: <?= e((string) $pct) ?>%"></span>
+        </span>
     <?php endif; ?>
 
     <?php if ($goal['status'] === 'active') : ?>
-        <?php if ($progress['projection'] !== null) : ?>
-            <p class="card__note">
-                A este ritmo llegas el <strong><?= e(format_date($progress['projection']['date'])) ?></strong>
-                <?php if ($diff !== null && $diff > 0) : ?>
-                    · <?= e(plural($diff, 'día tarde', 'días tarde', 0)) ?>
-                <?php elseif ($diff !== null && $diff < 0) : ?>
-                    · <?= e(plural(abs($diff), 'día antes de tiempo', 'días antes de tiempo', 0)) ?>
-                <?php elseif ($diff === 0) : ?>
-                    · justo a tiempo
-                <?php endif; ?>
-            </p>
-        <?php else : ?>
-            <p class="card__note">Con los datos que hay hasta ahora no se puede proyectar una fecha (necesitas al menos dos registros, y que la tendencia no esté totalmente estancada o en sentido contrario).</p>
-        <?php endif; ?>
-
-        <?php if ($progress['deviation'] !== null) : ?>
-            <div class="alert alert--warning">
-                <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
-                <span>
-                    Llevas 2 semanas desviándote un <?= e((string) $progress['deviation']['percent']) ?>% de esta meta:
-                    <?= e($progress['deviation']['suggestion']) ?>
-                </span>
-            </div>
-        <?php endif; ?>
+        <p class="cu-hero__text cu-hero__foot"><?= e($tip($goal, $progress)) ?></p>
     <?php elseif ($goal['status'] === 'achieved') : ?>
-        <div class="alert alert--success">
-            <span class="alert__icon" aria-hidden="true"><?= icon('check-circle') ?></span>
-            <span>Meta cumplida el <?= e(format_date($goal['achieved_at'])) ?>.</span>
-        </div>
+        <p class="cu-hero__text cu-hero__foot cu-ok"><?= icon('check') ?> Conseguida el <?= e($longDate((string) $goal['achieved_at'])) ?>.</p>
     <?php elseif ($goal['status'] === 'missed') : ?>
-        <div class="alert alert--warning">
-            <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
-            <span>Esta meta no se cumplió antes de la fecha objetivo.</span>
-        </div>
+        <p class="cu-hero__text cu-hero__foot"><?= icon('alert') ?> No se cumplió antes de la fecha.</p>
+    <?php else : ?>
+        <p class="cu-hero__text cu-hero__foot">La dejaste. Ya no cuenta.</p>
     <?php endif; ?>
 </section>
 
-<section class="card">
-    <h2 class="card__title">Evolución</h2>
+<?php if ($goal['status'] === 'active' && $progress['deviation'] !== null) : ?>
+    <div class="alert alert--warning">
+        <span class="alert__icon" aria-hidden="true"><?= icon('alert') ?></span>
+        <span>
+            Llevas dos semanas un <?= e((string) $progress['deviation']['percent']) ?> % por detrás:
+            <?= e($progress['deviation']['suggestion']) ?>
+        </span>
+    </div>
+<?php endif; ?>
+
+<section class="card cu-chart" aria-labelledby="evolucion-meta">
+    <h2 class="cu-section__title" id="evolucion-meta">Evolución</h2>
     <div class="goal-chart-wrap">
         <?= $chart ?>
     </div>
-    <p class="goal-chart__legend">
-        <span><span class="goal-chart__swatch goal-chart__swatch--actual"></span> Real</span>
-        <span><span class="goal-chart__swatch goal-chart__swatch--target"></span> Objetivo</span>
-        <span><span class="goal-chart__swatch goal-chart__swatch--projection"></span> Proyección</span>
+    <?php if (str_contains($chart, '<svg')) : ?>
+    <p class="cu-legend">
+        <span><span class="cu-legend__line" aria-hidden="true"></span>Real</span>
+        <span><span class="cu-legend__dash" aria-hidden="true"></span>Objetivo</span>
+        <span><span class="cu-legend__proj" aria-hidden="true"></span>A este ritmo</span>
     </p>
+    <?php endif; ?>
 </section>
 
+</div>
+<div class="cu-layout__side">
+
 <?php if ($goal['kind'] === 'custom_number' && $goal['status'] === 'active') : ?>
-    <section class="card">
-        <h2 class="card__title">Actualizar progreso</h2>
-        <form method="post" action="<?= e(url('/metas/' . $goal['id'] . '/progreso')) ?>" class="field-row">
+    <section class="card cu-upload" aria-labelledby="actualizar-titulo">
+        <h2 class="cu-section__title" id="actualizar-titulo">Apuntar cómo vas</h2>
+        <form method="post" action="<?= e(url('/metas/' . $goal['id'] . '/progreso')) ?>" class="cu-weigh">
             <?= csrf_field() ?>
             <div class="field">
-                <label for="value">Valor de hoy (<?= e($goal['unit']) ?>)</label>
-                <input type="number" id="value" name="value" step="0.1" required>
+                <label for="value">Hoy (<?= e($unit !== '' ? $unit : 'valor') ?>)</label>
+                <input type="text" id="value" name="value" inputmode="decimal" enterkeyhint="done" autocomplete="off" required
+                       class="<?= has_error('value') ? 'has-error' : '' ?>">
                 <?php if (has_error('value')) : ?><p class="field__error"><?= e(error_for('value')) ?></p><?php endif; ?>
             </div>
-            <button type="submit" class="btn btn--secondary"><?= icon('check') ?> Guardar</button>
+            <button type="submit" class="btn btn--primary btn--block"><?= icon('check') ?> Guardar</button>
         </form>
     </section>
 <?php endif; ?>
 
+<dl class="cu-list cu-list--plain cu-dl">
+    <div class="cu-list__row"><dt>Empezaste en</dt><dd><?= $goal['start_value'] === null ? '—' : e($num((float) $goal['start_value'])) . ' ' . e($unit) ?></dd></div>
+    <div class="cu-list__row"><dt>Desde el</dt><dd><?= e($longDate((string) $goal['start_date'])) ?></dd></div>
+    <div class="cu-list__row"><dt>Objetivo</dt><dd><?= e($num((float) $goal['target_value'])) ?> <?= e($unit) ?></dd></div>
+    <?php if (!empty($goal['target_date'])) : ?>
+        <div class="cu-list__row"><dt>Fecha</dt><dd><?= e($longDate((string) $goal['target_date'])) ?></dd></div>
+    <?php endif; ?>
+</dl>
+
 <?php if ($goal['status'] === 'active') : ?>
     <form method="post" action="<?= e(url('/metas/' . $goal['id'] . '/abandonar')) ?>"
-          data-confirm="¿Abandonar esta meta? No se borra, pero deja de contar para el progreso.">
+          data-confirm="¿Dejar esta meta? No se borra, pero deja de contar.">
         <?= csrf_field() ?>
-        <button type="submit" class="btn btn--ghost btn--sm"><?= icon('x') ?> Abandonar meta</button>
+        <button type="submit" class="btn btn--ghost btn--block btn--danger-text"><?= icon('x') ?> Dejar esta meta</button>
     </form>
 <?php endif; ?>
+
+</div>
+</div>

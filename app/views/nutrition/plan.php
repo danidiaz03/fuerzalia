@@ -32,35 +32,37 @@ $sunday  = $dates[6];
 ?>
 <div class="page-head">
     <div class="page-head__main">
-        <?= back_link('/nutricion', 'Diario de comidas') ?>
-        <h1 class="page-title">Plan de la semana</h1>
-        <p class="page-lead">
-            Coloca recetas, plantillas y alimentos en cada comida de la semana. Cada mañana,
-            lo del día aparece en el diario como «planificado»: no cuenta hasta que digas que te lo has comido.
-        </p>
-    </div>
-    <div class="page-head__actions">
-        <a class="btn btn--primary btn--sm" href="<?= e(url('/nutricion/plan-semanal/compra') . '?semana=' . $monday) ?>">
-            <?= icon('cart') ?> Lista de la compra de la semana
-        </a>
+        <?= back_link('/nutricion', 'Comida') ?>
+        <h1 class="page-title">Plan semanal</h1>
     </div>
 </div>
 
+<div class="npl">
+<p class="ntp-lead">
+    Pon recetas, plantillas y alimentos en cada comida. Cada mañana, lo del día aparece en el diario como
+    «planificado»: no cuenta hasta que digas que te lo has comido.
+</p>
+
 <!-- Semana que se está viendo -->
-<nav class="day-nav" aria-label="Cambiar de semana">
-    <a class="btn btn--ghost btn--sm" href="<?= e($weekUrl($previousWeek)) ?>" aria-label="Semana anterior">&larr;</a>
-    <span class="plan-week__label">
-        <?= e(format_date($monday)) ?> – <?= e(format_date($sunday)) ?>
-        <?php if ($monday === $thisWeek) : ?><span class="tag">esta semana</span><?php endif; ?>
-    </span>
-    <a class="btn btn--ghost btn--sm" href="<?= e($weekUrl($nextWeek)) ?>" aria-label="Semana siguiente">&rarr;</a>
+<nav class="nw-nav" aria-label="Cambiar de semana">
+    <a class="nd-sq nd-sq--sf" href="<?= e($weekUrl($previousWeek)) ?>" aria-label="Semana anterior"><?= icon('chevron-left') ?></a>
+    <p class="nw-nav__range">
+        <?= e(format_date($monday, 'd/m')) ?> – <?= e(format_date($sunday, 'd/m')) ?>
+        <?php if ($monday === $thisWeek) : ?>· esta semana<?php else : ?>· <a href="<?= e($weekUrl($thisWeek)) ?>">ir a esta</a><?php endif; ?>
+    </p>
+    <a class="nd-sq nd-sq--sf" href="<?= e($weekUrl($nextWeek)) ?>" aria-label="Semana siguiente"><?= icon('chevron-right') ?></a>
 </nav>
 
-<?php if ($monday !== $thisWeek) : ?>
-    <p class="card__note">
-        <a href="<?= e($weekUrl($thisWeek)) ?>">Volver a esta semana</a>
-    </p>
-<?php endif; ?>
+<?php // Días como pestañas en el móvil (plan-semanal.js); sin JS se ven todos. ?>
+<div class="npl-days" role="tablist" aria-label="Día" data-plan-tabs hidden>
+    <?php foreach ($dates as $index => $date) : ?>
+        <button type="button" role="tab" aria-selected="false" data-plan-tab="<?= e($date) ?>"
+                aria-label="<?= e($weekdays[$index]) ?> <?= e(format_date($date, 'd/m')) ?>">
+            <span><?= e(['L', 'M', 'X', 'J', 'V', 'S', 'D'][$index]) ?></span>
+            <span><?= e(date('j', (int) strtotime($date))) ?></span>
+        </button>
+    <?php endforeach; ?>
+</div>
 
 <?php if ($budget !== null) : ?>
     <div class="alert alert--info">
@@ -70,8 +72,11 @@ $sunday  = $dates[6];
 <?php endif; ?>
 
 <!-- Acciones de la semana -->
-<section class="card">
-    <div class="actions-row">
+<section class="npl-actions">
+    <a class="btn btn--secondary btn--sm" href="<?= e(url('/nutricion/plan-semanal/compra') . '?semana=' . $monday) ?>">
+        <?= icon('cart') ?> Lista de la compra
+    </a>
+    <div class="npl-actions__row">
         <form method="post" action="<?= e(url('/nutricion/plan-semanal/copiar')) ?>" class="inline-form">
             <?= csrf_field() ?>
             <input type="hidden" name="semana" value="<?= e($monday) ?>">
@@ -93,7 +98,7 @@ $sunday  = $dates[6];
                   data-confirm="Esto quita las <?= e((string) $slots) ?> casillas de esta semana. ¿Seguro?">
                 <?= csrf_field() ?>
                 <input type="hidden" name="semana" value="<?= e($monday) ?>">
-                <button type="submit" class="btn btn--ghost btn--sm"><?= icon('trash') ?> Vaciar la semana</button>
+                <button type="submit" class="btn btn--secondary btn--sm"><?= icon('trash') ?> Vaciar la semana</button>
             </form>
         <?php endif; ?>
     </div>
@@ -110,7 +115,7 @@ $sunday  = $dates[6];
     <div class="alert alert--info">
         <span class="alert__icon" aria-hidden="true"><?= icon('info') ?></span>
         <span>
-            La semana está vacía. Usa «Añadir aquí» en la comida que quieras, o copia la semana anterior
+            La semana está vacía. Toca «+» en la comida que quieras, o copia la semana anterior
             de un toque.
         </span>
     </div>
@@ -119,18 +124,23 @@ $sunday  = $dates[6];
 <!-- Rejilla de la semana -->
 <div class="plan-grid" data-plan-grid>
     <?php foreach ($dates as $index => $date) : ?>
-        <section class="card plan-day<?= $date === $today ? ' plan-day--today' : '' ?>">
-            <h2 class="card__title plan-day__title">
-                <?= e($weekdays[$index]) ?>
-                <small><?= e(format_date($date, 'd/m')) ?></small>
-                <?php if ($date === $today) : ?><span class="tag">hoy</span><?php endif; ?>
+        <section class="plan-day<?= $date === $today ? ' plan-day--today' : '' ?>" data-plan-day="<?= e($date) ?>" role="tabpanel"
+                 aria-label="<?= e($weekdays[$index]) ?> <?= e(format_date($date, 'd/m')) ?>">
+            <h2 class="plan-day__title">
+                <?= e($weekdays[$index]) ?> <?= e(date('j', (int) strtotime($date))) ?>
+                <?php if ($date === $today) : ?><span class="plan-day__today">· hoy</span><?php endif; ?>
             </h2>
 
             <?php foreach ($mealTypes as $mealKey => $mealLabel) : ?>
                 <?php $cell = $grid[$date][$mealKey] ?? []; ?>
                 <div class="plan-cell" id="casilla-<?= e($date) ?>-<?= e($mealKey) ?>"
                      data-plan-cell data-date="<?= e($date) ?>" data-meal="<?= e($mealKey) ?>">
-                    <h3 class="plan-cell__title"><?= e($mealLabel) ?></h3>
+                    <div class="plan-cell__head">
+                        <h3 class="plan-cell__title"><?= e($mealLabel) ?></h3>
+                        <a class="nd-sq nd-sq--bg nd-sq--ink plan-cell__plus"
+                           href="<?= e(url('/nutricion/plan-semanal') . '?semana=' . $monday . '&dia=' . $date . '&comida=' . $mealKey) ?>#anadir"
+                           aria-label="Añadir a <?= e(mb_strtolower($mealLabel)) ?> del <?= e($weekdays[$index]) ?>"><?= icon('plus') ?></a>
+                    </div>
 
                     <?php if ($cell === []) : ?>
                         <p class="plan-cell__empty">Sin nada previsto</p>
@@ -166,7 +176,7 @@ $sunday  = $dates[6];
                                           action="<?= e(url('/nutricion/plan-semanal/casillas/' . $slot['id'] . '/borrar')) ?>"
                                           class="inline-form">
                                         <?= csrf_field() ?>
-                                        <button type="submit" class="btn-link btn-link--danger"
+                                        <button type="submit" class="nd-sq nd-sq--danger"
                                                 aria-label="Quitar <?= e($slot['label']) ?> del plan"
                                                 title="Quitar del plan"><?= icon('x') ?></button>
                                     </form>
@@ -175,10 +185,6 @@ $sunday  = $dates[6];
                         </ul>
                     <?php endif; ?>
 
-                    <a class="btn btn--ghost btn--sm plan-cell__add"
-                       href="<?= e(url('/nutricion/plan-semanal') . '?semana=' . $monday . '&dia=' . $date . '&comida=' . $mealKey) ?>#anadir">
-                        <?= icon('plus') ?> Añadir aquí
-                    </a>
                 </div>
             <?php endforeach; ?>
         </section>
@@ -187,12 +193,11 @@ $sunday  = $dates[6];
 
 <p class="field__hint plan-hint">
     <?= icon('info') ?>
-    En un ordenador puedes arrastrar una ficha de una comida a otra. En el móvil, usa «Añadir aquí»
-    y el botón de quitar.
+    En un ordenador puedes arrastrar algo de una comida a otra. En el móvil, quítalo y añádelo con «+».
 </p>
 
 <!-- Añadir a una casilla -->
-<section class="card food-picker" id="anadir">
+<section class="card food-picker npl-add" id="anadir">
     <h2 class="card__title"><?= icon('plus') ?> Añadir al plan</h2>
     <p class="card__note">
         Se añadirá a <strong><?= e($weekdays[(int) array_search($pickDate, $dates, true)] ?? '') ?>
@@ -288,6 +293,8 @@ $sunday  = $dates[6];
         <?php endif; ?>
     </p>
 </section>
+
+</div>
 
 <script src="<?= e(asset('js/nutrition.js')) ?>" defer></script>
 <script src="<?= e(asset('js/plan-semanal.js')) ?>" defer></script>

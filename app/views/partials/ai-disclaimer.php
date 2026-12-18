@@ -6,7 +6,7 @@
  */
 ?>
 <details class="disclaimer" role="note">
-    <summary><?= icon('info') ?> <strong>Esto no es consejo médico.</strong> <span class="disclaimer__more">Leer el aviso completo</span></summary>
+    <summary><?= icon('info') ?> <span>Esto no es consejo médico</span> <?= icon('chevron-down', 'disclaimer__chev') ?></summary>
     <p>
         Las respuestas y los planes los genera un modelo de lenguaje y pueden contener errores
         en las cantidades o en los valores nutricionales. No sustituyen a un

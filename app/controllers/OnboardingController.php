@@ -28,6 +28,58 @@ final class OnboardingController extends Controller
             redirect('/');
         }
 
+        redirect('/bienvenida/uso');
+    }
+
+    // =================================================================
+    // Antes del paso 1: ¿para qué vas a usar Fuerzalia?
+    // =================================================================
+
+    /** Valores de user_profiles.usage_mode. */
+    private const USAGE_MODES = ['self', 'coach', 'both'];
+
+    /** GET /bienvenida/uso */
+    public function usage(): void
+    {
+        $user    = $this->requireAuth();
+        $profile = $this->guardStep($user);
+
+        $this->pageTitle = 'Bienvenida · Para qué la usas';
+        $this->render('onboarding/uso', [
+            'profile' => $profile,
+            'usage'   => in_array($profile['usage_mode'] ?? null, self::USAGE_MODES, true) ? (string) $profile['usage_mode'] : 'self',
+        ]);
+    }
+
+    /**
+     * POST /bienvenida/uso
+     *
+     * «Para entrenar yo» y «Las dos cosas» siguen con la bienvenida; «Para
+     * llevar a mis clientes» se salta tus datos y tu objetivo y va al alta
+     * de entrenador (su paso 2), dando la bienvenida por hecha.
+     */
+    public function saveUsage(): void
+    {
+        $user   = $this->requireAuth();
+        $userId = (int) $user['id'];
+        $this->guardStep($user);
+
+        $v = new Validator($_POST);
+        $v->required('usage_mode', 'Elige una de las tres opciones.')
+            ->in('usage_mode', self::USAGE_MODES, 'Elige una de las tres opciones.');
+
+        if ($v->fails()) {
+            $this->backWithErrors($v->errors(), '/bienvenida/uso');
+        }
+
+        $mode = $v->string('usage_mode');
+        UserProfile::saveFor($userId, ['usage_mode' => $mode]);
+
+        if ($mode === 'coach') {
+            UserProfile::markOnboarded($userId);
+            redirect('/entrenador/empezar?paso=2');
+        }
+
         redirect('/bienvenida/datos');
     }
 
@@ -165,7 +217,7 @@ final class OnboardingController extends Controller
         UserProfile::markOnboarded($userId);
 
         flash('success', 'Todo listo.');
-        redirect('/');
+        redirect($this->afterOnboarding($userId));
     }
 
     // =================================================================
@@ -180,7 +232,15 @@ final class OnboardingController extends Controller
         UserProfile::markOnboarded((int) $user['id']);
 
         flash('info', 'Cuando quieras, completas esto desde tu perfil y tus rutinas.');
-        redirect('/');
+        redirect($this->afterOnboarding((int) $user['id']));
+    }
+
+    /** Adónde ir al acabar: quien también lleva clientes sigue con el alta de entrenador. */
+    private function afterOnboarding(int $userId): string
+    {
+        $mode = (string) (UserProfile::forUser($userId)['usage_mode'] ?? '');
+
+        return in_array($mode, ['coach', 'both'], true) ? '/entrenador/empezar' : '/';
     }
 
     // -----------------------------------------------------------------

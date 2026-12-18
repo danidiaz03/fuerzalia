@@ -134,6 +134,34 @@ final class CoachProgram extends Model
         );
     }
 
+    /**
+     * alta-entrenador: el programa que se monta al mandar el primero a un
+     * cliente nuevo. La rutina va en la semana 1 (se copia una sola vez:
+     * las demás semanas solo avisan) y todas piden check-in. «Sin fin»
+     * guarda 4 semanas de plantilla y no se termina nunca.
+     */
+    public static function createQuick(int $coachId, string $name, int $weeks, bool $openEnded, int $routineId): int
+    {
+        $id = self::createFor($coachId, $name, $openEnded ? self::MIN_SEMANAS : $weeks, null);
+
+        if ($openEnded) {
+            Database::update('coach_programs', ['open_ended' => 1], ['id' => $id]);
+        }
+
+        Database::update('coach_program_weeks', ['routine_id' => $routineId], ['program_id' => $id, 'week_number' => 1]);
+
+        return $id;
+    }
+
+    /**
+     * La semana de plantilla que toca en la semana N de una asignación.
+     * En los «sin fin», pasada la última se repite la última.
+     */
+    public static function weekFor(int $programId, int $weekNumber, int $weeks, bool $openEnded): ?array
+    {
+        return self::week($programId, $openEnded ? min($weekNumber, max(1, $weeks)) : $weekNumber);
+    }
+
     /** Una semana concreta del programa. */
     public static function week(int $programId, int $weekNumber): ?array
     {

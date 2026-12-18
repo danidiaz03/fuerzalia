@@ -13,41 +13,34 @@
  * @var array<string, mixed>|null $lastNight fila de sleep_logs de hoy, o null
  */
 $hasSleep = $lastNight !== null;
+$recoveryIcon = match ((string) ($recovery['tone'] ?? '')) {
+    'success' => 'check',
+    'warning', 'danger' => 'alert',
+    default => 'info',
+};
 ?>
-<section class="card card--compact recovery-card" id="recuperacion">
-    <div class="card__header">
-        <h2 class="card__title"><?= icon('moon') ?> Recuperación</h2>
-        <a class="btn btn--ghost btn--sm" href="<?= e(url('/salud/sueno')) ?>">
-            <?= icon('chart') ?> Sueño
-        </a>
+<section class="card home-card recovery-card" id="recuperacion">
+    <div class="home-card__head">
+        <span class="home-card__icon" aria-hidden="true"><?= icon('moon') ?></span>
+        <h2 class="home-card__title"><a class="home-card__link" href="<?= e(url('/salud/sueno')) ?>">Recuperación</a></h2>
+        <span class="home-card__go" aria-hidden="true"><?= icon('chevron-right') ?></span>
     </div>
 
     <?php if ($recovery['has_data']) : ?>
-        <div class="recovery-score">
-            <div class="recovery-gauge recovery-gauge--<?= e((string) $recovery['tone']) ?>"
-                 role="img"
-                 aria-label="Recuperación <?= e((string) $recovery['score']) ?> sobre 100">
-                <div class="recovery-gauge__fill" style="width: <?= e((string) max(2, (int) $recovery['score'])) ?>%"></div>
-            </div>
-            <p class="recovery-score__number">
-                <strong><?= e((string) $recovery['score']) ?></strong><span class="recovery-score__max">/100</span>
-                <span class="tag tag--<?= e((string) $recovery['tone']) ?>"><?= e((string) $recovery['label']) ?></span>
-            </p>
+        <p class="home-card__value">
+            <span class="home-card__num"><?= e((string) $recovery['score']) ?></span>
+            <span class="home-card__unit">de 100</span>
+            <span class="tag tag--<?= e((string) $recovery['tone']) ?>"><?= icon($recoveryIcon) ?> <?= e((string) $recovery['label']) ?></span>
+        </p>
+        <div class="bar" role="img" aria-label="Recuperación <?= e((string) $recovery['score']) ?> sobre 100">
+            <span class="bar__fill" style="width: <?= e((string) max(2, (int) $recovery['score'])) ?>%"></span>
         </div>
-
-        <p class="card__note"><?= e((string) $recovery['advice']) ?></p>
-
-        <?php if ($recovery['sleep_hours'] !== null) : ?>
-            <p class="card__note">
-                Anoche: <strong><?= e(format_number((float) $recovery['sleep_hours'], 1)) ?> h</strong>
-                <?php if ($recovery['quality'] !== null) : ?>
-                    · te levantaste «<?= e(SleepLog::QUALITY_LABELS[(int) $recovery['quality']] ?? '') ?>»
-                <?php endif; ?>
-                <?php if ($recovery['sets_yesterday'] > 0) : ?>
-                    · ayer, <?= e(plural((int) $recovery['sets_yesterday'], 'serie', 'series')) ?>
-                <?php endif; ?>
-            </p>
-        <?php endif; ?>
+        <p class="home-card__detail">
+            <?= e((string) $recovery['advice']) ?>
+            <?php if ($recovery['sleep_hours'] !== null) : ?>
+                Anoche, <strong><?= e(format_number((float) $recovery['sleep_hours'], 1)) ?> h</strong><?php if ($recovery['quality'] !== null) : ?>; te levantaste «<?= e(mb_strtolower(SleepLog::QUALITY_LABELS[(int) $recovery['quality']] ?? '')) ?>»<?php endif; ?>.
+            <?php endif; ?>
+        </p>
     <?php endif; ?>
 
     <?php if (!$hasSleep) : ?>

@@ -20,11 +20,15 @@ $showCycle    = is_array($cycle) && ($cycle['phase'] ?? null) !== null;
 <?php if ($showRecovery || $showCycle) : ?>
     <section class="card card--compact recovery-note">
         <?php if ($showRecovery) : ?>
+            <?php
+            $recoveryTone = (string) $recovery['tone'];
+            $recoveryIcon = $recoveryTone === 'success' ? 'check' : (in_array($recoveryTone, ['warning', 'danger'], true) ? 'alert' : 'moon');
+            ?>
             <div class="recovery-note__row">
-                <span class="recovery-dot recovery-dot--<?= e((string) $recovery['tone']) ?>" aria-hidden="true"></span>
+                <span class="recovery-note__icon recovery-note__icon--<?= e($recoveryTone) ?>" aria-hidden="true"><?= icon($recoveryIcon) ?></span>
                 <p class="recovery-note__text">
                     <strong>Recuperación <?= e(mb_strtolower((string) $recovery['label'])) ?></strong>
-                    (<?= e((string) $recovery['score']) ?>/100).
+                    (<?= e((string) $recovery['score']) ?> de 100).
                     <?= e((string) $recovery['advice']) ?>
                 </p>
             </div>
@@ -32,7 +36,7 @@ $showCycle    = is_array($cycle) && ($cycle['phase'] ?? null) !== null;
 
         <?php if ($showCycle) : ?>
             <div class="recovery-note__row">
-                <span class="recovery-dot recovery-dot--cycle" aria-hidden="true"></span>
+                <span class="recovery-note__icon" aria-hidden="true"><?= icon('calendar') ?></span>
                 <p class="recovery-note__text">
                     <strong><?= e((string) $cycle['label']) ?></strong>
                     (día <?= e((string) $cycle['day']) ?> del ciclo).

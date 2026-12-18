@@ -318,6 +318,12 @@
             return;
         }
 
+        // El resultado se enseña junto al micrófono, esté donde esté (en el
+        // entreno, entreno-foco.js lo lleva a la hoja «Más opciones»).
+        function host() {
+            return slot.parentNode || form;
+        }
+
         var mic = el('button', 'btn btn--secondary btn--sm voice-mic');
         mic.type = 'button';
         mic.setAttribute('aria-label', 'Dictar peso y repeticiones por voz');
@@ -353,21 +359,21 @@
                 var transcript = event.results[0][0].transcript;
                 var parsed = parseWorkoutPhrase(transcript);
 
-                var existing = form.querySelector('.voice-chip');
+                var existing = host().querySelector('.voice-chip');
                 if (existing) {
                     existing.remove();
                 }
-                form.appendChild(buildChip(form, transcript, parsed));
+                host().appendChild(buildChip(form, transcript, parsed));
             });
 
             recognition.addEventListener('error', function () {
-                var existing = form.querySelector('.voice-chip');
+                var existing = host().querySelector('.voice-chip');
                 if (existing) {
                     existing.remove();
                 }
                 var chip = el('div', 'voice-chip voice-chip--error');
                 chip.appendChild(el('span', null, 'No se ha podido escuchar. Revisa el permiso del micrófono e inténtalo de nuevo.'));
-                form.appendChild(chip);
+                host().appendChild(chip);
                 window.setTimeout(function () { chip.remove(); }, 5000);
             });
 

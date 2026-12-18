@@ -178,6 +178,17 @@ if ($gestion !== []) {
                 <?php endforeach; ?>
             </div>
         <?php endforeach; ?>
+        <?php if (!in_array($rol, ['coach', 'admin'], true)) : ?>
+            <!-- Alta de entrenador: visible para quien aún no lo es. -->
+            <a class="more-sheet__coach" href="<?= e(url('/entrenador/empezar')) ?>">
+                <span class="more-sheet__coach-icon" aria-hidden="true"><?= icon('friends') ?></span>
+                <span class="more-sheet__coach-text">
+                    <strong>¿Eres entrenador?</strong>
+                    <small>Lleva a tus clientes desde Fuerzalia</small>
+                </span>
+                <?= icon('chevron-right', 'more-sheet__chev') ?>
+            </a>
+        <?php endif; ?>
         <form method="post" action="<?= e(url('/logout')) ?>" class="more-sheet__foot">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn--ghost btn--sm"><?= icon('logout') ?> Cerrar sesión</button>
