@@ -23,13 +23,16 @@ Fuerza**lía**.
 - Cifras concretas cuando ayudan: «dos segundos bajando», «tres respiraciones».
 
 ## Cómo es
-- Treinta y pocos años, piel morena clara y pelo oscuro recogido en coleta alta,
-  con una cinta fina.
-- Camiseta técnica azul cielo (el acento por defecto de la app, `#0284c7`) y
-  mallas grises (las superficies de la app).
+- Veintitantos, rubia, con coleta alta y coletero azul claro. Ojos marrones,
+  piel bronceada clara, cuerpo tonificado con abdominales marcados.
+- Top deportivo azul cielo con espalda de nadadora y escote redondo, tripa al
+  aire, mallas grises de talle alto y zapatillas blancas.
 - Sonrisa abierta y cejas expresivas: sus gestos dicen «mira aquí» y «eso es».
-- Ilustración plana, con formas redondeadas y trazo limpio, para que encaje con
-  el diseño «Patio» y se lea bien a 48 px.
+- En los vídeos, ilustración semirrealista: proporciones y cara reales, acabado
+  pintado. Las imágenes de referencia están en `referencias/` y los prompts
+  para generarlas, en `prompts-personaje.md`.
+- En la app es un recorte redondo de esas mismas imágenes
+  (`public/assets/img/lia/`), así es la misma Lía en la app y en los vídeos.
 
 ## Expresiones
 - **Saluda**: mano abierta. Sirve para la bienvenida y la ficha del ejercicio.

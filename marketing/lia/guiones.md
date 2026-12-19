@@ -12,8 +12,8 @@ presentación de Lía. La voz, el tono y el aspecto de Lía están en
   rack con barras de seguridad, un banco, una polea y un juego de mancuernas y
   kettlebells. Nada de marcas a la vista. Misma luz suave en todos los vídeos
   para que la serie se vea como una sola.
-- **Lía a cámara:** plano medio, a la altura de los ojos, con camiseta azul
-  cielo y mallas grises. Habla mirando al objetivo.
+- **Lía a cámara:** plano medio, a la altura de los ojos, con top deportivo
+  azul cielo y mallas grises. Habla mirando al objetivo.
 - **Demostración:** la hace la propia Lía. Se graba a la vez con dos cámaras:
   **de lado** (perfil, 90°) y **a tres cuartos** (45°). El lateral enseña
   trayectorias y ángulos; el de tres cuartos, rodillas, pies y codos.

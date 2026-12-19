@@ -1,12 +1,8 @@
 /* Fuerzalia «Patio» — Lía (la entrenadora), su calentamiento del entreno
    y sus claves de técnica en la ficha del ejercicio. */
 
-/* Lía: la camiseta, la cinta y el fondo siguen el acento de cada persona. */
-.lia { display: block; flex: none; border-radius: 50%; }
-.lia__fondo { fill: var(--tint); }
-.lia__camiseta { fill: var(--acc); }
-.lia__goma { fill: var(--acc); }
-.lia__cinta { stroke: var(--bg); opacity: .85; }
+/* Lía: recorte redondo de su imagen. */
+.lia { display: block; flex: none; border-radius: 50%; object-fit: cover; background: var(--tint); }
 
 /* ---------- Calentamiento de hoy (registro del entreno) ---------- */
 .wk-warm {
