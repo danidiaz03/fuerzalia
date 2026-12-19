@@ -1,0 +1,154 @@
+<?php
+/**
+ * Fuerzalia - Tipo de movimiento de cada ejercicio.
+ *
+ * Agrupa los ejercicios en 18 tipos (sentadilla, bisagra, press de pecho,
+ * remo…) a partir del nombre y del grupo muscular. Cada tipo tiene su guía
+ * de técnica (app/data/tecnica-patrones.php), que es lo que Lía explica en la
+ * ficha del ejercicio y en los vídeos. Los ejercicios que crea el usuario
+ * también caen en un tipo por su grupo muscular.
+ */
+
+declare(strict_types=1);
+
+final class ExercisePatternService
+{
+    /** Tipos que mueven mucho peso: piden series de aproximación. */
+    public const COMPOUND = [
+        'sentadilla', 'bisagra', 'zancada', 'gluteo', 'empuje_horizontal',
+        'empuje_vertical', 'traccion_vertical', 'traccion_horizontal', 'potencia',
+    ];
+
+    /**
+     * Palabras del nombre, en orden: la primera que encaja manda. Van sin
+     * tildes y en minúsculas (ver normalize()).
+     *
+     * @var array<int, array{0:string, 1:string}>
+     */
+    private const RULES = [
+        ['remo ergometro', 'cardio'],
+        ['ergometro', 'cardio'],
+        ['cinta', 'cardio'],
+        ['bicicleta', 'cardio'],
+        ['eliptica', 'cardio'],
+        ['comba', 'cardio'],
+        ['thruster', 'potencia'],
+        ['clean', 'potencia'],
+        ['swing', 'potencia'],
+        ['burpee', 'potencia'],
+        ['curl femoral', 'pierna_maquina'],
+        ['curl de muneca', 'acarreo'],
+        ['granjero', 'acarreo'],
+        ['encogimiento', 'acarreo'],
+        ['talones', 'gemelo'],
+        ['gemelo', 'gemelo'],
+        ['hip thrust', 'gluteo'],
+        ['puente', 'gluteo'],
+        ['patada de gluteo', 'pierna_maquina'],
+        ['abductor', 'pierna_maquina'],
+        ['aductor', 'pierna_maquina'],
+        ['extension de cuadriceps', 'pierna_maquina'],
+        ['bulgara', 'zancada'],
+        ['zancada', 'zancada'],
+        ['step-up', 'zancada'],
+        ['split', 'zancada'],
+        ['peso muerto', 'bisagra'],
+        ['buenos dias', 'bisagra'],
+        ['hiperextension', 'bisagra'],
+        ['sentadilla', 'sentadilla'],
+        ['squat', 'sentadilla'],
+        ['prensa', 'sentadilla'],
+        ['dominada', 'traccion_vertical'],
+        ['jalon', 'traccion_vertical'],
+        ['pullover', 'traccion_vertical'],
+        ['face pull', 'hombro_aislado'],
+        ['pajaro', 'hombro_aislado'],
+        ['elevaciones', 'hombro_aislado'],
+        ['elevacion lateral', 'hombro_aislado'],
+        ['elevacion de piernas', 'core'],
+        ['remo', 'traccion_horizontal'],
+        ['press militar', 'empuje_vertical'],
+        ['press arnold', 'empuje_vertical'],
+        ['press de hombro', 'empuje_vertical'],
+        ['press frances', 'triceps'],
+        ['fondos en banco', 'triceps'],
+        ['triceps', 'triceps'],
+        ['press cerrado', 'empuje_horizontal'],
+        ['press', 'empuje_horizontal'],
+        ['fondos', 'empuje_horizontal'],
+        ['flexion', 'empuje_horizontal'],
+        ['apertura', 'pecho_aislado'],
+        ['cruce', 'pecho_aislado'],
+        ['curl', 'biceps'],
+        ['plancha', 'core'],
+        ['crunch', 'core'],
+        ['rueda', 'core'],
+        ['twist', 'core'],
+    ];
+
+    /** Si el nombre no dice nada, el grupo muscular. */
+    private const BY_GROUP = [
+        'chest'      => 'empuje_horizontal',
+        'back'       => 'traccion_horizontal',
+        'shoulders'  => 'hombro_aislado',
+        'biceps'     => 'biceps',
+        'triceps'    => 'triceps',
+        'legs'       => 'sentadilla',
+        'glutes'     => 'gluteo',
+        'hamstrings' => 'bisagra',
+        'calves'     => 'gemelo',
+        'core'       => 'core',
+        'forearms'   => 'acarreo',
+        'full_body'  => 'potencia',
+        'cardio'     => 'cardio',
+    ];
+
+    /** @var array<string, array<string, mixed>>|null */
+    private static ?array $guides = null;
+
+    /** Tipo de movimiento de un ejercicio. */
+    public static function classify(string $name, string $muscleGroup = ''): string
+    {
+        $n = self::normalize($name);
+
+        foreach (self::RULES as [$needle, $pattern]) {
+            if (str_contains($n, $needle)) {
+                return $pattern;
+            }
+        }
+
+        return self::BY_GROUP[$muscleGroup] ?? 'core';
+    }
+
+    public static function isCompound(string $pattern): bool
+    {
+        return in_array($pattern, self::COMPOUND, true);
+    }
+
+    /**
+     * Guía de técnica de un tipo: titulo, frase, pasos, errores, respira.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function guide(string $pattern): ?array
+    {
+        if (self::$guides === null) {
+            $file = APP_PATH . '/data/tecnica-patrones.php';
+            $data = is_file($file) ? require $file : [];
+            self::$guides = is_array($data) ? $data : [];
+        }
+
+        return self::$guides[$pattern] ?? null;
+    }
+
+    /** Minúsculas y sin tildes, para comparar nombres. */
+    public static function normalize(string $text): string
+    {
+        $text = mb_strtolower(trim($text), 'UTF-8');
+
+        return strtr($text, [
+            'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
+            'ü' => 'u', 'ñ' => 'n', '–' => '-', '—' => '-',
+        ]);
+    }
+}

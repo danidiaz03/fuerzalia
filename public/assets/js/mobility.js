@@ -64,6 +64,13 @@
                 return;
             }
 
+            // «ambient»: suena mezclado con Spotify u otra música (Safari 17+).
+            try {
+                if (navigator.audioSession) {
+                    navigator.audioSession.type = 'ambient';
+                }
+            } catch (error) { /* navegador sin audioSession */ }
+
             if (!audioCtx) {
                 audioCtx = new Ctx();
             }
@@ -85,6 +92,13 @@
             vol.connect(audioCtx.destination);
             osc.start();
             osc.stop(audioCtx.currentTime + 0.24);
+            // Después se suspende para soltar el audio del móvil.
+            clearTimeout(pitido.suelta);
+            pitido.suelta = setTimeout(function () {
+                if (audioCtx && audioCtx.state === 'running') {
+                    audioCtx.suspend().catch(function () { /* nada */ });
+                }
+            }, 400);
         } catch (error) {
             // Sin sonido, pero el temporizador sigue funcionando.
         }

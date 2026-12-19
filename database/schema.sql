@@ -762,7 +762,7 @@ CREATE TABLE `ai_conversations` (
     `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `user_id`        INT UNSIGNED NOT NULL,
     `thread_id`      CHAR(36)     NOT NULL COMMENT 'UUID que agrupa una conversación',
-    `type`           ENUM('chat','diet_plan','alternatives','photo','text_meal','label','routine','coach','recipes') NOT NULL DEFAULT 'chat',
+    `type`           ENUM('chat','diet_plan','alternatives','photo','text_meal','label','routine','coach','recipes','analysis') NOT NULL DEFAULT 'chat',
     `role`           ENUM('user','assistant') NOT NULL,
     `content`        MEDIUMTEXT   NOT NULL,
     `response_json`  JSON         NULL DEFAULT NULL COMMENT 'Payload estructurado si lo hay',
@@ -794,13 +794,33 @@ CREATE TABLE `ai_usage_daily` (
     `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `user_id`    INT UNSIGNED NOT NULL,
     `usage_date` DATE         NOT NULL,
-    `type`       ENUM('chat','diet_plan','alternatives','photo','text_meal','label','routine','coach','recipes') NOT NULL,
+    `type`       ENUM('chat','diet_plan','alternatives','photo','text_meal','label','routine','coach','recipes','analysis') NOT NULL,
     `requests`   INT UNSIGNED NOT NULL DEFAULT 0,
     `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_ai_usage_day` (`user_id`, `usage_date`, `type`),
     CONSTRAINT `fk_ai_usage_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- ai_training_analyses: análisis con IA de un entreno (kind session) o de
+-- una rutina (kind routine). Se guarda uno por petición; se enseña el último.
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `ai_training_analyses`;
+CREATE TABLE `ai_training_analyses` (
+    `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`    INT UNSIGNED NOT NULL,
+    `kind`       ENUM('session','routine') NOT NULL COMMENT 'session = un entreno; routine = una rutina',
+    `target_id`  INT UNSIGNED NOT NULL COMMENT 'workout_sessions.id o routines.id',
+    `analysis`   JSON         NOT NULL,
+    `model`      VARCHAR(60)  NULL DEFAULT NULL,
+    `created_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_ai_training_analyses_target` (`user_id`, `kind`, `target_id`, `id`),
+    CONSTRAINT `fk_ai_training_analyses_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

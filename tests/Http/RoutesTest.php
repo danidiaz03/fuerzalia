@@ -131,6 +131,46 @@ final class RoutesTest extends DbTestCase
     }
 
     /**
+     * «Lía analiza»: el bloque sale en la rutina y en el entreno terminado;
+     * pedir el análisis exige token, solo vale con lo propio y, sin clave de
+     * IA, avisa sin gastar nada.
+     */
+    public function testLiaAnalizaEntrenoYRutina(): void
+    {
+        $this->registerAndLogin('analisis@test.local', 'Prueba12345');
+        $userId = (int) Database::value('SELECT id FROM users WHERE email = ?', ['analisis@test.local']);
+        $otro   = $this->makeUser('ajena-an@test.local');
+
+        $routineId = Routine::createFor($userId, 'Mi rutina');
+        $dayId     = RoutineDay::addTo($routineId, 'Día A · Empuje');
+        $banca     = $this->makeExercise('Press de banca an');
+        RoutineExercise::addTo($dayId, $banca);
+        $ajena = Routine::createFor($otro, 'Ajena');
+        RoutineDay::addTo($ajena, 'Día X');
+
+        $sessionId = Database::insert('workout_sessions', [
+            'user_id' => $userId, 'session_date' => today(), 'routine_day_id' => $dayId,
+            'started_at' => date('Y-m-d H:i:s', time() - 3600), 'finished_at' => date('Y-m-d H:i:s'),
+        ]);
+        WorkoutSet::add($sessionId, $userId, $banca, 60, 8, null, false, null);
+
+        $editor = $this->request('GET', '/gym/rutinas/' . $routineId);
+        $this->assertContains('Lía analiza esta rutina', $editor['body']);
+        $detalle = $this->request('GET', '/gym/entrenos/' . $sessionId);
+        $this->assertContains('Lía analiza este entreno', $detalle['body']);
+        $token = $this->extractCsrfToken($detalle['body']);
+
+        $this->assertSame(419, $this->request('POST', '/gym/rutinas/' . $routineId . '/analizar', [], true)['status']);
+
+        $ajenaResp = $this->request('POST', '/gym/rutinas/' . $ajena . '/analizar', ['_token' => $token]);
+        $this->assertSame(302, $ajenaResp['status']);
+
+        $propia = $this->request('POST', '/gym/entrenos/' . $sessionId . '/analizar', ['_token' => $token]);
+        $this->assertSame(302, $propia['status']);
+        $this->assertSame(0, (int) Database::value('SELECT COUNT(*) FROM ai_training_analyses'));
+    }
+
+    /**
      * rutinas-f: la rutina para imprimir o guardar en PDF y el orden de
      * los ejercicios por arrastrar, con una rutina de verdad (la recorrida
      * de arriba solo prueba /gym/rutinas/1/imprimir, que no es suya).

@@ -158,6 +158,7 @@ final class AIService
             'routine'      => (int) config('ai.daily_routine_limit', 3),
             'coach'        => (int) config('ai.daily_coach_limit', 2),
             'recipes'      => (int) config('ai.daily_recipes_limit', 5),
+            'analysis'     => (int) config('ai.daily_analysis_limit', 6),
             default        => (int) config('ai.daily_chat_limit', 20),
         };
 
@@ -3242,4 +3243,223 @@ los pasos en frases cortas, y las calorías y macros estimados de UNA ración.
 TXT;
     }
 
+
+    // =================================================================
+    // Análisis de un entreno (un día) o de una rutina
+    // =================================================================
+
+    /** Límites de lo que devuelve el análisis. */
+    public const ANALYSIS_LIMITS = ['good' => 3, 'improve' => 3, 'next' => 3];
+
+    /**
+     * Analiza un entreno ($kind 'session') o una rutina ('routine') del
+     * usuario. El contexto lo prepara TrainingAnalysisService y el resultado
+     * se guarda allí (el último es el que se enseña).
+     *
+     * @return array{ok:bool, analysis:array|null, error:string|null}
+     */
+    public static function analyzeTraining(int $userId, string $kind, int $targetId): array
+    {
+        $fail = static fn (string $message): array => ['ok' => false, 'analysis' => null, 'error' => $message];
+
+        if (!in_array($kind, TrainingAnalysisService::KINDS, true)) {
+            return $fail('No se puede analizar eso.');
+        }
+
+        $context = $kind === 'session'
+            ? TrainingAnalysisService::sessionContext($userId, $targetId)
+            : TrainingAnalysisService::routineContext($userId, $targetId);
+
+        if ($context === null) {
+            return $fail($kind === 'session'
+                ? 'Este entreno no tiene series que analizar.'
+                : 'Esta rutina aún no tiene días ni ejercicios que analizar.');
+        }
+
+        if (!self::canRequest($userId, 'analysis')) {
+            $quota = self::quota($userId, 'analysis');
+
+            return $fail("Has llegado al límite de {$quota['limit']} análisis al día. Vuelve mañana.");
+        }
+
+        $connection = self::connectionFor($userId);
+
+        if ($connection === null) {
+            return $fail((string) self::unavailableReason($userId));
+        }
+
+        $threadId = AiConversation::newThreadId();
+        $system   = self::analysisSystemPrompt($userId, $kind);
+        $messages = [['role' => 'user', 'content' => $context]];
+
+        $response = self::request($connection, $system, $messages, 2048, self::analysisSchema());
+
+        if (!$response['ok'] && self::schemaWasRejected()) {
+            $response = self::request($connection, $system . "\n\n" . self::analysisJsonInstructions(), $messages, 2048);
+        }
+
+        AiConversation::log($userId, $threadId, 'analysis', 'user', $context, $response['ok'] ? [] : [
+            'status'        => 'error',
+            'error_message' => $response['error'],
+        ]);
+
+        if (!$response['ok']) {
+            return $fail((string) $response['error']);
+        }
+
+        AiUsage::increment($userId, 'analysis');
+
+        $parsed = self::parseAnalysisJson($response['text']);
+        $extra  = [
+            'model'      => $response['model'],
+            'tokens_in'  => $response['tokens_in'],
+            'tokens_out' => $response['tokens_out'],
+        ];
+
+        if ($parsed === null) {
+            $extra['status']        = 'error';
+            $extra['error_message'] = 'La respuesta no era un JSON válido: ' . self::$lastError;
+            AiConversation::log($userId, $threadId, 'analysis', 'assistant', $response['text'], $extra);
+
+            return $fail('La IA no ha devuelto el análisis en el formato esperado. Vuelve a intentarlo en un momento.');
+        }
+
+        $extra['response_json'] = $parsed;
+        AiConversation::log($userId, $threadId, 'analysis', 'assistant', $response['text'], $extra);
+        TrainingAnalysisService::store($userId, $kind, $targetId, $parsed, (string) ($response['model'] ?? ''));
+
+        return ['ok' => true, 'analysis' => $parsed, 'error' => null];
+    }
+
+    /**
+     * Valida el análisis: resumen obligatorio, hasta 3 cosas bien hechas,
+     * hasta 3 mejoras con su porqué, hasta 3 pasos para la próxima vez y un
+     * aviso opcional.
+     *
+     * @return array{summary:string, good:array<int, string>, improve:array<int, array{title:string, why:string}>, next:array<int, string>, warning:string}|null
+     */
+    public static function parseAnalysisJson(string $text): ?array
+    {
+        self::$lastError = '';
+
+        $decoded = self::extractJson($text);
+
+        if ($decoded === null) {
+            self::$lastError = 'no se pudo decodificar';
+
+            return null;
+        }
+
+        $summary = mb_substr(self::text($decoded['summary'] ?? ''), 0, 1500);
+
+        if ($summary === '') {
+            self::$lastError = 'falta el resumen';
+
+            return null;
+        }
+
+        $list = static function (mixed $items, int $max, int $len): array {
+            $out = [];
+            foreach (is_array($items) ? $items : [] as $item) {
+                $clean = self::text(is_array($item) ? ($item['title'] ?? $item['text'] ?? '') : $item);
+                if ($clean !== '') {
+                    $out[] = mb_substr($clean, 0, $len);
+                }
+                if (count($out) >= $max) {
+                    break;
+                }
+            }
+
+            return $out;
+        };
+
+        $improve = [];
+        foreach (is_array($decoded['improve'] ?? null) ? $decoded['improve'] : [] as $item) {
+            $title = self::text(is_array($item) ? ($item['title'] ?? '') : $item);
+            $why   = is_array($item) ? self::text($item['why'] ?? $item['reason'] ?? '') : '';
+            if ($title === '') {
+                continue;
+            }
+            $improve[] = ['title' => mb_substr($title, 0, 160), 'why' => mb_substr($why, 0, 500)];
+            if (count($improve) >= self::ANALYSIS_LIMITS['improve']) {
+                break;
+            }
+        }
+
+        return [
+            'summary' => $summary,
+            'good'    => $list($decoded['good'] ?? [], self::ANALYSIS_LIMITS['good'], 240),
+            'improve' => $improve,
+            'next'    => $list($decoded['next'] ?? [], self::ANALYSIS_LIMITS['next'], 240),
+            'warning' => mb_substr(self::text($decoded['warning'] ?? ''), 0, 600),
+        ];
+    }
+
+    /** Esquema JSON del análisis de entreno o rutina. */
+    private static function analysisSchema(): array
+    {
+        return [
+            'type'       => 'object',
+            'properties' => [
+                'summary' => ['type' => 'string'],
+                'good'    => ['type' => 'array', 'items' => ['type' => 'string']],
+                'improve' => [
+                    'type'  => 'array',
+                    'items' => [
+                        'type'                 => 'object',
+                        'properties'           => ['title' => ['type' => 'string'], 'why' => ['type' => 'string']],
+                        'required'             => ['title', 'why'],
+                        'additionalProperties' => false,
+                    ],
+                ],
+                'next'    => ['type' => 'array', 'items' => ['type' => 'string']],
+                'warning' => ['type' => 'string'],
+            ],
+            'required'             => ['summary', 'good', 'improve', 'next', 'warning'],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** Formato del análisis cuando la API no admite esquema. */
+    private static function analysisJsonInstructions(): string
+    {
+        return <<<'TXT'
+FORMATO DE RESPUESTA OBLIGATORIO
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto antes ni después y sin vallas de código markdown:
+
+{
+  "summary": "Dos a cuatro frases con lo esencial, con los números que importen.",
+  "good": ["Algo bien hecho, concreto (máximo tres; lista vacía si no hay)"],
+  "improve": [{"title": "Qué cambiar", "why": "Por qué, con el dato que lo justifica"}],
+  "next": ["Qué hacer en el próximo entreno o las próximas semanas, medible (máximo tres)"],
+  "warning": "Vacío si no hay nada que advertir."
+}
+TXT;
+    }
+
+    /** Papel y reglas del análisis. Los datos van en el mensaje. */
+    private static function analysisSystemPrompt(int $userId, string $kind): string
+    {
+        $que = $kind === 'session'
+            ? 'UN ENTRENO concreto (un día): cómo ha ido cada ejercicio frente a lo previsto y frente a la vez anterior, si la carga y las repeticiones progresan, si el esfuerzo es razonable, el volumen y la duración, y qué ajustar en el próximo entreno de ese día (peso y repeticiones concretos).'
+            : 'UNA RUTINA: su estructura (reparto de días, orden de ejercicios, compuestos antes que accesorios), el volumen semanal por grupo muscular (como referencia, 10-20 series semanales por grupo grande para ganar músculo, menos para mantener o para principiantes), el equilibrio entre empuje, tirón y pierna, grupos olvidados, rangos de repeticiones y descansos, la adherencia de las últimas semanas y la evolución de sus ejercicios. Propón cambios concretos (quitar, añadir o cambiar un ejercicio, ajustar series).';
+
+        return 'Eres Lía, la entrenadora de Fuerzalia, una aplicación de seguimiento de entrenamiento. '
+            . 'Hablas en español de España, de tú, con frases cortas, cercana y directa, sin florituras ni frases hechas de motivación, '
+            . 'y siempre explicas el porqué. Tu lema: «Técnica primero, peso después».' . "\n\n"
+            . "PERFIL DE LA PERSONA\n" . self::profileBlock($userId) . "\n\n"
+            . 'QUÉ ANALIZAS: ' . $que . "\n\n"
+            . "CÓMO\n"
+            . "- Apóyate solo en los datos que te dan; si faltan (primera vez, sin esfuerzo anotado, pocas sesiones), dilo y no inventes tendencias.\n"
+            . "- \"summary\": de dos a cuatro frases con lo esencial.\n"
+            . "- \"good\": hasta tres cosas bien hechas y reales; lista vacía si no las hay.\n"
+            . "- \"improve\": de una a tres mejoras, cada una con su \"why\" apoyado en un dato.\n"
+            . "- \"next\": de uno a tres pasos concretos y medibles para la próxima vez.\n"
+            . "- \"warning\": normalmente vacío. Rellénalo si ves subidas bruscas de carga o volumen, entrenar a diario sin descanso, esfuerzo al límite en todas las series o menciones a dolor; entonces recomienda bajar la carga y consultar a un fisioterapeuta o médico.\n\n"
+            . "LÍMITES\n"
+            . "- Nunca diagnostiques lesiones ni hables de medicación o suplementos.\n"
+            . "- Sé conservador con las subidas de peso (2,5 kg en barra, el salto mínimo en mancuernas y máquinas).\n"
+            . '- Nada de introducciones ni de repetir los datos que ya te han pasado.';
+    }
 }

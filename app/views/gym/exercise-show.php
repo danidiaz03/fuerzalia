@@ -27,6 +27,8 @@ $best       = $mine['best'];
 $recent     = $mine['recent'];
 $ranges     = $mine['ranges'];
 $miNota     = trim($mine['note']);
+$patron     = ExercisePatternService::classify((string) $exercise['name'], $grupo);
+$guia       = ExercisePatternService::guide($patron);
 
 $lead = Exercise::groupLabel($grupo) . ' · ' . mb_strtolower(Exercise::equipmentLabel($material)) . ($porLado ? ' · por lado' : '');
 
@@ -73,6 +75,36 @@ $cuando = static function (string $date): string {
                 </div>
             <?php endif; ?>
         </section>
+
+        <?php if ($guia !== null) : ?>
+            <!-- Lía te lo explica: claves del tipo de movimiento (app/data/tecnica-patrones.php) -->
+            <section class="ext-card lia-tec" aria-labelledby="ext-lia">
+                <div class="lia-tec__head">
+                    <?php $liaPose = 'explica'; $liaSize = 56; $liaClass = ''; require VIEWS_PATH . '/partials/lia.php'; ?>
+                    <div class="lia-tec__who">
+                        <h2 class="lia-tec__kicker" id="ext-lia">Lía te lo explica · <?= e((string) $guia['titulo']) ?></h2>
+                        <p class="lia-tec__frase"><?= e((string) $guia['frase']) ?></p>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="lia-tec__h">Paso a paso</h3>
+                    <ol class="lia-tec__pasos">
+                        <?php foreach ($guia['pasos'] as $paso) : ?>
+                            <li><span><?= e((string) $paso) ?></span></li>
+                        <?php endforeach; ?>
+                    </ol>
+                </div>
+                <div>
+                    <h3 class="lia-tec__h">Errores a evitar</h3>
+                    <ul class="lia-tec__errores">
+                        <?php foreach ($guia['errores'] as $error) : ?>
+                            <li><?= icon('alert') ?><span><?= e((string) $error) ?></span></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+                <p class="lia-tec__respira"><strong>Respira:</strong> <?= e((string) $guia['respira']) ?></p>
+            </section>
+        <?php endif; ?>
 
         <?php if ($indicacion !== '') : ?>
             <section class="ext-card" aria-labelledby="ext-how">

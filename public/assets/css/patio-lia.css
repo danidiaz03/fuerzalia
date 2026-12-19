@@ -1,0 +1,155 @@
+/* Fuerzalia «Patio» — Lía (la entrenadora), su calentamiento del entreno
+   y sus claves de técnica en la ficha del ejercicio. */
+
+/* Lía: la camiseta, la cinta y el fondo siguen el acento de cada persona. */
+.lia { display: block; flex: none; border-radius: 50%; }
+.lia__fondo { fill: var(--tint); }
+.lia__camiseta { fill: var(--acc); }
+.lia__goma { fill: var(--acc); }
+.lia__cinta { stroke: var(--bg); opacity: .85; }
+
+/* ---------- Calentamiento de hoy (registro del entreno) ---------- */
+.wk-warm {
+    border-radius: var(--r-card, 20px);
+    background: var(--sf);
+    overflow: hidden;
+}
+.wk-warm__sum {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 12px 14px;
+    cursor: pointer;
+    list-style: none;
+}
+.wk-warm__sum::-webkit-details-marker { display: none; }
+.wk-warm__sum:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.wk-warm__head { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.wk-warm__title { font-family: var(--font-display); font-weight: 700; font-size: 1.0625rem; line-height: 1.3; color: var(--tx); }
+.wk-warm__sub { font-size: .8125rem; line-height: 1.4; color: var(--mu); }
+.wk-warm__chev { display: inline-flex; color: var(--mu); transition: transform var(--t-in, .2s) var(--ease, ease); }
+.wk-warm__chev .icon { width: 20px; height: 20px; }
+.wk-warm[open] .wk-warm__chev { transform: rotate(180deg); }
+
+.wk-warm__body { padding: 0 14px 16px; }
+.wk-warm__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.wk-warm__step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; }
+.wk-warm__n {
+    display: grid; place-items: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--tint); color: var(--acc-ink);
+    font-weight: 700; font-size: .875rem;
+}
+.wk-warm__stepbody { min-width: 0; }
+.wk-warm__h { margin: 3px 0 4px; font-size: .9375rem; font-weight: 700; line-height: 1.35; color: var(--tx); }
+.wk-warm__p { margin: 0; font-size: .875rem; line-height: 1.5; color: var(--mu); }
+
+.wk-warm__list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.wk-warm__item {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: var(--r-sm, 12px);
+    background: var(--bg);
+}
+.wk-warm__iname { font-weight: 600; font-size: .9375rem; color: var(--tx); min-width: 0; }
+.wk-warm__idose { font-size: .875rem; color: var(--acc-ink); font-weight: 600; }
+.wk-warm__iwhy { font-size: .8125rem; color: var(--mu); }
+.wk-warm__timer.btn { margin-top: 10px; background: var(--bg); }
+
+.wk-warm__ramp { margin-top: 10px; }
+.wk-warm__rname { margin: 0 0 6px; font-weight: 600; font-size: .9375rem; color: var(--tx); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.wk-warm__rwork { font-weight: 500; font-size: .8125rem; color: var(--mu); }
+.wk-warm__sets { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.wk-warm__set {
+    display: inline-flex; align-items: baseline; gap: 6px;
+    min-height: 44px; padding: 10px 12px;
+    border-radius: var(--r-sm, 12px);
+    background: var(--bg);
+    font-size: .9375rem; color: var(--tx);
+    font-variant-numeric: tabular-nums;
+}
+.wk-warm__set small { font-size: .75rem; color: var(--mu); }
+
+
+/* ---------- Lía te lo explica (ficha del ejercicio) ---------- */
+.lia-tec { display: grid; gap: 14px; }
+.lia-tec__head { display: flex; align-items: center; gap: 12px; }
+.lia-tec__who { min-width: 0; display: grid; gap: 2px; }
+.lia-tec__kicker { font-size: .8125rem; color: var(--mu); }
+.lia-tec__frase { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.0625rem; line-height: 1.35; color: var(--tx); }
+.lia-tec__h { margin: 0 0 6px; font-size: .9375rem; font-weight: 700; color: var(--tx); }
+.lia-tec__pasos { margin: 0; padding: 0; list-style: none; counter-reset: paso; display: grid; gap: 8px; }
+.lia-tec__pasos li {
+    counter-increment: paso;
+    display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px;
+    font-size: .9375rem; line-height: 1.5; color: var(--tx);
+}
+.lia-tec__pasos li::before {
+    content: counter(paso);
+    display: grid; place-items: center;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--tint); color: var(--acc-ink);
+    font-weight: 700; font-size: .8125rem;
+}
+.lia-tec__errores { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.lia-tec__errores li {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px;
+    font-size: .9375rem; line-height: 1.5; color: var(--tx);
+}
+.lia-tec__errores .icon { width: 20px; height: 20px; color: var(--warn); margin-top: 2px; }
+.lia-tec__respira { margin: 0; padding: 10px 12px; border-radius: var(--r-sm, 12px); background: var(--tint); font-size: .875rem; line-height: 1.5; color: var(--tx); }
+
+/* ---------- Lía analiza (entreno terminado y rutina) ---------- */
+.ai-an {
+    display: grid;
+    gap: 14px;
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: var(--r-card, 20px);
+    background: var(--sf);
+}
+.ai-an__head { display: flex; align-items: center; gap: 12px; }
+.ai-an__who { min-width: 0; display: grid; gap: 2px; }
+.ai-an__title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.0625rem; line-height: 1.3; color: var(--tx); }
+.ai-an__sub { margin: 0; font-size: .8125rem; line-height: 1.4; color: var(--mu); }
+.ai-an__summary { margin: 0; font-size: 1rem; line-height: 1.55; color: var(--tx); }
+.ai-an__warn {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px;
+    margin: 0; padding: 10px 12px; border-radius: var(--r-sm, 12px);
+    background: var(--warn-bg); color: var(--tx); font-size: .9375rem; line-height: 1.5;
+}
+.ai-an__warn .icon { width: 20px; height: 20px; color: var(--warn); margin-top: 2px; }
+.ai-an__block { display: grid; gap: 6px; }
+.ai-an__h { margin: 0; font-size: .9375rem; font-weight: 700; color: var(--tx); }
+.ai-an__list, .ai-an__improve, .ai-an__next { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ai-an__list li {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px;
+    font-size: .9375rem; line-height: 1.5; color: var(--tx);
+}
+.ai-an__list .icon { width: 20px; height: 20px; color: var(--ok); margin-top: 2px; }
+.ai-an__improve li {
+    display: grid; gap: 2px; padding: 10px 12px;
+    border-radius: var(--r-sm, 12px); background: var(--bg);
+    font-size: .9375rem; line-height: 1.5; color: var(--tx);
+}
+.ai-an__improve li span { font-size: .875rem; color: var(--mu); }
+.ai-an__next { counter-reset: siguiente; }
+.ai-an__next li {
+    counter-increment: siguiente;
+    display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px;
+    font-size: .9375rem; line-height: 1.5; color: var(--tx);
+}
+.ai-an__next li::before {
+    content: counter(siguiente);
+    display: grid; place-items: center;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--tint); color: var(--acc-ink);
+    font-weight: 700; font-size: .8125rem;
+}
+.ai-an__form { display: grid; gap: 6px; justify-items: start; }
+.ai-an__btn.btn { min-height: 44px; }
+.ai-an__quota, .ai-an__off { margin: 0; font-size: .8125rem; line-height: 1.45; color: var(--mu); }
+.ai-an > .ai-an__btn.btn { justify-self: start; }
+.ai-an .btn--secondary { background: var(--bg); }

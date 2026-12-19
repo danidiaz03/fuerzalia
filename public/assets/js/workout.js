@@ -1018,12 +1018,34 @@
          * crea o reanuda en primeAudio(), dentro de un gesto del usuario,
          * porque los navegadores no dejan sonar nada sin él.
          */
+        /**
+         * El pitido no debe parar Spotify ni otra música: el tipo «ambient»
+         * mezcla nuestro sonido con el de otras apps (Safari 17+), y tras
+         * sonar suspendemos el contexto para soltar el audio del móvil.
+         */
+        function audioMezclable() {
+            try {
+                if (navigator.audioSession) {
+                    navigator.audioSession.type = 'ambient';
+                }
+            } catch (error) { /* navegador sin audioSession */ }
+        }
+
+        function soltarAudio(ms) {
+            setTimeout(function () {
+                if (audioCtx && audioCtx.state === 'running' && audioCtx.suspend) {
+                    audioCtx.suspend().catch(function () { /* nada */ });
+                }
+            }, ms);
+        }
+
         function beep() {
             try {
                 const Ctx = window.AudioContext || window.webkitAudioContext;
                 if (!Ctx) {
                     return;
                 }
+                audioMezclable();
                 if (!audioCtx) {
                     audioCtx = new Ctx();
                 }
@@ -1043,6 +1065,7 @@
                     gain.connect(audioCtx.destination);
                     osc.start(now);
                     osc.stop(now + 0.32);
+                    soltarAudio(450);
                 };
 
                 if (audioCtx.state === 'suspended' && audioCtx.resume) {
@@ -1061,11 +1084,16 @@
                 if (!Ctx) {
                     return;
                 }
+                audioMezclable();
                 if (!audioCtx) {
                     audioCtx = new Ctx();
                 }
+                // Se reanuda dentro del gesto para desbloquearlo y se vuelve
+                // a suspender enseguida: así no se queda con el audio.
                 if (audioCtx.state === 'suspended' && audioCtx.resume) {
-                    audioCtx.resume().catch(function () { /* se reintenta al sonar */ });
+                    audioCtx.resume().then(function () { soltarAudio(0); }, function () { /* se reintenta al sonar */ });
+                } else {
+                    soltarAudio(0);
                 }
             } catch (error) {
                 /* Nada: el pitido es un extra. */

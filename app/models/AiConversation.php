@@ -24,6 +24,7 @@ final class AiConversation extends Model
         'routine'      => 'Rutina generada',
         'coach'        => 'Coach semanal',
         'recipes'      => 'Ideas de recetas',
+        'analysis'     => 'Análisis de entreno o rutina',
     ];
 
     /**

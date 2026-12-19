@@ -111,6 +111,10 @@ if ($startedTs !== null && $finishedTs !== null && date('Y-m-d', $startedTs) ===
         </section>
     <?php endif; ?>
 
+    <?php if (!empty($session['exercises'])) : ?>
+        <?php $aiKind = 'session'; $aiTargetId = (int) $session['id']; require VIEWS_PATH . '/partials/ai-analysis.php'; ?>
+    <?php endif; ?>
+
     <form method="post" action="<?= e(url('/gym/entrenar')) ?>" class="wkd-again">
         <?= csrf_field() ?>
         <?php if (!empty($session['routine_day_id'])) : ?>

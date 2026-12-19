@@ -262,8 +262,38 @@ final class WorkoutController extends Controller
             }
         }
 
+        // Calentamiento de hoy: tipo de día y series de aproximación con el
+        // peso que toca (plan de progresión, sugerencia o lo de la última vez).
+        $warmup = null;
+        if ($session['finished_at'] === null && $blocks !== []) {
+            $equipment = [];
+            $ids = array_map(static fn (array $b): int => (int) $b['exercise_id'], $blocks);
+            $marks = implode(',', array_fill(0, count($ids), '?'));
+            foreach (Database::fetchAll("SELECT id, equipment FROM exercises WHERE id IN ($marks)", $ids) as $row) {
+                $equipment[(int) $row['id']] = (string) $row['equipment'];
+            }
+
+            $warmupExercises = [];
+            foreach ($blocks as $block) {
+                $exerciseId = (int) $block['exercise_id'];
+                $work = $progressions[$exerciseId]['weight_kg'] ?? $suggestions[$exerciseId]['weight_kg'] ?? null;
+                if ($work === null && ($lastPerformance[$exerciseId] ?? null) !== null) {
+                    $work = max(array_map(static fn (array $s): float => (float) $s['weight_kg'], $lastPerformance[$exerciseId]['sets']) ?: [0.0]);
+                }
+                $warmupExercises[] = [
+                    'exercise_id'  => $exerciseId,
+                    'name'         => (string) $block['exercise_name'],
+                    'muscle_group' => (string) ($block['muscle_group'] ?? ''),
+                    'equipment'    => $equipment[$exerciseId] ?? 'other',
+                    'work_kg'      => $work === null ? null : (float) $work,
+                ];
+            }
+            $warmup = WarmupService::build((string) ($session['day_name'] ?? $session['title'] ?? ''), $warmupExercises);
+        }
+
         $this->pageTitle = $session['finished_at'] !== null ? 'Detalle del entreno' : 'Registrar entreno';
         $this->render('gym/workout-log', [
+            'warmup'           => $warmup,
             'session'          => $session,
             'blocks'           => $blocks,
             'lastPerformance'  => $lastPerformance,

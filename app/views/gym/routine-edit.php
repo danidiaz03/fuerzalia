@@ -580,6 +580,10 @@ $keepRoutine = static function (bool $active) use ($routine): string {
             </div>
         </section>
     <?php endforeach; ?>
+
+    <?php if ($days !== []) : ?>
+        <?php $aiKind = 'routine'; $aiTargetId = $routineId; require VIEWS_PATH . '/partials/ai-analysis.php'; ?>
+    <?php endif; ?>
 </div>
 
 <?php if ($recienCopiada) : ?>

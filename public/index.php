@@ -195,6 +195,8 @@ $router->post('/gym/entrenos/{id}/cambiar',     'WorkoutController@swapExercise'
 $router->post('/gym/entrenos/{id}/cambiar/deshacer', 'WorkoutController@undoSwap');
 $router->post('/gym/entrenos/{id}/quitar',      'WorkoutController@removeExercise');
 $router->post('/gym/entrenos/{id}/sensacion',   'WorkoutController@saveFeeling');
+$router->post('/gym/entrenos/{id}/analizar',    'TrainingAnalysisController@session');
+$router->post('/gym/rutinas/{id}/analizar',     'TrainingAnalysisController@routine');
 $router->post('/gym/entrenos/{id}/finalizar',   'WorkoutController@finish');
 $router->post('/gym/entrenos/{id}/reabrir',     'WorkoutController@reopen');
 $router->post('/gym/entrenos/{id}/borrar',      'WorkoutController@destroy');

@@ -93,7 +93,7 @@ $clockText = $elapsed >= 3600
         data-started-at="<?= e((string) ($startedTs ?: '')) ?>">
     <div class="wk-head__bar">
         <a class="wk-head__exit" href="<?= e(url('/')) ?>">
-            <span class="wk-head__exit-icon wk-only-mobile"><?= icon('chevron-down') ?></span>
+            <span class="wk-head__exit-icon wk-only-mobile"><?= icon('chevron') ?></span>
             <span class="wk-head__exit-icon wk-only-desk"><?= icon('chevron-left') ?></span>
             <span class="wk-head__exit-text">Salir <span class="wk-head__exit-more">(sigue en marcha)</span></span>
             <span class="sr-only wk-only-mobile">Ocultar el entreno (sigue en marcha)</span>
@@ -132,7 +132,79 @@ $clockText = $elapsed >= 3600
 
 <div class="wk-main">
 
-<?php if ($rutinaCalentar !== null) : ?>
+<?php if (($warmup ?? null) !== null) : ?>
+    <!-- Calentamiento de hoy (WarmupService): abierto hasta la primera serie -->
+    <details class="wk-warm"<?= $doneSets === 0 ? ' open' : '' ?>>
+        <summary class="wk-warm__sum">
+            <?php $liaPose = 'explica'; $liaSize = 44; $liaClass = 'wk-warm__lia'; require VIEWS_PATH . '/partials/lia.php'; ?>
+            <span class="wk-warm__head">
+                <span class="wk-warm__title">Calentamiento de <?= e(mb_strtolower($warmup['label'])) ?></span>
+                <span class="wk-warm__sub">Unos <?= (int) $warmup['minutes'] ?> min · Lía lo ha preparado con tus pesos</span>
+            </span>
+            <span class="wk-warm__chev" aria-hidden="true"><?= icon('chevron-down') ?></span>
+        </summary>
+        <div class="wk-warm__body">
+            <ol class="wk-warm__steps">
+                <li class="wk-warm__step">
+                    <span class="wk-warm__n" aria-hidden="true">1</span>
+                    <div class="wk-warm__stepbody">
+                        <h3 class="wk-warm__h">Entra en calor</h3>
+                        <p class="wk-warm__p"><?= e($warmup['general']) ?></p>
+                    </div>
+                </li>
+                <li class="wk-warm__step">
+                    <span class="wk-warm__n" aria-hidden="true">2</span>
+                    <div class="wk-warm__stepbody">
+                        <h3 class="wk-warm__h">Movilidad para <?= e(mb_strtolower($warmup['label'])) ?></h3>
+                        <ul class="wk-warm__list">
+                            <?php foreach ($warmup['drills'] as $drill) : ?>
+                                <li class="wk-warm__item">
+                                    <span class="wk-warm__iname"><?= e($drill['name']) ?></span>
+                                    <span class="wk-warm__idose"><?= e($drill['dose']) ?></span>
+                                    <span class="wk-warm__iwhy"><?= e($drill['why']) ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                        <?php if ($rutinaCalentar !== null) : ?>
+                            <a class="btn btn--secondary btn--sm wk-warm__timer"
+                               href="<?= e(url('/gym/movilidad/' . $rutinaCalentar['id'] . '?volver=' . rawurlencode($volverAqui))) ?>">
+                                <?= icon('timer') ?> Con temporizador
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                </li>
+                <?php if ($warmup['ramps'] !== []) : ?>
+                    <li class="wk-warm__step">
+                        <span class="wk-warm__n" aria-hidden="true">3</span>
+                        <div class="wk-warm__stepbody">
+                            <h3 class="wk-warm__h">Series de aproximación</h3>
+                            <p class="wk-warm__p">Subiendo poco a poco hasta tu peso de hoy. Descansa lo justo (30–60 s) y no las apuntes como series de trabajo.</p>
+                            <?php foreach ($warmup['ramps'] as $ramp) : ?>
+                                <div class="wk-warm__ramp">
+                                    <p class="wk-warm__rname">
+                                        <?= e($ramp['name']) ?>
+                                        <?php if ($ramp['work_kg'] !== null) : ?>
+                                            <span class="wk-warm__rwork">hoy <?= e(format_number((float) $ramp['work_kg'], 1)) ?> kg</span>
+                                        <?php endif; ?>
+                                    </p>
+                                    <ul class="wk-warm__sets">
+                                        <?php foreach ($ramp['sets'] as $rs) : ?>
+                                            <li class="wk-warm__set">
+                                                <strong><?= $rs['kg'] !== null ? e(format_number((float) $rs['kg'], 1)) . ' kg' : e($rs['label']) ?></strong>
+                                                <span>× <?= (int) $rs['reps'] ?></span>
+                                                <?php if ($rs['kg'] !== null) : ?><small><?= e($rs['label']) ?></small><?php endif; ?>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </li>
+                <?php endif; ?>
+            </ol>
+        </div>
+    </details>
+<?php elseif ($rutinaCalentar !== null) : ?>
     <!-- entrenar-mejor: calentar antes de la primera serie -->
     <section class="wk-nudge mobility-nudge">
         <span class="wk-nudge__icon" aria-hidden="true"><?= icon('flame') ?></span>

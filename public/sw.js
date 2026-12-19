@@ -26,7 +26,7 @@
    el mismo día.
    ===================================================================== */
 
-const VERSION = '2026-12-19.1';
+const VERSION = '2026-12-19.2';
 const CACHE_ESTATICOS = 'fuerzalia-estaticos-' + VERSION;
 
 /* La aplicación puede estar instalada en un subdirectorio. La raíz sale
@@ -52,6 +52,7 @@ const PRECACHE = [
     BASE + 'assets/css/patio.css',
     BASE + 'assets/css/patio-acceso.css',
     BASE + 'assets/css/patio-avatar.css',
+    BASE + 'assets/css/patio-lia.css',
     BASE + 'assets/css/patio-comida.css',
     BASE + 'assets/css/patio-cuerpo.css',
     BASE + 'assets/css/patio-entreno.css',
