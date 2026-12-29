@@ -44,7 +44,7 @@ final class DemoDataService
         ['name' => 'Dominadas',                      'muscle_group' => 'back',       'equipment' => 'bodyweight'],
         ['name' => 'Remo con barra',                 'muscle_group' => 'back',       'equipment' => 'barbell'],
         ['name' => 'Curl con barra',                 'muscle_group' => 'biceps',     'equipment' => 'barbell'],
-        ['name' => 'Sentadilla con barra',           'muscle_group' => 'legs', 'equipment' => 'barbell'],
+        ['name' => 'Sentadilla trasera',             'muscle_group' => 'legs', 'equipment' => 'barbell'],
         ['name' => 'Peso muerto rumano',             'muscle_group' => 'hamstrings', 'equipment' => 'barbell'],
         ['name' => 'Prensa de piernas',              'muscle_group' => 'legs', 'equipment' => 'machine'],
     ];
@@ -316,7 +316,7 @@ final class DemoDataService
             [
                 'name'      => 'Día C · Pierna',
                 'exercises' => [
-                    ['name' => 'Sentadilla con barra', 'sets' => 4, 'reps_min' => 5,  'reps_max' => 8,  'weight' => 80.0, 'reps' => 6],
+                    ['name' => 'Sentadilla trasera', 'sets' => 4, 'reps_min' => 5,  'reps_max' => 8,  'weight' => 80.0, 'reps' => 6],
                     ['name' => 'Peso muerto rumano',   'sets' => 3, 'reps_min' => 8,  'reps_max' => 10, 'weight' => 70.0, 'reps' => 9],
                     ['name' => 'Prensa de piernas',    'sets' => 3, 'reps_min' => 10, 'reps_max' => 12, 'weight' => 140.0, 'reps' => 11],
                 ],

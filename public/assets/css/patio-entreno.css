@@ -647,6 +647,11 @@ body.is-focus .demo-banner { display: none; }
     scrollbar-width: none;
 }
 .wk-pick__groups::-webkit-scrollbar { display: none; }
+/* Con ratón hace falta ver la barra para deslizar de lado */
+@media (hover: hover) and (pointer: fine) {
+    .wk-pick__groups { padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--mu) transparent; }
+    .wk-pick__groups::-webkit-scrollbar { display: block; height: 6px; }
+}
 .wk-pick__group {
     flex: none;
     min-height: 44px;
@@ -1062,6 +1067,9 @@ body.is-focus .toasts { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
         border-radius: 16px;
         font-size: 1.125rem;
     }
+    /* Con la letra muy grande «Antes» no cabe: como en el móvil, se quita */
+    :root[data-font-size="muy-grande"] .foco-row { grid-template-columns: 2.25rem minmax(0, 1fr) minmax(0, 1fr) 3.5rem; }
+    :root[data-font-size="muy-grande"] .foco-row .foco-cell--before { display: none; }
     .foco-row--head { min-height: 0; font-size: .875rem; }
     .foco-row--todo.is-next { min-height: 4rem; }
     .foco-input { height: 3rem; border-radius: 12px; }
@@ -1527,3 +1535,10 @@ details.ex-option > .ex-option__summary .icon { width: 20px; height: 20px; }
 .ex-option--remove .ex-option__sub { color: var(--mu); }
 .ex-option--remove > .ex-option__btn:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; border-radius: var(--r-xs); }
 .ex-option__more { align-self: flex-start; }
+
+/* Tableta en horizontal: con las tres columnas anchas, las series se
+   salían de su tarjeta. Laterales más estrechos y filas compactas. */
+@media (min-width: 1024px) and (max-width: 1199px) {
+    .wk-layout { grid-template-columns: 200px minmax(0, 1fr) 240px; gap: 16px; }
+    .foco-row { grid-template-columns: 2.25rem minmax(0, 1fr) 5.5rem 4.5rem 3.5rem; gap: 8px; }
+}

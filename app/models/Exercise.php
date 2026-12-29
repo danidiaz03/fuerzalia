@@ -52,6 +52,42 @@ final class Exercise extends Model
         return (int) Database::value('SELECT is_assisted FROM exercises WHERE id = ?', [$id]) === 1;
     }
 
+    /** Palabras que no dicen nada al buscar. */
+    private const SEARCH_SKIP = ['de', 'del', 'con', 'en', 'la', 'el', 'los', 'las', 'a', 'al', 'y', 'para', 'por'];
+
+    /** Lo que se mira al buscar: nombre, músculo y material. */
+    public static function searchText(array $exercise): string
+    {
+        return $exercise['name'] . ' ' . self::groupLabel((string) $exercise['muscle_group']) . ' ' . self::equipmentLabel((string) $exercise['equipment']);
+    }
+
+    /**
+     * ¿Encaja el ejercicio con el filtro? Busca por palabras sueltas, sin
+     * acentos ni plurales: «sentadilla barra» encuentra «Sentadilla frontal»
+     * (con barra). Misma regla que filtro-ejercicios.js.
+     *
+     * @param array<string, mixed> $exercise
+     */
+    public static function matches(array $exercise, string $search, ?string $group = null, ?string $equipment = null): bool
+    {
+        if (($group !== null && $exercise['muscle_group'] !== $group) || ($equipment !== null && $exercise['equipment'] !== $equipment)) {
+            return false;
+        }
+
+        $text = normalize_text(self::searchText($exercise));
+
+        foreach (preg_split('/[^a-z0-9]+/', normalize_text($search), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            if (in_array($word, self::SEARCH_SKIP, true)) {
+                continue;
+            }
+            if (!str_contains($text, strlen($word) > 3 ? (string) preg_replace('/s$/', '', $word) : $word)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** Nombre legible del material. */
     public static function equipmentLabel(?string $key): string
     {

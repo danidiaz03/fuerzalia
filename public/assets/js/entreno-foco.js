@@ -1567,60 +1567,65 @@
         const selectField = form.querySelector('[data-wk-add-select]');
         const setFields = form.querySelector('[data-wk-add-set]');
         const submit = form.querySelector('[data-wk-add-submit]');
-        let group = '';
-
-        function norm(t) {
-            return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-        }
+        const equipBox = pick.querySelector('[data-wk-pick-equipment]');
 
         function items() {
             const out = [];
             select.querySelectorAll('optgroup').forEach(function (g) {
                 g.querySelectorAll('option').forEach(function (o) {
-                    out.push({ id: o.value, name: o.textContent, group: g.getAttribute('data-group') || '', label: g.label });
+                    const material = o.getAttribute('data-equipment-label') || '';
+                    const sub = g.label + (material ? ' · ' + material.toLowerCase() : '');
+                    out.push({
+                        id: o.value,
+                        name: o.textContent,
+                        sub: sub,
+                        text: o.textContent + ' ' + sub,
+                        group: g.getAttribute('data-group') || '',
+                        equipment: o.getAttribute('data-equipment') || ''
+                    });
                 });
             });
             return out;
         }
 
-        function buildGroups() {
-            groupsBox.textContent = '';
-            const seen = [{ key: '', label: 'Todos' }];
-            select.querySelectorAll('optgroup').forEach(function (g) {
-                seen.push({ key: g.getAttribute('data-group') || '', label: g.label });
-            });
-            seen.forEach(function (g) {
-                const b = el('button', 'wk-pick__group', g.label);
+        /** Fichas de una fila, a partir de pares [valor, texto]. */
+        function buildChips(box, pairs) {
+            box.textContent = '';
+            pairs.forEach(function (pair) {
+                const b = el('button', 'wk-pick__group', pair[1]);
                 b.type = 'button';
-                b.setAttribute('aria-pressed', g.key === group ? 'true' : 'false');
-                b.addEventListener('click', function () {
-                    group = g.key;
-                    buildGroups();
-                    paint();
-                });
-                groupsBox.appendChild(b);
+                b.setAttribute('data-value', pair[0]);
+                box.appendChild(b);
             });
         }
 
-        function paint() {
-            const text = norm(q.value.trim());
+        function buildFilters() {
+            const groups = [['', 'Todos los músculos']];
+            const materials = [['', 'Todo el material']];
+            select.querySelectorAll('optgroup').forEach(function (g) {
+                groups.push([g.getAttribute('data-group') || '', g.label]);
+            });
+            select.querySelectorAll('option[data-equipment]').forEach(function (o) {
+                const key = o.getAttribute('data-equipment');
+                if (!materials.some(function (m) { return m[0] === key; })) {
+                    materials.push([key, o.getAttribute('data-equipment-label')]);
+                }
+            });
+            // Mismo orden que Exercise::EQUIPMENT.
+            const order = ['', 'barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'band', 'other'];
+            materials.sort(function (a, b) { return order.indexOf(a[0]) - order.indexOf(b[0]); });
+            buildChips(groupsBox, groups);
+            buildChips(equipBox, materials);
+        }
+
+        function paint(matches) {
             listBox.textContent = '';
-            let shown = 0;
-            items().forEach(function (it) {
-                if (group && it.group !== group) {
-                    return;
-                }
-                if (text && norm(it.name).indexOf(text) < 0) {
-                    return;
-                }
-                if (shown >= 60) {
-                    return;
-                }
-                shown += 1;
+            const found = items().filter(matches);
+            found.forEach(function (it) {
                 const li = el('li', 'wk-pick__item');
                 const t = el('span', 'wk-pick__text');
                 t.appendChild(el('span', 'wk-pick__name', it.name));
-                t.appendChild(el('span', 'wk-pick__sub', it.label));
+                t.appendChild(el('span', 'wk-pick__sub', it.sub));
                 li.appendChild(t);
                 const b = el('button', 'wk-pick__add');
                 b.type = 'button';
@@ -1630,7 +1635,7 @@
                 li.appendChild(b);
                 listBox.appendChild(li);
             });
-            none.hidden = shown > 0;
+            none.hidden = found.length > 0;
         }
 
         function setStep(isChosen) {
@@ -1677,9 +1682,10 @@
             }
         });
 
-        q.addEventListener('input', paint);
-        buildGroups();
-        paint();
+        buildFilters();
+        window.FuerzaliaFiltro.connect({
+            search: q, groups: groupsBox, equipment: equipBox, items: items, show: paint
+        }).apply();
         setStep(false);
     }
 })();

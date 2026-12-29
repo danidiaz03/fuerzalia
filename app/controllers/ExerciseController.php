@@ -18,14 +18,18 @@ final class ExerciseController extends Controller
         // El grupo solo se acepta si está en la lista cerrada.
         $group  = (string) input('grupo', '');
         $group  = isset(Exercise::MUSCLE_GROUPS[$group]) ? $group : null;
-        $search = mb_substr((string) input('q', ''), 0, 80);
+        $search = mb_substr(trim((string) input('q', '')), 0, 80);
+        $equipment = (string) input('material', '');
+        $equipment = isset(Exercise::EQUIPMENT[$equipment]) ? $equipment : null;
 
         $this->pageTitle = 'Ejercicios';
         $this->render('gym/exercises', [
-            'exercises'   => Exercise::available($userId, $group, $search !== '' ? $search : null),
+            // Van todos: los que no encajan salen ocultos, y así el filtro
+            // responde al momento sin volver a cargar la página.
+            'exercises'   => Exercise::available($userId),
             'group'       => $group,
+            'equipment'   => $equipment,
             'search'      => $search,
-            'customCount' => Exercise::customCount($userId),
             // Chuletas y récords del usuario, para verlos junto al ejercicio.
             'notes'       => ExerciseNote::mapForUser($userId),
             'records'     => PersonalRecord::latestByExercise($userId),
@@ -117,6 +121,8 @@ final class ExerciseController extends Controller
                     'name'         => (string) $exercise['name'],
                     'muscle_group' => (string) $exercise['muscle_group'],
                     'group_label'  => Exercise::groupLabel((string) $exercise['muscle_group']),
+                    'equipment'    => (string) ($exercise['equipment'] ?? 'other'),
+                    'equipment_label' => Exercise::equipmentLabel((string) ($exercise['equipment'] ?? 'other')),
                 ],
             ]);
         }

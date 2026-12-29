@@ -395,6 +395,10 @@ a.gy-row:hover .gy-row__t { text-decoration: underline; text-underline-offset: 3
 .page-head.gy-ph > .page-head__main { flex: 0 1 auto; align-self: stretch; width: 100%; }
 .page-head.gy-ph { margin-bottom: 16px; }
 .page-head.gy-ph .page-title { margin-bottom: 0; }
+@media (max-width: 374px) {
+    :root[data-font-size="muy-grande"] .page-head.gy-ph > .page-head__main { flex-wrap: wrap; }
+    :root[data-font-size="muy-grande"] .page-head.gy-ph .page-title { min-width: min-content; }
+}
 
 /* Columna de lectura cómoda en escritorio */
 @media (min-width: 900px) {
@@ -998,12 +1002,24 @@ a.gy-libcard:active { transform: scale(.98); }
    /gym/ejercicios
    --------------------------------------------------------------------- */
 .gy-exfilter { display: flex; flex-direction: column; gap: 8px; margin: 0; }
-.gy-exfilter__row { display: flex; flex-wrap: wrap; gap: 8px; }
-.gy-exfilter__row .gy-select { flex: 1 1 12rem; width: auto; background-color: var(--sf); }
+.gy-exfilter form { margin: 0; }
+/* Con ratón no se desliza de lado: las fichas pasan de línea */
+@media (min-width: 900px) {
+    .gy-exfilter .gy-chips { flex-wrap: wrap; margin: 0; padding: 2px 0; }
+}
+/* En la hoja se comerían la lista: una fila, con la barra a la vista */
+@media (hover: hover) and (pointer: fine) {
+    .gy-addex .gy-chips { padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--mu) transparent; }
+    .gy-addex .gy-chips::-webkit-scrollbar { display: block; height: 6px; }
+}
+.gy-excount { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.gy-excount .gy-note { margin: 0; }
 .gy-list--ex { padding: 0 6px 0 12px; }
 .gy-exitem > summary { list-style: none; cursor: pointer; }
 .gy-exitem > summary::-webkit-details-marker { display: none; }
 .gy-exitem:last-child > summary.gy-row { border-bottom: 0; }
+/* Con el filtro puesto, la última fila visible tampoco lleva línea */
+.gy-exitem:not(:has(~ .gy-exitem:not([hidden]))) > summary.gy-row { border-bottom: 0; }
 .gy-exitem[open] > summary.gy-row { border-bottom: 0; }
 .gy-exitem:not(:last-child)[open] { border-bottom: 1px solid var(--ln); }
 .gy-exitem__chev .icon { transition: transform var(--t-in) var(--ease); }

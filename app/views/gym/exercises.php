@@ -1,6 +1,7 @@
 <?php
 /**
- * Ejercicios (rediseño «Patio»): buscador, filtro por músculo y la lista
+ * Ejercicios (rediseño «Patio»): buscador, filtros por músculo y material
+ * (filtro-ejercicios.js; sin JavaScript, enlaces normales) y la lista
  * agrupada (los tuyos primero y luego por letra). Cada fila se despliega
  * con la técnica en vídeo, la imagen, tus récords y tu nota. «Crear» abre
  * una hoja con el formulario del ejercicio propio.
@@ -8,7 +9,7 @@
  * @var array<int, array<string, mixed>> $exercises
  * @var string|null                      $group
  * @var string                           $search
- * @var int                              $customCount
+ * @var string|null                      $equipment
  * @var array<int, string>               $notes    chuleta del usuario por ejercicio
  * @var array<int, array<string, mixed>> $records  último récord por ejercicio
  * @var array<int, array<int, array<string, mixed>>> $repRecords entrenar-mejor: récords por rango
@@ -39,7 +40,7 @@ $gyCreateOpen = has_error('name');
     <div class="page-head__main">
         <?= back_link('/gym', 'Gym') ?>
         <h1 class="page-title">Ejercicios</h1>
-        <details class="sheet gy-sheet gy-head-act"<?= $gyCreateOpen ? ' open' : '' ?>>
+        <details class="sheet gy-sheet gy-head-act" data-ex-create-sheet<?= $gyCreateOpen ? ' open' : '' ?>>
             <summary class="sheet__trigger btn btn--primary gy-head-act"><?= icon('plus') ?> Crear</summary>
             <div class="sheet__panel" role="dialog" aria-labelledby="gy-newex-title">
                 <div class="sheet__head">
@@ -95,39 +96,60 @@ $gyCreateOpen = has_error('name');
     </div>
 </div>
 
-<div class="gy-page gy-narrow gy-exs">
-    <form method="get" action="<?= e(url('/gym/ejercicios')) ?>" class="gy-exfilter" role="search">
-        <label class="gy-search">
-            <?= icon('search') ?>
-            <span class="sr-only">Buscar un ejercicio</span>
-            <input type="search" name="q" value="<?= e($search) ?>" enterkeyhint="search" placeholder="Buscar un ejercicio">
-        </label>
-        <div class="gy-exfilter__row">
-            <label class="sr-only" for="grupo">Músculo</label>
-            <select id="grupo" name="grupo" class="gy-select" data-autosubmit>
-                <option value="">Músculo: todos</option>
-                <?php foreach (Exercise::MUSCLE_GROUPS as $key => $label) : ?>
-                    <option value="<?= e($key) ?>" <?= $group === $key ? 'selected' : '' ?>><?= e($label) ?></option>
+<?php
+// Enlaces de las fichas: cambian un filtro y conservan los otros (sin JS).
+$gyFilterUrl = static fn (array $change): string => url('/gym/ejercicios') . rtrim('?' . http_build_query(array_filter(
+    array_merge(['q' => $search, 'grupo' => $group, 'material' => $equipment], $change),
+    static fn ($v): bool => (string) $v !== ''
+)), '?');
+$gyMatches = [];
+foreach ($exercises as $exercise) {
+    if (Exercise::matches($exercise, $search, $group, $equipment)) {
+        $gyMatches[(int) $exercise['id']] = true;
+    }
+}
+$gyFiltered = $search !== '' || $group !== null || $equipment !== null;
+$gyChipRows = [
+    ['grupo', 'Músculo', 'Todos los músculos', Exercise::MUSCLE_GROUPS, $group, 'data-ex-groups'],
+    ['material', 'Material', 'Todo el material', Exercise::EQUIPMENT, $equipment, 'data-ex-equipment'],
+];
+?>
+<div class="gy-page gy-narrow gy-exs" data-ex-catalogue data-group="<?= e((string) $group) ?>" data-equipment="<?= e((string) $equipment) ?>">
+    <div class="gy-exfilter">
+        <form method="get" action="<?= e(url('/gym/ejercicios')) ?>" role="search">
+            <label class="gy-search">
+                <?= icon('search') ?>
+                <span class="sr-only">Buscar un ejercicio</span>
+                <input type="search" name="q" value="<?= e($search) ?>" autocomplete="off" enterkeyhint="search" placeholder="Nombre, músculo o material">
+            </label>
+            <?php if ($group !== null) : ?><input type="hidden" name="grupo" value="<?= e($group) ?>"><?php endif; ?>
+            <?php if ($equipment !== null) : ?><input type="hidden" name="material" value="<?= e($equipment) ?>"><?php endif; ?>
+        </form>
+        <?php foreach ($gyChipRows as [$gyParam, $gyRowLabel, $gyAll, $gyOptions, $gyChosen, $gyAttr]) : ?>
+            <div class="gy-chips" role="group" aria-label="<?= e($gyRowLabel) ?>" <?= $gyAttr ?>>
+                <?php foreach (['' => $gyAll] + $gyOptions as $key => $label) : ?>
+                    <?php $gyOn = (string) $gyChosen === (string) $key; ?>
+                    <a class="chip<?= $gyOn ? ' is-active' : '' ?>" data-value="<?= e((string) $key) ?>" <?= $gyOn ? 'aria-current="true"' : '' ?>
+                       href="<?= e($gyFilterUrl([$gyParam => (string) $key])) ?>"><?= e($label) ?></a>
                 <?php endforeach; ?>
-            </select>
-            <button type="submit" class="btn btn--secondary btn--sm"><?= icon("search") ?> Buscar</button>
-            <?php if ($search !== '' || $group !== null) : ?>
-                <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/ejercicios')) ?>"><?= icon('x') ?> Quitar</a>
-            <?php endif; ?>
-        </div>
-    </form>
+            </div>
+        <?php endforeach; ?>
+    </div>
 
-    <p class="gy-note"><?= e(plural(count($exercises), 'ejercicio', 'ejercicios')) ?><?= $customCount > 0 ? ' · ' . e(plural((int) $customCount, 'creado por ti', 'creados por ti')) : '' ?></p>
+    <div class="gy-excount">
+        <p class="gy-note" role="status" data-ex-count><?= e(plural(count($gyMatches), 'ejercicio', 'ejercicios')) ?></p>
+        <a class="btn btn--ghost btn--sm" href="<?= e(url('/gym/ejercicios')) ?>" data-ex-clear<?= $gyFiltered ? '' : ' hidden' ?>><?= icon('x') ?> Quitar filtros</a>
+    </div>
 
-    <?php if ($exercises === []) : ?>
-        <div class="gy-empty">
-            <p>No hay ejercicios que coincidan. ¿Lo creas?</p>
-            <a class="btn btn--secondary" href="<?= e(url('/gym/ejercicios')) ?>"><?= icon('x') ?> Quitar el filtro</a>
-        </div>
-    <?php endif; ?>
+    <div class="gy-empty" data-ex-empty<?= $gyMatches === [] ? '' : ' hidden' ?>>
+        <p>No hay ejercicios que coincidan. Prueba con menos filtros o créalo tú.</p>
+        <button type="button" class="btn btn--primary" data-ex-create hidden><?= icon('plus') ?> Crear este ejercicio</button>
+        <a class="btn btn--secondary" href="<?= e(url('/gym/ejercicios')) ?>" data-ex-clear-too><?= icon('x') ?> Quitar filtros</a>
+    </div>
 
     <?php foreach ($gyGroups as $gyTitle => $gyItems) : ?>
-        <section class="gy-sec" aria-label="<?= e((string) $gyTitle) ?>">
+        <?php $gyAny = array_filter($gyItems, static fn (array $x): bool => isset($gyMatches[(int) $x['id']])) !== []; ?>
+        <section class="gy-sec" aria-label="<?= e((string) $gyTitle) ?>" data-ex-section<?= $gyAny ? '' : ' hidden' ?>>
             <h2 class="gy-sec__title"><?= e((string) $gyTitle) ?></h2>
             <div class="gy-list gy-list--ex">
                 <?php foreach ($gyItems as $exercise) : ?>
@@ -141,7 +163,9 @@ $gyCreateOpen = has_error('name');
                     $rangos    = $repRecords[(int) $exercise['id']] ?? [];
                     $tieneVideo = ExerciseVideoService::isValid($exercise['video_url'] ?? null);
                     ?>
-                    <details class="gy-exitem" id="ej-<?= e($campoId) ?>"<?= $search !== '' && count($exercises) === 1 ? ' open' : '' ?>>
+                    <details class="gy-exitem" id="ej-<?= e($campoId) ?>" data-ex-item
+                             data-group="<?= e((string) $exercise['muscle_group']) ?>" data-equipment="<?= e((string) $exercise['equipment']) ?>"
+                             data-text="<?= e(Exercise::searchText($exercise)) ?>"<?= isset($gyMatches[(int) $exercise['id']]) ? '' : ' hidden' ?>>
                         <summary class="gy-row">
                             <span class="gy-exthumb">
                                 <?php if ($fotoLia !== null) : ?>
@@ -282,4 +306,5 @@ $gyCreateOpen = has_error('name');
         </section>
     <?php endforeach; ?>
 </div>
+<script src="<?= e(asset('js/filtro-ejercicios.js')) ?>" defer></script>
 <script src="<?= e(asset('js/video.js')) ?>" defer></script>

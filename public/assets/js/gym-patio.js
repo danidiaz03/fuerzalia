@@ -106,13 +106,9 @@
     }
 
     // -----------------------------------------------------------------
-    // Hoja «Añadir ejercicios»: buscar, filtrar por músculo y contar los
-    // elegidos en el botón.
+    // Hoja «Añadir ejercicios»: buscar y filtrar (filtro-ejercicios.js) y
+    // contar los elegidos en el botón.
     // -----------------------------------------------------------------
-    function normalize(text) {
-        return String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    }
-
     function setupPickers() {
         document.querySelectorAll('[data-gy-picker]').forEach(function (picker) {
             const search = picker.querySelector('[data-gy-picker-search]');
@@ -120,21 +116,33 @@
             const submit = picker.querySelector('[data-gy-picker-submit]');
             const list = picker.querySelector('[data-pick-list]');
             const empty = picker.querySelector('[data-gy-picker-empty]');
-            let group = '';
+            const equipment = picker.querySelector('[data-gy-picker-equipment]');
 
-            if (chips) { chips.hidden = false; }
+            [chips, equipment].forEach(function (row) { if (row) { row.hidden = false; } });
 
-            function apply() {
-                const q = normalize(search ? search.value : '');
-                let shown = 0;
-                list.querySelectorAll('[data-pick-item]').forEach(function (item) {
-                    const okText = q === '' || normalize(item.getAttribute('data-name')).indexOf(q) !== -1;
-                    const okGroup = group === '' || item.getAttribute('data-group') === group;
-                    item.hidden = !(okText && okGroup);
-                    if (!item.hidden) { shown++; }
-                });
-                if (empty) { empty.hidden = shown > 0; }
-            }
+            const filter = window.FuerzaliaFiltro.connect({
+                search: search,
+                groups: chips,
+                equipment: equipment,
+                items: function () {
+                    return Array.prototype.map.call(list.querySelectorAll('[data-pick-item]'), function (item) {
+                        return {
+                            el: item,
+                            text: item.getAttribute('data-name'),
+                            group: item.getAttribute('data-group'),
+                            equipment: item.getAttribute('data-equipment')
+                        };
+                    });
+                },
+                show: function (matches) {
+                    let shown = 0;
+                    this.items().forEach(function (it) {
+                        it.el.hidden = !matches(it);
+                        if (!it.el.hidden) { shown++; }
+                    });
+                    if (empty) { empty.hidden = shown > 0; }
+                }
+            });
 
             function count() {
                 if (!submit) { return; }
@@ -148,21 +156,10 @@
                 }
             }
 
-            if (search) { search.addEventListener('input', apply); }
-            if (chips) {
-                chips.addEventListener('click', function (event) {
-                    const chip = event.target.closest('[data-group]');
-                    if (!chip) { return; }
-                    group = chip.getAttribute('data-group');
-                    chips.querySelectorAll('[data-group]').forEach(function (c) {
-                        c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
-                    });
-                    apply();
-                });
-            }
             list.addEventListener('change', count);
             // exercises.js mete aquí el ejercicio recién creado.
-            list.addEventListener('gy:added', function () { apply(); count(); });
+            list.addEventListener('gy:added', function () { filter.clear(); count(); });
+            filter.apply();
             count();
         });
     }

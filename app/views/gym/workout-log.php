@@ -815,11 +815,12 @@ $clockText = $elapsed >= 3600
                 <label class="wk-pick__search">
                     <?= icon('search') ?>
                     <span class="sr-only">Buscar un ejercicio</span>
-                    <input type="search" placeholder="Buscar un ejercicio" autocomplete="off" enterkeyhint="search" data-wk-pick-q>
+                    <input type="search" placeholder="Nombre, músculo o material" autocomplete="off" enterkeyhint="search" data-wk-pick-q>
                 </label>
                 <div class="wk-pick__groups" role="group" aria-label="Músculo" data-wk-pick-groups></div>
+                <div class="wk-pick__groups" role="group" aria-label="Material" data-wk-pick-equipment></div>
                 <ul class="wk-pick__list" data-wk-pick-list></ul>
-                <p class="wk-pick__none" data-wk-pick-none hidden>No hay ningún ejercicio con ese nombre. Créalo abajo.</p>
+                <p class="wk-pick__none" data-wk-pick-none hidden>No hay ejercicios que coincidan. Prueba con menos filtros o créalo abajo.</p>
             </div>
 
             <form method="post" action="<?= e($sessionUrl . '/series') ?>" class="target-form wk-add__form" novalidate data-wk-add-form>
@@ -834,7 +835,7 @@ $clockText = $elapsed >= 3600
                         <?php foreach ($groupedExercises as $groupKey => $groupExercises) : ?>
                             <optgroup label="<?= e(Exercise::groupLabel($groupKey)) ?>" data-group="<?= e($groupKey) ?>">
                                 <?php foreach ($groupExercises as $option) : ?>
-                                    <option value="<?= e((string) $option['id']) ?>"<?= (int) $option['is_assisted'] === 1 ? ' data-assisted' : '' ?>><?= e($option['name']) ?></option>
+                                    <option value="<?= e((string) $option['id']) ?>" data-equipment="<?= e((string) $option['equipment']) ?>" data-equipment-label="<?= e(Exercise::equipmentLabel((string) $option['equipment'])) ?>"<?= (int) $option['is_assisted'] === 1 ? ' data-assisted' : '' ?>><?= e($option['name']) ?></option>
                                 <?php endforeach; ?>
                             </optgroup>
                         <?php endforeach; ?>
@@ -948,6 +949,7 @@ $clockText = $elapsed >= 3600
 </div><!-- /.wk -->
 
 <script src="<?= e(asset('js/workout.js')) ?>" defer></script>
+<script src="<?= e(asset('js/filtro-ejercicios.js')) ?>" defer></script>
 <script src="<?= e(asset('js/entreno-foco.js')) ?>" defer></script>
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
 <script src="<?= e(asset('js/voz.js')) ?>" defer></script>

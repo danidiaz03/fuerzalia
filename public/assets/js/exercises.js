@@ -24,6 +24,8 @@
         const option = document.createElement('option');
         option.value = String(exercise.id);
         option.textContent = exercise.name;
+        option.setAttribute('data-equipment', exercise.equipment || '');
+        option.setAttribute('data-equipment-label', exercise.equipment_label || '');
 
         let group = select.querySelector('optgroup[data-group="' + exercise.muscle_group + '"]');
 
@@ -47,7 +49,8 @@
         const item = document.createElement('li');
         item.setAttribute('data-pick-item', '');
         item.setAttribute('data-group', exercise.muscle_group);
-        item.setAttribute('data-name', exercise.name);
+        item.setAttribute('data-equipment', exercise.equipment || '');
+        item.setAttribute('data-name', [exercise.name, exercise.group_label, exercise.equipment_label].join(' '));
 
         const label = document.createElement('label');
         label.className = 'gy-pickrow';
@@ -93,6 +96,23 @@
         if (!form || (!select && !list)) {
             return;
         }
+
+        // Lo que ya habías escrito y elegido al buscar no se repite aquí.
+        details.addEventListener('toggle', function () {
+            const search = picker.querySelector('input[type="search"]');
+            const name = form.querySelector('input[name="name"]');
+            if (!details.open || !search || !name || name.value !== '') {
+                return;
+            }
+            name.value = search.value.trim();
+            [['Músculo', 'muscle_group'], ['Material', 'equipment']].forEach(function (pair) {
+                const chip = picker.querySelector('[role="group"][aria-label="' + pair[0] + '"] .is-active');
+                const field = form.querySelector('select[name="' + pair[1] + '"]');
+                if (chip && field && chip.getAttribute('data-value')) {
+                    field.value = chip.getAttribute('data-value');
+                }
+            });
+        });
 
         form.addEventListener('submit', function (event) {
             if (!hasApi()) {

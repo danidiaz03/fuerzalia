@@ -55,6 +55,33 @@ final class CatalogoEjerciciosTest extends TestCase
         $this->assertSame($deTipo, $sinTecnica);
     }
 
+    public function testLaRutinaDeEjemploNoInventaEjercicios(): void
+    {
+        // Si un nombre no está en el catálogo, se crearía uno repetido.
+        $deEjemplo = (new ReflectionClassConstant(DemoDataService::class, 'EXERCISES'))->getValue();
+        $this->assertSame([], array_values(array_diff(array_column($deEjemplo, 'name'), array_keys($this->filas('/seeds.sql')))));
+    }
+
+    public function testSeFiltraPorMaterialMusculoYPalabras(): void
+    {
+        $jalon = ['name' => 'Jalón al pecho', 'muscle_group' => 'back', 'equipment' => 'cable'];
+        $goblet = ['name' => 'Sentadilla goblet', 'muscle_group' => 'legs', 'equipment' => 'dumbbell'];
+
+        // Material y músculo, solos y juntos.
+        $this->assertTrue(Exercise::matches($jalon, '', null, 'cable'));
+        $this->assertFalse(Exercise::matches($jalon, '', null, 'machine'));
+        $this->assertTrue(Exercise::matches($jalon, '', 'back', 'cable'));
+        $this->assertFalse(Exercise::matches($jalon, '', 'chest', 'cable'));
+
+        // Palabras sueltas, sin acentos, en cualquier orden y con plurales.
+        foreach (['jalon', 'PECHO jalón', 'espalda polea', 'jalones polea' => false, 'poleas', 'jalon con polea', ''] as $clave => $busca) {
+            [$texto, $esperado] = is_string($clave) ? [$clave, $busca] : [$busca, true];
+            $this->assertSame($esperado, Exercise::matches($jalon, $texto), $texto);
+        }
+        $this->assertTrue(Exercise::matches($goblet, 'sentadillas con mancuernas'));
+        $this->assertFalse(Exercise::matches($goblet, 'sentadilla barra'));
+    }
+
     public function testLosNuevosCaenEnSuFamilia(): void
     {
         foreach ([

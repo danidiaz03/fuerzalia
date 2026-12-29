@@ -220,4 +220,5 @@ $cuando = static function (string $date): string {
     </aside>
 </div>
 
+<script src="<?= e(asset('js/filtro-ejercicios.js')) ?>" defer></script>
 <script src="<?= e(asset('js/video.js')) ?>" defer></script>

@@ -504,13 +504,19 @@ $keepRoutine = static function (bool $active) use ($routine): string {
                         <label class="gy-search">
                             <?= icon('search') ?>
                             <span class="sr-only">Buscar un ejercicio</span>
-                            <input type="search" placeholder="Buscar un ejercicio" autocomplete="off" enterkeyhint="search" data-gy-picker-search>
+                            <input type="search" placeholder="Nombre, músculo o material" autocomplete="off" enterkeyhint="search" data-gy-picker-search>
                         </label>
 
                         <div class="gy-chips" role="group" aria-label="Músculo" data-gy-picker-groups hidden>
-                            <button type="button" class="chip" aria-pressed="true" data-group="">Todos</button>
+                            <button type="button" class="chip" aria-pressed="true" data-value="">Todos los músculos</button>
                             <?php foreach (array_keys($groupedExercises) as $groupKey) : ?>
-                                <button type="button" class="chip" aria-pressed="false" data-group="<?= e($groupKey) ?>"><?= e(Exercise::groupLabel($groupKey)) ?></button>
+                                <button type="button" class="chip" aria-pressed="false" data-value="<?= e($groupKey) ?>"><?= e(Exercise::groupLabel($groupKey)) ?></button>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="gy-chips" role="group" aria-label="Material" data-gy-picker-equipment hidden>
+                            <button type="button" class="chip" aria-pressed="true" data-value="">Todo el material</button>
+                            <?php foreach (Exercise::EQUIPMENT as $equipmentKey => $equipmentName) : ?>
+                                <button type="button" class="chip" aria-pressed="false" data-value="<?= e($equipmentKey) ?>"><?= e($equipmentName) ?></button>
                             <?php endforeach; ?>
                         </div>
 
@@ -524,7 +530,7 @@ $keepRoutine = static function (bool $active) use ($routine): string {
                             <ul class="gy-picklist" data-pick-list>
                                 <?php foreach ($groupedExercises as $groupKey => $groupExercises) : ?>
                                     <?php foreach ($groupExercises as $option) : ?>
-                                        <li data-pick-item data-group="<?= e($groupKey) ?>" data-name="<?= e($option['name']) ?>">
+                                        <li data-pick-item data-group="<?= e($groupKey) ?>" data-equipment="<?= e((string) $option['equipment']) ?>" data-name="<?= e(Exercise::searchText($option)) ?>">
                                             <label class="gy-pickrow">
                                                 <span class="gy-row__main">
                                                     <span class="gy-row__t"><?= e($option['name']) ?></span>
@@ -537,7 +543,7 @@ $keepRoutine = static function (bool $active) use ($routine): string {
                                     <?php endforeach; ?>
                                 <?php endforeach; ?>
                             </ul>
-                            <p class="gy-note" data-gy-picker-empty hidden>Ningún ejercicio con ese nombre. Créalo aquí abajo.</p>
+                            <p class="gy-note" data-gy-picker-empty hidden>No hay ejercicios que coincidan. Prueba con menos filtros o créalo aquí abajo.</p>
 
                             <div class="gy-picker__dock">
                                 <button type="submit" class="btn btn--primary btn--block" data-gy-picker-submit
@@ -619,4 +625,5 @@ $keepRoutine = static function (bool $active) use ($routine): string {
 <p class="gy-sort-toast" role="alert" data-gy-sort-error hidden></p>
 
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
+<script src="<?= e(asset('js/filtro-ejercicios.js')) ?>" defer></script>
 <script src="<?= e(asset('js/gym-patio.js')) ?>" defer></script>
