@@ -1014,7 +1014,7 @@
             const explica = caja.querySelector('[data-lia-explica]');
 
             caja.addEventListener('change', function (event) {
-                if (!explica || event.target.name !== 'lia-video') {
+                if (!explica || !event.target.closest('.lia-vid__sel')) {
                     return;
                 }
                 if (event.target.value !== 'explicacion') {
@@ -1026,6 +1026,15 @@
                     intento.catch(function () { /* El navegador no deja: queda el botón. */ });
                 }
             });
+
+            // Al cerrar la hoja del entreno o pasar de largo, se calla.
+            if (explica && 'IntersectionObserver' in window) {
+                new IntersectionObserver(function (entradas) {
+                    if (!entradas[entradas.length - 1].isIntersecting && !document.fullscreenElement) {
+                        explica.pause();
+                    }
+                }).observe(explica);
+            }
         });
 
         const videos = document.querySelectorAll('[data-lia-video]');

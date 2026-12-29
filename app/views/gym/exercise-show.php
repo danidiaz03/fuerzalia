@@ -30,6 +30,7 @@ $miNota     = trim($mine['note']);
 $patron     = ExercisePatternService::classify((string) $exercise['name'], $grupo);
 $guia       = ExercisePatternService::guide($patron);
 $liaVideo   = ExercisePatternService::video((string) $exercise['name'], $grupo, $material);
+$soloLia    = ExercisePatternService::replacesVideo($exercise);
 
 $lead = Exercise::groupLabel($grupo) . ' · ' . mb_strtolower(Exercise::equipmentLabel($material)) . ($porLado ? ' · por lado' : '');
 
@@ -57,7 +58,15 @@ $cuando = static function (string $date): string {
 <div class="ext">
     <div class="ext-main">
         <section class="ext-media" aria-label="Técnica">
-            <?php if ($tieneVideo) : ?>
+            <?php if ($soloLia) : ?>
+                <?php require VIEWS_PATH . '/partials/lia-video.php'; ?>
+                <?php if ($tieneFoto) : ?>
+                    <details class="ext-more">
+                        <summary class="ext-more__summary"><?= icon('image') ?> Ver la imagen del movimiento <?= icon('chevron-down', 'ext-more__chev') ?></summary>
+                        <?php $mediaSize = 'md'; require VIEWS_PATH . '/partials/exercise-media.php'; ?>
+                    </details>
+                <?php endif; ?>
+            <?php elseif ($tieneVideo) : ?>
                 <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
                 <?php if ($tieneFoto) : ?>
                     <details class="ext-more">
@@ -87,27 +96,8 @@ $cuando = static function (string $date): string {
                         <p class="lia-tec__frase"><?= e((string) $guia['frase']) ?></p>
                     </div>
                 </div>
-                <?php if ($liaVideo !== null) : ?>
-                    <?php $liaMov = $liaVideo['movimiento']; $liaExp = $liaVideo['explicacion']; ?>
-                    <!-- El gesto solo (en bucle; lo arranca app.js al verse) o la explicación. El cambio funciona sin JavaScript (:has) -->
-                    <div class="lia-vid" data-lia-videos>
-                        <div class="segmented lia-vid__sel" role="radiogroup" aria-label="Vídeo de Lía">
-                            <label class="segmented__item"><input type="radio" name="lia-video" value="movimiento" autocomplete="off" checked><span>Movimiento</span></label>
-                            <label class="segmented__item"><input type="radio" name="lia-video" value="explicacion" autocomplete="off"><span>Explicación</span></label>
-                        </div>
-                        <figure class="lia-vid__fig lia-vid__fig--mov">
-                            <video controls muted loop playsinline preload="none" width="540" height="810"
-                                   poster="<?= e(asset($liaMov['poster'])) ?>" src="<?= e(asset($liaMov['src'])) ?>"
-                                   aria-label="<?= e($liaMov['alt']) ?>" data-lia-video></video>
-                            <figcaption><?= e($liaMov['nota']) ?></figcaption>
-                        </figure>
-                        <figure class="lia-vid__fig lia-vid__fig--exp">
-                            <video controls playsinline preload="none" width="540" height="960"
-                                   poster="<?= e(asset($liaExp['poster'])) ?>" src="<?= e(asset($liaExp['src'])) ?>"
-                                   aria-label="<?= e($liaExp['alt']) ?>" data-lia-explica></video>
-                            <figcaption><?= e($liaExp['nota']) ?></figcaption>
-                        </figure>
-                    </div>
+                <?php if ($liaVideo !== null && !$soloLia) : ?>
+                    <?php require VIEWS_PATH . '/partials/lia-video.php'; ?>
                 <?php endif; ?>
                 <div>
                     <h3 class="lia-tec__h">Paso a paso</h3>

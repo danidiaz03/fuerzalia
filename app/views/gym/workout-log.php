@@ -697,16 +697,26 @@ $clockText = $elapsed >= 3600
             <?php endif; ?>
 
             <?php $exercise = ['name' => $block['exercise_name'], 'media_url' => $block['media_url'] ?? null, 'video_url' => $videoUrl]; ?>
+            <?php
+            $fila     = Exercise::videoRow((int) $exerciseId);
+            $liaVideo = $fila !== null && ExercisePatternService::replacesVideo($fila)
+                ? ExercisePatternService::video((string) $fila['name'], (string) $fila['muscle_group'], (string) $fila['equipment'])
+                : null;
+            ?>
             <details class="tool ex-option video-details" data-ex-technique>
                 <summary class="tool__summary ex-option__summary">
                     <span class="ex-option__icon" aria-hidden="true"><?= icon('play') ?></span>
                     <span class="ex-option__text">
                         <span class="ex-option__title">Ver la técnica</span>
-                        <?php if ($videoUrl === null) : ?><span class="ex-option__sub">Este ejercicio aún no tiene vídeo: lo buscamos en YouTube</span><?php endif; ?>
+                        <?php if ($liaVideo !== null) : ?><span class="ex-option__sub">Con Lía: el movimiento y la explicación</span><?php elseif ($videoUrl === null) : ?><span class="ex-option__sub">Este ejercicio aún no tiene vídeo: lo buscamos en YouTube</span><?php endif; ?>
                     </span>
                 </summary>
                 <div class="ex-option__body">
-                    <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
+                    <?php if ($liaVideo !== null) : ?>
+                        <?php require VIEWS_PATH . '/partials/lia-video.php'; ?>
+                    <?php else : ?>
+                        <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
+                    <?php endif; ?>
                     <a class="btn btn--secondary btn--sm ex-option__more"
                        href="<?= e(url('/gym/ejercicios/' . $exerciseId) . '?volver=' . rawurlencode('/gym/entrenos/' . (int) $session['id'])) ?>">
                         <?= icon('book') ?> Técnica y ficha completa

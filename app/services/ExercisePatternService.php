@@ -180,6 +180,20 @@ final class ExercisePatternService
         ];
     }
 
+    /**
+     * ¿Los vídeos de Lía sustituyen al de YouTube de este ejercicio? Sí en
+     * los del catálogo; en uno propio, manda el enlace que puso la persona.
+     *
+     * @param array<string, mixed> $exercise fila de exercises
+     */
+    public static function replacesVideo(array $exercise): bool
+    {
+        $lia = self::video((string) $exercise['name'], (string) $exercise['muscle_group'], (string) $exercise['equipment']);
+
+        return $lia !== null
+            && (($exercise['user_id'] ?? null) === null || !ExerciseVideoService::isValid($exercise['video_url'] ?? null));
+    }
+
     /** Minúsculas y sin tildes, para comparar nombres. */
     public static function normalize(string $text): string
     {

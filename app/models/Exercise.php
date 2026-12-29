@@ -305,9 +305,23 @@ final class Exercise extends Model
     /** Enlace del vídeo de un ejercicio, o null. */
     public static function videoFor(int $id): ?string
     {
+        $url = (string) (self::videoRow($id)['video_url'] ?? '');
+
+        return $url === '' ? null : $url;
+    }
+
+    /**
+     * Lo que hace falta para decidir qué vídeo se enseña (Lía o enlace).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function videoRow(int $id): ?array
+    {
         if (!array_key_exists($id, self::$videoCache)) {
-            $v = Database::value('SELECT video_url FROM exercises WHERE id = ?', [$id]);
-            self::$videoCache[$id] = ($v === null || $v === '' || $v === false) ? null : (string) $v;
+            self::$videoCache[$id] = Database::fetch(
+                'SELECT name, muscle_group, equipment, user_id, video_url FROM exercises WHERE id = ?',
+                [$id]
+            );
         }
 
         return self::$videoCache[$id];

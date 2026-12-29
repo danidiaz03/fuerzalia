@@ -192,7 +192,12 @@ $gyCreateOpen = has_error('name');
                             <?php endif; ?>
 
                             <div class="gy-exitem__video">
-                                <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
+                                <?php if (ExercisePatternService::replacesVideo($exercise)) : ?>
+                                    <?php $liaVideo = ExercisePatternService::video((string) $exercise['name'], (string) $exercise['muscle_group'], (string) $exercise['equipment']); ?>
+                                    <?php require VIEWS_PATH . '/partials/lia-video.php'; ?>
+                                <?php else : ?>
+                                    <?php $videoCompact = false; require VIEWS_PATH . '/partials/exercise-video.php'; ?>
+                                <?php endif; ?>
                             </div>
 
                             <a class="gy-act" href="<?= e(url('/gym/ejercicios/' . $exercise['id'])) ?>">

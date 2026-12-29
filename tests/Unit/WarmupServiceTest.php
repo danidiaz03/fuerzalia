@@ -32,6 +32,16 @@ final class WarmupServiceTest extends TestCase
         }
     }
 
+    public function testLiaSustituyeAlVideoDelCatalogoPeroNoAlEnlacePropio(): void
+    {
+        $fila = ['name' => 'Sentadilla trasera', 'muscle_group' => 'legs', 'equipment' => 'barbell', 'user_id' => null, 'video_url' => 'https://www.youtube.com/watch?v=PbrlKe246E8'];
+
+        $this->assertTrue(ExercisePatternService::replacesVideo($fila), 'catálogo: Lía');
+        $this->assertTrue(!ExercisePatternService::replacesVideo(['user_id' => 7] + $fila), 'propio con enlace: el suyo');
+        $this->assertTrue(ExercisePatternService::replacesVideo(['user_id' => 7, 'video_url' => null] + $fila), 'propio sin enlace: Lía');
+        $this->assertTrue(!ExercisePatternService::replacesVideo(['name' => 'Peso muerto'] + $fila), 'sin vídeo de Lía: YouTube');
+    }
+
     public function testClasificaLosEjerciciosDelCatalogo(): void
     {
         $casos = [

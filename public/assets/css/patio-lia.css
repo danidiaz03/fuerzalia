@@ -78,6 +78,7 @@
 .lia-vid { display: grid; gap: 12px; justify-items: center; }
 /* La tarjeta ya es gris (--sf): aquí el fondo y el elegido van al revés. */
 .lia-vid__sel.segmented { width: 100%; max-width: 300px; background: var(--bg); }
+.ext-media .lia-vid__sel.segmented, .ex-option__body .lia-vid__sel.segmented { background: var(--sf); }
 .lia-vid__sel.segmented span { display: grid; place-items: center; min-height: 44px; }
 .lia-vid__sel.segmented input:checked + span { border-radius: 12px; background: var(--tint); color: var(--acc-ink); box-shadow: none; }
 .lia-vid__fig { margin: 0; width: 100%; display: grid; gap: 8px; justify-items: center; }
