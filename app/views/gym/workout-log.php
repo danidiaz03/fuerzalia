@@ -293,6 +293,9 @@ $clockText = $elapsed >= 3600
 
     $nota = $exerciseNotes[$exerciseId] ?? '';
 
+    // Máquina asistida: los kilos que se apuntan son la ayuda.
+    $asistido = Exercise::isAssisted($exerciseId);
+
     // Lista de series: las hechas (sin calentamiento) frente a las previstas.
     // Con plan de progresión (5/3/1, lineal…) manda el número de series del plan.
     $targetSets = $plan !== null && !empty($plan['sets'])
@@ -313,12 +316,13 @@ $clockText = $elapsed >= 3600
     // que se hizo la última vez, el plan de progresión y la sugerencia, para
     // prellenar cada fila sin tener que leerlos del texto.
     $focoData = [
+        'assisted' => $asistido,
         'target'  => $targetSets,
         'repsMin' => (int) ($target['target_reps_min'] ?? 0),
         'repsMax' => (int) ($target['target_reps_max'] ?? 0),
         'rest'    => $restSec,
         'group'   => Exercise::groupLabel($block['muscle_group']),
-        'last'    => array_map(static fn (array $ls): array => ['w' => (float) $ls['weight_kg'], 'r' => (int) $ls['reps']], $last['sets'] ?? []),
+        'last'    => array_map(static fn (array $ls): array => ['w' => WorkoutSet::enteredKg($ls), 'r' => (int) $ls['reps']], $last['sets'] ?? []),
         'lastDate' => $last !== null ? format_date((string) $last['date']) : '',
         'plan'    => $plan !== null ? array_map(static fn (array $ps): array => ['w' => (float) $ps['weight_kg'], 'r' => (int) $ps['reps'], 'amrap' => (bool) $ps['amrap']], $plan['sets'] ?? []) : [],
         'planText' => $plan !== null
@@ -338,6 +342,7 @@ $clockText = $elapsed >= 3600
              data-target-sets="<?= e((string) $targetSets) ?>"
              data-foco="<?= e((string) json_encode($focoData, JSON_UNESCAPED_UNICODE)) ?>"
              data-exercise-id="<?= e((string) $exerciseId) ?>"
+             <?= $asistido ? 'data-assisted' : '' ?>
              data-exercise-name="<?= e($block['exercise_name']) ?>"
              data-rest="<?= e((string) $restSec) ?>"
              data-last-set-at="<?= e($lastSetAt) ?>"
@@ -409,7 +414,7 @@ $clockText = $elapsed >= 3600
                 <span class="last-time__sets">
                     <?php foreach ($last['sets'] as $set) : ?>
                         <span class="last-time__set">
-                            <?= e(format_number((float) $set['weight_kg'], 1)) ?> kg × <?= e((string) $set['reps']) ?>
+                            <?= e(WorkoutSet::loadLabel($set)) ?> × <?= e((string) $set['reps']) ?>
                             <?php if ($set['rpe'] !== null) : ?>
                                 <small>@<?= e(format_number((float) $set['rpe'], 1)) ?></small>
                             <?php endif; ?>
@@ -426,7 +431,7 @@ $clockText = $elapsed >= 3600
                     <?= icon($suggestion['action'] === 'increase' ? 'arrow-up' : ($suggestion['action'] === 'deload' ? 'shield' : 'target')) ?>
                     <span class="suggestion__text">
                         <span class="suggestion__label">Hoy toca:</span>
-                        <strong><?= e(format_number((float) $suggestion['weight_kg'], 1)) ?> kg
+                        <strong><?= e(format_number((float) $suggestion['weight_kg'], 1)) ?> kg<?= $asistido ? ' de ayuda' : '' ?>
                             × <?= e((string) $suggestion['reps_min']) ?>-<?= e((string) $suggestion['reps_max']) ?></strong>
                         · <?= e($suggestion['reason']) ?>
                     </span>
@@ -480,7 +485,7 @@ $clockText = $elapsed >= 3600
                     <thead>
                         <tr>
                             <th scope="col">#</th>
-                            <th scope="col">Peso</th>
+                            <th scope="col"><?= $asistido ? 'Ayuda' : 'Peso' ?></th>
                             <th scope="col">Reps</th>
                             <th scope="col">RPE</th>
                             <th scope="col">1RM est.</th>
@@ -499,7 +504,7 @@ $clockText = $elapsed >= 3600
                                         <span class="tag">cal.</span>
                                     <?php endif; ?>
                                 </td>
-                                <td><?= e(format_number((float) $set['weight_kg'], 1)) ?> kg</td>
+                                <td><?= e(WorkoutSet::loadLabel($set)) ?></td>
                                 <td><?= e((string) $set['reps']) ?></td>
                                 <td><?= $set['rpe'] === null ? '—' : e(format_number((float) $set['rpe'], 1)) ?></td>
                                 <td><?= $set['estimated_1rm'] === null ? '—' : e(format_number((float) $set['estimated_1rm'], 1)) ?></td>
@@ -521,7 +526,7 @@ $clockText = $elapsed >= 3600
         <?php
         // Prellenamos con la última serie de hoy o, si no hay, con la de la sesión anterior.
         $reference = $block['sets'] !== [] ? end($block['sets']) : ($last['sets'][0] ?? null);
-        $prefWeight = $reference === null ? '' : rtrim(rtrim(number_format((float) $reference['weight_kg'], 2, '.', ''), '0'), '.');
+        $prefWeight = $reference === null ? '' : rtrim(rtrim(number_format(WorkoutSet::enteredKg($reference), 2, '.', ''), '0'), '.');
         $prefReps   = $reference === null ? ($target['target_reps_min'] ?? '') : $reference['reps'];
 
         // Las que faltan, en gris: «Serie 3 · 80 kg × 6». workout.js las
@@ -535,7 +540,7 @@ $clockText = $elapsed >= 3600
                     <span>Serie <?= e((string) ($blockDone + $k)) ?></span>
                     <?php if ($prefWeight !== '' || $prefReps !== '') : ?>
                         <span class="sets-pending__plan">
-                            <?= $prefWeight !== '' ? e(format_number((float) $prefWeight, 1)) . ' kg × ' : '' ?><?= e((string) $prefReps) ?>
+                            <?= $prefWeight !== '' ? e(format_number((float) $prefWeight, 1)) . ($asistido ? ' kg de ayuda × ' : ' kg × ') : '' ?><?= e((string) $prefReps) ?>
                         </span>
                     <?php endif; ?>
                 </li>
@@ -546,7 +551,7 @@ $clockText = $elapsed >= 3600
             <input type="hidden" name="exercise_id" value="<?= e((string) $exerciseId) ?>">
 
             <div class="field field--weight" data-weight-field>
-                <label for="w-<?= e((string) $exerciseId) ?>">Peso (kg)</label>
+                <label for="w-<?= e((string) $exerciseId) ?>"><?= $asistido ? 'Ayuda (kg)' : 'Peso (kg)' ?></label>
                 <input type="number" id="w-<?= e((string) $exerciseId) ?>" name="weight_kg"
                        min="0" max="1000" step="0.5" inputmode="decimal" enterkeyhint="next"
                        value="<?= e((string) $prefWeight) ?>">
@@ -829,7 +834,7 @@ $clockText = $elapsed >= 3600
                         <?php foreach ($groupedExercises as $groupKey => $groupExercises) : ?>
                             <optgroup label="<?= e(Exercise::groupLabel($groupKey)) ?>" data-group="<?= e($groupKey) ?>">
                                 <?php foreach ($groupExercises as $option) : ?>
-                                    <option value="<?= e((string) $option['id']) ?>"><?= e($option['name']) ?></option>
+                                    <option value="<?= e((string) $option['id']) ?>"<?= (int) $option['is_assisted'] === 1 ? ' data-assisted' : '' ?>><?= e($option['name']) ?></option>
                                 <?php endforeach; ?>
                             </optgroup>
                         <?php endforeach; ?>
@@ -838,7 +843,7 @@ $clockText = $elapsed >= 3600
 
                 <div class="wk-add__set" data-wk-add-set>
                     <div class="field">
-                        <label for="extra-weight">Kilos</label>
+                        <label for="extra-weight" data-wk-add-kg>Kilos</label>
                         <input type="number" id="extra-weight" name="weight_kg" min="0" max="1000" step="0.5" value="0" inputmode="decimal" enterkeyhint="next">
                     </div>
 

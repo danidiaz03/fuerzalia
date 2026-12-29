@@ -78,20 +78,20 @@ final class ExerciseSheetService
     }
 
     /**
-     * La mejor serie de siempre en el ejercicio (la de más fuerza
-     * estimada), sin calentamientos.
+     * La mejor serie de siempre en el ejercicio, sin calentamientos: la de
+     * más fuerza estimada o, si no se puede estimar (peso corporal, máquina
+     * asistida), la de menos ayuda, más peso y más repeticiones.
      *
-     * @return array{weight_kg:float, reps:int, estimated_1rm:float, date:string, session_id:int}|null
+     * @return array{weight_kg:float, assist_kg:float|null, reps:int, estimated_1rm:float|null, date:string, session_id:int}|null
      */
     public static function bestSet(int $userId, int $exerciseId): ?array
     {
         $row = Database::fetch(
-            'SELECT ws.weight_kg, ws.reps, ws.estimated_1rm, ws.session_id, s.session_date
+            'SELECT ws.weight_kg, ws.assist_kg, ws.reps, ws.estimated_1rm, ws.session_id, s.session_date
              FROM workout_sets ws
              INNER JOIN workout_sessions s ON s.id = ws.session_id
              WHERE ws.user_id = ? AND ws.exercise_id = ? AND ws.is_warmup = 0 AND ws.reps > 0
-               AND ws.estimated_1rm IS NOT NULL
-             ORDER BY ws.estimated_1rm DESC, ws.weight_kg DESC, s.session_date DESC
+             ORDER BY ws.estimated_1rm DESC, ws.assist_kg ASC, ws.weight_kg DESC, ws.reps DESC, s.session_date DESC
              LIMIT 1',
             [$userId, $exerciseId]
         );
@@ -102,8 +102,9 @@ final class ExerciseSheetService
 
         return [
             'weight_kg'     => (float) $row['weight_kg'],
+            'assist_kg'     => $row['assist_kg'] === null ? null : (float) $row['assist_kg'],
             'reps'          => (int) $row['reps'],
-            'estimated_1rm' => (float) $row['estimated_1rm'],
+            'estimated_1rm' => $row['estimated_1rm'] === null ? null : (float) $row['estimated_1rm'],
             'date'          => (string) $row['session_date'],
             'session_id'    => (int) $row['session_id'],
         ];

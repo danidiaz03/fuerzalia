@@ -492,7 +492,7 @@ final class ProgressionService
     {
         $limit = max(1, min(50, $limit));
 
-        $sql = 'SELECT ws.session_id, s.session_date, ws.weight_kg, ws.reps, ws.rpe, ws.estimated_1rm, ws.set_number
+        $sql = 'SELECT ws.session_id, s.session_date, ws.weight_kg, ws.assist_kg, ws.reps, ws.rpe, ws.estimated_1rm, ws.set_number
                 FROM workout_sets ws
                 INNER JOIN workout_sessions s ON s.id = ws.session_id
                 WHERE ws.user_id = ? AND ws.exercise_id = ? AND ws.is_warmup = 0 AND ws.reps > 0';
@@ -526,6 +526,7 @@ final class ProgressionService
 
             $sessions[$key]['sets'][] = [
                 'weight_kg'     => (float) $row['weight_kg'],
+                'assist_kg'     => $row['assist_kg'] === null ? null : (float) $row['assist_kg'],
                 'reps'          => (int) $row['reps'],
                 'rpe'           => $row['rpe'] === null ? null : (float) $row['rpe'],
                 'estimated_1rm' => $row['estimated_1rm'] === null ? null : (float) $row['estimated_1rm'],

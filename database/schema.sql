@@ -233,6 +233,7 @@ CREATE TABLE `exercises` (
                          'kettlebell','band','other') NOT NULL DEFAULT 'other',
     `is_custom`     TINYINT(1)   NOT NULL DEFAULT 0,
     `is_unilateral` TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = se registra por lado',
+    `is_assisted`   TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 = el peso de la máquina ayuda: menos es mejor',
     `notes`         TEXT NULL,
 
     -- Imagen o GIF que enseña el movimiento. Guardan una ruta relativa
@@ -394,6 +395,7 @@ CREATE TABLE `workout_sets` (
     `user_id`        INT UNSIGNED NOT NULL COMMENT 'Desnormalizado: acelera las gráficas por usuario',
     `set_number`     TINYINT UNSIGNED NOT NULL DEFAULT 1,
     `weight_kg`      DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `assist_kg`      DECIMAL(6,2) NULL DEFAULT NULL COMMENT 'Ayuda de la máquina asistida; NULL = ejercicio sin ayuda',
     `reps`           SMALLINT UNSIGNED NOT NULL DEFAULT 0,
     `rpe`            DECIMAL(3,1) NULL DEFAULT NULL COMMENT 'Escala 1-10, medio punto',
     `is_warmup`      TINYINT(1)   NOT NULL DEFAULT 0,
@@ -1199,7 +1201,7 @@ CREATE TABLE `personal_records` (
     -- repeticiones (rm1, rm3, rm5, rm10): el mejor peso REAL levantado a
     -- esas repeticiones o más, no una estimación. source distingue lo que
     -- sale de un entreno de lo que se declaró en el test de fuerza.
-    `kind`        ENUM('weight','e1rm','volume','rm1','rm3','rm5','rm10') NOT NULL,
+    `kind`        ENUM('weight','e1rm','volume','rm1','rm3','rm5','rm10','assist') NOT NULL,
     `value`       DECIMAL(10,2) NOT NULL,
     `session_id`  INT UNSIGNED NULL DEFAULT NULL,
     `achieved_at` DATETIME NOT NULL,

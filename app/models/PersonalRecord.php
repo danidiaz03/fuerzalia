@@ -29,10 +29,12 @@ final class PersonalRecord extends Model
         'rm3'    => 'Máximo a 3 repeticiones',
         'rm5'    => 'Máximo a 5 repeticiones',
         'rm10'   => 'Máximo a 10 repeticiones',
+        // Máquinas asistidas: aquí el récord es bajar, no subir.
+        'assist' => 'Menos ayuda que nunca',
     ];
 
     /** Orden en el que se enseñan los tipos de récord. */
-    public const KIND_ORDER = "'weight','e1rm','volume','rm1','rm3','rm5','rm10'";
+    public const KIND_ORDER = "'weight','e1rm','volume','rm1','rm3','rm5','rm10','assist'";
 
     /** Etiqueta legible de un tipo de récord. */
     public static function kindLabel(string $kind): string

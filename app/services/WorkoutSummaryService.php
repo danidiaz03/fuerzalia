@@ -48,6 +48,7 @@ final class WorkoutSummaryService
             'SELECT exercise_id,
                     MAX(weight_kg)                AS top_weight,
                     MAX(estimated_1rm)            AS best_1rm,
+                    MIN(assist_kg)                AS least_assist,
                     SUM(weight_kg * reps)         AS volume
              FROM workout_sets
              WHERE session_id = ? AND user_id = ? AND is_warmup = 0 AND reps > 0
@@ -74,6 +75,12 @@ final class WorkoutSummaryService
                 continue;
             }
 
+            // Máquina asistida: el récord es necesitar menos ayuda.
+            if ($row['least_assist'] !== null && $previous['least_assist'] !== null
+                && (float) $row['least_assist'] < $previous['least_assist']) {
+                PersonalRecord::add($userId, $exerciseId, 'assist', (float) $row['least_assist'], $sessionId, $achievedAt);
+            }
+
             if ($topWeight > 0 && $topWeight > (float) $previous['top_weight']) {
                 PersonalRecord::add($userId, $exerciseId, 'weight', $topWeight, $sessionId, $achievedAt);
             }
@@ -94,12 +101,12 @@ final class WorkoutSummaryService
      * Mejores marcas del usuario en un ejercicio ANTES de esta sesión.
      * Devuelve null si nunca lo había entrenado.
      *
-     * @return array{top_weight: float, best_1rm: float, best_volume: float}|null
+     * @return array{top_weight: float, best_1rm: float, best_volume: float, least_assist: float|null}|null
      */
     private static function previousBests(int $userId, int $exerciseId, int $sessionId): ?array
     {
         $row = Database::fetch(
-            'SELECT MAX(weight_kg) AS top_weight, MAX(estimated_1rm) AS best_1rm
+            'SELECT MAX(weight_kg) AS top_weight, MAX(estimated_1rm) AS best_1rm, MIN(assist_kg) AS least_assist
              FROM workout_sets
              WHERE user_id = ? AND exercise_id = ? AND session_id <> ? AND is_warmup = 0 AND reps > 0',
             [$userId, $exerciseId, $sessionId]
@@ -123,6 +130,7 @@ final class WorkoutSummaryService
             'top_weight'  => (float) $row['top_weight'],
             'best_1rm'    => (float) ($row['best_1rm'] ?? 0),
             'best_volume' => (float) ($bestVolume ?? 0),
+            'least_assist' => $row['least_assist'] === null ? null : (float) $row['least_assist'],
         ];
     }
 

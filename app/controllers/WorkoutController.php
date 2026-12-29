@@ -280,12 +280,15 @@ final class WorkoutController extends Controller
                 if ($work === null && ($lastPerformance[$exerciseId] ?? null) !== null) {
                     $work = max(array_map(static fn (array $s): float => (float) $s['weight_kg'], $lastPerformance[$exerciseId]['sets']) ?: [0.0]);
                 }
+                // En una máquina asistida esos kilos son ayuda, no peso.
+                $assisted = Exercise::isAssisted($exerciseId);
                 $warmupExercises[] = [
                     'exercise_id'  => $exerciseId,
                     'name'         => (string) $block['exercise_name'],
                     'muscle_group' => (string) ($block['muscle_group'] ?? ''),
                     'equipment'    => $equipment[$exerciseId] ?? 'other',
-                    'work_kg'      => $work === null ? null : (float) $work,
+                    'work_kg'      => $work === null || $assisted ? null : (float) $work,
+                    'assisted'     => $assisted,
                 ];
             }
             $warmup = WarmupService::build((string) ($session['day_name'] ?? $session['title'] ?? ''), $warmupExercises);

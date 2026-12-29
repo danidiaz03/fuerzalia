@@ -208,6 +208,7 @@
             return;
         }
 
+        const assisted = block.hasAttribute('data-assisted');
         const rows = sets.map(function (set) {
             const isWarmup = Number(set.is_warmup) === 1;
             const rpe = set.rpe === null ? '—' : num(set.rpe, 1);
@@ -216,7 +217,7 @@
             return '<tr class="' + (isWarmup ? 'is-warmup' : '') + '">' +
                 '<td><span class="sets-table__tick" aria-hidden="true">' + iconSvg('check').outerHTML + '</span>' +
                     escapeHtml(set.set_number) + (isWarmup ? ' <span class="tag tag--muted">cal.</span>' : '') + '</td>' +
-                '<td>' + num(set.weight_kg, 1) + ' kg</td>' +
+                '<td>' + (assisted ? num(set.assist_kg || 0, 1) + ' kg de ayuda' : num(set.weight_kg, 1) + ' kg') + '</td>' +
                 '<td>' + escapeHtml(set.reps) + '</td>' +
                 '<td>' + rpe + '</td>' +
                 '<td>' + oneRm + '</td>' +
@@ -229,7 +230,7 @@
 
         container.innerHTML =
             '<table class="sets-table sets-table--check"><thead><tr>' +
-            '<th scope="col">#</th><th scope="col">Peso</th><th scope="col">Reps</th>' +
+            '<th scope="col">#</th><th scope="col">' + (assisted ? 'Ayuda' : 'Peso') + '</th><th scope="col">Reps</th>' +
             '<th scope="col">RPE</th><th scope="col">1RM est.</th>' +
             '<th scope="col"><span class="sr-only">Acciones</span></th>' +
             '</tr></thead><tbody>' + rows + '</tbody></table>';
@@ -272,7 +273,7 @@
         if (list) {
             const weight = form ? form.querySelector('input[name="weight_kg"]') : null;
             const reps = form ? form.querySelector('input[name="reps"]') : null;
-            const w = weight && weight.value !== '' ? num(textToNumber(weight.value), 1) + ' kg × ' : '';
+            const w = weight && weight.value !== '' ? num(textToNumber(weight.value), 1) + (block.hasAttribute('data-assisted') ? ' kg de ayuda × ' : ' kg × ') : '';
             const r = reps ? reps.value : '';
             let html = '';
 
@@ -421,7 +422,8 @@
                 return;
             }
 
-            const weight = textToNumber(cells[1].textContent);
+            // En una máquina asistida esos kilos son ayuda: no suman.
+            const weight = row.closest('[data-assisted]') ? 0 : textToNumber(cells[1].textContent);
             const r = parseInt(cells[2].textContent, 10) || 0;
             const oneRm = textToNumber(cells[4].textContent);
 
@@ -1385,8 +1387,11 @@
                 refreshRepeatButton(block);
             }
 
-            Plates.attach(form);
-            Warmup.attach(form);
+            // Ni discos ni «% del peso» en una máquina asistida: el peso es ayuda.
+            if (!block || !block.hasAttribute('data-assisted')) {
+                Plates.attach(form);
+                Warmup.attach(form);
+            }
         });
     }
 

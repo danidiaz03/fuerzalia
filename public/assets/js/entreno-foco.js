@@ -270,11 +270,12 @@
         /** «La última vez hiciste 4 × 8 con 80 kg. Hoy toca 82,5 kg.» */
         function tipText(d) {
             const last = d.last || [];
+            const help = d.assisted ? ' de ayuda' : '';
             let lastText = '';
             if (last.length) {
                 const same = last.every(function (s) { return s.w === last[0].w && s.r === last[0].r; });
                 lastText = same
-                    ? 'La última vez hiciste ' + last.length + ' × ' + last[0].r + (last[0].w > 0 ? ' con ' + num(last[0].w, 2) + ' kg' : '') + '.'
+                    ? 'La última vez hiciste ' + last.length + ' × ' + last[0].r + (last[0].w > 0 ? ' con ' + num(last[0].w, 2) + ' kg' + help : '') + '.'
                     : 'La última vez: ' + last.slice(0, 4).map(function (s) { return num(s.w, 2) + ' × ' + s.r; }).join(', ') + (last.length > 4 ? '…' : '') + '.';
             }
 
@@ -285,12 +286,14 @@
             } else if (d.suggest) {
                 up = d.suggest.action === 'increase';
                 today = up
-                    ? 'Hoy toca ' + num(d.suggest.w, 2) + ' kg.'
-                    : 'Hoy: ' + num(d.suggest.w, 2) + ' kg × ' + d.suggest.r + '.';
+                    ? (d.assisted && d.suggest.w === 0 ? 'Hoy prueba sin ayuda.' : 'Hoy toca ' + num(d.suggest.w, 2) + ' kg' + help + '.')
+                    : 'Hoy: ' + num(d.suggest.w, 2) + ' kg' + help + ' × ' + d.suggest.r + '.';
             }
 
             if (!lastText && !today) {
-                return { text: 'Primera vez con este ejercicio: apunta el peso con el que vayas cómodo.', strong: '', up: false };
+                return { text: d.assisted
+                    ? 'Primera vez con este ejercicio: apunta los kilos de ayuda que pongas en la máquina. Cuanta menos ayuda, más difícil.'
+                    : 'Primera vez con este ejercicio: apunta el peso con el que vayas cómodo.', strong: '', up: false };
             }
             return { text: lastText, strong: today, up: up };
         }
@@ -299,6 +302,9 @@
         function doneText(block) {
             const d = state.get(block).data;
             const work = workSets(block);
+            if (d.assisted) {
+                return doneAssistedText(block, work, d.last || []);
+            }
             const best = work.reduce(function (m, s) { return Math.max(m, s.w); }, 0);
             const bestBefore = (d.last || []).reduce(function (m, s) { return Math.max(m, s.w); }, 0);
             let text = '¡' + blockName(block) + ', hecho! ' + (work.length === 1 ? 'La serie' : 'Las ' + work.length + ' series');
@@ -310,6 +316,17 @@
                 text += '.';
             }
             return text;
+        }
+
+        /** Lo mismo en una máquina asistida, donde mejorar es usar menos ayuda. */
+        function doneAssistedText(block, work, last) {
+            const least = function (sets) {
+                return sets.reduce(function (m, s) { return Math.min(m, s.w); }, Infinity);
+            };
+            const diff = last.length && work.length ? least(last) - least(work) : -1;
+            return '¡' + blockName(block) + ', hecho! ' + (work.length === 1 ? 'La serie' : 'Las ' + work.length + ' series') +
+                (diff > 0 ? ' con ' + num(diff, 2) + ' kg menos de ayuda que la última vez.'
+                    : (diff === 0 ? ' con la misma ayuda que la última vez.' : '.'));
         }
 
         // -------------------------------------------------------------
@@ -400,10 +417,10 @@
             return panel;
         }
 
-        function headerRow() {
+        function headerRow(assisted) {
             const row = el('div', 'foco-row foco-row--head');
             row.setAttribute('role', 'row');
-            ['Serie', 'Antes', 'kg', 'Reps', ''].forEach(function (label, i) {
+            ['Serie', 'Antes', assisted ? 'Ayuda' : 'kg', 'Reps', ''].forEach(function (label, i) {
                 const cell = el('span', 'foco-cell' + (i === 1 ? ' foco-cell--before' : '') + (i === 2 || i === 3 ? ' foco-cell--c' : ''), label);
                 cell.setAttribute('role', 'columnheader');
                 if (i === 4) {
@@ -448,7 +465,7 @@
                 : null;
 
             table.textContent = '';
-            table.appendChild(headerRow());
+            table.appendChild(headerRow(st.data.assisted));
 
             let workIndex = 0;
 
@@ -528,7 +545,7 @@
                 w.setAttribute('data-index', String(index));
                 w.value = num(p.w, 2) === '0' ? '' : num(p.w, 2);
                 w.placeholder = '0';
-                w.setAttribute('aria-label', 'Kilos de la serie ' + (index + 1));
+                w.setAttribute('aria-label', (st.data.assisted ? 'Kilos de ayuda de la serie ' : 'Kilos de la serie ') + (index + 1));
 
                 const r = el('input', 'foco-input');
                 r.type = 'text';
@@ -1632,6 +1649,10 @@
             select.value = id;
             const option = select.querySelector('option[value="' + String(id).replace(/"/g, '') + '"]');
             const name = option ? option.textContent : '';
+            const kgLabel = form.querySelector('[data-wk-add-kg]');
+            if (kgLabel) {
+                kgLabel.textContent = option && option.hasAttribute('data-assisted') ? 'Kilos de ayuda' : 'Kilos';
+            }
             chosen.textContent = '';
             chosen.appendChild(el('span', 'wk-add__chosen-label', 'Primera serie de'));
             chosen.appendChild(el('strong', 'wk-add__chosen-name', name));

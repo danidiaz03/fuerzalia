@@ -132,9 +132,14 @@ final class DeloadService
             return null;
         }
 
-        $suggestion['weight_kg'] = self::reduce((float) $suggestion['weight_kg']);
+        // En una máquina asistida, aflojar es poner más ayuda.
+        $assisted = !empty($suggestion['assisted']);
+
+        $suggestion['weight_kg'] = $assisted
+            ? (float) $suggestion['weight_kg'] + ($suggestion['action'] === 'increase' ? 2 : 1) * StrengthCalculator::ASSIST_STEP
+            : self::reduce((float) $suggestion['weight_kg']);
         $suggestion['action']    = 'deload';
-        $suggestion['reason']    = 'semana de descarga: 90 % del peso y la mitad de series, sin apretar';
+        $suggestion['reason']    = 'semana de descarga: ' . ($assisted ? 'algo más de ayuda' : '90 % del peso') . ' y la mitad de series, sin apretar';
         $suggestion['deload']    = true;
 
         return $suggestion;

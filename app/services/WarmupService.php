@@ -75,7 +75,7 @@ final class WarmupService
     /**
      * Calentamiento de un entreno.
      *
-     * @param array<int, array{exercise_id:int, name:string, muscle_group:string, equipment:string, work_kg:?float}> $exercises
+     * @param array<int, array{exercise_id:int, name:string, muscle_group:string, equipment:string, work_kg:?float, assisted?:bool}> $exercises
      *        en el orden del entreno; work_kg es el peso que toca hoy (o null)
      * @return array{type:string, label:string, minutes:int, general:string,
      *               drills:array<int, array{name:string, dose:string, why:string}>,
@@ -111,7 +111,9 @@ final class WarmupService
                 'exercise_id' => (int) $exercise['exercise_id'],
                 'name'        => (string) $exercise['name'],
                 'work_kg'     => $work,
-                'sets'        => self::rampSets($work, (string) $exercise['equipment'], $ramps === []),
+                'sets'        => empty($exercise['assisted'])
+                    ? self::rampSets($work, (string) $exercise['equipment'], $ramps === [])
+                    : [['kg' => null, 'reps' => 6, 'label' => 'Con bastante más ayuda']],
             ];
         }
 

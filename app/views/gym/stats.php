@@ -155,13 +155,16 @@ foreach ($muscleVolume as $row) {
 
             <p class="gy-prog__now" data-gy-now hidden>
                 <span class="gy-prog__now-v" data-gy-now-value></span>
-                <span class="gy-sec__sub">fuerza estimada ahora</span>
+                <span class="gy-sec__sub" data-gy-now-label>fuerza estimada ahora</span>
             </p>
 
             <div class="chart-wrap gy-chart">
                 <canvas id="chart-progress" height="240" aria-label="Evolución de la fuerza estimada y el peso máximo"></canvas>
             </div>
-            <p class="gy-legend">
+            <p class="gy-legend" data-gy-legend-assist hidden>
+                <span><i class="is-acc"></i>Ayuda de la máquina: cuanto más baja, mejor</span>
+            </p>
+            <p class="gy-legend" data-gy-legend>
                 <span><i class="is-acc"></i>Fuerza estimada</span>
                 <span><i class="is-line"></i>Peso más alto levantado</span>
             </p>

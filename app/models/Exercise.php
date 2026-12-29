@@ -46,6 +46,12 @@ final class Exercise extends Model
         return self::MUSCLE_GROUPS[$key ?? ''] ?? '—';
     }
 
+    /** ¿Es una máquina asistida? Ahí el peso ayuda: menos es mejor. */
+    public static function isAssisted(int $id): bool
+    {
+        return (int) Database::value('SELECT is_assisted FROM exercises WHERE id = ?', [$id]) === 1;
+    }
+
     /** Nombre legible del material. */
     public static function equipmentLabel(?string $key): string
     {

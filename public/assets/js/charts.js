@@ -206,21 +206,24 @@
                 return;
             }
 
+            const assisted = !!data.assisted;
+            const main = assisted ? data.series.assist : data.series.best_1rm;
+
             draw('progress', 'chart-progress', {
                 type: 'line',
                 data: {
                     labels: data.labels.map(shortDate),
                     datasets: [
                         {
-                            label: 'Fuerza estimada (kg)',
-                            data: data.series.best_1rm,
+                            label: assisted ? 'Ayuda (kg)' : 'Fuerza estimada (kg)',
+                            data: main,
                             borderColor: COLORS.primary,
                             backgroundColor: PRIMARY_FILL,
                             borderWidth: 3,
                             tension: .3,
                             spanGaps: true,
                             fill: true,
-                            pointRadius: lastBig(data.series.best_1rm.length, 3, 6),
+                            pointRadius: lastBig(main.length, 3, 6),
                             pointBackgroundColor: COLORS.primary,
                             pointBorderColor: COLORS.surface,
                             pointBorderWidth: 2
@@ -234,15 +237,25 @@
                             tension: .3,
                             pointRadius: 0
                         }
-                    ]
+                    ].slice(0, assisted ? 1 : 2)
                 },
                 options: withoutLegend(baseOptions(''))
             });
 
             // La cifra grande: la última fuerza estimada con datos.
+            const legend = document.querySelector('[data-gy-legend]');
+            const legendAssist = document.querySelector('[data-gy-legend-assist]');
+            if (legend && legendAssist) {
+                legend.hidden = assisted;
+                legendAssist.hidden = !assisted;
+            }
+            const nowLabel = document.querySelector('[data-gy-now-label]');
+            if (nowLabel) {
+                nowLabel.textContent = assisted ? 'de ayuda ahora' : 'fuerza estimada ahora';
+            }
             const now = document.querySelector('[data-gy-now]');
             const nowValue = document.querySelector('[data-gy-now-value]');
-            const last = data.series.best_1rm.filter(function (v) { return v !== null; }).pop();
+            const last = main.filter(function (v) { return v !== null; }).pop();
             if (now && nowValue && last !== undefined) {
                 nowValue.textContent = Number(last).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' kg';
                 now.hidden = false;

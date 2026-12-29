@@ -772,6 +772,38 @@ return [
         'respira' => 'Suelta el aire al tirar y cógelo al subir.',
     ],
 
+    // Máquinas asistidas: el peso ayuda
+    'Dominadas asistidas en máquina' => [
+        'frase'   => 'El peso de la máquina te ayuda: cuanto menos pongas, más subes tú.',
+        'pasos'   => [
+            'Elige la ayuda. Con más kilos es más fácil; empieza con una con la que hagas 8 bien hechas.',
+            'Agarra las asas y apoya las rodillas en la plataforma, de una en una.',
+            'Brazos estirados y hombros abajo, lejos de las orejas.',
+            'Lleva los codos hacia los costados hasta que la barbilla pase las manos.',
+            'Baja en dos o tres segundos hasta estirar los brazos.',
+        ],
+        'errores' => [
+            'Dejar que la plataforma te empuje: sube tirando tú y frena la bajada.',
+            'Bajarte de golpe al acabar: agárrate, saca un pie al apoyo y luego el otro.',
+        ],
+        'respira' => 'Suelta el aire al subir y cógelo al bajar. Cuando llegues al máximo en todas las series, quita un poco de ayuda.',
+    ],
+    'Fondos asistidos en máquina' => [
+        'frase'   => 'El peso de la máquina te ayuda: cuanto menos pongas, más empujas tú.',
+        'pasos'   => [
+            'Elige la ayuda. Con más kilos es más fácil; empieza con una con la que hagas 8 bien hechas.',
+            'Agarra las barras y apoya las rodillas en la plataforma, de una en una.',
+            'Brazos estirados, hombros abajo y tronco un poco inclinado hacia delante.',
+            'Baja en dos segundos hasta que los codos queden en ángulo recto.',
+            'Empuja las barras hasta estirar los brazos.',
+        ],
+        'errores' => [
+            'Bajar de más: si el hombro molesta por delante, acorta el recorrido.',
+            'Bajarte de golpe al acabar: agárrate, saca un pie al apoyo y luego el otro.',
+        ],
+        'respira' => 'Coge aire al bajar y suéltalo al subir. Cuando llegues al máximo en todas las series, quita un poco de ayuda.',
+    ],
+
     // Pecho: los de siempre
     'Press inclinado con barra' => [
         'frase'   => 'Banco poco inclinado y barra a la parte alta del pecho.',

@@ -157,7 +157,7 @@ final class TodayService
                 );
 
                 if ($suggestion !== null && $suggestion['action'] === 'increase') {
-                    $hint = 'sube a ' . format_number((float) $suggestion['weight_kg'], fmod((float) $suggestion['weight_kg'], 1.0) === 0.0 ? 0 : 1) . ' kg';
+                    $hint = (empty($suggestion['assisted']) ? 'sube a ' : 'baja la ayuda a ') . format_number((float) $suggestion['weight_kg'], fmod((float) $suggestion['weight_kg'], 1.0) === 0.0 ? 0 : 1) . ' kg';
                 }
             }
 

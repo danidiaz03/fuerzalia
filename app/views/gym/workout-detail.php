@@ -94,7 +94,7 @@ if ($startedTs !== null && $finishedTs !== null && date('Y-m-d', $startedTs) ===
                     <?php $calienta = (int) $set['is_warmup'] === 1; $n += $calienta ? 0 : 1; ?>
                     <li class="wkd-set<?= $calienta ? ' is-warmup' : '' ?>">
                         <span class="wkd-set__n"><?= $calienta ? 'C' : e((string) $n) ?></span>
-                        <span class="wkd-set__v"><?= e(format_number((float) $set['weight_kg'], 1)) ?> kg × <?= e((string) $set['reps']) ?></span>
+                        <span class="wkd-set__v"><?= e(WorkoutSet::loadLabel($set)) ?> × <?= e((string) $set['reps']) ?></span>
                         <span class="wkd-set__e">
                             <?php if ($calienta) : ?>calentamiento<?php elseif ($set['rpe'] !== null) : ?>esfuerzo <?= e(format_number((float) $set['rpe'], 1)) ?><?php endif; ?>
                         </span>

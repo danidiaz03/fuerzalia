@@ -332,6 +332,7 @@
         }
 
         const series = [];
+        const asistido = bloque.hasAttribute('data-assisted');
 
         bloque.querySelectorAll('tbody tr').forEach(function (fila) {
             const celdas = fila.querySelectorAll('td');
@@ -354,7 +355,8 @@
             series.push({
                 id: id,
                 set_number: parseInt(celdas[0].textContent, 10) || series.length + 1,
-                weight_kg: aNumero(celdas[1].textContent),
+                weight_kg: asistido ? 0 : aNumero(celdas[1].textContent),
+                assist_kg: asistido ? aNumero(celdas[1].textContent) : null,
                 reps: parseInt(celdas[2].textContent, 10) || 0,
                 rpe: celdas[3].textContent.trim() === '—' ? null : aNumero(celdas[3].textContent),
                 estimated_1rm: celdas[4].textContent.trim() === '—' ? null : aNumero(celdas[4].textContent),
@@ -391,13 +393,17 @@
 
             const series = seriesDelBloque(bloque);
             const esCalentamiento = Number(cuerpo.is_warmup) === 1;
-            const peso = parseFloat(cuerpo.weight_kg) || 0;
+            // En una máquina asistida lo apuntado es ayuda, no peso.
+            const kilos = parseFloat(cuerpo.weight_kg) || 0;
+            const asistido = bloque.hasAttribute('data-assisted');
+            const peso = asistido ? 0 : kilos;
             const reps = parseInt(cuerpo.reps, 10) || 0;
 
             series.push({
                 id: id,
                 set_number: series.length + 1,
                 weight_kg: peso,
+                assist_kg: asistido ? kilos : null,
                 reps: reps,
                 rpe: cuerpo.rpe === null || cuerpo.rpe === '' ? null : parseFloat(cuerpo.rpe),
                 estimated_1rm: esCalentamiento ? null : epley(peso, reps),

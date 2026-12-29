@@ -16,6 +16,10 @@ final class WorkoutSet extends Model
     /**
      * Registra una serie. Calcula el 1RM estimado en el momento de guardar.
      *
+     * En una máquina asistida (exercises.is_assisted) los kilos que llegan
+     * son la ayuda: van a assist_kg y el peso queda a 0, como en un
+     * ejercicio a peso corporal. Así no suman volumen ni dan récords.
+     *
      * @return int ID de la serie creada
      */
     public static function add(
@@ -34,6 +38,12 @@ final class WorkoutSet extends Model
             [$sessionId, $exerciseId]
         );
 
+        $assist = null;
+        if (Exercise::isAssisted($exerciseId)) {
+            $assist   = round(max(0.0, $weightKg), 2);
+            $weightKg = 0.0;
+        }
+
         // Las series de calentamiento no generan récord.
         $oneRm = $isWarmup ? null : StrengthCalculator::epley1rm($weightKg, $reps);
 
@@ -43,12 +53,34 @@ final class WorkoutSet extends Model
             'user_id'       => $userId,
             'set_number'    => $setNumber,
             'weight_kg'     => round($weightKg, 2),
+            'assist_kg'     => $assist,
             'reps'          => $reps,
             'rpe'           => $rpe,
             'is_warmup'     => $isWarmup ? 1 : 0,
             'estimated_1rm' => $oneRm,
             'notes'         => $notes === null ? null : mb_substr($notes, 0, 255),
         ]);
+    }
+
+    /**
+     * Los kilos que apuntó la persona en la serie: la ayuda si la máquina
+     * es asistida; si no, el peso.
+     *
+     * @param array<string, mixed> $set
+     */
+    public static function enteredKg(array $set): float
+    {
+        return (float) ($set['assist_kg'] ?? $set['weight_kg'] ?? 0);
+    }
+
+    /**
+     * «80 kg», o «20 kg de ayuda» en una máquina asistida.
+     *
+     * @param array<string, mixed> $set
+     */
+    public static function loadLabel(array $set): string
+    {
+        return format_number(self::enteredKg($set), 1) . ' kg' . (isset($set['assist_kg']) ? ' de ayuda' : '');
     }
 
     /**
@@ -95,7 +127,7 @@ final class WorkoutSet extends Model
         }
 
         $sets = Database::fetchAll(
-            'SELECT set_number, weight_kg, reps, rpe, estimated_1rm
+            'SELECT set_number, weight_kg, assist_kg, reps, rpe, estimated_1rm
              FROM workout_sets
              WHERE session_id = ? AND exercise_id = ? AND is_warmup = 0
              ORDER BY set_number ASC',
@@ -234,6 +266,7 @@ final class WorkoutSet extends Model
             'SELECT s.session_date,
                     MAX(ws.estimated_1rm) AS best_1rm,
                     MAX(ws.weight_kg)     AS top_weight,
+                    MIN(ws.assist_kg)     AS least_assist,
                     SUM(ws.weight_kg * ws.reps) AS volume,
                     SUM(ws.reps)          AS total_reps
              FROM workout_sets ws

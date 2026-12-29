@@ -289,4 +289,13 @@ ON DUPLICATE KEY UPDATE
 --   - Los alimentos usan una clave 'seed-...' en off_barcode, que tiene
 --     índice UNIQUE. Reimportar este archivo actualiza las filas, no las duplica.
 
+-- Máquinas asistidas: el peso que se pone ayuda, así que menos es mejor.
+INSERT INTO `exercises` (`user_id`, `name`, `muscle_group`, `equipment`, `is_custom`, `is_unilateral`, `is_assisted`) VALUES
+(NULL, 'Dominadas asistidas en máquina', 'back', 'machine', 0, 0, 1),
+(NULL, 'Fondos asistidos en máquina', 'chest', 'machine', 0, 0, 1)
+ON DUPLICATE KEY UPDATE
+    `muscle_group` = VALUES(`muscle_group`),
+    `equipment`    = VALUES(`equipment`),
+    `is_assisted`  = VALUES(`is_assisted`);
+
 -- Fin de los datos iniciales.

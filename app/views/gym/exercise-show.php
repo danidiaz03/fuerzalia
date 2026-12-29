@@ -170,10 +170,16 @@ $cuando = static function (string $date): string {
                 <p class="ext-you__text">Aún no lo has hecho. Cuando apuntes series, aquí verás tu mejor marca y tus últimas veces.</p>
             <?php else : ?>
                 <p class="ext-you__text">
-                    Mejor marca: <strong><?= e(format_number($best['weight_kg'], 1)) ?> kg × <?= e((string) $best['reps']) ?></strong>
+                    Mejor marca: <strong><?= $best['weight_kg'] > 0 || $best['assist_kg'] !== null
+                        ? e(WorkoutSet::loadLabel($best)) . ' × ' . e((string) $best['reps'])
+                        : e(plural((int) $best['reps'], 'repetición', 'repeticiones')) ?></strong>
                     (<?= e($cuando($best['date'])) ?>)
                 </p>
-                <p class="ext-you__text">Fuerza estimada: <strong><?= e(format_number($best['estimated_1rm'], 1)) ?> kg</strong></p>
+                <?php if ($best['estimated_1rm'] !== null) : ?>
+                    <p class="ext-you__text">Fuerza estimada: <strong><?= e(format_number($best['estimated_1rm'], 1)) ?> kg</strong></p>
+                <?php elseif ($best['assist_kg'] !== null) : ?>
+                    <p class="ext-you__text">Aquí los kilos son la ayuda de la máquina: cuanta menos, mejor.</p>
+                <?php endif; ?>
 
                 <?php if ($ranges !== []) : ?>
                     <ul class="ext-rm" aria-label="Lo más que has levantado a cada número de repeticiones">
@@ -194,7 +200,7 @@ $cuando = static function (string $date): string {
                                 <a class="ext-recent__date" href="<?= e(url('/gym/entrenos/' . (int) $sesion['session_id'])) ?>"><?= e(ucfirst($cuando((string) $sesion['date']))) ?></a>
                                 <span class="ext-recent__sets">
                                     <?php foreach ($sesion['sets'] as $serie) : ?>
-                                        <span class="ext-recent__set"><?= e(format_number((float) $serie['weight_kg'], 1)) ?> × <?= e((string) $serie['reps']) ?></span>
+                                        <span class="ext-recent__set"><?= e(format_number(WorkoutSet::enteredKg($serie), 1)) ?> × <?= e((string) $serie['reps']) ?></span>
                                     <?php endforeach; ?>
                                 </span>
                             </li>

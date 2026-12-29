@@ -29,6 +29,9 @@ final class StrengthCalculator
     /** Subida de peso sugerida en pierna, glúteo e isquiotibiales: mueven más carga. */
     public const LOWER_BODY_INCREMENT = 5.0;
 
+    /** Cuánta ayuda se quita (o se pone) de una vez en una máquina asistida. */
+    public const ASSIST_STEP = 5.0;
+
     /** Grupos musculares a los que se aplica LOWER_BODY_INCREMENT. */
     private const LOWER_BODY_GROUPS = ['legs', 'glutes', 'hamstrings'];
 
@@ -187,7 +190,10 @@ final class StrengthCalculator
      * @param array<int, array<string, mixed>> $lastSets    series de la última sesión (weight_kg, reps, rpe, is_warmup)
      * @param array<string, mixed>|null        $target      fila de routine_exercises con target_reps_min/max, o null
      * @param string                           $muscleGroup clave de Exercise::MUSCLE_GROUPS
-     * @return array{weight_kg: float, reps_min: int, reps_max: int, reason: string, action: string}|null
+     * En una máquina asistida la regla es la misma, pero progresar es
+     * QUITAR ayuda: weight_kg es la ayuda y la sugerencia lleva 'assisted'.
+     *
+     * @return array{weight_kg: float, reps_min: int, reps_max: int, reason: string, action: string, assisted?: bool}|null
      *         action es 'increase', 'repeat' o 'consolidate'
      */
     public static function suggestNextLoad(array $lastSets, ?array $target, string $muscleGroup): ?array
@@ -202,6 +208,10 @@ final class StrengthCalculator
 
         $repsMin = max(1, (int) ($target['target_reps_min'] ?? self::DEFAULT_REPS_MIN));
         $repsMax = max($repsMin, (int) ($target['target_reps_max'] ?? self::DEFAULT_REPS_MAX));
+
+        if (isset($workSets[0]['assist_kg'])) {
+            return self::suggestNextAssist($workSets, $repsMin, $repsMax);
+        }
 
         $topWeight = 0.0;
         foreach ($workSets as $set) {
@@ -272,6 +282,38 @@ final class StrengthCalculator
     }
 
     /**
+     * La sugerencia en una máquina asistida: con todas las series al tope
+     * y sin ir al límite se quita ayuda; si no, se repite. La referencia es
+     * la serie con MENOS ayuda, que es la más dura.
+     *
+     * @param array<int, array<string, mixed>> $workSets
+     * @return array<string, mixed>|null null si ya va sin ayuda
+     */
+    private static function suggestNextAssist(array $workSets, int $repsMin, int $repsMax): ?array
+    {
+        $assist = min(array_map(static fn (array $s): float => (float) ($s['assist_kg'] ?? 0), $workSets));
+
+        if ($assist <= 0) {
+            return null;
+        }
+
+        $reps = array_map(static fn (array $s): int => (int) $s['reps'], $workSets);
+        $rpe  = max(array_map(static fn (array $s): float => (float) ($s['rpe'] ?? 0), $workSets));
+
+        if (min($reps) < $repsMin) {
+            $result = self::suggestion($assist, $repsMin, $repsMax, 'consolidate', 'alguna serie se quedó corta: repite con esta ayuda');
+        } elseif (min($reps) >= $repsMax && $rpe <= self::RPE_COMFORTABLE) {
+            $result = self::suggestion(max(0.0, $assist - self::ASSIST_STEP), $repsMin, $repsMax, 'increase', 'la última vez te salió bien: quita un poco de ayuda');
+        } elseif (min($reps) >= $repsMax) {
+            $result = self::suggestion($assist, $repsMin, $repsMax, 'repeat', 'llegaste al máximo con esfuerzo: repite y afianza');
+        } else {
+            $result = self::suggestion($assist, $repsMin, $repsMax, 'repeat', 'estás en el rango: repite la ayuda y busca el máximo');
+        }
+
+        return $result + ['assisted' => true];
+    }
+
+    /**
      * Da forma al array de sugerencia.
      *
      * @return array{weight_kg: float, reps_min: int, reps_max: int, reason: string, action: string}
@@ -310,6 +352,16 @@ final class StrengthCalculator
     public static function applyRecovery(?array $suggestion, array $recovery): ?array
     {
         if ($suggestion === null || empty($recovery['has_data']) || empty($recovery['lower_load'])) {
+            return $suggestion;
+        }
+
+        // En una máquina asistida, aflojar es poner más ayuda.
+        if (!empty($suggestion['assisted'])) {
+            $suggestion['weight_kg'] += self::ASSIST_STEP;
+            $suggestion['action']     = 'repeat';
+            $suggestion['reason']     = str_replace('repite el peso', 'sin quitar ayuda', self::recoveryReason($recovery));
+            $suggestion['recovery']   = true;
+
             return $suggestion;
         }
 

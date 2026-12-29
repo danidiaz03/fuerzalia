@@ -385,14 +385,14 @@ final class DataExportService
     {
         $rows = [[
             'fecha', 'titulo', 'rutina', 'dia_rutina', 'inicio', 'fin', 'notas_entreno',
-            'ejercicio', 'grupo_muscular', 'serie', 'kg', 'repeticiones', 'rpe', 'rm_estimado_kg', 'calentamiento', 'notas_serie',
+            'ejercicio', 'grupo_muscular', 'serie', 'kg', 'kg_ayuda', 'repeticiones', 'rpe', 'rm_estimado_kg', 'calentamiento', 'notas_serie',
         ]];
 
         // LEFT JOIN con las series: un entreno sin series también es un dato tuyo.
         $sql = 'SELECT s.session_date, s.title, s.started_at, s.finished_at, s.notes AS session_notes,
                        r.name AS routine_name, d.name AS day_name,
                        e.name AS exercise_name, e.muscle_group,
-                       ws.set_number, ws.weight_kg, ws.reps, ws.rpe, ws.estimated_1rm, ws.is_warmup,
+                       ws.set_number, ws.weight_kg, ws.assist_kg, ws.reps, ws.rpe, ws.estimated_1rm, ws.is_warmup,
                        ws.notes AS set_notes
                 FROM workout_sessions s
                 LEFT JOIN routine_days d   ON d.id = s.routine_day_id
@@ -417,6 +417,7 @@ final class DataExportService
                 $hasSet ? Exercise::groupLabel($r['muscle_group']) : '',
                 $hasSet ? (string) $r['set_number'] : '',
                 $hasSet ? self::num($r['weight_kg'], 2) : '',
+                self::num($r['assist_kg'], 2),
                 $hasSet ? (string) $r['reps'] : '',
                 self::num($r['rpe'], 1),
                 self::num($r['estimated_1rm'], 2),

@@ -103,9 +103,11 @@ final class StatsController extends Controller
         $rows = WorkoutSet::exerciseProgress($userId, $exerciseId, $days);
 
         $this->jsonOk([
+            'assisted' => Exercise::isAssisted($exerciseId),
             'labels' => array_map(static fn (array $r): string => (string) $r['session_date'], $rows),
             'series' => [
                 'best_1rm'   => array_map(static fn (array $r): ?float => $r['best_1rm'] === null ? null : (float) $r['best_1rm'], $rows),
+                'assist'     => array_map(static fn (array $r): ?float => $r['least_assist'] === null ? null : (float) $r['least_assist'], $rows),
                 'top_weight' => array_map(static fn (array $r): float => (float) $r['top_weight'], $rows),
                 'volume'     => array_map(static fn (array $r): float => (float) $r['volume'], $rows),
             ],

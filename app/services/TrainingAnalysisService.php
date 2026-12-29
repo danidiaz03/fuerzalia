@@ -95,7 +95,7 @@ final class TrainingAnalysisService
         }
 
         $lines[] = '';
-        $lines[] = 'EJERCICIOS (peso × repeticiones; «esf.» es el esfuerzo percibido de 1 a 10)';
+        $lines[] = 'EJERCICIOS (peso × repeticiones; «esf.» es el esfuerzo percibido de 1 a 10; «de ayuda» es lo que descarga la máquina asistida: menos es mejor)';
         foreach ($session['exercises'] as $exercise) {
             $exerciseId = (int) $exercise['exercise_id'];
             $lines[]    = '';
@@ -212,6 +212,9 @@ final class TrainingAnalysisService
             if ($from > 0) {
                 $trend[] = $name . ': fuerza estimada ' . number_value($from, 1) . ' → ' . number_value($to, 1)
                     . ' kg en ' . count($points) . ' sesiones';
+            } elseif ($first['least_assist'] !== null && $last['least_assist'] !== null) {
+                $trend[] = $name . ': ayuda de la máquina ' . number_value((float) $first['least_assist'], 1) . ' → '
+                    . number_value((float) $last['least_assist'], 1) . ' kg en ' . count($points) . ' sesiones (menos es mejor)';
             }
         }
         $lines[] = $trend === []
@@ -248,7 +251,7 @@ final class TrainingAnalysisService
     {
         $parts = [];
         foreach ($sets as $set) {
-            $txt = number_value((float) $set['weight_kg'], 1) . ' × ' . (int) $set['reps'];
+            $txt = number_value(WorkoutSet::enteredKg($set), 1) . (isset($set['assist_kg']) ? ' de ayuda' : '') . ' × ' . (int) $set['reps'];
             if (isset($set['rpe']) && $set['rpe'] !== null && $set['rpe'] !== '') {
                 $txt .= ' (esf. ' . number_value((float) $set['rpe'], 1) . ')';
             }
