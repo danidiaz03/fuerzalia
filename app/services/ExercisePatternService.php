@@ -168,6 +168,7 @@ final class ExercisePatternService
             'movimiento' => [
                 'src'    => 'video/lia/sentadilla.mp4',
                 'poster' => 'video/lia/sentadilla.jpg',
+                'mini'   => 'video/lia/sentadilla-mini.jpg',
                 'alt'    => 'Lía hace una sentadilla vista de lado: baja con la espalda recta y los talones apoyados y vuelve a ponerse de pie.',
                 'nota'   => 'El gesto sin peso, visto de lado.',
             ],
@@ -192,6 +193,28 @@ final class ExercisePatternService
 
         return $lia !== null
             && (($exercise['user_id'] ?? null) === null || !ExerciseVideoService::isValid($exercise['video_url'] ?? null));
+    }
+
+    /**
+     * Miniatura de Lía (cuadrada) que va en lugar de la foto del ejercicio, o null si se
+     * queda la foto. Solo se respeta la que ha subido la propia persona: las
+     * del catálogo, y sus copias, llevan crédito y no son nuestras.
+     *
+     * @param array<string, mixed> $exercise fila de exercises
+     */
+    public static function thumbnail(array $exercise): ?string
+    {
+        $fotoPropia = ($exercise['user_id'] ?? null) !== null
+            && Exercise::hasMedia($exercise)
+            && trim((string) ($exercise['media_credit'] ?? '')) === '';
+
+        if ($fotoPropia || !self::replacesVideo($exercise)) {
+            return null;
+        }
+
+        $lia = self::video((string) $exercise['name'], (string) $exercise['muscle_group'], (string) $exercise['equipment']);
+
+        return $lia['movimiento']['mini'] ?? null;
     }
 
     /** Minúsculas y sin tildes, para comparar nombres. */

@@ -134,6 +134,7 @@ $gyCreateOpen = has_error('name');
                     <?php
                     $esPropio  = (int) $exercise['is_custom'] === 1;
                     $tieneFoto = Exercise::hasMedia($exercise);
+                    $fotoLia   = ExercisePatternService::thumbnail($exercise);
                     $campoId   = (string) $exercise['id'];
                     $nota      = $notes[(int) $exercise['id']] ?? '';
                     $record    = $records[(int) $exercise['id']] ?? null;
@@ -143,7 +144,9 @@ $gyCreateOpen = has_error('name');
                     <details class="gy-exitem" id="ej-<?= e($campoId) ?>"<?= $search !== '' && count($exercises) === 1 ? ' open' : '' ?>>
                         <summary class="gy-row">
                             <span class="gy-exthumb">
-                                <?php if ($tieneFoto) : ?>
+                                <?php if ($fotoLia !== null) : ?>
+                                    <img class="lia-thumb" src="<?= e(asset($fotoLia)) ?>" alt="" width="44" height="44" loading="lazy" decoding="async">
+                                <?php elseif ($tieneFoto) : ?>
                                     <?php $mediaSize = 'sm'; require VIEWS_PATH . '/partials/exercise-media.php'; ?>
                                 <?php else : ?>
                                     <?= icon($tieneVideo ? 'play' : 'dumbbell') ?>
@@ -164,7 +167,7 @@ $gyCreateOpen = has_error('name');
                         </summary>
 
                         <div class="gy-exitem__body">
-                            <?php if ($tieneFoto) : ?>
+                            <?php if ($tieneFoto && $fotoLia === null) : ?>
                                 <?php $mediaSize = 'md'; require VIEWS_PATH . '/partials/exercise-media.php'; ?>
                             <?php endif; ?>
 

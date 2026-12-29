@@ -75,6 +75,7 @@
 .lia-tec__who { min-width: 0; display: grid; gap: 2px; }
 .lia-tec__kicker { font-size: .8125rem; color: var(--mu); }
 .lia-tec__frase { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.0625rem; line-height: 1.35; color: var(--tx); }
+.lia-thumb { display: block; width: 44px; height: 44px; border-radius: 12px; object-fit: cover; }
 .lia-vid { display: grid; gap: 12px; justify-items: center; }
 /* La tarjeta ya es gris (--sf): aquí el fondo y el elegido van al revés. */
 .lia-vid__sel.segmented { width: 100%; max-width: 300px; background: var(--bg); }

@@ -42,6 +42,17 @@ final class WarmupServiceTest extends TestCase
         $this->assertTrue(!ExercisePatternService::replacesVideo(['name' => 'Peso muerto'] + $fila), 'sin vídeo de Lía: YouTube');
     }
 
+    public function testLiaQuitaLasFotosAjenasPeroNoLasQueSubeLaPersona(): void
+    {
+        $fila = ['name' => 'Sentadilla frontal', 'muscle_group' => 'legs', 'equipment' => 'barbell', 'user_id' => null, 'video_url' => null,
+            'media_url' => '/uploads/x.jpg', 'media_credit' => 'Free Exercise DB (dominio público)'];
+
+        $this->assertSame('video/lia/sentadilla-mini.jpg', ExercisePatternService::thumbnail($fila), 'catálogo: Lía');
+        $this->assertSame('video/lia/sentadilla-mini.jpg', ExercisePatternService::thumbnail(['user_id' => 7] + $fila), 'copia del catálogo: Lía');
+        $this->assertTrue(ExercisePatternService::thumbnail(['user_id' => 7, 'media_credit' => null] + $fila) === null, 'foto propia: la suya');
+        $this->assertTrue(ExercisePatternService::thumbnail(['name' => 'Peso muerto'] + $fila) === null, 'sin vídeo de Lía: su foto');
+    }
+
     public function testClasificaLosEjerciciosDelCatalogo(): void
     {
         $casos = [

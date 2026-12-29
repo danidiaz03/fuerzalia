@@ -20,7 +20,7 @@ $material   = (string) $exercise['equipment'];
 $porLado    = (int) $exercise['is_unilateral'] === 1;
 $esPropio   = $exercise['user_id'] !== null;
 $tieneVideo = ExerciseVideoService::isValid($exercise['video_url'] ?? null);
-$tieneFoto  = Exercise::hasMedia($exercise);
+$tieneFoto  = Exercise::hasMedia($exercise) && ExercisePatternService::thumbnail($exercise) === null;
 $musculos   = ExerciseSheetService::musclesText($grupo);
 $indicacion = trim((string) ($exercise['notes'] ?? ''));
 $best       = $mine['best'];
