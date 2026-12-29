@@ -28,7 +28,7 @@ $recent     = $mine['recent'];
 $ranges     = $mine['ranges'];
 $miNota     = trim($mine['note']);
 $patron     = ExercisePatternService::classify((string) $exercise['name'], $grupo);
-$guia       = ExercisePatternService::guide($patron);
+$guia       = ExercisePatternService::guideFor((string) $exercise['name'], $grupo);
 $liaVideo   = ExercisePatternService::video((string) $exercise['name'], $grupo, $material);
 $soloLia    = ExercisePatternService::replacesVideo($exercise);
 

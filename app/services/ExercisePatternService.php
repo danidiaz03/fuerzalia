@@ -28,6 +28,7 @@ final class ExercisePatternService
     private const RULES = [
         ['remo ergometro', 'cardio'],
         ['ergometro', 'cardio'],
+        ['escaladora', 'cardio'],
         ['cinta', 'cardio'],
         ['bicicleta', 'cardio'],
         ['eliptica', 'cardio'],
@@ -37,6 +38,7 @@ final class ExercisePatternService
         ['swing', 'potencia'],
         ['burpee', 'potencia'],
         ['curl femoral', 'pierna_maquina'],
+        ['curl nordico', 'pierna_maquina'],
         ['curl de muneca', 'acarreo'],
         ['granjero', 'acarreo'],
         ['encogimiento', 'acarreo'],
@@ -46,6 +48,7 @@ final class ExercisePatternService
         ['puente', 'gluteo'],
         ['patada de gluteo', 'pierna_maquina'],
         ['abductor', 'pierna_maquina'],
+        ['abduccion de cadera', 'pierna_maquina'],
         ['aductor', 'pierna_maquina'],
         ['extension de cuadriceps', 'pierna_maquina'],
         ['bulgara', 'zancada'],
@@ -55,6 +58,8 @@ final class ExercisePatternService
         ['peso muerto', 'bisagra'],
         ['buenos dias', 'bisagra'],
         ['hiperextension', 'bisagra'],
+        ['extension lumbar', 'bisagra'],
+        ['pull-through', 'bisagra'],
         ['sentadilla', 'sentadilla'],
         ['squat', 'sentadilla'],
         ['prensa', 'sentadilla'],
@@ -65,8 +70,13 @@ final class ExercisePatternService
         ['pajaro', 'hombro_aislado'],
         ['elevaciones', 'hombro_aislado'],
         ['elevacion lateral', 'hombro_aislado'],
+        ['pec deck', 'pecho_aislado'],
+        ['contractora', 'pecho_aislado'],
         ['elevacion de piernas', 'core'],
+        ['elevacion de rodillas', 'core'],
+        ['remo al menton', 'hombro_aislado'],
         ['remo', 'traccion_horizontal'],
+        ['press pallof', 'core'],
         ['press militar', 'empuje_vertical'],
         ['press arnold', 'empuje_vertical'],
         ['press de hombro', 'empuje_vertical'],
@@ -83,6 +93,8 @@ final class ExercisePatternService
         ['plancha', 'core'],
         ['crunch', 'core'],
         ['rueda', 'core'],
+        ['rotacion de tronco', 'core'],
+        ['lenador', 'core'],
         ['twist', 'core'],
     ];
 
@@ -142,12 +154,34 @@ final class ExercisePatternService
     }
 
     /**
+     * Guía de un ejercicio: la suya (app/data/tecnica-ejercicios.php) o, si
+     * no tiene, la de su tipo. El título es siempre el del tipo.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function guideFor(string $name, string $muscleGroup = ''): ?array
+    {
+        static $propias = null;
+
+        if ($propias === null) {
+            $propias = [];
+            foreach (require APP_PATH . '/data/tecnica-ejercicios.php' as $ejercicio => $guia) {
+                $propias[self::normalize((string) $ejercicio)] = $guia;
+            }
+        }
+
+        $tipo = self::guide(self::classify($name, $muscleGroup));
+
+        return array_merge($tipo ?? [], $propias[self::normalize($name)] ?? []) ?: null;
+    }
+
+    /**
      * Vídeos de Lía para el ejercicio, o null si no los hay: el gesto solo,
      * en bucle, y la explicación paso a paso.
      *
-     * Es más estricto que la guía escrita: la prensa y el hack squat
-     * comparten las claves de la sentadilla, pero no se ven igual, así que
-     * ahí no se enseña el vídeo de una sentadilla de pie.
+     * Cada vídeo es de UN ejercicio: tienen que coincidir el nombre y el
+     * material (app/data/lia-videos.php). Nunca se presta el de uno
+     * parecido: una goblet se enseña con mancuerna y una trasera, con barra.
      *
      * @return array{movimiento:array<string, string>, explicacion:array<string, string>}|null
      */
@@ -155,30 +189,21 @@ final class ExercisePatternService
     {
         $n = self::normalize($name);
 
-        if (
-            self::classify($name, $muscleGroup) !== 'sentadilla'
-            || $equipment === 'machine'
-            || preg_match('/\b(sentadilla|squat)/', $n) !== 1
-            || preg_match('/\b(hack|prensa|sumo|sissy|pistol|cosaca|salto|jump|una pierna|maquina|multipower|smith)\b/', $n) === 1
-        ) {
-            return null;
+        foreach (self::videos() as $video) {
+            if ($video['material'] === $equipment && in_array($n, $video['nombres'], true)) {
+                return ['movimiento' => $video['movimiento'], 'explicacion' => $video['explicacion']];
+            }
         }
 
-        return [
-            'movimiento' => [
-                'src'    => 'video/lia/sentadilla.mp4',
-                'poster' => 'video/lia/sentadilla.jpg',
-                'mini'   => 'video/lia/sentadilla-mini.jpg',
-                'alt'    => 'Lía hace una sentadilla vista de lado: baja con la espalda recta y los talones apoyados y vuelve a ponerse de pie.',
-                'nota'   => 'El gesto sin peso, visto de lado.',
-            ],
-            'explicacion' => [
-                'src'    => 'video/lia/sentadilla-explicado.mp4',
-                'poster' => 'video/lia/sentadilla-explicado.jpg',
-                'alt'    => 'Lía explica la sentadilla en siete pasos con subtítulos: pies, apoyo, bajada, posición de abajo, rodillas, subida y respiración.',
-                'nota'   => 'Los siete pasos, con subtítulos.',
-            ],
-        ];
+        return null;
+    }
+
+    /** @return array<string, array<string, mixed>> todos los vídeos de Lía */
+    public static function videos(): array
+    {
+        static $videos = null;
+
+        return $videos ??= require BASE_PATH . '/app/data/lia-videos.php';
     }
 
     /**

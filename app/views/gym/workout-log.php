@@ -162,6 +162,13 @@ $clockText = $elapsed >= 3600
                                     <span class="wk-warm__iname"><?= e($drill['name']) ?></span>
                                     <span class="wk-warm__idose"><?= e($drill['dose']) ?></span>
                                     <span class="wk-warm__iwhy"><?= e($drill['why']) ?></span>
+                                    <?php $liaVideo = ExercisePatternService::video((string) $drill['name'], '', 'bodyweight'); ?>
+                                    <?php if ($liaVideo !== null) : ?>
+                                        <details class="wk-warm__video">
+                                            <summary><?= icon('play') ?> Ver cómo se hace</summary>
+                                            <?php require VIEWS_PATH . '/partials/lia-video.php'; ?>
+                                        </details>
+                                    <?php endif; ?>
                                 </li>
                             <?php endforeach; ?>
                         </ul>

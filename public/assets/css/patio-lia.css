@@ -52,6 +52,11 @@
 .wk-warm__iname { font-weight: 600; font-size: .9375rem; color: var(--tx); min-width: 0; }
 .wk-warm__idose { font-size: .875rem; color: var(--acc-ink); font-weight: 600; }
 .wk-warm__iwhy { font-size: .8125rem; color: var(--mu); }
+.wk-warm__video { grid-column: 1 / -1; min-width: 0; }
+.wk-warm__video > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: .875rem; font-weight: 600; color: var(--acc-ink); cursor: pointer; list-style: none; }
+.wk-warm__video > summary::-webkit-details-marker { display: none; }
+.wk-warm__video > summary .icon { width: 18px; height: 18px; }
+.wk-warm__video > summary:focus-visible { outline: none; border-radius: 8px; box-shadow: var(--focus-ring); }
 .wk-warm__timer.btn { margin-top: 10px; background: var(--bg); }
 
 .wk-warm__ramp { margin-top: 10px; }

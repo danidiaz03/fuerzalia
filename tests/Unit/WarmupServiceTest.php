@@ -16,25 +16,34 @@ final class WarmupServiceTest extends TestCase
         return ['exercise_id' => $id, 'name' => $name, 'muscle_group' => $group, 'equipment' => $equipment, 'work_kg' => $kg];
     }
 
-    public function testElVideoDeSentadillaSoloSaleDondeElGestoEsElMismo(): void
+    public function testCadaVideoDeLiaEsSoloDeSuEjercicioYSuMaterial(): void
     {
-        foreach ([['Sentadilla trasera', 'barbell'], ['Sentadilla frontal', 'barbell'], ['Sentadilla goblet', 'dumbbell'], ['Sentadilla con barra', 'barbell']] as [$name, $equipment]) {
+        $this->assertTrue(ExercisePatternService::video('Sentadilla sin peso', 'legs', 'bodyweight') !== null);
+
+        // El vídeo sin peso no se presta a las que llevan barra o mancuerna.
+        $sinPeso = ExercisePatternService::videos()['sentadilla-sin-peso']['movimiento']['src'];
+        foreach ([['Sentadilla trasera', 'barbell'], ['Sentadilla frontal', 'barbell'], ['Sentadilla con barra', 'barbell'], ['Sentadilla goblet', 'dumbbell'],
+            ['Sentadilla búlgara', 'dumbbell'], ['Hack squat', 'machine'], ['Sentadilla', 'barbell']] as [$name, $equipment]) {
             $video = ExercisePatternService::video($name, 'legs', $equipment);
-            $this->assertTrue($video !== null, $name . ' lleva vídeo');
-            foreach (['movimiento', 'explicacion'] as $tipo) {
-                $this->assertTrue(is_file(BASE_PATH . '/public/assets/' . $video[$tipo]['src']), 'existe el vídeo de ' . $tipo);
-                $this->assertTrue(is_file(BASE_PATH . '/public/assets/' . $video[$tipo]['poster']), 'existe la imagen de ' . $tipo);
-            }
+            $this->assertTrue(($video['movimiento']['src'] ?? null) !== $sinPeso, $name . ' no enseña el vídeo sin peso');
         }
 
-        foreach ([['Hack squat', 'machine'], ['Prensa de piernas', 'machine'], ['Sentadilla búlgara', 'dumbbell'], ['Peso muerto', 'barbell'], ['Mi ejercicio de pierna', 'other']] as [$name, $equipment]) {
-            $this->assertTrue(ExercisePatternService::video($name, 'legs', $equipment) === null, $name . ' no lleva vídeo');
+        $vistos = [];
+        foreach (ExercisePatternService::videos() as $clave => $video) {
+            foreach ($video['nombres'] as $nombre) {
+                $this->assertSame(ExercisePatternService::normalize($nombre), $nombre, 'nombre normalizado en ' . $clave);
+            }
+            foreach ([$video['movimiento']['src'], $video['movimiento']['poster'], $video['movimiento']['mini'], $video['explicacion']['src'], $video['explicacion']['poster']] as $ruta) {
+                $this->assertTrue(is_file(BASE_PATH . '/public/assets/' . $ruta), 'existe ' . $ruta);
+                $this->assertTrue(!isset($vistos[$ruta]), $ruta . ' es de un solo ejercicio');
+                $vistos[$ruta] = true;
+            }
         }
     }
 
     public function testLiaSustituyeAlVideoDelCatalogoPeroNoAlEnlacePropio(): void
     {
-        $fila = ['name' => 'Sentadilla trasera', 'muscle_group' => 'legs', 'equipment' => 'barbell', 'user_id' => null, 'video_url' => 'https://www.youtube.com/watch?v=PbrlKe246E8'];
+        $fila = ['name' => 'Sentadilla sin peso', 'muscle_group' => 'legs', 'equipment' => 'bodyweight', 'user_id' => null, 'video_url' => 'https://www.youtube.com/watch?v=PbrlKe246E8'];
 
         $this->assertTrue(ExercisePatternService::replacesVideo($fila), 'catálogo: Lía');
         $this->assertTrue(!ExercisePatternService::replacesVideo(['user_id' => 7] + $fila), 'propio con enlace: el suyo');
@@ -44,7 +53,7 @@ final class WarmupServiceTest extends TestCase
 
     public function testLiaQuitaLasFotosAjenasPeroNoLasQueSubeLaPersona(): void
     {
-        $fila = ['name' => 'Sentadilla frontal', 'muscle_group' => 'legs', 'equipment' => 'barbell', 'user_id' => null, 'video_url' => null,
+        $fila = ['name' => 'Sentadilla sin peso', 'muscle_group' => 'legs', 'equipment' => 'bodyweight', 'user_id' => null, 'video_url' => null,
             'media_url' => '/uploads/x.jpg', 'media_credit' => 'Free Exercise DB (dominio público)'];
 
         $this->assertSame('video/lia/sentadilla-mini.jpg', ExercisePatternService::thumbnail($fila), 'catálogo: Lía');
