@@ -1,0 +1,11 @@
+[
+ {"id":"intro","n":"","titulo":"Sentadilla","lineas":["Vamos con la sentadilla. Primero te colocas, y luego te mueves."]},
+ {"id":"pies","n":"1","titulo":"Coloca las piernas","lineas":["Separa los pies a la anchura de los hombros.","Y gira las puntas un poco hacia fuera."]},
+ {"id":"apoyo","n":"2","titulo":"Apoya el pie entero","lineas":["Reparte el peso entre el talón y la parte de delante.","El talón no se levanta en ningún momento."]},
+ {"id":"baja","n":"3","titulo":"Baja despacio","lineas":["Lleva la cadera hacia atrás y dobla las rodillas a la vez.","Baja en dos segundos, con los brazos al frente."]},
+ {"id":"abajo","n":"4","titulo":"Comprueba abajo","lineas":["Abajo, mira tres cosas. La espalda, recta.","Los muslos, casi paralelos al suelo.","Y los talones, apoyados."]},
+ {"id":"rodillas","n":"5","titulo":"Vigila las rodillas","lineas":["Las rodillas van hacia donde miran las puntas de los pies.","No dejes que se metan hacia dentro."]},
+ {"id":"sube","n":"6","titulo":"Sube","lineas":["Para subir, empuja el suelo con los pies.","El pecho y la cadera suben a la vez."]},
+ {"id":"respira","n":"7","titulo":"Respira","lineas":["Coge aire arriba, antes de bajar.","Y suéltalo mientras subes."]},
+ {"id":"fin","n":"","titulo":"Técnica primero, peso después","lineas":["Técnica primero. Peso después."]}
+]

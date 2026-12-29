@@ -26,7 +26,7 @@
    el mismo día.
    ===================================================================== */
 
-const VERSION = '2026-12-19.3';
+const VERSION = '2026-12-29.1';
 const CACHE_ESTATICOS = 'fuerzalia-estaticos-' + VERSION;
 
 /* La aplicación puede estar instalada en un subdirectorio. La raíz sale
@@ -131,6 +131,12 @@ self.addEventListener('activate', function (event) {
 /** ¿Es un estático nuestro (CSS, JS, imagen, manifest)? */
 function esEstatico(url) {
     if (url.origin !== self.location.origin) {
+        return false;
+    }
+
+    // Los vídeos van directos a la red: Safari los pide por trozos (Range)
+    // y no reproduce una copia entera servida desde la caché.
+    if (url.pathname.indexOf(BASE + 'assets/video/') === 0 && url.pathname.slice(-4) === '.mp4') {
         return false;
     }
 

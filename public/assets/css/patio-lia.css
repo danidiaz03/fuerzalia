@@ -75,6 +75,19 @@
 .lia-tec__who { min-width: 0; display: grid; gap: 2px; }
 .lia-tec__kicker { font-size: .8125rem; color: var(--mu); }
 .lia-tec__frase { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.0625rem; line-height: 1.35; color: var(--tx); }
+.lia-vid { display: grid; gap: 12px; justify-items: center; }
+/* La tarjeta ya es gris (--sf): aquí el fondo y el elegido van al revés. */
+.lia-vid__sel.segmented { width: 100%; max-width: 300px; background: var(--bg); }
+.lia-vid__sel.segmented span { display: grid; place-items: center; min-height: 44px; }
+.lia-vid__sel.segmented input:checked + span { border-radius: 12px; background: var(--tint); color: var(--acc-ink); box-shadow: none; }
+.lia-vid__fig { margin: 0; width: 100%; display: grid; gap: 8px; justify-items: center; }
+.lia-vid__fig video { display: block; width: 100%; max-width: 300px; height: auto; border-radius: var(--r-sm, 12px); background: var(--bg); }
+.lia-vid__fig--mov video { aspect-ratio: 2 / 3; }
+.lia-vid__fig--exp video { aspect-ratio: 9 / 16; }
+.lia-vid__fig video:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.lia-vid__fig figcaption { max-width: 300px; font-size: .8125rem; line-height: 1.45; text-align: center; color: var(--mu); }
+.lia-vid:has([value="movimiento"]:checked) .lia-vid__fig--exp,
+.lia-vid:has([value="explicacion"]:checked) .lia-vid__fig--mov { display: none; }
 .lia-tec__h { margin: 0 0 6px; font-size: .9375rem; font-weight: 700; color: var(--tx); }
 .lia-tec__pasos { margin: 0; padding: 0; list-style: none; counter-reset: paso; display: grid; gap: 8px; }
 .lia-tec__pasos li {

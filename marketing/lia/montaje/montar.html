@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Fig;src:url(../../../public/assets/fonts/figtree-latin.woff2);font-weight:300 900}
+@font-face{font-family:Bri;src:url(../../../public/assets/fonts/bricolage-grotesque-latin.woff2);font-weight:200 800}
+*{margin:0;box-sizing:border-box}body{width:720px;height:1280px;overflow:hidden;background:#dfe9ee;position:relative}
+#cam{position:absolute;left:0;top:0;width:720px;height:1280px;transform-origin:0 0}
+#cam img,#cam svg{position:absolute;left:0;top:0}#cam svg{width:720px;height:1280px;overflow:visible}
+#panel{position:absolute;left:0;right:0;bottom:0;height:236px;background:#fff;border-radius:32px 32px 0 0;padding:26px 36px;font-family:Fig;color:#16191d}
+#tit{display:flex;align-items:center;gap:14px;font:700 36px/1.15 Bri}#n{width:50px;height:50px;border-radius:50%;background:#0284c7;color:#fff;display:grid;place-items:center;font:700 28px Fig;flex:none}
+#sub{margin-top:14px;font:500 31px/1.35 Fig;color:#3d444d}
+#bar{position:absolute;left:0;bottom:0;height:8px;background:#0284c7}
+</style><div id="cam"><img id="im"><svg id="sv"></svg></div><div id="panel"><div id="tit"><span id="n"></span><span id="tt"></span></div><p id="sub"></p><div id="bar"></div></div>
+<script>
+const D=window.DATOS, B='#0284c7', X='#d92d20', $=i=>document.getElementById(i), cl=x=>Math.max(0,Math.min(1,x)), ez=x=>{x=cl(x);return x*x*(3-2*x)};
+const IM={}; const fr=k=>D.trabajo+'/f/'+String(Math.round(Math.max(1,Math.min(119,k)))).padStart(3,'0')+'.jpg';
+const R='../referencias/';
+async function carga(u){if(!IM[u]){const i=new Image();i.src=u;await i.decode();IM[u]=i}return u}
+window.LISTO=(async()=>{for(let k=1;k<=119;k++)await carga(fr(k));for(const f of ['lia-explica','lia-celebra','lia-giro'])await carga(R+f+'.jpg');await Promise.all([document.fonts.load('700 30px Fig'),document.fonts.load('700 30px Bri')]);return true})();
+// trazos: se dibujan de a a b según p (0..1), con borde blanco para leerse sobre cualquier fondo
+function L(x1,y1,x2,y2,p,c=B,o={}){p=ez(p);if(p<=0)return'';const x=x1+(x2-x1)*p,y=y1+(y2-y1)*p,w=o.w||8,d=o.d?`stroke-dasharray="${o.d}"`:'';let s=`<path d="M${x1} ${y1}L${x} ${y}" stroke="#fff" stroke-width="${w+7}" stroke-linecap="round" ${d}/><path d="M${x1} ${y1}L${x} ${y}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${d}/>`;
+ if(o.f){const a=Math.atan2(y2-y1,x2-x1),q=o.q||22,pt=t=>`${x+q*Math.cos(a+t)} ${y+q*Math.sin(a+t)}`;s+=`<path d="M${pt(0)}L${pt(2.4)}L${pt(-2.4)}Z" fill="${c}" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`}return s}
+function P(x,y,p,c=B,r=13){p=ez(p);return p<=0?'':`<circle cx="${x}" cy="${y}" r="${r*p}" fill="${c}" stroke="#fff" stroke-width="5"/>`}
+function T(x,y,t,p,c=B,z=28){p=ez(p);if(p<=0)return'';const w=t.length*z*.54+30;return `<g opacity="${p}"><rect x="${x-w/2}" y="${y-z*.95}" width="${w}" height="${z*1.55}" rx="${z*.78}" fill="${c}"/><text x="${x}" y="${y+z*.18}" fill="#fff" font-family="Fig" font-weight="700" font-size="${z}" text-anchor="middle">${t}</text></g>`}
+function img(u,w,x,y){const i=$('im');if(i.dataset.u!==u){i.src=u;i.dataset.u=u}i.style.width=w+'px';i.style.left=x+'px';i.style.top=y+'px'}
+// nunca deja ver el borde de abajo de la imagen por encima del panel
+function cam(cx,cy,z){const alto=$('im').dataset.u.includes('giro')?1125:1280,y=Math.max(522-cy*z,1080-alto*z);$('cam').style.transform=`translate(${360-cx*z}px,${y}px) scale(${z})`}
+const mix=(a,b,p)=>a+(b-a)*ez(p);
+const LADO=()=>[360,672], F=[360,577];                 // centro de la cámara en plano entero
+const lado=k=>img(fr(k),720,0,0), frente=()=>img(R+'lia-giro.jpg',2000,-108,0);
+const E={
+ intro(t){img(R+'lia-explica.jpg',720,0,0);cam(360,522+0,1);return''},
+ pies(t,c){frente();const z=ez(t/1.2)*.0+1;cam(...F,z);const q=ez((t-c[1])/.9);cam(mix(F[0],362,q),mix(F[1],905,q),mix(1,1.7,q));
+  const a=1-ez((t-c[1])/.4);return `<g opacity="${a}">`+L(262,300,262,1040,(t-.5)/1.2,B,{d:'2 20'})+L(460,300,460,1040,(t-.5)/1.2,B,{d:'2 20'})+L(361,1000,276,1000,(t-1.7)/.6,B,{f:1})+L(361,1000,446,1000,(t-1.7)/.6,B,{f:1})+'</g>'
+   +L(292,1045,262,1092,(t-c[1]-.8)/.6,B,{f:1,w:6,q:15})+L(432,1045,462,1092,(t-c[1]-.8)/.6,B,{f:1,w:6,q:15})},
+ apoyo(t,c){lado(2);const q=ez(t/1);cam(mix(360,318,q),mix(672,1090,q),mix(1,2.1,q));
+  return P(256,1184,(t-1.1)/.4,B,9)+P(362,1184,(t-1.5)/.4,B,9)+T(228,1140,'Talón',(t-1.1)/.4,B,15)+T(425,1140,'Delante',(t-1.5)/.4,B,15)+L(222,1196,402,1196,(t-c[1]-.2)/.8,B,{w:5})},
+ baja(t,c,d){const p=cl((t-1)/(d-1.6));lado(1+p*38);cam(...LADO(),1);const v=ez((t-.5)/.5)*(1-ez((t-c[1])/.5));
+  return `<g opacity="${v}">`+L(185,700,90,740,(t-.5)/.6,B,{f:1})+L(360,870,450,900,(t-1)/.6,B,{f:1})+'</g>'+(t>c[1]?L(560,560,560,800,(t-c[1])/2,B,{f:1})+T(560,520,'2 segundos',(t-c[1])/.3,B,26):'')},
+ abajo(t,c){lado(50);const q=ez(t/.9);cam(mix(360,300,q),mix(672,850,q),mix(1,1.3,q));
+  return L(222,612,150,775,(t-1.9)/.6,B)+T(105,650,'Espalda',(t-1.9)/.4,B,21)+L(140,852,372,898,(t-c[1])/.6,B)+T(470,870,'Muslos',(t-c[1])/.4,B,21)+L(222,1196,402,1196,(t-c[2])/.6,B)+T(470,1150,'Talones',(t-c[2])/.4,B,21)},
+ rodillas(t,c){frente();const q=ez(t/.9);cam(mix(360,362,q),mix(577,880,q),mix(1,1.55,q));const m=t>=c[1],a=m?1-ez((t-c[1])/.3):1;
+  return `<g opacity="${a}">`+P(305,800,(t-.6)/.4)+P(419,800,(t-.6)/.4)+L(305,800,285,1030,(t-1)/.9,B,{f:1,w:6,q:16})+L(419,800,439,1030,(t-1)/.9,B,{f:1,w:6,q:16})+'</g>'
+   +(m?L(225,800,288,800,(t-c[1]-.2)/.5,X,{f:1,w:7,q:17})+L(499,800,436,800,(t-c[1]-.2)/.5,X,{f:1,w:7,q:17})+T(362,700,'Hacia dentro no',(t-c[1]-.2)/.4,X,22):'')},
+ sube(t,c,d){const p=cl((t-1.2)/(d-2.2));lado(72+p*32);cam(...LADO(),1);
+  return L(110,1080,110,1145,(t-.3)/.5,B,{f:1})+L(480,1080,480,1145,(t-.3)/.5,B,{f:1})+(t>c[1]?L(560,820,560,590,(t-c[1])/1,B,{f:1})+T(560,870,'A la vez',(t-c[1])/.3,B,26):'')},
+ respira(t,c,d){const ini=c[1]-1.5;let k=t<ini?1:t<c[1]-.05?1+38*cl((t-ini)/1.4):72+32*cl((t-c[1])/1.6);lado(k);cam(...LADO(),1);
+  return t<ini?T(540,300,'Coge aire',(t-.2)/.3,B,30):t<c[1]?'':T(540,300,'Suelta el aire',(t-c[1])/.3,B,30)},
+ fin(t){img(R+'lia-celebra.jpg',720,0,0);cam(360,522,1);return''}
+};
+window.render=async T0=>{let s=D.esc[0];for(const e of D.esc)if(T0>=e.t0)s=e;const t=T0-s.t0;$('sv').innerHTML=E[s.id](t,s.c,s.d);await $('im').decode().catch(()=>{});
+ $('n').style.display=s.n?'grid':'none';$('n').textContent=s.n;$('tt').textContent=s.titulo;let j=0;s.c.forEach((c,i)=>{if(t>=c-.1)j=i});$('sub').textContent=s.id==='fin'?'Fuerzalia':s.lineas[j];$('bar').style.width=100*T0/D.dur+'%'};
+</script>

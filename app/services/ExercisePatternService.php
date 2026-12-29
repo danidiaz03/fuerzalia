@@ -141,6 +141,45 @@ final class ExercisePatternService
         return self::$guides[$pattern] ?? null;
     }
 
+    /**
+     * Vídeos de Lía para el ejercicio, o null si no los hay: el gesto solo,
+     * en bucle, y la explicación paso a paso.
+     *
+     * Es más estricto que la guía escrita: la prensa y el hack squat
+     * comparten las claves de la sentadilla, pero no se ven igual, así que
+     * ahí no se enseña el vídeo de una sentadilla de pie.
+     *
+     * @return array{movimiento:array<string, string>, explicacion:array<string, string>}|null
+     */
+    public static function video(string $name, string $muscleGroup = '', string $equipment = ''): ?array
+    {
+        $n = self::normalize($name);
+
+        if (
+            self::classify($name, $muscleGroup) !== 'sentadilla'
+            || $equipment === 'machine'
+            || preg_match('/\b(sentadilla|squat)/', $n) !== 1
+            || preg_match('/\b(hack|prensa|sumo|sissy|pistol|cosaca|salto|jump|una pierna|maquina|multipower|smith)\b/', $n) === 1
+        ) {
+            return null;
+        }
+
+        return [
+            'movimiento' => [
+                'src'    => 'video/lia/sentadilla.mp4',
+                'poster' => 'video/lia/sentadilla.jpg',
+                'alt'    => 'Lía hace una sentadilla vista de lado: baja con la espalda recta y los talones apoyados y vuelve a ponerse de pie.',
+                'nota'   => 'El gesto sin peso, visto de lado.',
+            ],
+            'explicacion' => [
+                'src'    => 'video/lia/sentadilla-explicado.mp4',
+                'poster' => 'video/lia/sentadilla-explicado.jpg',
+                'alt'    => 'Lía explica la sentadilla en siete pasos con subtítulos: pies, apoyo, bajada, posición de abajo, rodillas, subida y respiración.',
+                'nota'   => 'Los siete pasos, con subtítulos.',
+            ],
+        ];
+    }
+
     /** Minúsculas y sin tildes, para comparar nombres. */
     public static function normalize(string $text): string
     {

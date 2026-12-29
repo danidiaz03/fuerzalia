@@ -997,3 +997,75 @@
         setupFoldSections();
     });
 })();
+
+/* =====================================================================
+   Vídeos de Lía (ficha del ejercicio): se reproducen solos, sin sonido y
+   en bucle, mientras se ven en pantalla. Con «reducir movimiento» o
+   ahorro de datos no arrancan: queda la imagen fija y el botón de play.
+   Si la persona lo para, no se vuelve a poner en marcha solo.
+   La explicación solo arranca al elegirla, y se para al salir de ella.
+   ===================================================================== */
+(function () {
+    'use strict';
+
+    function iniciar() {
+        document.querySelectorAll('[data-lia-videos]').forEach(function (caja) {
+            const explica = caja.querySelector('[data-lia-explica]');
+
+            caja.addEventListener('change', function (event) {
+                if (!explica || event.target.name !== 'lia-video') {
+                    return;
+                }
+                if (event.target.value !== 'explicacion') {
+                    explica.pause();
+                    return;
+                }
+                const intento = explica.play();
+                if (intento) {
+                    intento.catch(function () { /* El navegador no deja: queda el botón. */ });
+                }
+            });
+        });
+
+        const videos = document.querySelectorAll('[data-lia-video]');
+        const menosMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const ahorro = !!(navigator.connection && navigator.connection.saveData);
+
+        if (!videos.length || menosMovimiento || ahorro || !('IntersectionObserver' in window)) {
+            return;
+        }
+
+        videos.forEach(function (video) {
+            let visible = false;
+            let paradoPorLaPersona = false;
+
+            video.addEventListener('pause', function () {
+                if (visible && !document.hidden) {
+                    paradoPorLaPersona = true;
+                }
+            });
+            video.addEventListener('play', function () {
+                paradoPorLaPersona = false;
+            });
+
+            new IntersectionObserver(function (entradas) {
+                visible = entradas[entradas.length - 1].isIntersecting;
+
+                if (!visible) {
+                    video.pause();
+                } else if (!paradoPorLaPersona) {
+                    const intento = video.play();
+                    if (intento) {
+                        intento.catch(function () { /* El navegador no deja: queda el botón. */ });
+                    }
+                }
+            }, { threshold: 0.4 }).observe(video);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciar);
+    } else {
+        iniciar();
+    }
+}());

@@ -16,6 +16,22 @@ final class WarmupServiceTest extends TestCase
         return ['exercise_id' => $id, 'name' => $name, 'muscle_group' => $group, 'equipment' => $equipment, 'work_kg' => $kg];
     }
 
+    public function testElVideoDeSentadillaSoloSaleDondeElGestoEsElMismo(): void
+    {
+        foreach ([['Sentadilla trasera', 'barbell'], ['Sentadilla frontal', 'barbell'], ['Sentadilla goblet', 'dumbbell'], ['Sentadilla con barra', 'barbell']] as [$name, $equipment]) {
+            $video = ExercisePatternService::video($name, 'legs', $equipment);
+            $this->assertTrue($video !== null, $name . ' lleva vídeo');
+            foreach (['movimiento', 'explicacion'] as $tipo) {
+                $this->assertTrue(is_file(BASE_PATH . '/public/assets/' . $video[$tipo]['src']), 'existe el vídeo de ' . $tipo);
+                $this->assertTrue(is_file(BASE_PATH . '/public/assets/' . $video[$tipo]['poster']), 'existe la imagen de ' . $tipo);
+            }
+        }
+
+        foreach ([['Hack squat', 'machine'], ['Prensa de piernas', 'machine'], ['Sentadilla búlgara', 'dumbbell'], ['Peso muerto', 'barbell'], ['Mi ejercicio de pierna', 'other']] as [$name, $equipment]) {
+            $this->assertTrue(ExercisePatternService::video($name, 'legs', $equipment) === null, $name . ' no lleva vídeo');
+        }
+    }
+
     public function testClasificaLosEjerciciosDelCatalogo(): void
     {
         $casos = [
