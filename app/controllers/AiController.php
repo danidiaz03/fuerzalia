@@ -1,6 +1,6 @@
 <?php
 /**
- * Fuerzalia - Agente nutricional: portada, chat y alternativas.
+ * Fuerzalia - Asistente con IA: portada, chat y alternativas.
  *
  * La clave de la API se queda en el servidor. El navegador solo habla
  * con estos endpoints, que exigen sesión iniciada y token CSRF.
@@ -58,7 +58,7 @@ final class AiController extends Controller
             $threadId = null;
         }
 
-        $this->pageTitle = 'Chat de nutrición';
+        $this->pageTitle = 'Chat con tu asistente';
         $this->render('ai/chat', [
             'available' => AIService::isConfigured($userId),
             'reason'    => AIService::unavailableReason($userId),

@@ -57,7 +57,7 @@ $secciones = [
             <h2><?= e($secciones['externos']) ?></h2>
             <ul>
                 <li><strong>Hostinger</strong> aloja la aplicación y la base de datos.</li>
-                <li><strong>Anthropic u OpenAI</strong>, solo si usas el asistente con tu propia clave: se les envía lo necesario para cada petición (por ejemplo, la foto de un plato).</li>
+                <li><strong>Anthropic u OpenAI</strong>, solo si usas el asistente con tu propia clave: se les envía lo necesario para cada petición (por ejemplo, la foto de un plato). El chat puede consultar tu nombre, tu perfil con alergias e intolerancias, rutinas, entrenos y sus notas, récords, comidas, peso, medidas y objetivos para contestarte. No se le pasan el sueño, el ciclo menstrual ni las fotos de progreso.</li>
                 <li><strong>Open Food Facts</strong> recibe lo que buscas en el buscador de alimentos o el código de barras que escaneas.</li>
                 <li>Los <strong>avisos en el móvil</strong> viajan cifrados por el servicio de notificaciones de tu navegador.</li>
             </ul>

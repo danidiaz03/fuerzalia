@@ -1,5 +1,5 @@
 /* =====================================================================
-   Fuerzalia - Chat con el asistente de nutrición.
+   Fuerzalia - Chat con el asistente.
 
    Mejora progresiva: sin JavaScript el formulario hace POST normal y
    la página se recarga con el hilo actualizado. Con JS enviamos por

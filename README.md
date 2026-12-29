@@ -2209,7 +2209,7 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | Ruta | Qué hace |
 |---|---|
 | `/ia` | Portada: qué puede hacer, cuota restante, planes y conversaciones |
-| `/ia/chat` | Chat de nutrición, con hilos guardados |
+| `/ia/chat` | Chat con el asistente: consulta tus rutinas, entrenos, récords, comidas y peso (solo lectura, `ChatDataService`) |
 | `/ia/alternativas` | Tres alternativas a una comida concreta |
 | `/ia/coach` | Coach semanal: último análisis y botón para pedir uno nuevo |
 | `/ia/dietas` | Generar un plan y listado de los guardados |

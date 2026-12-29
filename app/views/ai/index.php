@@ -50,7 +50,7 @@ $sinClave = $connection === null;
             <label class="ia-ask__lead" for="ia-pregunta">Pregúntale lo que quieras sobre tu entreno o tu comida. Conoce tus datos.</label>
             <span class="ia-ask__field">
                 <input type="text" id="ia-pregunta" name="message" maxlength="4000" required
-                       placeholder="Por ejemplo: ¿qué ceno hoy?" enterkeyhint="send" autocomplete="off"
+                       placeholder="¿Cómo voy este mes?" enterkeyhint="send" autocomplete="off"
                        <?= (int) $chatQuota['left'] > 0 ? '' : 'disabled' ?>>
                 <button type="submit" class="ia-ask__send" aria-label="Preguntar" <?= (int) $chatQuota['left'] > 0 ? '' : 'disabled' ?>>
                     <?= icon('arrow-right') ?>
@@ -74,7 +74,7 @@ $sinClave = $connection === null;
         <?php
         // Lo que puede hacer. El límite del día solo se ve cuando quedan pocas.
         $aiTools = [
-            ['/ia/chat',         'chat',     'Chat',           'Pregunta lo que sea',          $chatQuota,    'preguntas'],
+            ['/ia/chat',         'chat',     'Chat',           'Entrenos y comida',                    $chatQuota,    'preguntas'],
             ['/nutricion/foto',  'camera',   'Foto de comida', 'Calcula lo que comes',         $photoQuota,   'fotos'],
             ['/ia/dietas',       'calendar', 'Plan de dieta',  'Una semana de menús',          $planQuota,    'planes'],
             ['/ia/coach',        'chart',    'Coach semanal',  'Cómo ha ido tu semana',        $coachQuota,   'repasos'],

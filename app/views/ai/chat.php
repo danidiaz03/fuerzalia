@@ -32,8 +32,8 @@ $quotaLow     = (int) $quota['left'] <= max(1, (int) floor((int) $quota['limit']
 
 // Ideas para empezar o para seguir la conversación.
 $suggestions = $messages === []
-    ? ['¿Qué ceno hoy?', 'Desayunos con 30 g de proteína', '¿Cómo reparto la proteína en el día?', 'Ideas de comida para llevar']
-    : ['Algo más ligero', 'Sin cocinar', 'Con lo que tengo en casa', 'Explícamelo más corto'];
+    ? ['¿Cómo voy este mes?', '¿Qué entreno me toca hoy?', '¿Está equilibrada mi rutina?', '¿Qué ceno hoy?', '¿En qué ejercicio he mejorado más?']
+    : ['Explícamelo más corto', '¿Y comparado con el mes pasado?', '¿Qué me recomiendas cambiar?', 'Dame un ejemplo concreto'];
 ?>
 <div class="page-head chat-head">
     <div class="page-head__main">
@@ -91,7 +91,7 @@ $suggestions = $messages === []
             <div class="chat__empty">
                 <span class="chat__empty-icon" aria-hidden="true"><?= icon('chat') ?></span>
                 <p class="chat__empty-title">Pregúntale lo que quieras</p>
-                <p>Conoce tu perfil, tus objetivos y lo que has comido y entrenado esta semana.</p>
+                <p>Puede consultar tus rutinas, tus entrenos, tus récords, tu peso y tus comidas. No cambia nada por ti.</p>
             </div>
         <?php else : ?>
             <?php foreach ($messages as $message) : ?>
