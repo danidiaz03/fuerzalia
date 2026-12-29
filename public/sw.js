@@ -26,7 +26,7 @@
    el mismo día.
    ===================================================================== */
 
-const VERSION = '2026-12-29.1';
+const VERSION = '2026-12-29.2';
 const CACHE_ESTATICOS = 'fuerzalia-estaticos-' + VERSION;
 
 /* La aplicación puede estar instalada en un subdirectorio. La raíz sale
@@ -302,8 +302,7 @@ function borrarDeCola(db, id) {
 /**
  * Reenvía lo que haya en la cola.
  *
- * Cada entrada guarda su propio token CSRF, el de la sesión en la que se
- * creó. Si el servidor contesta 4xx (419 con la sesión caducada, 401 sin
+ * Se manda con el token de la sesión de ahora. Si el servidor contesta 4xx (419 con la sesión caducada, 401 sin
  * sesión) la entrada NO se borra: se queda esperando a que la persona
  * vuelva a entrar. Solo se descarta con una respuesta correcta.
  */
@@ -313,8 +312,29 @@ async function vaciarCola() {
     let enviadas = 0;
     let rechazadas = 0;
 
+    if (pendientes.length === 0) {
+        return 0;
+    }
+
+    // Token y cuenta de ahora (ver offline.js): los guardados con cada
+    // entrada dejan de valer al volver a entrar.
+    const estado = await fetch(BASE + 'api/sesion', { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } });
+    if (!estado.ok) {
+        throw new Error('Sin sesión legible.');
+    }
+    const sesion = await estado.json();
+
     for (const item of pendientes) {
         let respuesta;
+
+        const suya = sesion.user && (item.usuario
+            ? String(item.usuario) === String(sesion.user)
+            : /^\/gym\/(entrenos|series)\//.test(String(item.path || '')));
+
+        if (!suya) {
+            rechazadas++;
+            continue;
+        }
 
         try {
             respuesta = await fetch(item.url, {
@@ -322,7 +342,7 @@ async function vaciarCola() {
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'X-CSRF-Token': item.csrfToken || '',
+                    'X-CSRF-Token': sesion.csrf || '',
                     'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: JSON.stringify(item.body || {}),
@@ -334,7 +354,7 @@ async function vaciarCola() {
             throw error;
         }
 
-        if (respuesta.ok) {
+        if (respuesta.ok || (respuesta.status === 422 && /\/borrar$/.test(item.path))) {
             await borrarDeCola(db, item.id);
             enviadas++;
         } else if (respuesta.status >= 500) {

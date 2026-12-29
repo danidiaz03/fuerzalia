@@ -45,6 +45,7 @@
                     opts.headers || {}
                 ),
                 body: opts.body ? JSON.stringify(opts.body) : undefined,
+                signal: opts.signal,
                 credentials: 'same-origin'
             });
         } catch (error) {

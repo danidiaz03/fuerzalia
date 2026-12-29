@@ -262,7 +262,7 @@
         b.hidden = false;
         b.classList.toggle('offline-bar--error', rechazadas > 0);
         b.querySelector('.offline-bar__text').textContent = rechazadas > 0
-            ? 'No se han podido enviar ' + cosas + '. Inicia sesión otra vez y pulsa «Enviar ahora».'
+            ? (pendientes === 1 ? 'Falta 1 serie' : 'Faltan ' + cosas) + ' por enviar, están guardadas en este móvil. Inicia sesión otra vez y se enviarán.'
             : (sinRed
                 ? 'Guardado sin conexión: se enviará al recuperar la red (' + cosas + ').'
                 : 'Enviando ' + cosas + ' guardadas sin conexión…');
@@ -454,6 +454,76 @@
         });
     }
 
+    /**
+     * Al abrir el entreno, las series que siguen en la cola se vuelven a
+     * pintar: el servidor no las conoce y, sin esto, parecían perdidas.
+     */
+    function pintarPendientes(filas) {
+        filas.forEach(function (item) {
+            const m = String(item.path || '').match(/\/gym\/entrenos\/[^/]+\/series$/);
+
+            if (!m || window.location.pathname !== baseUrl + item.path.replace(/\/series$/, '')
+                || document.querySelector('[data-delete-set-id="' + item.id + '"]')) {
+                return;
+            }
+
+            const bloque = bloqueDe(item.body && item.body.exercise_id);
+            const respuesta = bloque ? respuestaPendiente(item.path, item.body, item.id) : null;
+
+            if (respuesta) {
+                bloque.dispatchEvent(new CustomEvent('fuerzalia:pintar-series', { bubbles: true, detail: respuesta.sets }));
+            }
+        });
+        marcarFilasPendientes();
+    }
+
+    /* =================================================================
+       Sesión: quién está dentro y con qué token
+       ================================================================= */
+
+    function usuarioDeLaPagina() {
+        const el = document.querySelector('meta[name="user-id"]');
+        return el ? el.getAttribute('content') || '' : '';
+    }
+
+    /** fetch con límite de tiempo: con mala cobertura puede no volver nunca. */
+    function fetchConLimite(url, opciones, ms) {
+        const corte = new AbortController();
+        const reloj = window.setTimeout(function () { corte.abort(); }, ms);
+
+        return fetch(url, Object.assign({ signal: corte.signal }, opciones))
+            .finally(function () { window.clearTimeout(reloj); });
+    }
+
+    /** { user: id|null, csrf } de ahora mismo; falla si no hay red. */
+    function sesionActual() {
+        return fetchConLimite(baseUrl + '/api/sesion', {
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin',
+            cache: 'no-store'
+        }, 10000).then(function (respuesta) {
+            if (!respuesta.ok) {
+                throw new Error('El servidor respondió ' + respuesta.status + '.');
+            }
+            return respuesta.json();
+        });
+    }
+
+    /**
+     * ¿Se puede mandar esto con la cuenta que está dentro? Lo apuntado con
+     * otra cuenta en este móvil no se mezcla. Lo guardado por versiones
+     * antiguas no dice de quién es: solo pasa lo de entrenos, que el
+     * servidor ya comprueba que sea del usuario.
+     */
+    function esDeEstaCuenta(item, sesion) {
+        if (!sesion.user) {
+            return false;
+        }
+        return item.usuario
+            ? String(item.usuario) === String(sesion.user)
+            : /^\/gym\/(entrenos|series)\//.test(String(item.path || ''));
+    }
+
     /* =================================================================
        El envoltorio de apiFetch
        ================================================================= */
@@ -466,14 +536,55 @@
         const original = window.Fuerzalia.apiFetch;
 
         window.Fuerzalia.apiFetch = function (path, options) {
-            const opts = options || {};
+            const opts = Object.assign({}, options);
             const metodo = (opts.method || 'GET').toUpperCase();
+            const id = nuevoId();
+            const esSerie = metodo === 'POST' && /^\/gym\/entrenos\/[^/]+\/series$/.test(path);
+            const deEntreno = esSerie || (metodo === 'POST' && /^\/gym\/series\/[^/]+\/borrar$/.test(path));
+            let sinSesion = false;
 
-            return original(path, opts).catch(function (error) {
-                // Solo se encolan los POST que fallaron por RED. Un error
-                // del servidor (validación, sesión) tiene que llegarle al
-                // usuario tal cual: encolarlo solo repetiría el fallo.
-                if (metodo !== 'POST' || !error || error.network !== true) {
+            // Referencia de la serie: si llega dos veces, el servidor la
+            // reconoce y no la apunta otra vez.
+            if (esSerie) {
+                opts.body = Object.assign({}, opts.body, { ref: id });
+            }
+
+            /** Un envío; los del entreno no esperan más de 7 segundos. */
+            function intento(extra) {
+                const o = Object.assign({}, opts, extra);
+
+                if (!deEntreno) {
+                    return original(path, o);
+                }
+
+                const corte = new AbortController();
+                const reloj = window.setTimeout(function () { corte.abort(); }, 7000);
+
+                return original(path, Object.assign(o, { signal: corte.signal }))
+                    .finally(function () { window.clearTimeout(reloj); });
+            }
+
+            return intento().catch(function (error) {
+                // El token de esta página ya no vale (se abrió otra sesión):
+                // se pide el de ahora y se repite una vez.
+                if (metodo !== 'POST' || !error || (error.status !== 419 && error.status !== 401)) {
+                    throw error;
+                }
+
+                return sesionActual().catch(function () {
+                    return null;
+                }).then(function (sesion) {
+                    if (sesion && sesion.user && String(sesion.user) === usuarioDeLaPagina()) {
+                        return intento({ headers: Object.assign({}, opts.headers, { 'X-CSRF-Token': sesion.csrf }) });
+                    }
+                    sinSesion = true;
+                    throw error;
+                });
+            }).catch(function (error) {
+                // Se encolan los POST que fallaron por RED y, en un entreno,
+                // también los que se quedan sin sesión: se mandarán al volver
+                // a entrar. Los demás errores del servidor llegan tal cual.
+                if (metodo !== 'POST' || !error || (error.network !== true && !(sinSesion && deEntreno))) {
                     throw error;
                 }
 
@@ -488,7 +599,6 @@
                     throw sinRed;
                 }
 
-                const id = nuevoId();
                 const cuerpo = opts.body || {};
 
                 return guardarEnCola({
@@ -496,10 +606,13 @@
                     path: path,
                     url: baseUrl + path,
                     body: cuerpo,
+                    usuario: usuarioDeLaPagina(),
                     csrfToken: (window.Fuerzalia && window.Fuerzalia.csrfToken) || '',
+                    rechazada: sinSesion,
                     creado: new Date().toISOString()
                 }).then(function () {
                     pedirSync();
+                    reintentarLuego();
                     return refrescar();
                 }).then(function () {
                     const respuesta = respuestaPendiente(path, cuerpo, id);
@@ -535,6 +648,25 @@
        ================================================================= */
 
     let vaciando = false;
+    let reintento = null;
+
+    /**
+     * Con mala cobertura el navegador sigue diciendo que hay red y nunca
+     * avisa de que «vuelve»: mientras quede algo, se prueba cada 20 s.
+     */
+    function reintentarLuego() {
+        if (reintento !== null) {
+            return;
+        }
+        reintento = window.setTimeout(function () {
+            reintento = null;
+            if (navigator.onLine) {
+                vaciarCola(false);
+            } else {
+                reintentarLuego();
+            }
+        }, 20000);
+    }
 
     /**
      * Reenvía la cola desde la página.
@@ -562,21 +694,20 @@
 
             pintarEstado();
 
-            // En serie y en orden: las series de un entreno se numeran por
-            // el orden de llegada, y mandarlas todas a la vez las barajaría.
-            return filas.reduce(function (cadena, item) {
-                return cadena.then(function (cuenta) {
-                    return enviarItem(item).then(function (resultado) {
-                        cuenta[resultado] = (cuenta[resultado] || 0) + 1;
-                        return cuenta;
-                    });
-                });
-            }, Promise.resolve({})).then(function (cuenta) {
-                return { enviadas: cuenta.enviada || 0, fallidas: cuenta.rechazada || 0, red: cuenta.sinRed || 0 };
+            // El token y la cuenta de ahora: los que se guardaron con cada
+            // serie dejan de valer al volver a entrar.
+            return sesionActual().then(function (sesion) {
+                return mandarTodo(filas, sesion);
+            }, function () {
+                return { enviadas: 0, fallidas: 0, red: filas.length };
             });
         }).then(function (resultado) {
             return refrescar().then(function () {
+                if (resultado.red > 0) {
+                    reintentarLuego();
+                }
                 if (resultado.enviadas > 0) {
+                    document.dispatchEvent(new CustomEvent('fuerzalia:cola-enviada'));
                     avisar(resultado.enviadas === 1
                         ? 'Se ha enviado la serie que estaba pendiente.'
                         : 'Se han enviado ' + resultado.enviadas + ' series pendientes.');
@@ -592,24 +723,47 @@
         });
     }
 
+    function mandarTodo(filas, sesion) {
+        // En serie y en orden: las series de un entreno se numeran por el
+        // orden de llegada, y mandarlas todas a la vez las barajaría.
+        return filas.reduce(function (cadena, item) {
+            return cadena.then(function (cuenta) {
+                return enviarItem(item, sesion).then(function (resultado) {
+                    cuenta[resultado] = (cuenta[resultado] || 0) + 1;
+                    return cuenta;
+                });
+            });
+        }, Promise.resolve({})).then(function (cuenta) {
+            return { enviadas: cuenta.enviada || 0, fallidas: cuenta.rechazada || 0, red: cuenta.sinRed || 0 };
+        });
+    }
+
     /**
      * Manda una entrada de la cola.
      *
      * @returns {Promise<'enviada'|'rechazada'|'sinRed'>}
      */
-    function enviarItem(item) {
-        return fetch(item.url, {
+    function enviarItem(item, sesion) {
+        if (!esDeEstaCuenta(item, sesion)) {
+            item.rechazada = true;
+            item.error = 'Hay que entrar con la cuenta con la que se apuntó.';
+
+            return guardarEnCola(item).then(function () { return 'rechazada'; });
+        }
+
+        return fetchConLimite(item.url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json',
-                'X-CSRF-Token': item.csrfToken || '',
+                'X-CSRF-Token': sesion.csrf || '',
                 'X-Requested-With': 'XMLHttpRequest'
             },
             body: JSON.stringify(item.body || {}),
             credentials: 'same-origin'
-        }).then(function (respuesta) {
-            if (respuesta.ok) {
+        }, 20000).then(function (respuesta) {
+            // Borrar una serie que ya no está (422) también es haber acabado.
+            if (respuesta.ok || (respuesta.status === 422 && /\/borrar$/.test(item.path))) {
                 return quitarDeCola(item.id).then(function () { return 'enviada'; });
             }
 
@@ -691,6 +845,7 @@
                 if (evento.data && evento.data.tipo === 'fuerzalia:cola-vaciada') {
                     refrescar().then(function () {
                         if (evento.data.enviadas > 0) {
+                            document.dispatchEvent(new CustomEvent('fuerzalia:cola-enviada'));
                             avisar(evento.data.enviadas === 1
                                 ? 'Se ha enviado la serie que estaba pendiente.'
                                 : 'Se han enviado ' + evento.data.enviadas + ' series pendientes.');
@@ -748,6 +903,7 @@
 
         // Al cargar cualquier página se intenta poner al día la cola.
         refrescar().then(function (filas) {
+            pintarPendientes(filas);
             if (filas.length > 0 && navigator.onLine) {
                 vaciarCola(false);
             }

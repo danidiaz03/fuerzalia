@@ -53,6 +53,7 @@ $bodyClass  = $isWorkout ? 'is-focus' : ($isTabRoot ? 'is-tab' : 'is-sub');
     <!-- Datos que necesita app.js. Van en <meta> y no en un <script> inline
          para poder mantener una Content-Security-Policy estricta. -->
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
+    <meta name="user-id" content="<?= e(empty($user) ? '' : (string) $user['id']) ?>">
     <meta name="base-url" content="<?= e(base_path_uri()) ?>">
 
     <!-- Clave pública VAPID de los avisos en el móvil. Es pública por

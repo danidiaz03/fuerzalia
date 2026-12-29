@@ -17,7 +17,7 @@ final class Session
     private const ERRORS_KEY = '_errors';
 
     /** Clave del momento de la última regeneración del ID de sesión. */
-    private const REGENERATED_KEY = '_regenerated_at';
+    private const RENEWED_KEY = '_renewed_at';
 
     /**
      * Arranca la sesión con parámetros seguros.
@@ -70,10 +70,14 @@ final class Session
             return;
         }
 
-        // Rotar el ID cada 30 minutos para reducir el riesgo de secuestro.
-        $last = self::get(self::REGENERATED_KEY);
+        // Alargar la cookie cada 30 minutos, con el MISMO identificador.
+        // Antes aquí se cambiaba y se borraba el anterior: si esa respuesta
+        // se perdía (gimnasio sin cobertura), el móvil se quedaba fuera y no
+        // se guardaba nada más. El identificador sí cambia al entrar, al
+        // cambiar la contraseña y al borrar la cuenta (regenerate()).
+        $last = self::get(self::RENEWED_KEY);
         if (!is_int($last) || (time() - $last) > 1800) {
-            self::regenerate();
+            self::renewCookie($lifetime);
         }
 
         self::rotateFlash();
@@ -87,13 +91,29 @@ final class Session
         return str_contains(strtolower($purpose), 'prefetch');
     }
 
+    /** Vuelve a mandar la cookie de sesión con la caducidad al día. */
+    private static function renewCookie(int $lifetime): void
+    {
+        $params = session_get_cookie_params();
+
+        setcookie((string) session_name(), (string) session_id(), [
+            'expires'  => time() + $lifetime,
+            'path'     => $params['path'],
+            'domain'   => $params['domain'],
+            'secure'   => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'] ?? 'Lax',
+        ]);
+        $_SESSION[self::RENEWED_KEY] = time();
+    }
+
     /** Regenera el identificador de sesión conservando los datos. */
     public static function regenerate(): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
-        $_SESSION[self::REGENERATED_KEY] = time();
+        $_SESSION[self::RENEWED_KEY] = time();
     }
 
     public static function get(string $key, mixed $default = null): mixed

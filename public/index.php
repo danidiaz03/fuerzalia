@@ -36,6 +36,7 @@ $router->post('/restablecer',   'AuthController@resetPassword');
 // «Deshacer» del último borrado (UndoService).
 $router->post('/deshacer',      'UndoController@restore');
 $router->post('/logout',        'AuthController@logout');
+$router->get('/api/sesion',     'AuthController@status');
 
 // Probar sin cuenta: cuenta de invitado de 24 horas con datos de ejemplo.
 $router->post('/probar',         'GuestController@start');

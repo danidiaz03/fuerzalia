@@ -1392,6 +1392,9 @@
         window.addEventListener('online', paint);
         window.addEventListener('offline', paint);
         window.addEventListener('online', waitForQueue);
+        // La cola ya se ha enviado (también al abrir la página): se ponen
+        // las series de verdad en lugar de las «sin enviar».
+        document.addEventListener('fuerzalia:cola-enviada', refreshSets);
         paint();
     }
 

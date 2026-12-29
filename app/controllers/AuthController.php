@@ -13,6 +13,18 @@ final class AuthController extends Controller
     // Registro
     // =================================================================
 
+    /**
+     * GET /api/sesion — quién está dentro y el token CSRF de ahora. Lo pide
+     * offline.js (y sw.js) para reenviar lo pendiente tras volver a entrar.
+     */
+    public function status(): void
+    {
+        $user = Auth::user();
+
+        header('Cache-Control: no-store');
+        $this->jsonOk(['user' => $user === null ? null : (int) $user['id'], 'csrf' => csrf_token()]);
+    }
+
     /** GET /registro */
     public function showRegister(): void
     {

@@ -361,6 +361,21 @@ final class WorkoutController extends Controller
             $this->respond(false, (string) $v->firstError(), '/gym/entrenos/' . $sessionId, $v->errors());
         }
 
+        // Referencia que pone el móvil a cada serie: si la respuesta se
+        // pierde y la vuelve a mandar, no se apunta dos veces.
+        $ref    = mb_substr($v->string('ref'), 0, 60);
+        $vistas = (array) Session::get('_series_vistas', []);
+
+        if ($ref !== '' && isset($vistas[$ref]) && is_json_request()) {
+            $sets = WorkoutSet::forSessionExercise($sessionId, $exerciseId, $userId);
+
+            $this->jsonOk([
+                'set_id'  => $vistas[$ref],
+                'sets'    => $sets,
+                'summary' => StrengthCalculator::summarize($sets),
+            ]);
+        }
+
         $setId = WorkoutSet::add(
             $sessionId,
             $userId,
@@ -371,6 +386,11 @@ final class WorkoutController extends Controller
             $v->bool('is_warmup'),
             $v->string('notes') ?: null
         );
+
+        if ($ref !== '') {
+            $vistas[$ref] = $setId;
+            Session::set('_series_vistas', array_slice($vistas, -100, null, true));
+        }
 
         foreach (AchievementService::check($userId, 'workout_set') as $achievement) {
             flash('success', 'Logro conseguido: ' . $achievement['title'] . '.');

@@ -2075,6 +2075,12 @@
         setupNoteForms();
         setupExerciseRemoval();
 
+        // offline.js: series de la cola que hay que volver a enseñar.
+        document.addEventListener('fuerzalia:pintar-series', function (event) {
+            renderSets(event.target, event.detail || []);
+            refreshSummary();
+        });
+
         document.documentElement.classList.add('has-set-list');
 
         // Estado inicial de la lista de series y de la barra (sin celebrar:
