@@ -38,8 +38,21 @@ final class CatalogoEjerciciosTest extends TestCase
             $this->assertTrue(isset(Exercise::MUSCLE_GROUPS[$datos[0]], Exercise::EQUIPMENT[$datos[1]]), $nombre);
             $guia = ExercisePatternService::guideFor($nombre, $datos[0]);
             $this->assertSame($tecnicas[$nombre]['pasos'], $guia['pasos'], $nombre . ' enseña su técnica');
-            $this->assertTrue($guia['titulo'] !== '' && $guia['frase'] !== '' && $guia['respira'] !== '' && count($guia['errores']) >= 2, $nombre);
+            $this->assertTrue($guia['titulo'] === '' && $guia['frase'] !== '' && $guia['respira'] !== '' && count($guia['errores']) >= 2, $nombre);
         }
+    }
+
+    public function testTodoElCatalogoTieneTecnicaPropiaOLaDeSuTipoEsJustoLaSuya(): void
+    {
+        // En estos, la guía del tipo está escrita para ese ejercicio.
+        $deTipo = ['Sentadilla trasera', 'Hip thrust', 'Press de banca con barra', 'Press militar con barra', 'Remo con barra',
+            'Aperturas con mancuernas', 'Elevaciones laterales', 'Curl con barra', 'Elevación de talones de pie'];
+        $tecnicas = require APP_PATH . '/data/tecnica-ejercicios.php';
+        $sinTecnica = array_keys(array_diff_key($this->filas('/seeds.sql'), $tecnicas));
+
+        sort($deTipo);
+        sort($sinTecnica);
+        $this->assertSame($deTipo, $sinTecnica);
     }
 
     public function testLosNuevosCaenEnSuFamilia(): void

@@ -92,7 +92,7 @@ $cuando = static function (string $date): string {
                 <div class="lia-tec__head">
                     <?php $liaPose = 'explica'; $liaSize = 56; $liaClass = ''; require VIEWS_PATH . '/partials/lia.php'; ?>
                     <div class="lia-tec__who">
-                        <h2 class="lia-tec__kicker" id="ext-lia">Lía te lo explica · <?= e((string) $guia['titulo']) ?></h2>
+                        <h2 class="lia-tec__kicker" id="ext-lia">Lía te lo explica<?= $guia['titulo'] !== '' ? ' · ' . e((string) $guia['titulo']) : '' ?></h2>
                         <p class="lia-tec__frase"><?= e((string) $guia['frase']) ?></p>
                     </div>
                 </div>

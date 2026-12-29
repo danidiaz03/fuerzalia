@@ -155,7 +155,7 @@ final class ExercisePatternService
 
     /**
      * Guía de un ejercicio: la suya (app/data/tecnica-ejercicios.php) o, si
-     * no tiene, la de su tipo. El título es siempre el del tipo.
+     * no tiene, la de su tipo. La propia va sin título: ya lo es el nombre.
      *
      * @return array<string, mixed>|null
      */
@@ -170,9 +170,11 @@ final class ExercisePatternService
             }
         }
 
-        $tipo = self::guide(self::classify($name, $muscleGroup));
+        $propia = $propias[self::normalize($name)] ?? null;
 
-        return array_merge($tipo ?? [], $propias[self::normalize($name)] ?? []) ?: null;
+        return $propia !== null
+            ? ['titulo' => ''] + $propia
+            : self::guide(self::classify($name, $muscleGroup));
     }
 
     /**
