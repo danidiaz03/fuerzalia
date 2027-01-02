@@ -559,7 +559,7 @@ $clockText = $elapsed >= 3600
             <div class="field field--weight" data-weight-field>
                 <label for="w-<?= e((string) $exerciseId) ?>"><?= $asistido ? 'Ayuda (kg)' : 'Peso (kg)' ?></label>
                 <input type="number" id="w-<?= e((string) $exerciseId) ?>" name="weight_kg"
-                       min="0" max="1000" step="0.5" inputmode="decimal" enterkeyhint="next"
+                       min="0" max="1000" step="0.01" inputmode="decimal" enterkeyhint="next"
                        value="<?= e((string) $prefWeight) ?>">
             </div>
 
@@ -851,7 +851,7 @@ $clockText = $elapsed >= 3600
                 <div class="wk-add__set" data-wk-add-set>
                     <div class="field">
                         <label for="extra-weight" data-wk-add-kg>Kilos</label>
-                        <input type="number" id="extra-weight" name="weight_kg" min="0" max="1000" step="0.5" value="0" inputmode="decimal" enterkeyhint="next">
+                        <input type="number" id="extra-weight" name="weight_kg" min="0" max="1000" step="0.01" value="0" inputmode="decimal" enterkeyhint="next">
                     </div>
 
                     <div class="field">

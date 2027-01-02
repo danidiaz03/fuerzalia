@@ -675,6 +675,22 @@
                 document.activeElement.blur();
             }
 
+            // El formulario está oculto: si el navegador rechaza un valor
+            // (antes pasaba con 21,6 kg por el step), no enseña nada y la
+            // serie se quedaba «pillada». Se dice aquí y se deja reintentar.
+            const invalid = typeof form.checkValidity === 'function' && !form.checkValidity()
+                ? form.querySelector(':invalid') : null;
+            if (invalid) {
+                row.classList.remove('is-saving');
+                btn.disabled = false;
+                btn.classList.remove('is-pressed');
+                justLogged = null;
+                if (window.Fuerzalia && typeof window.Fuerzalia.toast === 'function') {
+                    window.Fuerzalia.toast('No se ha podido guardar: ' + (invalid.validationMessage || 'revisa los kilos y las repeticiones.'), { type: 'error' });
+                }
+                return;
+            }
+
             if (typeof form.requestSubmit === 'function') {
                 form.requestSubmit();
             } else {

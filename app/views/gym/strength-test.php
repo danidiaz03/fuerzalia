@@ -70,7 +70,7 @@ $stepSkip = '/bienvenida/rutina';
                             <label class="ac-inline" for="peso-<?= e($id) ?>">
                                 <span class="ac-inline__label">Peso</span>
                                 <input type="number" id="peso-<?= e($id) ?>" name="peso[<?= e($id) ?>]"
-                                       min="0" max="1000" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="—"
+                                       min="0" max="1000" step="0.01" inputmode="decimal" enterkeyhint="next" placeholder="—"
                                        data-lift-kg>
                                 <span class="ac-inline__unit" aria-hidden="true">kg</span>
                             </label>
@@ -271,7 +271,7 @@ $rejilla = static function (array $best, string $titulo) use ($cuando): string {
                                 <span>Peso</span>
                                 <span class="ac-unit">
                                     <input type="number" id="peso-<?= e($id) ?>" name="peso[<?= e($id) ?>]"
-                                           min="0" max="1000" step="0.5" inputmode="decimal" enterkeyhint="next" placeholder="—"
+                                           min="0" max="1000" step="0.01" inputmode="decimal" enterkeyhint="next" placeholder="—"
                                            data-test-kg>
                                     <span class="ac-unit__suffix" aria-hidden="true">kg</span>
                                 </span>
