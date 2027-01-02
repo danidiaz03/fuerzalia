@@ -94,6 +94,7 @@ $invitados                  = GuestAccountService::purgeExpired();
 $resultado['guest_cleanup'] = ['procesados' => $invitados, 'ok' => $invitados, 'fallidos' => 0];
 
 DataExportService::pruneExpiredQueued();
+WorkoutLink::purgeExpired();
 
 printf("[%s] Cola de trabajos (límite %d por cola):\n", date('Y-m-d H:i:s'), $limite);
 

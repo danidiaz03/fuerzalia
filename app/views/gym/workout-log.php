@@ -115,7 +115,13 @@ $clockText = $elapsed >= 3600
                 </span>
             <?php endif; ?>
         </div>
-        <a class="wk-head__finish" href="#terminar" data-wk-finish>Terminar <span class="wk-only-desk">entreno</span></a>
+        <div class="wk-head__actions">
+            <form method="post" action="<?= e($sessionUrl . '/compartir') ?>" data-wl-open>
+                <?= csrf_field() ?>
+                <button type="submit" class="wk-head__share" aria-label="Compartir este entreno" title="Compartir este entreno"><?= icon('share') ?></button>
+            </form>
+            <a class="wk-head__finish" href="#terminar" data-wk-finish>Terminar <span class="wk-only-desk">entreno</span></a>
+        </div>
     </div>
     <nav class="wk-chips" data-foco-chips aria-label="Ejercicios de hoy" hidden></nav>
 </header>
@@ -952,6 +958,7 @@ $clockText = $elapsed >= 3600
 <script src="<?= e(asset('js/filtro-ejercicios.js')) ?>" defer></script>
 <script src="<?= e(asset('js/entreno-foco.js')) ?>" defer></script>
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
+<script src="<?= e(asset('js/compartir-entreno.js')) ?>" defer></script>
 <script src="<?= e(asset('js/voz.js')) ?>" defer></script>
 <script src="<?= e(asset('js/gestos.js')) ?>" defer></script>
 <script src="<?= e(asset('js/video.js')) ?>" defer></script>

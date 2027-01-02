@@ -4,7 +4,8 @@
  * El aviso de «Cuenta de prueba: se borra en…» lo pone el layout
  * (partials/invitado-aviso.php) encima de todo.
  *
- * @var int $hoursLeft
+ * @var int  $hoursLeft
+ * @var bool $hasDemo   si hay datos de ejemplo que conservar o borrar
  */
 ?>
 <div class="ac-screen">
@@ -66,6 +67,7 @@
             <?php endif; ?>
         </div>
 
+        <?php if ($hasDemo) : ?>
         <label class="switch ac-switch-row" for="keep_demo">
             <span class="ac-switch-row__text">
                 <strong>Conservar los datos de ejemplo</strong>
@@ -73,6 +75,7 @@
             </span>
             <input type="checkbox" name="keep_demo" value="1" id="keep_demo">
         </label>
+        <?php endif; ?>
 
         <button type="submit" class="btn btn--primary"><?= icon('check') ?> Guardar mi cuenta</button>
     </form>

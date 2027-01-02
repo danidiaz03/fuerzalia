@@ -132,6 +132,18 @@ $router->post('/retos/{id}/abandonar',     'ChallengeController@leave');
 // es una página de lectura para quien no tiene cuenta en Fuerzalia.
 // ---------------------------------------------------------------------
 $router->post('/perfil/privacidad',        'ProfileController@updatePrivacy');
+
+// compartir-entreno: QR y enlace corto. Ver /r/{token}, empezar y guardar
+// no piden cuenta (se entra como invitado); el resto es de quien comparte.
+$router->post('/gym/dias/{id}/compartir',     'WorkoutLinkController@shareDay');
+$router->post('/gym/entrenos/{id}/compartir', 'WorkoutLinkController@shareSession');
+$router->get('/r/{token}',                    'WorkoutLinkController@show');
+$router->get('/r/{token}/qr',                 'WorkoutLinkController@qr');
+$router->post('/r/{token}/empezar',           'WorkoutLinkController@start');
+$router->post('/r/{token}/guardar',           'WorkoutLinkController@save');
+$router->post('/r/{token}/nombre',            'WorkoutLinkController@showName');
+$router->post('/r/{token}/dejar',             'WorkoutLinkController@stop');
+
 $router->get('/u/{slug}',                  'PublicProfileController@show');
 $router->get('/u/{slug}/tarjeta.png',      'PublicProfileController@card');
 

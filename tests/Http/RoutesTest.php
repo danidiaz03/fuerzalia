@@ -65,6 +65,8 @@ final class RoutesTest extends DbTestCase
             // de progreso ajena o inexistente y un perfil público con slug «1».
             '/cuerpo/fotos/{id}/ver'   => [404],
             '/u/{slug}'                => [404],
+            // Entreno compartido: un enlace que no existe.
+            '/r/{token}'               => [404],
             '/u/{slug}/tarjeta.png'    => [404],
             // Alta de entrenador: el enlace de un entrenador que no existe.
             '/e/{slug}'                => [404],

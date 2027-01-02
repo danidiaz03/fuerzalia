@@ -252,9 +252,11 @@ final class Exercise extends Model
      * para nadie más. En ese caso se busca uno propio que se llame igual y,
      * si no lo hay, se clona en el catálogo del usuario (con su imagen).
      *
+     * @param bool $withNotes false = sin la nota que escribió su autor
+     *
      * @return int el ID a usar, o 0 si el ejercicio original ya no existe
      */
-    public static function adoptForUser(int $exerciseId, int $userId): int
+    public static function adoptForUser(int $exerciseId, int $userId, bool $withNotes = true): int
     {
         $original = self::find($exerciseId);
 
@@ -285,7 +287,7 @@ final class Exercise extends Model
             'equipment'     => $original['equipment'],
             'is_custom'     => 1,
             'is_unilateral' => $original['is_unilateral'],
-            'notes'         => $original['notes'],
+            'notes'         => $withNotes ? $original['notes'] : null,
             'media_url'     => $original['media_url'] ?? null,
             'media_url_alt' => $original['media_url_alt'] ?? null,
             'media_credit'  => $original['media_credit'] ?? null,

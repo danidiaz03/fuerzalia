@@ -18,7 +18,9 @@ $onClaim   = str_ends_with((string) parse_url((string) ($_SERVER['REQUEST_URI'] 
     <span class="alert__icon" aria-hidden="true"><?= icon('hourglass') ?></span>
     <span class="demo-banner__text">
         <strong>Cuenta de prueba: se borra en <?= e(plural($hoursLeft, 'hora', 'horas')) ?>.</strong>
-        Los entrenos y comidas que ves son de ejemplo. Si te gusta, guárdala y conservas todo lo que registres.
+        <?= DemoDataService::hasDemoData((int) $user['id'])
+            ? 'Los entrenos y comidas que ves son de ejemplo. Si te gusta, guárdala y conservas todo lo que registres.'
+            : 'Guárdala con tu email y no pierdes lo que apuntes.' ?>
     </span>
 <?php if (!$onClaim) : ?>
     <a class="btn btn--primary btn--sm" href="<?= e(url('/probar/guardar')) ?>">

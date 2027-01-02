@@ -123,7 +123,8 @@ final class Routine extends Model
      * Si un ejercicio ha desaparecido entre medias se salta: mejor una
      * rutina con un hueco que la copia entera al traste.
      *
-     * @param array<string, mixed> $source rutina con 'days' y sus 'exercises'
+     * @param array<string, mixed> $source rutina con 'days' y sus 'exercises';
+     *                                     'exercise_notes' => false no copia las notas de los ejercicios propios
      * @return array{routine_id:int, adopted:int} la copia y cuántos
      *                                            ejercicios se han clonado
      */
@@ -150,7 +151,7 @@ final class Routine extends Model
 
                 foreach ($day['exercises'] as $exercise) {
                     $originalId = (int) $exercise['exercise_id'];
-                    $exerciseId = Exercise::adoptForUser($originalId, $userId);
+                    $exerciseId = Exercise::adoptForUser($originalId, $userId, $source['exercise_notes'] ?? true);
 
                     if ($exerciseId === 0) {
                         continue;

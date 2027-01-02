@@ -46,6 +46,7 @@ $secciones = [
         <section id="uso">
             <h2><?= e($secciones['uso']) ?></h2>
             <p>Solo para que la aplicación funcione para ti: enseñarte tu progreso, tus calorías y tus avisos. No se venden, no se ceden a terceros con fines comerciales y no se usan para publicidad.</p>
+            <p>Si compartes un entreno con un QR o un enlace, quien lo abra ve los ejercicios con sus series, repeticiones y descansos, y tu nombre de pila si lo dejas puesto. Nunca tus kilos ni tus notas. El enlace caduca a los 30 días y puedes quitarlo antes.</p>
         </section>
 
         <section id="google">

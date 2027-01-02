@@ -49,9 +49,13 @@ final class GuestAccountService
     /**
      * Crea la cuenta de invitado con su perfil y la semana de ejemplo.
      *
+     * @param bool $withDemo false = vacía, para quien llega por un entreno
+     *                       compartido: con entrenos inventados, los kilos
+     *                       sugeridos no serían suyos
+     *
      * @return int el id del usuario creado
      */
-    public static function create(): int
+    public static function create(bool $withDemo = true): int
     {
         $userId = Database::transaction(static function (): int {
             $userId = Database::insert('users', [
@@ -82,11 +86,13 @@ final class GuestAccountService
             return $userId;
         });
 
-        DemoDataService::generate($userId);
+        if ($withDemo) {
+            DemoDataService::generate($userId);
 
-        // Con los pesajes de ejemplo ya hay peso, así que salen las
-        // calorías y los macros objetivo como en una cuenta normal.
-        UserProfile::recalculate($userId);
+            // Con los pesajes de ejemplo ya hay peso, así que salen las
+            // calorías y los macros objetivo como en una cuenta normal.
+            UserProfile::recalculate($userId);
+        }
 
         Audit::log($userId, null, 'guest_created', 'user', $userId);
 

@@ -172,7 +172,14 @@ foreach ($records as $record) {
     </section>
 
     <div class="sum-actions">
-        <a class="btn btn--primary btn--block" href="<?= e(url('/')) ?>">Listo</a>
+        <?php if (GuestAccountService::isGuest($user ?? null)) : ?>
+            <!-- Sin cuenta: este es el momento de no perderlo -->
+            <p class="sum-card__note">Estás sin cuenta: este entreno se borra en <?= e(plural(GuestAccountService::hoursLeft($user), 'hora', 'horas')) ?>. Ponle tu email y se queda contigo.</p>
+            <a class="btn btn--primary btn--block" href="<?= e(url('/probar/guardar')) ?>">Guardar mi cuenta</a>
+            <a class="btn btn--block" href="<?= e(url('/')) ?>">Ahora no</a>
+        <?php else : ?>
+            <a class="btn btn--primary btn--block" href="<?= e(url('/')) ?>">Listo</a>
+        <?php endif; ?>
         <a class="btn btn--block" href="<?= e(url('/compartir')) ?>"><?= icon('share') ?> Compartir mi entreno</a>
         <?php if ($rutinaEstirar !== null) : ?>
             <!-- entrenar-mejor -->

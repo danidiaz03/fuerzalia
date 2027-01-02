@@ -82,6 +82,26 @@ if (!function_exists('url')) {
     }
 }
 
+if (!function_exists('absolute_url')) {
+    /**
+     * URL completa (con dominio), para lo que sale de la aplicación: un
+     * QR, un enlace que se manda por WhatsApp, una etiqueta Open Graph.
+     * Manda `app.url` de la configuración; sin ella, el dominio de la
+     * petición.
+     */
+    function absolute_url(string $path = '/'): string
+    {
+        $configured = rtrim((string) config('app.url', ''), '/');
+
+        if ($configured === '') {
+            $scheme     = (($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $configured = $scheme . '://' . (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
+        }
+
+        return $configured . url($path);
+    }
+}
+
 if (!function_exists('asset')) {
     /**
      * URL de un archivo estático, con parámetro de versión para romper la caché.

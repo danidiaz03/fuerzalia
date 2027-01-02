@@ -54,6 +54,7 @@ final class GuestController extends Controller
         $this->pageTitle = 'Guardar mi cuenta';
         $this->render('guest/claim', [
             'hoursLeft' => GuestAccountService::hoursLeft($user),
+            'hasDemo'   => DemoDataService::hasDemoData((int) $user['id']),
         ]);
     }
 
@@ -90,6 +91,7 @@ final class GuestController extends Controller
 
         $userId = (int) $user['id'];
         $keep   = $v->bool('keep_demo');
+        $demo   = DemoDataService::hasDemoData($userId);
 
         GuestAccountService::claim($userId, $v->string('name'), $email, (string) $v->value('password'));
 
@@ -102,6 +104,12 @@ final class GuestController extends Controller
         }
 
         Logger::info('Cuenta de invitado guardada', ['user_id' => $userId, 'conserva_ejemplo' => $keep]);
+
+        // Llegó por un entreno compartido: no había nada de ejemplo.
+        if (!$demo) {
+            flash('success', 'Cuenta guardada, con todo lo que has apuntado. Completa tu perfil para calcular tus calorías.');
+            redirect('/perfil');
+        }
 
         flash('success', $keep
             ? 'Cuenta guardada. Ya no caduca; los datos de ejemplo siguen ahí hasta que los borres.'

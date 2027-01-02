@@ -5,6 +5,7 @@
  * @var string $pageTitle
  * @var string $activeNav
  * @var array<string, mixed>|null $user
+ * @var array{title:string, description:string, url:string, image:string}|null $og
  */
 
 // experiencia: apariencia elegida en Perfil > Apariencia. Se resuelve
@@ -39,7 +40,19 @@ $bodyClass  = $isWorkout ? 'is-focus' : ($isTabRoot ? 'is-tab' : 'is-sub');
 <?php endif; ?>
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
+<?php if (!empty($og)) : ?>
+    <!-- Página que se comparte: lo que enseña WhatsApp y compañía. -->
+    <meta name="description" content="<?= e($og['description']) ?>">
+    <meta name="robots" content="noindex, nofollow">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Fuerzalia">
+    <meta property="og:title" content="<?= e($og['title']) ?>">
+    <meta property="og:description" content="<?= e($og['description']) ?>">
+    <meta property="og:url" content="<?= e($og['url']) ?>">
+    <meta property="og:image" content="<?= e($og['image']) ?>">
+<?php else : ?>
     <meta name="description" content="Fuerzalia: seguimiento de entrenamiento y nutrición.">
+<?php endif; ?>
 
     <!-- Instalable en el móvil como una app (pantalla de inicio, sin barra del navegador). -->
     <link rel="manifest" href="<?= e(url('/manifest.webmanifest')) ?>">

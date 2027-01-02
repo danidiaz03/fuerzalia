@@ -327,6 +327,14 @@ $keepRoutine = static function (bool $active) use ($routine): string {
                 <p class="gy-note"><?= icon('info') ?> <?= e($day['notes']) ?></p>
             <?php endif; ?>
 
+            <?php if ($exercises !== []) : ?>
+                <!-- QR y enlace para que un compañero haga este mismo día -->
+                <form method="post" action="<?= e(url('/gym/dias/' . $dayId . '/compartir')) ?>" class="gy-dayshare" data-wl-open>
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn--secondary btn--sm"><?= icon('share') ?> Compartir este entreno</button>
+                </form>
+            <?php endif; ?>
+
             <div class="gy-exlist" aria-label="Ejercicios de <?= e($day['name']) ?>"
                  data-gy-sortable data-url="<?= e(url('/gym/dias/' . $dayId . '/orden')) ?>">
                 <?php if ($exercises === []) : ?>
@@ -627,3 +635,4 @@ $keepRoutine = static function (bool $active) use ($routine): string {
 <script src="<?= e(asset('js/exercises.js')) ?>" defer></script>
 <script src="<?= e(asset('js/filtro-ejercicios.js')) ?>" defer></script>
 <script src="<?= e(asset('js/gym-patio.js')) ?>" defer></script>
+<script src="<?= e(asset('js/compartir-entreno.js')) ?>" defer></script>

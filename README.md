@@ -515,6 +515,17 @@ Quien la recibe puede duplicarla en su cuenta con un botón. A partir de ahí la
 
 Si la rutina usa ejercicios personalizados de su autor (que por definición nadie más ve), esos ejercicios **se copian también** al catálogo de quien duplica. Sin eso la copia apuntaría a ejercicios que su nuevo dueño no puede ni ver ni elegir, y el editor se quedaría a medias.
 
+### Compartir un entreno con un QR
+
+Desde el entreno en marcha (icono de la cabecera) o desde cada día en el editor de la rutina, **«Compartir este entreno»** abre una hoja con un QR y un enlace corto, `/r/{token}`. El compañero lo escanea, ve los ejercicios y elige **hacerlo ahora** o **guardarlo en sus rutinas**.
+
+- **Qué viaja** (`WorkoutLink`): una foto del entreno con el nombre del día, los ejercicios y sus series, repeticiones y descanso. Desde un entreno en marcha van también los cambios de hoy. Nunca van kilos ni notas; de quien comparte solo el nombre de pila, y se puede quitar.
+- **El QR** lo dibuja `QrCodeService` en el servidor, sin librerías ni servicios de fuera que vean el enlace.
+- **Sin cuenta** se entra con una de invitado **vacía**: con la semana de ejemplo, los kilos sugeridos serían inventados. Al terminar se ofrece «Guardar mi cuenta».
+- **Con otro entreno en marcha** no se empieza este: se ofrece seguir con el suyo o guardar el nuevo para luego.
+- «Hacer ahora» crea una rutina de un día que queda sin usar si la persona ya tiene otra activa, para que Inicio le siga proponiendo la suya. Abrir el enlace otra vez no la duplica.
+- El enlace caduca a los 30 días (el cron de trabajos borra los caducados) y se puede retirar antes. Máximo 20 enlaces nuevos por persona y hora. Migración: `2027-01-02-compartir-entreno.sql`.
+
 ### Biblioteca pública de rutinas
 
 Compartir con un amigo es de uno a uno; la **biblioteca** (`/gym/biblioteca`, botón «Biblioteca» del gimnasio) es de uno a todos. Arriba están las tres plantillas de Fuerzalia y debajo las rutinas que ha publicado la gente, con buscador y filtros por días por semana y nivel, ordenadas por las más copiadas o las más recientes.
@@ -2152,6 +2163,8 @@ Si `mod_rewrite` no estuviera disponible, basta con usar el segundo formato: no 
 | `/rutinas-compartidas/{id}` | Ver una rutina compartida, en solo lectura |
 | `/retos` | Crear retos con amigos (plantillas o a medida), invitaciones, ranking de los activos y ganador de los terminados |
 | `/perfil/privacidad` | (POST) Activar el perfil público, elegir el slug y qué se enseña |
+| `/gym/dias/{id}/compartir`, `/gym/entrenos/{id}/compartir` | (POST) Crea el QR y el enlace de un día de rutina o del entreno en marcha |
+| `/r/{token}` | Entreno compartido, sin sesión: hacerlo ahora (`/empezar`) o guardarlo (`/guardar`). Para quien lo comparte: `/qr`, `/nombre` y `/dejar` |
 | `/u/{slug}` | Perfil público de solo lectura, sin sesión |
 | `/u/{slug}/tarjeta.png` | Tarjeta en PNG del perfil público, para la vista previa al compartir el enlace |
 
