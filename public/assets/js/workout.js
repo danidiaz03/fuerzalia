@@ -448,7 +448,7 @@
         }
         box.textContent = message;
         box.hidden = false;
-        window.setTimeout(function () { box.hidden = true; }, 6000);
+        window.setTimeout(function () { box.hidden = true; }, 10000); // más que los 8 s de entreno-foco.js, que lo enseña en un aviso
     }
 
     /** Envío de una serie por fetch. */

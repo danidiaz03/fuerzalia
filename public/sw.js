@@ -26,7 +26,7 @@
    el mismo día.
    ===================================================================== */
 
-const VERSION = '2027-01-02.1';
+const VERSION = '2027-01-02.2';
 const CACHE_ESTATICOS = 'fuerzalia-estaticos-' + VERSION;
 
 /* La aplicación puede estar instalada en un subdirectorio. La raíz sale

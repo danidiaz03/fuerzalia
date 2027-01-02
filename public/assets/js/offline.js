@@ -37,12 +37,49 @@
 
     let bd = null;
 
+    /*
+     * En el iPhone, al volver la app de segundo plano (pantalla bloqueada
+     * entre series), la conexión a IndexedDB puede quedarse muerta: la
+     * transacción no termina nunca, ni bien ni mal. Sin límite de tiempo,
+     * la serie se quedaba «pillada»: ni se enviaba ni salía «sin enviar».
+     * Por eso cada operación tiene 3 s; si no responde, se abre una
+     * conexión nueva y se prueba otra vez, y si tampoco, la serie se
+     * guarda en localStorage (RESPALDO), que no falla de esa manera.
+     */
+    const LIMITE_BD_MS = 3000;
+    const RESPALDO = 'fuerzalia-cola-respaldo';
+
+    function conLimite(promesa, ms) {
+        return new Promise(function (resolve, reject) {
+            const reloj = window.setTimeout(function () {
+                reject(new Error('La base de datos local no responde.'));
+            }, ms);
+
+            promesa.then(function (valor) {
+                window.clearTimeout(reloj);
+                resolve(valor);
+            }, function (error) {
+                window.clearTimeout(reloj);
+                reject(error);
+            });
+        });
+    }
+
+    /** Se descarta la conexión: la siguiente operación abre otra. */
+    function olvidarBd() {
+        const vieja = bd;
+        bd = null;
+        if (vieja) {
+            try { vieja.close(); } catch (e) { /* ya estaba cerrada */ }
+        }
+    }
+
     function abrirBd() {
         if (bd) {
             return Promise.resolve(bd);
         }
 
-        return new Promise(function (resolve, reject) {
+        return conLimite(new Promise(function (resolve, reject) {
             if (!('indexedDB' in window)) {
                 reject(new Error('Este navegador no tiene IndexedDB.'));
                 return;
@@ -57,41 +94,102 @@
             };
             peticion.onsuccess = function () {
                 bd = peticion.result;
+                // El sistema puede cerrarla por su cuenta (Safari lo hace).
+                bd.onclose = function () { bd = null; };
+                bd.onversionchange = olvidarBd;
                 resolve(bd);
             };
             peticion.onerror = function () {
                 reject(peticion.error || new Error('No se pudo abrir la base de datos local.'));
             };
-        });
+        }), LIMITE_BD_MS);
     }
 
-    /** Ejecuta una operación sobre el almacén y devuelve su resultado. */
-    function conAlmacen(modo, operacion) {
+    function unaVez(modo, operacion) {
         return abrirBd().then(function (db) {
-            return new Promise(function (resolve, reject) {
+            return conLimite(new Promise(function (resolve, reject) {
                 const tx = db.transaction(BD_ALMACEN, modo);
                 const peticion = operacion(tx.objectStore(BD_ALMACEN));
 
                 tx.oncomplete = function () { resolve(peticion ? peticion.result : undefined); };
                 tx.onerror = function () { reject(tx.error); };
                 tx.onabort = function () { reject(tx.error); };
-            });
+            }), LIMITE_BD_MS);
         });
     }
 
+    /** Ejecuta una operación sobre el almacén; si falla, reintenta con conexión nueva. */
+    function conAlmacen(modo, operacion) {
+        return unaVez(modo, operacion).catch(function () {
+            olvidarBd();
+            return unaVez(modo, operacion);
+        }).catch(function (error) {
+            olvidarBd();
+            throw error;
+        });
+    }
+
+    function leerRespaldo() {
+        try {
+            const filas = JSON.parse(window.localStorage.getItem(RESPALDO) || '[]');
+            return Array.isArray(filas) ? filas : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function escribirRespaldo(filas) {
+        if (filas.length === 0) {
+            window.localStorage.removeItem(RESPALDO);
+        } else {
+            window.localStorage.setItem(RESPALDO, JSON.stringify(filas));
+        }
+    }
+
     function guardarEnCola(item) {
-        return conAlmacen('readwrite', function (almacen) { return almacen.put(item); });
+        return conAlmacen('readwrite', function (almacen) { return almacen.put(item); })
+            .catch(function (error) {
+                try {
+                    const filas = leerRespaldo().filter(function (f) { return f.id !== item.id; });
+                    filas.push(item);
+                    escribirRespaldo(filas);
+                } catch (e) {
+                    throw error; // Ni IndexedDB ni localStorage: no hay cola posible.
+                }
+            });
     }
 
     function quitarDeCola(id) {
-        return conAlmacen('readwrite', function (almacen) { return almacen.delete(id); });
+        try {
+            const filas = leerRespaldo();
+            if (filas.some(function (f) { return f.id === id; })) {
+                escribirRespaldo(filas.filter(function (f) { return f.id !== id; }));
+            }
+        } catch (e) { /* sin localStorage no hay nada que quitar */ }
+
+        return conAlmacen('readwrite', function (almacen) { return almacen.delete(id); })
+            .catch(function () { /* la próxima vez que se envíe, el servidor la reconoce por su ref */ });
     }
 
     function leerCola() {
+        const respaldo = leerRespaldo();
+
         return conAlmacen('readonly', function (almacen) { return almacen.getAll(); })
             .then(function (filas) { return filas || []; })
-            .catch(function () { return []; });
+            .catch(function () { return []; })
+            .then(function (filas) {
+                const ids = {};
+                filas.forEach(function (f) { ids[f.id] = true; });
+                return filas.concat(respaldo.filter(function (f) { return !ids[f.id]; }));
+            });
     }
+
+    // Al volver de segundo plano, conexión nueva: la de antes puede estar muerta.
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+            olvidarBd();
+        }
+    });
 
     /** Identificador local: sirve de clave y de marca en la interfaz. */
     function nuevoId() {
